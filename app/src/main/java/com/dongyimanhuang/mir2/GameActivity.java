@@ -18,7 +18,7 @@ public class GameActivity extends Activity {
         String root=getIntent().getStringExtra("assetRoot");
         if(root==null) root="/storage/emulated/0/mir2";
         String report=nativeScan(root);
-        gameView=new GameView(report);
+        gameView=new GameView(this,report);
         FrameLayout frame=new FrameLayout(this);
         frame.addView(gameView,new FrameLayout.LayoutParams(-1,-1));
         Button back=new Button(this); back.setText("返回控制台");
@@ -32,7 +32,7 @@ public class GameActivity extends Activity {
         private float x,y,stickX,stickY;
         private boolean dragging=false;
         private long last=System.currentTimeMillis();
-        GameView(String r){super(null); report=r; setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        GameView(android.content.Context context,String r){super(context); report=r; setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
         @Override protected void onDraw(Canvas c){
             super.onDraw(c);
             float w=getWidth(),h=getHeight();
