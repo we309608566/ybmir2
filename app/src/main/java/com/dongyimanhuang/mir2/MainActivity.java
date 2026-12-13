@@ -81,7 +81,7 @@ public class MainActivity extends AppCompatActivity {
             }
             savePrefs();
             Intent game = new Intent(MainActivity.this, GameActivity.class);
-            game.putExtra("assetRoot", etAssetDir.getText().toString().trim());
+            game.putExtra("assetRoot", etAssetDir.getText().toString().trim());\n            game.putExtra("bgm", cbBgm.isChecked());\n            game.putExtra("sfx", cbSfx.isChecked());
             startActivity(game);
             appendLog("已进入阶段 2 游戏诊断画面。当前显示测试地面与触控走位点，等待地图/精灵解码器接入。");
         });
@@ -128,7 +128,7 @@ public class MainActivity extends AppCompatActivity {
         return null;
     }
     private void updateBottomStatus() {
-        tvBottomStatus.setText("状态："+(isM2Running?"运行状态模拟":"待机")+" | 版本：0.0.1");
+        tvBottomStatus.setText("状态："+(isM2Running?"运行状态模拟":"待机")+" | 版本：0.0.4");
     }
     private void appendLog(String line) {
         String time=new SimpleDateFormat("HH:mm:ss",Locale.getDefault()).format(new Date());
