@@ -40,9 +40,9 @@ static bool isLfsPointer(const fs::path& p) {
 }
 static bool validWix(const fs::path& wix, uint64_t& count, std::string& why) {
     std::error_code ec; const uint64_t size=fs::file_size(wix,ec);
-    if(ec || size<44) { why="WIX头不足44字节"; return false; }
-    std::ifstream f(wix,std::ios::binary); unsigned char h[44]={};
-    if(!f.read((char*)h,44)) { why="WIX头读取失败"; return false; }
+    if(ec || size<48) { why="WIX头不足48字节"; return false; }
+    std::ifstream f(wix,std::ios::binary); unsigned char h[48]={};
+    if(!f.read((char*)h,48)) { why="WIX头读取失败"; return false; }
     const uint32_t n=u32le(h+44);
     if(n==0 || n>2000000 || 48ull+(uint64_t)n*4ull>size) { why="WIX索引数量/长度异常"; return false; }
     count=n; return true;
@@ -106,7 +106,7 @@ class LocalM2World {
     void spawnInitial(){
         if(!mobs.empty())return;
         for(int i=0;i<2;i++){Mob m; m.id=nextMob++;m.x=px+1.5f+i*0.8f;m.y=py+(i==0?0.0f:1.0f);mobs.push_back(m);}
-        event("MOB_SPAWN:3");
+        event("MOB_SPAWN:2");
     }
     void attackNearest(int damage,float range,const std::string& label) {
         int best=-1;float dist=999;
