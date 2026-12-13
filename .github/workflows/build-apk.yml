@@ -25,7 +25,7 @@ jobs:
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
 
       - name: Build Debug APK
         run: |
@@ -36,13 +36,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v0.0.1"
+          TAG="v0.0.2"
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --title "东夷蛮荒 v0.0.1" --notes "Android debug APK build."
+            gh release create "$TAG" "$APK" --title "东夷蛮荒 v0.0.2" --notes "Android debug APK build."
           fi
 
       - name: Upload APK Artifact
