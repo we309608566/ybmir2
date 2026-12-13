@@ -4,7 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import java.io.*;
 import java.util.*;
-import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
 
 /** Classic Mir2 WZL/WZX reader: 48-byte WZX header, 16-byte frame header, zlib-compressed 8-bit rows. */
 public final class WzlArchive implements Closeable {
@@ -34,7 +34,7 @@ public final class WzlArchive implements Closeable {
         int w=data.readUnsignedShort(),h=data.readUnsignedShort(),px=data.readShort(),py=data.readShort(),len=readIntLE(data);
         if(w<=0||h<=0||w>8192||h>8192||len<0||len>16*1024*1024||(long)off+16+len>data.length())throw new IOException("invalid WZL frame dimensions/length "+w+"x"+h+" len="+len);
         int stride=((w+3)/4)*4;byte[] compressed=new byte[len];data.readFully(compressed);byte[] raw=new byte[stride*h];
-        if(len>0){Inflater inflater=new Inflater();try{inflater.setInput(compressed);int n=inflater.inflate(raw);if(n<stride*h||!inflater.finished())throw new IOException("WZL zlib payload size mismatch: "+n+"/"+(stride*h));}catch(java.util.zip.DataFormatException e){throw new IOException("WZL zlib decode failed",e);}finally{inflater.end();}}
+        if(len>0){try(InflaterInputStream zin=new InflaterInputStream(new ByteArrayInputStream(compressed))){int at=0,n;while((n=zin.read(raw,at,raw.length-at))>0){at+=n;if(at==raw.length){if(zin.read()!=-1)throw new IOException("WZL decompressed data exceeds frame size");break;}}if(at!=raw.length)throw new IOException("WZL decompressed size mismatch: "+at+"/"+raw.length);}catch(IOException e){throw new IOException("WZL zlib decode failed",e);}}
         int[] pixels=new int[w*h];for(int y=0;y<h;y++){int sy=h-1-y;for(int x=0;x<w;x++){int pi=raw[sy*stride+x]&255;pixels[y*w+x]=pi==0?Color.TRANSPARENT:(0xff000000|PALETTE[pi]);}}
         return new Frame(index,w,h,px,py,Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888));
     }
