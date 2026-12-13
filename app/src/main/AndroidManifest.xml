@@ -8,9 +8,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <application android:allowBackup="true" android:label="东夷蛮荒 v0.0.1"
+    <application android:allowBackup="true" android:label="东夷蛮荒 v0.0.2"
         android:requestLegacyExternalStorage="true" android:supportsRtl="true"
         android:theme="@style/Theme.Mir2Launcher">
+        <activity android:name=".GameActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
