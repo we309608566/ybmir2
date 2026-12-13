@@ -145,8 +145,8 @@ class LocalM2World {
     }
 public:
     ~LocalM2World(){stop();}
-    void start(const fs::path& root,const std::string& mapName,float x,float y){
-        stop();px=x;py=y;hp=100;mp=50;exp=0;mobs.clear();loot.clear();blocked.clear();mapW=mapH=0;nextMob=nextLoot=1;respawnTick=0;
+    void start(const fs::path& root,const std::string& mapName,float x,float y,int savedHp,int savedMp,int savedExp,int savedLevel){
+        stop();px=x;py=y;hp=std::max(1,savedHp);mp=std::max(0,savedMp);exp=std::max(0,savedExp);level=std::max(1,savedLevel);mobs.clear();loot.clear();blocked.clear();mapW=mapH=0;nextMob=nextLoot=1;respawnTick=0;
         loadMap(root,mapName);spawnInitial();running=true;worker=std::thread(&LocalM2World::loop,this);event("M2_WORLD_THREAD_STARTED");
     }
     void stop(){if(running.exchange(false)&&worker.joinable())worker.join();else if(worker.joinable())worker.join();}
@@ -155,6 +155,8 @@ public:
         std::ostringstream o;std::lock_guard<std::mutex> g(mutex);
         o<<px<<","<<py<<","<<hp<<","<<mp<<","<<mobs.size()<<","<<loot.size()<<","<<exp<<"|";
         bool first=true;while(!events.empty()){if(!first)o<<";";first=false;o<<events.front();events.pop_front();}
+        o<<"|";first=true;for(const auto& m:mobs){if(!first)o<<";";first=false;o<<m.x<<","<<m.y;}
+        o<<"|";first=true;for(const auto& l:loot){if(!first)o<<";";first=false;o<<l.x<<","<<l.y;}
         return o.str();
     }
 };
@@ -225,9 +227,9 @@ static std::string scan(const std::string& root) {
 extern "C" JNIEXPORT jstring JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeScan(JNIEnv* env,jclass,jstring root) {
     const char* p=env->GetStringUTFChars(root,nullptr);std::string r=scan(p?p:"");if(p)env->ReleaseStringUTFChars(root,p);return env->NewStringUTF(r.c_str());
 }
-extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeStartWorld(JNIEnv* env,jclass,jstring root,jstring mapName,jfloat x,jfloat y) {
+extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeStartWorld(JNIEnv* env,jclass,jstring root,jstring mapName,jfloat x,jfloat y,jint hp,jint mp,jint exp,jint level) {
     const char* r=env->GetStringUTFChars(root,nullptr);const char* m=env->GetStringUTFChars(mapName,nullptr);
-    world()->start(fs::path(r?r:""),m?m:"",x,y);
+    world()->start(fs::path(r?r:""),m?m:"",x,y,hp,mp,exp,level);
     if(m)env->ReleaseStringUTFChars(mapName,m);if(r)env->ReleaseStringUTFChars(root,r);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeMoveWorld(JNIEnv*,jclass,jfloat x,jfloat y,jint dir,jint action) { world()->send({1,x,y,dir,action}); }
