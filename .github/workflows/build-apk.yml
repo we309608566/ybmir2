@@ -36,13 +36,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v0.0.4"
+          TAG="v0.0.5"
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --title "东夷蛮荒 v0.0.4" --notes "Android debug APK build v0.0.4."
+            gh release create "$TAG" "$APK" --title "东夷蛮荒 v0.0.5" --notes "Android debug APK build v0.0.5."
           fi
 
       - name: Upload APK Artifact
