@@ -61,7 +61,7 @@ public class GameActivity extends Activity {
     @Override protected void onDestroy(){if(gameView!=null)gameView.saveNow();nativeStopWorld();getSharedPreferences("mir2_launcher_prefs",MODE_PRIVATE).edit().putBoolean("coreRunning",false).apply();if(player!=null){try{player.stop();}catch(Exception ignored){}player.release();player=null;}if(saveStore!=null)saveStore.close();super.onDestroy();}
 
     private static class MapData {
-        int width,height; short[] ground,objects; String name,error;
+        int width,height; int[] ground,objects; String name,error;
         static MapData load(File root) {
             MapData best=null; File mapDir=findDir(root,"map"); if(mapDir==null)return null;
             ArrayList<File> files=new ArrayList<>(); collectMaps(mapDir,files);
@@ -74,9 +74,9 @@ public class GameActivity extends Activity {
                 long cells=(long)w*h;
                 if(w<1||h<1||w>4096||h>4096||cells>2000000)throw new IOException("地图宽高异常");
                 long payload=in.length()-52;if(payload%cells!=0)throw new IOException("地图瓦片区长度不整除");int recordSize=(int)(payload/cells);if(recordSize!=12&&recordSize!=14)throw new IOException("仅支持12/14字节经典瓦片记录");
-                in.seek(52); MapData m=new MapData();m.width=w;m.height=h;m.name=f.getName();m.ground=new short[(int)cells];m.objects=new short[(int)cells];
+                in.seek(52); MapData m=new MapData();m.width=w;m.height=h;m.name=f.getName();m.ground=new int[(int)cells];m.objects=new int[(int)cells];
                 byte[] rec=new byte[recordSize];
-                for(int x=0;x<w;x++)for(int y=0;y<h;y++){in.readFully(rec);int idx=(h-1-y)*w+x;int b=(rec[0]&255)|((rec[1]&255)<<8);int o=(rec[4]&255)|((rec[5]&255)<<8);m.ground[idx]=(short)((b&0x7fff)>0?(b&0x7fff)-1:-1);m.objects[idx]=(short)((o&0x7fff)>0?(o&0x7fff)-1:-1);}
+                for(int x=0;x<w;x++)for(int y=0;y<h;y++){in.readFully(rec);int idx=(h-1-y)*w+x;int b=(rec[0]&255)|((rec[1]&255)<<8);int o=(rec[4]&255)|((rec[5]&255)<<8);m.ground[idx]=((b&0x7fff)>0?(b&0x7fff)-1:-1);m.objects[idx]=((o&0x7fff)>0?(o&0x7fff)-1:-1);}
                 in.close();return m;
             }catch(Exception e){last=f.getName()+": "+e.getMessage();}}
             MapData m=new MapData();m.error=last;return m;
@@ -88,11 +88,24 @@ public class GameActivity extends Activity {
     private static class GameView extends View {
         final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); final File root; final String scan;
         final LocalGameStore store; final LocalGameStore.Player playerState; long lastSave=0;
-        final MapData map; int currentDir=0,currentAction=0,mobCount=0,lootCount=0,inventoryCount=0; String eventText="M2核心启动中";
+        final MapData map; WilArchive tileArchive,objectArchive; String wilReport="WIL未加载"; final HashMap<Integer,WilArchive.Frame> tileFrames=new HashMap<>(),objectFrames=new HashMap<>(); int currentDir=0,currentAction=0,mobCount=0,lootCount=0,inventoryCount=0; String eventText="M2核心启动中";
         final ArrayList<MobView> mobPositions=new ArrayList<>(); final ArrayList<PointF> lootPositions=new ArrayList<>();
         static class MobView { float x,y; int hp,maxHp; MobView(float x,float y,int hp,int maxHp){this.x=x;this.y=y;this.hp=hp;this.maxHp=Math.max(1,maxHp);} }
         float sx,sy,serverX=20,serverY=20; boolean dragging=false; float worldX=20,worldY=20; long last=System.currentTimeMillis(); int frame=0;
-        GameView(android.content.Context c,File r,String report,LocalGameStore.Player saved,LocalGameStore db){super(c);root=r;scan=report;store=db;playerState=saved;map=MapData.load(root);worldX=saved.x;worldY=saved.y;if(map!=null&&map.width>0&&(worldX<0||worldY<0||worldX>=map.width||worldY>=map.height)){worldX=map.width/2f;worldY=map.height/2f;}inventoryCount=store.getInventoryCount();nativeStartWorld(root.getAbsolutePath(),map!=null&&map.name!=null?map.name:"",worldX,worldY,saved.hp,saved.mp,saved.exp,saved.level,saved.maxHp,saved.maxMp);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        GameView(android.content.Context c,File r,String report,LocalGameStore.Player saved,LocalGameStore db){super(c);root=r;scan=report;store=db;playerState=saved;map=MapData.load(root);loadWilArchives();worldX=saved.x;worldY=saved.y;if(map!=null&&map.width>0&&(worldX<0||worldY<0||worldX>=map.width||worldY>=map.height)){worldX=map.width/2f;worldY=map.height/2f;}inventoryCount=store.getInventoryCount();nativeStartWorld(root.getAbsolutePath(),map!=null&&map.name!=null?map.name:"",worldX,worldY,saved.hp,saved.mp,saved.exp,saved.level,saved.maxHp,saved.maxMp);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+
+        void loadWilArchives(){
+            File data=findDir(root,"data");if(data==null){wilReport="data目录缺失";return;}
+            ArrayList<File> files=new ArrayList<>();collectWil(data,files);int opened=0,frames=0;StringBuilder errors=new StringBuilder();
+            for(File file:files){try{WilArchive a=WilArchive.open(file);opened++;frames+=a.frameCount;String n=file.getName().toLowerCase(Locale.ROOT);
+                if(tileArchive==null&&(n.contains("tile")||n.contains("ground")))tileArchive=a;
+                else if(objectArchive==null&&(n.contains("object")||n.contains("smobj")))objectArchive=a;
+                else a.close();
+            }catch(Exception e){if(errors.length()<300)errors.append(file.getName()).append(":").append(e.getMessage()).append("; ");}}
+            wilReport="WIL库:"+opened+" 帧:"+frames+" 地表:"+(tileArchive==null?"无":tileArchive.frameCount)+" 物件:"+(objectArchive==null?"无":objectArchive.frameCount)+(errors.length()>0?" 异常:"+errors:"");
+        }
+        static void collectWil(File d,List<File> out){File[] a=d.listFiles();if(a==null)return;for(File f:a){if(f.isDirectory())collectWil(f,out);else if(f.getName().toLowerCase(Locale.ROOT).endsWith(".wil"))out.add(f);}}
+        WilArchive.Frame frame(WilArchive archive,HashMap<Integer,WilArchive.Frame> cache,int id){if(archive==null||id<0||id>=archive.frameCount)return null;WilArchive.Frame f=cache.get(id);if(f!=null)return f;try{f=archive.readFrame(id);if(f!=null)cache.put(id,f);}catch(Exception e){eventText="帧解码失败 #"+id+": "+e.getMessage();}return f;}
         void saveNow(){if(store==null||playerState==null)return;playerState.x=worldX;playerState.y=worldY;playerState.mapName=map!=null&&map.name!=null?map.name:"0";store.savePlayer(playerState);}
         void updateWorldState(String raw){if(raw==null)return;String[] parts=raw.split("\\|",4);String[] v=parts[0].split(",");try{if(v.length>=10){serverX=Float.parseFloat(v[0]);serverY=Float.parseFloat(v[1]);if(!dragging){worldX=serverX;worldY=serverY;}playerState.hp=Integer.parseInt(v[2]);playerState.mp=Integer.parseInt(v[3]);mobCount=Integer.parseInt(v[4]);lootCount=Integer.parseInt(v[5]);playerState.exp=Integer.parseInt(v[6]);playerState.level=Integer.parseInt(v[7]);playerState.maxHp=Integer.parseInt(v[8]);playerState.maxMp=Integer.parseInt(v[9]);}}catch(Exception ignored){}if(parts.length>1&&!parts[1].isEmpty()){String[] ev=parts[1].split(";");for(String e:ev){eventText=e;store.logEvent(e);if(e.startsWith("PICKUP:ITEM_1001")){store.addItem(1001,"测试掉落物",1);inventoryCount=store.getInventoryCount();saveNow();}if(e.startsWith("MOVE_REJECT")){worldX=serverX;worldY=serverY;}}}
             parseMobs(parts.length>2?parts[2]:"");parsePositions(parts.length>3?parts[3]:"",lootPositions);}
@@ -111,14 +124,14 @@ public class GameActivity extends Activity {
             text(c,"MAP: "+(map!=null&&map.width>0?map.name+" "+map.width+"x"+map.height+" tiles="+(map.width*map.height):"未解析 · "+(map==null?"map目录缺失":map.error)),18,59,11,Color.YELLOW);
             text(c,"最近提示: "+eventText,18,75,11,Color.rgb(255,210,150));
             text(c,"角色: "+(dragging?(currentAction==2?"跑步":"行走"):"站立")+"  坐标:"+String.format(Locale.US,"%.1f,%.1f",worldX,worldY)+"  朝向:"+currentDir+"  EXP:"+playerState.exp+"  背包:"+inventoryCount,18,91,11,Color.WHITE);
+            text(c,wilReport,18,107,10,Color.CYAN);
             int yy=107;for(String line:scan.split("\\n")){if(yy>h-120)break;text(c,line,18,yy,9,0xffd4d4d4);yy+=12;}
             postInvalidateDelayed(33);
         }
         void drawMap(Canvas c,float w,float h){int tile=42;int radiusX=(int)(w/tile)+4,radiusY=(int)(h/tile)+4;int cx=Math.round(worldX),cy=Math.round(worldY);
             for(int y=Math.max(0,cy-radiusY);y<Math.min(map.height,cy+radiusY);y++)for(int x=Math.max(0,cx-radiusX);x<Math.min(map.width,cx+radiusX);x++){
                 int idx=y*map.width+x;float px=w/2+(x-worldX-y+worldY)*tile*.5f;float py=h/2+(x-worldX+y-worldY)*tile*.25f;
-                int id=map.ground[idx]&0xffff;int shade=70+(id*17%48);p.setColor(Color.rgb(shade,shade+12,shade-8));Path d=new Path();d.moveTo(px,py-tile*.25f);d.lineTo(px+tile*.5f,py);d.lineTo(px,py+tile*.25f);d.lineTo(px-tile*.5f,py);d.close();c.drawPath(d,p);p.setColor(0x55302018);p.setStyle(Paint.Style.STROKE);c.drawPath(d,p);p.setStyle(Paint.Style.FILL);
-                if(map.objects[idx]>=0){p.setColor(0xff76513a);c.drawRect(px-6,py-26,px+6,py,p);p.setColor(0xffc49a62);c.drawRect(px-4,py-22,px+4,py-4,p);}
+                int id=map.ground[idx];WilArchive.Frame ground=frame(tileArchive,tileFrames,id);if(ground!=null){c.drawBitmap(ground.bitmap,px-ground.px,py-ground.py,p);}else{int shade=70+(Math.max(0,id)*17%48);p.setColor(Color.rgb(shade,shade+12,shade-8));Path d=new Path();d.moveTo(px,py-tile*.25f);d.lineTo(px+tile*.5f,py);d.lineTo(px,py+tile*.25f);d.lineTo(px-tile*.5f,py);d.close();c.drawPath(d,p);}int oid=map.objects[idx];WilArchive.Frame object=frame(objectArchive,objectFrames,oid);if(object!=null)c.drawBitmap(object.bitmap,px-object.px,py-object.py,p);
             }
             for(MobView m:mobPositions){float mx=w/2+(m.x-worldX)*tile*.5f-(m.y-worldY)*tile*.5f;float my=h/2+(m.x-worldX)*tile*.25f+(m.y-worldY)*tile*.25f;p.setColor(0xff9e3d32);c.drawRoundRect(mx-8,my-23,mx+8,my+1,4,4,p);p.setColor(0xff241b18);c.drawRect(mx-12,my-30,mx+12,my-26,p);p.setColor(0xffb52f25);c.drawRect(mx-11,my-29,mx-11+22f*Math.max(0,m.hp)/m.maxHp,my-27,p);}
             for(PointF l:lootPositions){float lx=w/2+(l.x-worldX)*tile*.5f-(l.y-worldY)*tile*.5f;float ly=h/2+(l.x-worldX)*tile*.25f+(l.y-worldY)*tile*.25f;p.setColor(0xffffd45a);Path gem=new Path();gem.moveTo(lx,ly-5);gem.lineTo(lx+5,ly);gem.lineTo(lx,ly+5);gem.lineTo(lx-5,ly);gem.close();c.drawPath(gem,p);}
