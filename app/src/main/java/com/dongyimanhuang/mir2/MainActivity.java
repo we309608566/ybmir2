@@ -79,8 +79,11 @@ public class MainActivity extends AppCompatActivity {
             if (!checkMir2Directory(false)) {
                 toastLong("请先确保本地 mir2 目录及 data/map/wav 完整"); switchTab(0); return;
             }
-            appendLog("素材目录检查通过。游戏渲染内核将在阶段 2 接入。");
-            toast("阶段 1 环境就绪；游戏画面将在阶段 2 接入");
+            savePrefs();
+            Intent game = new Intent(MainActivity.this, GameActivity.class);
+            game.putExtra("assetRoot", etAssetDir.getText().toString().trim());
+            startActivity(game);
+            appendLog("已进入阶段 2 游戏诊断画面。当前显示测试地面与触控走位点，等待地图/精灵解码器接入。");
         });
     }
 
