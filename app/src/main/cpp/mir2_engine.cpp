@@ -43,8 +43,8 @@ static bool validWix(const fs::path& wix, uint64_t& count, std::string& why) {
     if(ec || size<44) { why="WIX头不足44字节"; return false; }
     std::ifstream f(wix,std::ios::binary); unsigned char h[44]={};
     if(!f.read((char*)h,44)) { why="WIX头读取失败"; return false; }
-    const uint32_t n=u32le(h+40);
-    if(n==0 || n>2000000 || 44ull+(uint64_t)n*4ull>size) { why="WIX索引数量/长度异常"; return false; }
+    const uint32_t n=u32le(h+44);
+    if(n==0 || n>2000000 || 48ull+(uint64_t)n*4ull>size) { why="WIX索引数量/长度异常"; return false; }
     count=n; return true;
 }
 static fs::path findSiblingWil(const fs::path& wix) {
@@ -104,15 +104,15 @@ class LocalM2World {
     }
     void spawnInitial(){
         if(!mobs.empty())return;
-        for(int i=0;i<3;i++){Mob m; m.id=nextMob++;m.x=px+3+i*2;m.y=py+2;mobs.push_back(m);}
+        for(int i=0;i<2;i++){Mob m; m.id=nextMob++;m.x=px+1.5f+i*0.8f;m.y=py+(i==0?0.0f:1.0f);mobs.push_back(m);}
         event("MOB_SPAWN:3");
     }
     void attackNearest(int damage,float range,const std::string& label) {
         int best=-1;float dist=999;
         for(size_t i=0;i<mobs.size();i++){float d=std::hypot(mobs[i].x-px,mobs[i].y-py);if(d<dist){dist=d;best=(int)i;}}
-        if(best<0||dist>range){event(label+"_MISS:OUT_OF_RANGE");return;}
+        if(best<0||dist>range){event("ATTACK_MISS:NO_TARGET_NEARBY");return;}
         Mob& m=mobs[(size_t)best];m.hp-=damage;
-        event(label+":MOB_"+std::to_string(m.id)+":DAMAGE_"+std::to_string(damage));
+        event("ATTACK_ACTION:"+label+":MOB_"+std::to_string(m.id)+":DAMAGE_"+std::to_string(damage)+":HP_"+std::to_string(std::max(0,m.hp)));
         if(m.hp<=0){
             event("MOB_DEAD:"+std::to_string(m.id));Loot l;l.id=nextLoot++;l.x=m.x;l.y=m.y;loot.push_back(l);
             exp+=20;event("DROP:ITEM_1001");
@@ -134,7 +134,7 @@ class LocalM2World {
             if(mp<10){event("SKILL_REJECT:NO_MP");return;}
             mp-=10;attackNearest(40,4.5f,"SKILL_HIT");
         } else if(c.type==3) {
-            for(size_t i=0;i<loot.size();i++)if(std::hypot(loot[i].x-px,loot[i].y-py)<=1.6f){event("PICKUP:ITEM_"+std::to_string(loot[i].item));loot.erase(loot.begin()+i);break;}
+            for(size_t i=0;i<loot.size();i++)if(std::hypot(loot[i].x-px,loot[i].y-py)<=1.6f){event("PICKUP:ITEM_"+std::to_string(loot[i].item)+":COUNT_"+std::to_string(loot[i].count));loot.erase(loot.begin()+i);return;} event("PICKUP_MISS:NO_ITEM_NEARBY");
         }
     }
     void tick(){
@@ -169,7 +169,7 @@ public:
         std::ostringstream o;std::lock_guard<std::mutex> g(mutex);
         o<<px<<","<<py<<","<<hp<<","<<mp<<","<<mobs.size()<<","<<loot.size()<<","<<exp<<","<<level<<","<<maxHp<<","<<maxMp<<"|";
         bool first=true;while(!events.empty()){if(!first)o<<";";first=false;o<<events.front();events.pop_front();}
-        o<<"|";first=true;for(const auto& m:mobs){if(!first)o<<";";first=false;o<<m.x<<","<<m.y;}
+        o<<"|";first=true;for(const auto& m:mobs){if(!first)o<<";";first=false;o<<m.x<<","<<m.y<<","<<std::max(0,m.hp)<<","<<m.maxHp;}
         o<<"|";first=true;for(const auto& l:loot){if(!first)o<<";";first=false;o<<l.x<<","<<l.y;}
         return o.str();
     }
