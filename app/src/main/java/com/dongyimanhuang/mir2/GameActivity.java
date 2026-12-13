@@ -143,17 +143,13 @@ public class GameActivity extends Activity {
             postInvalidateDelayed(33);
         }
         void drawMap(Canvas c,float w,float h){int tileW=48,tileH=32;int radiusX=(int)(w/tileW)+5,radiusY=(int)(h/tileH)+5;int cx=Math.round(worldX),cy=Math.round(worldY);
-            for(int y=Math.max(0,cy-radiusY);y<Math.min(map.height,cy+radiusY);y++)for(int x=Math.max(0,cx-radiusX);x<Math.min(map.width,cx+radiusX);x++){
-                int idx=y*map.width+x;float px=w/2+(x-worldX-y+worldY)*tileW*.5f;float py=h/2+(x-worldX+y-worldY)*tileH*.5f;
-                WzlArchive.Frame ground=wzlFrame(tilesWzl,tilesFrames,map.ground[idx]);
-                if(ground!=null)c.drawBitmap(ground.bitmap,px,py-ground.height,p);
-                WzlArchive.Frame mid=wzlFrame(smTilesWzl,smTilesFrames,map.middle[idx]);
-                if(mid!=null)c.drawBitmap(mid.bitmap,px,py-mid.height,p);
-                int fileIndex=map.objectFiles[idx];WzlArchive objArchive=objectWzls.get(fileIndex);
-                HashMap<Integer,WzlArchive.Frame> cache=objectFramesWzl.get(fileIndex);if(cache==null){cache=new HashMap<>();objectFramesWzl.put(fileIndex,cache);}
-                WzlArchive.Frame obj=wzlFrame(objArchive,cache,map.objects[idx]);
-                if(obj!=null)c.drawBitmap(obj.bitmap,px-obj.px,py-obj.py-obj.height+tileH,p);
-            }
+            int x0=Math.max(0,cx-radiusX),x1=Math.min(map.width,cx+radiusX),y0=Math.max(0,cy-radiusY),y1=Math.min(map.height,cy+radiusY);
+            // Pass 1: ground tiles.
+            for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){int id=map.ground[y*map.width+x];WzlArchive.Frame fr=wzlFrame(tilesWzl,tilesFrames,id);if(fr!=null){float px=w/2+(x-worldX-y+worldY)*tileW*.5f,py=h/2+(x-worldX+y-worldY)*tileH*.5f;c.drawBitmap(fr.bitmap,px,py-fr.height,p);}}
+            // Pass 2: middle tiles.
+            for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){int id=map.middle[y*map.width+x];WzlArchive.Frame fr=wzlFrame(smTilesWzl,smTilesFrames,id);if(fr!=null){float px=w/2+(x-worldX-y+worldY)*tileW*.5f,py=h/2+(x-worldX+y-worldY)*tileH*.5f;c.drawBitmap(fr.bitmap,px,py-fr.height,p);}}
+            // Pass 3: object layers, selecting ObjectsN by the MAP record's object-file byte.
+            for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){int idx=y*map.width+x,id=map.objects[idx],fileIndex=map.objectFiles[idx];WzlArchive ar=objectWzls.get(fileIndex);HashMap<Integer,WzlArchive.Frame> cache=objectFramesWzl.get(fileIndex);if(cache==null){cache=new HashMap<>();objectFramesWzl.put(fileIndex,cache);}WzlArchive.Frame fr=wzlFrame(ar,cache,id);if(fr!=null){float px=w/2+(x-worldX-y+worldY)*tileW*.5f,py=h/2+(x-worldX+y-worldY)*tileH*.5f;c.drawBitmap(fr.bitmap,px-fr.px,py-fr.py-fr.height+tileH,p);}}
             for(MobView m:mobPositions){float mx=w/2+(m.x-worldX-m.y+worldY)*tileW*.5f;float my=h/2+(m.x-worldX+m.y-worldY)*tileH*.5f;p.setColor(0xff9e3d32);c.drawRoundRect(mx-8,my-23,mx+8,my+1,4,4,p);p.setColor(0xff241b18);c.drawRect(mx-12,my-30,mx+12,my-26,p);p.setColor(0xffb52f25);c.drawRect(mx-11,my-29,mx-11+22f*Math.max(0,m.hp)/m.maxHp,my-27,p);}
             for(PointF l:lootPositions){float lx=w/2+(l.x-worldX-l.y+worldY)*tileW*.5f;float ly=h/2+(l.x-worldX+l.y-worldY)*tileH*.5f;p.setColor(0xffffd45a);Path gem=new Path();gem.moveTo(lx,ly-5);gem.lineTo(lx+5,ly);gem.lineTo(lx,ly+5);gem.lineTo(lx-5,ly);gem.close();c.drawPath(gem,p);}
         }
