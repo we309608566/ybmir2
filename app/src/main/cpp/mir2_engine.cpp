@@ -93,10 +93,11 @@ class LocalM2World {
         if(w<1||hh<1||w>4096||hh>4096||cells>2000000)return;
         uint64_t payload=(uint64_t)len-52;if(payload%cells!=0)return;int recordSize=(int)(payload/cells);if(recordSize!=12&&recordSize!=14)return;
         std::vector<uint8_t> b((size_t)cells,0); unsigned char rec[14];
-        for(uint64_t i=0;i<cells;i++){
+        for(int x=0;x<w;x++)for(int y=0;y<hh;y++){
             if(!f.read((char*)rec,recordSize))return;
-            uint16_t a=u16le(rec),m=u16le(rec+2),o=u16le(rec+4);
-            b[(size_t)i]=((a|m|o)&0x8000)?1:0;
+            uint16_t a=u16le(rec),o=u16le(rec+4);
+            const size_t idx=(size_t)(hh-1-y)*w+x;
+            b[idx]=((a|o)&0x8000)?1:0;
         }
         mapW=w;mapH=hh;blocked.swap(b);
         if(px<=0||py<=0||px>=mapW||py>=mapH){px=mapW/2.0f;py=mapH/2.0f;}
@@ -234,7 +235,7 @@ static std::string scan(const std::string& root) {
         } else out << "map_parse_error=map目录中没有.map文件\n";
         if(lfsPointers) out << "原因提示：检测到Git LFS指针文件；必须下载真实WIL/WZL二进制，不能把约130字节的指针文本当素材。\n";
         if(validArchives==0) out << "原因提示：没有找到同时具备有效WIX索引与真实WIL数据的档案对。\n";
-        out << "decoder=MAP_HEADER_AND_WIX_PROBE; WIL_PIXEL_DECODE=NOT_CONNECTED";
+        out << "decoder=MAP_TILE_FIELDS_AND_WIX_INDEX_VALIDATION; WIL_WZL_PIXEL_DECODE=NOT_CONNECTED";
     } catch(const std::exception& e) { out << "scan_exception=" << e.what(); }
     return out.str();
 }
