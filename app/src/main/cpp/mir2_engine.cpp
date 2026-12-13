@@ -38,13 +38,17 @@ static bool isLfsPointer(const fs::path& p) {
     if (!f.read(b, 35)) return false;
     return std::string(b, 35).find("version https://git-lfs.github.com/spec") == 0;
 }
-static bool validWix(const fs::path& wix, uint64_t& count, std::string& why) {
+static bool validWix(const fs::path& wix,const fs::path& wil,uint64_t& count,std::string& why) {
     std::error_code ec; const uint64_t size=fs::file_size(wix,ec);
     if(ec || size<48) { why="WIX头不足48字节"; return false; }
-    std::ifstream f(wix,std::ios::binary); unsigned char h[48]={};
-    if(!f.read((char*)h,48)) { why="WIX头读取失败"; return false; }
+    std::ifstream wf(wil,std::ios::binary); unsigned char wh[60]={};
+    if(!wf.read((char*)wh,60)){why="WIL头不足60字节";return false;}
+    const bool modern=u32le(wh+56)!=0;
+    const uint64_t header=modern?52:48;
+    std::ifstream f(wix,std::ios::binary); unsigned char h[52]={};
+    if(size<header || !f.read((char*)h,(std::streamsize)header)){why="WIX头读取失败";return false;}
     const uint32_t n=u32le(h+44);
-    if(n==0 || n>2000000 || 48ull+(uint64_t)n*4ull>size) { why="WIX索引数量/长度异常"; return false; }
+    if(n==0 || n>2000000 || header+(uint64_t)n*4ull>size) { why="WIX索引数量/长度异常"; return false; }
     count=n; return true;
 }
 static fs::path findSiblingWil(const fs::path& wix) {
@@ -211,9 +215,9 @@ static std::string scan(const std::string& root) {
         }
         for(const auto& x:wixFiles) {
             uint64_t n=0; std::string why;
-            if(!validWix(x,n,why)) { ++badPairs; continue; }
             auto wilPath=findSiblingWil(x);
-            if(wilPath.empty() || isLfsPointer(wilPath) || fs::file_size(wilPath)<1080) { ++badPairs; continue; }
+            if(wilPath.empty() || isLfsPointer(wilPath) || !validWix(x,wilPath,n,why)) { ++badPairs; continue; }
+            if(fs::file_size(wilPath)<1080) { ++badPairs; continue; }
             ++validArchives; indexTotal+=n;
         }
         out << "WIL="<<wil<<" WIX="<<wix<<" WZL="<<wzl<<" WZX="<<wzx<<" MAP_FILES="<<mapFiles<<"\n";
