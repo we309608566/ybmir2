@@ -109,13 +109,19 @@ class LocalM2World {
     }
     void spawnInitial(){
         if(!mobs.empty())return;
-        for(int i=0;i<2;i++){Mob m; m.id=nextMob++;m.x=px+1.5f+i*0.8f;m.y=py+(i==0?0.0f:1.0f);mobs.push_back(m);}
-        event("MOB_SPAWN:2");
+        const float fx=(dir==2||dir==3||dir==1)?1.0f:((dir==6||dir==5||dir==7)?-1.0f:0.0f);
+        const float fy=(dir==4||dir==3||dir==5)?1.0f:((dir==0||dir==1||dir==7)?-1.0f:0.0f);
+        const float candidates[4][2]={{px+fx*1.6f,py+fy*1.6f},{px+fx*2.4f,py+fy*2.4f},{px+fx*1.5f-fy,py+fy*1.5f+fx},{px+fx*1.5f+fy,py+fy*1.5f-fx}};
+        for(int i=0;i<4&&mobs.size()<2;i++){int tx=(int)std::lround(candidates[i][0]),ty=(int)std::lround(candidates[i][1]);if(!walkable(tx,ty))continue;Mob m;m.id=nextMob++;m.x=candidates[i][0];m.y=candidates[i][1];mobs.push_back(m);}
+        if(mobs.empty()){Mob m;m.id=nextMob++;m.x=px+1.0f;m.y=py;mobs.push_back(m);}
+        event("MOB_SPAWN:"+std::to_string(mobs.size()));
     }
     void attackNearest(int damage,float range,const std::string& label) {
+        float fx=0,fy=-1;
+        switch(dir&7){case 1:fx=.7071f;fy=-.7071f;break;case 2:fx=1;fy=0;break;case 3:fx=.7071f;fy=.7071f;break;case 4:fx=0;fy=1;break;case 5:fx=-.7071f;fy=.7071f;break;case 6:fx=-1;fy=0;break;case 7:fx=-.7071f;fy=-.7071f;break;default:break;}
         int best=-1;float dist=999;
-        for(size_t i=0;i<mobs.size();i++){float d=std::hypot(mobs[i].x-px,mobs[i].y-py);if(d<dist){dist=d;best=(int)i;}}
-        if(best<0||dist>range){event("ATTACK_MISS:NO_TARGET_NEARBY");return;}
+        for(size_t i=0;i<mobs.size();i++){float dx=mobs[i].x-px,dy=mobs[i].y-py,d=std::hypot(dx,dy);float facing=d>0.001f?(dx*fx+dy*fy)/d:-1;if(d<=range&&facing>=0.20f&&d<dist){dist=d;best=(int)i;}}
+        if(best<0){event(mobs.empty()?"ATTACK_MISS:NO_TARGET_NEARBY":"ATTACK_MISS:NO_TARGET_IN_FRONT");return;}
         Mob& m=mobs[(size_t)best];m.hp-=damage;
         event("ATTACK_ACTION:"+label+":MOB_"+std::to_string(m.id)+":DAMAGE_"+std::to_string(damage)+":HP_"+std::to_string(std::max(0,m.hp)));
         if(m.hp<=0){
