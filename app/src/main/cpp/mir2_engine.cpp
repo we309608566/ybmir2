@@ -66,7 +66,7 @@ class LocalM2World {
     std::vector<uint8_t> blocked; int mapW=0,mapH=0;
     float px=20,py=20; int hp=100,mp=50,level=1,exp=0,dir=0,action=0;
     std::vector<Mob> mobs; std::vector<Loot> loot; int nextMob=1,nextLoot=1,respawnTick=0;
-    void event(const std::string& s){ std::lock_guard<std::mutex> g(mutex); if(events.size()>80)events.pop_front(); events.push_back(s); }
+    void event(const std::string& s){ if(events.size()>80)events.pop_front(); events.push_back(s); }
     bool walkable(int x,int y) const {
         if(mapW<=0||mapH<=0)return x>=0&&y>=0&&x<256&&y<256;
         if(x<0||y<0||x>=mapW||y>=mapH)return false;
@@ -136,10 +136,11 @@ class LocalM2World {
     }
     void loop(){
         while(running.load()){
-            std::deque<WorldCommand> q;
-            {std::lock_guard<std::mutex> g(mutex);q.swap(commands);}
-            for(const auto& c:q)handle(c);
-            tick();
+            {
+                std::lock_guard<std::mutex> g(mutex);
+                while(!commands.empty()){WorldCommand c=commands.front();commands.pop_front();handle(c);}
+                tick();
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     }
