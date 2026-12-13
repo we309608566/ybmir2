@@ -61,7 +61,7 @@ public class GameActivity extends Activity {
     @Override protected void onDestroy(){if(gameView!=null)gameView.saveNow();nativeStopWorld();getSharedPreferences("mir2_launcher_prefs",MODE_PRIVATE).edit().putBoolean("coreRunning",false).apply();if(player!=null){try{player.stop();}catch(Exception ignored){}player.release();player=null;}if(saveStore!=null)saveStore.close();super.onDestroy();}
 
     private static class MapData {
-        int width,height; int[] ground,objects; String name,error;
+        int width,height; int[] ground,middle,objects,objectFiles; boolean[] blocked; String name,error;
         static MapData load(File root) {
             MapData best=null; File mapDir=findDir(root,"map"); if(mapDir==null)return null;
             ArrayList<File> files=new ArrayList<>(); collectMaps(mapDir,files);
@@ -74,25 +74,26 @@ public class GameActivity extends Activity {
                 long cells=(long)w*h;
                 if(w<1||h<1||w>4096||h>4096||cells>2000000)throw new IOException("地图宽高异常");
                 long payload=in.length()-52;if(payload%cells!=0)throw new IOException("地图瓦片区长度不整除");int recordSize=(int)(payload/cells);if(recordSize!=12&&recordSize!=14)throw new IOException("仅支持12/14字节经典瓦片记录");
-                in.seek(52); MapData m=new MapData();m.width=w;m.height=h;m.name=f.getName();m.ground=new int[(int)cells];m.objects=new int[(int)cells];
+                in.seek(52); MapData m=new MapData();m.width=w;m.height=h;m.name=f.getName();m.ground=new int[(int)cells];m.middle=new int[(int)cells];m.objects=new int[(int)cells];m.objectFiles=new int[(int)cells];m.blocked=new boolean[(int)cells];
                 byte[] rec=new byte[recordSize];
-                for(int x=0;x<w;x++)for(int y=0;y<h;y++){in.readFully(rec);int idx=(h-1-y)*w+x;int b=(rec[0]&255)|((rec[1]&255)<<8);int o=(rec[4]&255)|((rec[5]&255)<<8);m.ground[idx]=((b&0x7fff)>0?(b&0x7fff)-1:-1);m.objects[idx]=((o&0x7fff)>0?(o&0x7fff)-1:-1);}
+                for(int x=0;x<w;x++)for(int y=0;y<h;y++){in.readFully(rec);int idx=(h-1-y)*w+x;int b=readU16(rec,0),mid=readU16(rec,2),o=readU16(rec,4);m.ground[idx]=((b&0x7fff)>0?(b&0x7fff)-1:-1);m.middle[idx]=((mid&0x7fff)>0?(mid&0x7fff)-1:-1);m.objects[idx]=((o&0x7fff)>0?(o&0x7fff)-1:-1);m.objectFiles[idx]=rec[10]&255;m.blocked[idx]=((b|o)&0x8000)!=0;}
                 in.close();return m;
             }catch(Exception e){last=f.getName()+": "+e.getMessage();}}
             MapData m=new MapData();m.error=last;return m;
         }
         static int readU16(RandomAccessFile f)throws IOException{return f.readUnsignedByte()|(f.readUnsignedByte()<<8);}
+        static int readU16(byte[] b,int i){return (b[i]&255)|((b[i+1]&255)<<8);}
         static void collectMaps(File d,List<File> out){File[] a=d.listFiles();if(a==null)return;for(File f:a){if(f.isDirectory())collectMaps(f,out);else if(f.getName().toLowerCase(Locale.ROOT).endsWith(".map"))out.add(f);}}
     }
 
     private static class GameView extends View {
         final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); final File root; final String scan;
         final LocalGameStore store; final LocalGameStore.Player playerState; long lastSave=0;
-        final MapData map; WilArchive tileArchive,objectArchive; String wilReport="WIL未加载"; final HashMap<Integer,WilArchive.Frame> tileFrames=new HashMap<>(),objectFrames=new HashMap<>(); int currentDir=0,currentAction=0,mobCount=0,lootCount=0,inventoryCount=0; String eventText="M2核心启动中";
+        final MapData map; WilArchive tileArchive,objectArchive; WzlArchive tilesWzl,smTilesWzl; final HashMap<Integer,WzlArchive> objectWzls=new HashMap<>(); final HashMap<Integer,WzlArchive.Frame> tilesFrames=new HashMap<>(),smTilesFrames=new HashMap<>(); final HashMap<Integer,HashMap<Integer,WzlArchive.Frame>> objectFramesWzl=new HashMap<>(); String wilReport="WIL未加载",wzlReport="WZL未加载"; final HashMap<Integer,WilArchive.Frame> tileFrames=new HashMap<>(),objectFrames=new HashMap<>(); int currentDir=0,currentAction=0,mobCount=0,lootCount=0,inventoryCount=0; String eventText="M2核心启动中";
         final ArrayList<MobView> mobPositions=new ArrayList<>(); final ArrayList<PointF> lootPositions=new ArrayList<>();
         static class MobView { float x,y; int hp,maxHp; MobView(float x,float y,int hp,int maxHp){this.x=x;this.y=y;this.hp=hp;this.maxHp=Math.max(1,maxHp);} }
         float sx,sy,serverX=20,serverY=20; boolean dragging=false; float worldX=20,worldY=20; long last=System.currentTimeMillis(); int frame=0;
-        GameView(android.content.Context c,File r,String report,LocalGameStore.Player saved,LocalGameStore db){super(c);root=r;scan=report;store=db;playerState=saved;map=MapData.load(root);loadWilArchives();worldX=saved.x;worldY=saved.y;if(map!=null&&map.width>0&&(worldX<0||worldY<0||worldX>=map.width||worldY>=map.height)){worldX=map.width/2f;worldY=map.height/2f;}inventoryCount=store.getInventoryCount();nativeStartWorld(root.getAbsolutePath(),map!=null&&map.name!=null?map.name:"",worldX,worldY,saved.hp,saved.mp,saved.exp,saved.level,saved.maxHp,saved.maxMp);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        GameView(android.content.Context c,File r,String report,LocalGameStore.Player saved,LocalGameStore db){super(c);root=r;scan=report;store=db;playerState=saved;map=MapData.load(root);loadWilArchives();loadWzlArchives();worldX=saved.x;worldY=saved.y;if(map!=null&&map.width>0&&(worldX<0||worldY<0||worldX>=map.width||worldY>=map.height)){worldX=map.width/2f;worldY=map.height/2f;}inventoryCount=store.getInventoryCount();nativeStartWorld(root.getAbsolutePath(),map!=null&&map.name!=null?map.name:"",worldX,worldY,saved.hp,saved.mp,saved.exp,saved.level,saved.maxHp,saved.maxMp);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
 
         void loadWilArchives(){
             File data=findDir(root,"data");if(data==null){wilReport="data目录缺失";return;}
@@ -104,6 +105,19 @@ public class GameActivity extends Activity {
             }catch(Exception e){if(errors.length()<300)errors.append(file.getName()).append(":").append(e.getMessage()).append("; ");}}
             wilReport="WIL库:"+opened+" 帧:"+frames+" 地表:"+(tileArchive==null?"无":tileArchive.frameCount)+" 物件:"+(objectArchive==null?"无":objectArchive.frameCount)+(errors.length()>0?" 异常:"+errors:"");
         }
+        void loadWzlArchives(){
+            File data=findDir(root,"data");if(data==null){wzlReport="data目录缺失";return;}
+            ArrayList<File> files=new ArrayList<>();collectWzl(data,files);int opened=0,totalFrames=0;StringBuilder errors=new StringBuilder();
+            for(File file:files){try{WzlArchive a=WzlArchive.open(file);opened++;totalFrames+=a.frameCount;String n=file.getName().toLowerCase(Locale.ROOT);
+                if(n.equalsIgnoreCase("tiles1.wzl"))tilesWzl=a;
+                else if(n.equalsIgnoreCase("smtiles1.wzl"))smTilesWzl=a;
+                else if(n.matches("objects[0-9]+\\.wzl")){String digits=n.replace("objects","").replace(".wzl","");int k=Integer.parseInt(digits)-1;if(k>=0&&k<16)objectWzls.put(k,a);else a.close();}
+                else a.close();
+            }catch(Exception e){if(errors.length()<700)errors.append(file.getName()).append(": ").append(e.getMessage()).append("; ");}}
+            wzlReport="WZL库:"+opened+" 帧:"+totalFrames+" Tiles:"+(tilesWzl==null?"无":tilesWzl.frameCount)+" SmTiles:"+(smTilesWzl==null?"无":smTilesWzl.frameCount)+" Objects:"+objectWzls.size()+(errors.length()>0?" 失败:"+errors:"");
+        }
+        static void collectWzl(File d,List<File> out){File[] a=d.listFiles();if(a==null)return;for(File f:a){if(f.isDirectory())collectWzl(f,out);else if(f.getName().toLowerCase(Locale.ROOT).endsWith(".wzl"))out.add(f);}}
+        WzlArchive.Frame wzlFrame(WzlArchive archive,HashMap<Integer,WzlArchive.Frame> cache,int id){if(archive==null||id<0||id>=archive.frameCount)return null;WzlArchive.Frame f=cache.get(id);if(f!=null)return f;try{f=archive.readFrame(id);if(f!=null)cache.put(id,f);}catch(Exception e){eventText="WZL帧解码失败 "+new File(archive.path).getName()+"#"+id+": "+e.getMessage();}return f;}
         static void collectWil(File d,List<File> out){File[] a=d.listFiles();if(a==null)return;for(File f:a){if(f.isDirectory())collectWil(f,out);else if(f.getName().toLowerCase(Locale.ROOT).endsWith(".wil"))out.add(f);}}
         WilArchive.Frame frame(WilArchive archive,HashMap<Integer,WilArchive.Frame> cache,int id){if(archive==null||id<0||id>=archive.frameCount)return null;WilArchive.Frame f=cache.get(id);if(f!=null)return f;try{f=archive.readFrame(id);if(f!=null)cache.put(id,f);}catch(Exception e){eventText="帧解码失败 #"+id+": "+e.getMessage();}return f;}
         void saveNow(){if(store==null||playerState==null)return;playerState.x=worldX;playerState.y=worldY;playerState.mapName=map!=null&&map.name!=null?map.name:"0";store.savePlayer(playerState);}
@@ -124,17 +138,24 @@ public class GameActivity extends Activity {
             text(c,"MAP: "+(map!=null&&map.width>0?map.name+" "+map.width+"x"+map.height+" tiles="+(map.width*map.height):"未解析 · "+(map==null?"map目录缺失":map.error)),18,59,11,Color.YELLOW);
             text(c,"最近提示: "+eventText,18,75,11,Color.rgb(255,210,150));
             text(c,"角色: "+(dragging?(currentAction==2?"跑步":"行走"):"站立")+"  坐标:"+String.format(Locale.US,"%.1f,%.1f",worldX,worldY)+"  朝向:"+currentDir+"  EXP:"+playerState.exp+"  背包:"+inventoryCount,18,91,11,Color.WHITE);
-            text(c,wilReport,18,107,10,Color.CYAN);
+            text(c,wilReport,18,107,10,Color.CYAN);\n            text(c,wzlReport,18,120,10,0xff8ee6a4);
             int yy=107;for(String line:scan.split("\\n")){if(yy>h-120)break;text(c,line,18,yy,9,0xffd4d4d4);yy+=12;}
             postInvalidateDelayed(33);
         }
-        void drawMap(Canvas c,float w,float h){int tile=42;int radiusX=(int)(w/tile)+4,radiusY=(int)(h/tile)+4;int cx=Math.round(worldX),cy=Math.round(worldY);
+        void drawMap(Canvas c,float w,float h){int tileW=48,tileH=32;int radiusX=(int)(w/tileW)+5,radiusY=(int)(h/tileH)+5;int cx=Math.round(worldX),cy=Math.round(worldY);
             for(int y=Math.max(0,cy-radiusY);y<Math.min(map.height,cy+radiusY);y++)for(int x=Math.max(0,cx-radiusX);x<Math.min(map.width,cx+radiusX);x++){
-                int idx=y*map.width+x;float px=w/2+(x-worldX-y+worldY)*tile*.5f;float py=h/2+(x-worldX+y-worldY)*tile*.25f;
-                int id=map.ground[idx];WilArchive.Frame ground=frame(tileArchive,tileFrames,id);if(ground!=null){c.drawBitmap(ground.bitmap,px-ground.px,py-ground.py,p);}else{int shade=70+(Math.max(0,id)*17%48);p.setColor(Color.rgb(shade,shade+12,shade-8));Path d=new Path();d.moveTo(px,py-tile*.25f);d.lineTo(px+tile*.5f,py);d.lineTo(px,py+tile*.25f);d.lineTo(px-tile*.5f,py);d.close();c.drawPath(d,p);}int oid=map.objects[idx];WilArchive.Frame object=frame(objectArchive,objectFrames,oid);if(object!=null)c.drawBitmap(object.bitmap,px-object.px,py-object.py,p);
+                int idx=y*map.width+x;float px=w/2+(x-worldX-y+worldY)*tileW*.5f;float py=h/2+(x-worldX+y-worldY)*tileH*.5f;
+                WzlArchive.Frame ground=wzlFrame(tilesWzl,tilesFrames,map.ground[idx]);
+                if(ground!=null)c.drawBitmap(ground.bitmap,px,py-ground.height,p);
+                WzlArchive.Frame mid=wzlFrame(smTilesWzl,smTilesFrames,map.middle[idx]);
+                if(mid!=null)c.drawBitmap(mid.bitmap,px,py-mid.height,p);
+                int fileIndex=map.objectFiles[idx];WzlArchive objArchive=objectWzls.get(fileIndex);
+                HashMap<Integer,WzlArchive.Frame> cache=objectFramesWzl.get(fileIndex);if(cache==null){cache=new HashMap<>();objectFramesWzl.put(fileIndex,cache);}
+                WzlArchive.Frame obj=wzlFrame(objArchive,cache,map.objects[idx]);
+                if(obj!=null)c.drawBitmap(obj.bitmap,px-obj.px,py-obj.py-obj.height+tileH,p);
             }
-            for(MobView m:mobPositions){float mx=w/2+(m.x-worldX)*tile*.5f-(m.y-worldY)*tile*.5f;float my=h/2+(m.x-worldX)*tile*.25f+(m.y-worldY)*tile*.25f;p.setColor(0xff9e3d32);c.drawRoundRect(mx-8,my-23,mx+8,my+1,4,4,p);p.setColor(0xff241b18);c.drawRect(mx-12,my-30,mx+12,my-26,p);p.setColor(0xffb52f25);c.drawRect(mx-11,my-29,mx-11+22f*Math.max(0,m.hp)/m.maxHp,my-27,p);}
-            for(PointF l:lootPositions){float lx=w/2+(l.x-worldX)*tile*.5f-(l.y-worldY)*tile*.5f;float ly=h/2+(l.x-worldX)*tile*.25f+(l.y-worldY)*tile*.25f;p.setColor(0xffffd45a);Path gem=new Path();gem.moveTo(lx,ly-5);gem.lineTo(lx+5,ly);gem.lineTo(lx,ly+5);gem.lineTo(lx-5,ly);gem.close();c.drawPath(gem,p);}
+            for(MobView m:mobPositions){float mx=w/2+(m.x-worldX-m.y+worldY)*tileW*.5f;float my=h/2+(m.x-worldX+m.y-worldY)*tileH*.5f;p.setColor(0xff9e3d32);c.drawRoundRect(mx-8,my-23,mx+8,my+1,4,4,p);p.setColor(0xff241b18);c.drawRect(mx-12,my-30,mx+12,my-26,p);p.setColor(0xffb52f25);c.drawRect(mx-11,my-29,mx-11+22f*Math.max(0,m.hp)/m.maxHp,my-27,p);}
+            for(PointF l:lootPositions){float lx=w/2+(l.x-worldX-l.y+worldY)*tileW*.5f;float ly=h/2+(l.x-worldX+l.y-worldY)*tileH*.5f;p.setColor(0xffffd45a);Path gem=new Path();gem.moveTo(lx,ly-5);gem.lineTo(lx+5,ly);gem.lineTo(lx,ly+5);gem.lineTo(lx-5,ly);gem.close();c.drawPath(gem,p);}
         }
         void drawFallback(Canvas c,float w,float h){p.setColor(0xff4b5944);c.drawRect(0,0,w,h,p);for(int y=0;y<h+48;y+=48)for(int x=0;x<w+48;x+=48){p.setColor(((x+y)/48%2==0)?0xff687451:0xff596746);c.drawRect(x,y,x+46,y+46,p);}}
         void drawActor(Canvas c,float x,float y,int dir,int action,int f){p.setColor(0x66000000);c.drawOval(x-17,y+18,x+17,y+27,p);p.setColor(0xffb88755);c.drawOval(x-10,y-28,x+10,y-7,p);p.setColor(0xff5b3024);c.drawArc(x-11,y-30,x+11,y-8,180,180,true,p);p.setColor(0xffa63f35);c.drawRoundRect(x-13,y-9,x+13,y+20,5,5,p);p.setColor(0xffd7c49a);c.drawLine(x-8,y+1,x-19,y+12,p);c.drawLine(x+8,y+1,x+19,y+12,p);p.setColor(0xff30251e);float leg=action==0?0:(f%12<6?4:-4);c.drawLine(x-6,y+18,x-8+leg,y+31,p);c.drawLine(x+6,y+18,x+8-leg,y+31,p);}
