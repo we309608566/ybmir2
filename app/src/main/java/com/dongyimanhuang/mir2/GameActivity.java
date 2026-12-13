@@ -138,7 +138,8 @@ public class GameActivity extends Activity {
             text(c,"MAP: "+(map!=null&&map.width>0?map.name+" "+map.width+"x"+map.height+" 地面/中层/物件/阻挡已解析":"未解析 · "+(map==null?"map目录缺失":map.error)),18,59,11,Color.YELLOW);
             text(c,"最近提示: "+eventText,18,75,11,Color.rgb(255,210,150));
             text(c,"角色: "+(dragging?(currentAction==2?"跑步":"行走"):"站立")+"  坐标:"+String.format(Locale.US,"%.1f,%.1f",worldX,worldY)+"  朝向:"+currentDir+"  EXP:"+playerState.exp+"  背包:"+inventoryCount,18,91,11,Color.WHITE);
-            text(c,wilReport,18,107,10,Color.CYAN);\n            text(c,wzlReport,18,120,10,0xff8ee6a4);
+            text(c,wilReport,18,107,10,Color.CYAN);
+            text(c,wzlReport,18,120,10,0xff8ee6a4);
             int yy=107;for(String line:scan.split("\\n")){if(yy>h-120)break;text(c,line,18,yy,9,0xffd4d4d4);yy+=12;}
             postInvalidateDelayed(33);
         }
