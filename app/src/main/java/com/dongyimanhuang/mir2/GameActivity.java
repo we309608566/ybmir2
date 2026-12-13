@@ -114,7 +114,7 @@ public class GameActivity extends Activity {
                 else if(n.matches("objects[0-9]+\\.wzl")){String digits=n.replace("objects","").replace(".wzl","");int k=Integer.parseInt(digits)-1;if(k>=0&&k<16)objectWzls.put(k,a);else a.close();}
                 else a.close();
             }catch(Exception e){if(errors.length()<700)errors.append(file.getName()).append(": ").append(e.getMessage()).append("; ");}}
-            wzlReport="WZL库:"+opened+" 帧:"+totalFrames+" Tiles:"+(tilesWzl==null?"无":tilesWzl.frameCount)+" SmTiles:"+(smTilesWzl==null?"无":smTilesWzl.frameCount)+" Objects:"+objectWzls.size()+(errors.length()>0?" 失败:"+errors:"");
+            wzlReport="WZL扫描:"+opened+"库/索引帧:"+totalFrames+" Tiles:"+(tilesWzl==null?"无":new File(tilesWzl.path).getName()+"("+tilesWzl.frameCount+")")+" SmTiles:"+(smTilesWzl==null?"无":new File(smTilesWzl.path).getName()+"("+smTilesWzl.frameCount+")")+" Objects:"+objectWzls.size()+(errors.length()>0?" 失败:"+errors:"");
         }
         static void collectWzl(File d,List<File> out){File[] a=d.listFiles();if(a==null)return;for(File f:a){if(f.isDirectory())collectWzl(f,out);else if(f.getName().toLowerCase(Locale.ROOT).endsWith(".wzl"))out.add(f);}}
         WzlArchive.Frame wzlFrame(WzlArchive archive,HashMap<Integer,WzlArchive.Frame> cache,int id){if(archive==null||id<0||id>=archive.frameCount)return null;WzlArchive.Frame f=cache.get(id);if(f!=null)return f;try{f=archive.readFrame(id);if(f!=null)cache.put(id,f);}catch(Exception e){eventText="WZL帧解码失败 "+new File(archive.path).getName()+"#"+id+": "+e.getMessage();}return f;}
@@ -135,7 +135,7 @@ public class GameActivity extends Activity {
             p.setColor(0x88505050);c.drawCircle(76,h-78,55,p);p.setColor(0x99E0C58B);c.drawCircle(76+sx*32,h-78+sy*32,20,p);
             text(c,"东夷蛮荒 · C++ M2单机核心 / SQLite",18,24,17,Color.WHITE);
             text(c,"世界线程: 运行中  怪物:"+mobCount+" 地面物品:"+lootCount+"  HP:"+playerState.hp+" MP:"+playerState.mp,18,43,11,Color.WHITE);
-            text(c,"MAP: "+(map!=null&&map.width>0?map.name+" "+map.width+"x"+map.height+" tiles="+(map.width*map.height):"未解析 · "+(map==null?"map目录缺失":map.error)),18,59,11,Color.YELLOW);
+            text(c,"MAP: "+(map!=null&&map.width>0?map.name+" "+map.width+"x"+map.height+" 地面/中层/物件/阻挡已解析":"未解析 · "+(map==null?"map目录缺失":map.error)),18,59,11,Color.YELLOW);
             text(c,"最近提示: "+eventText,18,75,11,Color.rgb(255,210,150));
             text(c,"角色: "+(dragging?(currentAction==2?"跑步":"行走"):"站立")+"  坐标:"+String.format(Locale.US,"%.1f,%.1f",worldX,worldY)+"  朝向:"+currentDir+"  EXP:"+playerState.exp+"  背包:"+inventoryCount,18,91,11,Color.WHITE);
             text(c,wilReport,18,107,10,Color.CYAN);\n            text(c,wzlReport,18,120,10,0xff8ee6a4);
