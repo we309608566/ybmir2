@@ -148,7 +148,7 @@ public:
     ~LocalM2World(){stop();}
     void start(const fs::path& root,const std::string& mapName,float x,float y,int savedHp,int savedMp,int savedExp,int savedLevel){
         stop();px=x;py=y;hp=std::max(1,savedHp);mp=std::max(0,savedMp);exp=std::max(0,savedExp);level=std::max(1,savedLevel);mobs.clear();loot.clear();blocked.clear();mapW=mapH=0;nextMob=nextLoot=1;respawnTick=0;
-        loadMap(root,mapName);spawnInitial();running=true;worker=std::thread(&LocalM2World::loop,this);event("M2_WORLD_THREAD_STARTED");
+        loadMap(root,mapName);spawnInitial();event("M2_WORLD_THREAD_STARTED");running=true;worker=std::thread(&LocalM2World::loop,this);
     }
     void stop(){if(running.exchange(false)&&worker.joinable())worker.join();else if(worker.joinable())worker.join();}
     void send(WorldCommand c){std::lock_guard<std::mutex> g(mutex);if(commands.size()<256)commands.push_back(c);}
