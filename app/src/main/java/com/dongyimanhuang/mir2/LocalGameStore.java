@@ -5,6 +5,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import java.util.ArrayList;
 
 final class LocalGameStore extends SQLiteOpenHelper {
     private static final String DB_NAME = "dongyi_mir2_save.db";
@@ -96,6 +97,15 @@ final class LocalGameStore extends SQLiteOpenHelper {
         ContentValues v=new ContentValues(); v.put("slot",slot); v.put("item_id",itemId);
         v.put("item_name",name); v.put("count",Math.max(0,count));
         getWritableDatabase().insertWithOnConflict("inventory",null,v,SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    synchronized ArrayList<String> getRecentEvents(int limit) {
+        ArrayList<String> out=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT event,created_at FROM event_log ORDER BY id DESC LIMIT ?",new String[]{String.valueOf(Math.max(1,limit))})) {
+            while(c.moveToNext())out.add(c.getLong(1)+"  "+c.getString(0));
+        } catch(RuntimeException ignored) {}
+        java.util.Collections.reverse(out);
+        return out;
     }
 
     synchronized void logEvent(String event) {

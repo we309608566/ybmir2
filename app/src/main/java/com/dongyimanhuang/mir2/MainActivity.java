@@ -71,8 +71,8 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnStartM2).setOnClickListener(v -> setM2RunningState(true));
         findViewById(R.id.btnStopM2).setOnClickListener(v -> setM2RunningState(false));
         findViewById(R.id.btnRestartM2).setOnClickListener(v -> {
-            appendLog("正在重启服务模块（当前为阶段 1 状态演示，尚未启动真实 M2 内核）...");
-            setM2RunningState(false); setM2RunningState(true);
+            appendLog("单机核心与游戏同进程运行。请退出游戏页面后重新进入，以重新启动世界线程。");
+            refreshCoreStatus();
         });
         findViewById(R.id.btnClearLog).setOnClickListener(v -> tvLog.setText(""));
         findViewById(R.id.btnEnterGame).setOnClickListener(v -> {
@@ -85,7 +85,7 @@ public class MainActivity extends AppCompatActivity {
             game.putExtra("bgm", cbBgm.isChecked());
             game.putExtra("sfx", cbSfx.isChecked());
             startActivity(game);
-            appendLog("已进入阶段 2 本地模拟画面：尝试读取 MAP 并启动 LOGIN / 进图 / MOVE 本地消息循环。");
+            appendLog("进入游戏：启动 C++ 单机世界线程、地图阻挡校验、怪物 AI 与 SQLite 存档。");
         });
     }
 
@@ -99,14 +99,28 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setM2RunningState(boolean running) {
-        isM2Running=running;
-        String state=running?"运行中（界面状态模拟，M2 尚未接入）":"已停止";
-        tvM2Status.setText("服务状态："+state);
-        String s=running?"运行中（模拟）":"已停止";
-        tvServiceList.setText("LoginGate (7000): "+s+"\nGameGate (7200): "+s+"\nSelGate (7100): "+s+
-                "\nLoginSvr (5500): "+s+"\nGameSvr (5000): "+s+"\nDBSvr (SQLite): "+s);
-        appendLog(running?"服务状态切换为运行中（阶段 1 仅为 UI 状态，不代表真实服务已启动）。":"服务状态切换为已停止。");
+        appendLog(running
+                ? "单机 M2 核心不启动独立子进程；请从首页进入游戏，由游戏页启动同进程 C++ 工作线程。"
+                : "核心线程由游戏页生命周期管理；返回控制台后会自动停止。");
+        refreshCoreStatus();
+    }
+
+    private void refreshCoreStatus() {
+        isM2Running=getSharedPreferences(PREFS_NAME,MODE_PRIVATE).getBoolean("coreRunning",false);
+        tvM2Status.setText("M2 世界核心："+(isM2Running?"运行中（C++ 同进程工作线程）":"待机（进入游戏时启动）"));
+        tvServiceList.setText("Local M2 WorldThread: "+(isM2Running?"RUNNING":"STOPPED")
+                +"\nSQLite SaveStore: READY"
+                +"\nMonster AI / Combat / Loot: "+(isM2Running?"ACTIVE":"IDLE")
+                +"\nLoginGate / GameGate / SelGate: 局域网模式待接入"
+                +"\nLoginSvr / GameSvr / DBSvr: 单机模式不单独启动");
         updateBottomStatus();
+        try(LocalGameStore db=new LocalGameStore(this)) {
+            java.util.ArrayList<String> events=db.getRecentEvents(20);
+            if(!events.isEmpty()) {
+                tvLog.setText("最近核心事件：\n");
+                for(String e:events)tvLog.append(e+"\n");
+            }
+        } catch(RuntimeException ignored) {}
     }
 
     private boolean checkMir2Directory(boolean showToast) {
@@ -130,7 +144,7 @@ public class MainActivity extends AppCompatActivity {
         return null;
     }
     private void updateBottomStatus() {
-        tvBottomStatus.setText("状态："+(isM2Running?"运行状态模拟":"待机")+" | 版本：0.0.4");
+        tvBottomStatus.setText("状态："+(isM2Running?"M2核心运行中":"待机")+" | 版本：0.0.6");
     }
     private void appendLog(String line) {
         String time=new SimpleDateFormat("HH:mm:ss",Locale.getDefault()).format(new Date());
@@ -152,6 +166,7 @@ public class MainActivity extends AppCompatActivity {
     }
     @Override protected void onResume() {
         super.onResume();
+        if(tvLog!=null)refreshCoreStatus();
         if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.R&&Environment.isExternalStorageManager()&&tvLog!=null)
             appendLog("已获得所有文件访问权限。");
     }

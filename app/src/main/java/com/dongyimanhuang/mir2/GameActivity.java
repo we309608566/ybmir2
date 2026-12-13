@@ -35,6 +35,7 @@ public class GameActivity extends Activity {
         saveStore=new LocalGameStore(this);
         LocalGameStore.Player saved=saveStore.loadPlayer();
         gameView=new GameView(this,new File(root),report,saved,saveStore);
+        getSharedPreferences("mir2_launcher_prefs",MODE_PRIVATE).edit().putBoolean("coreRunning",true).apply();
         FrameLayout frame=new FrameLayout(this);
         frame.addView(gameView,new FrameLayout.LayoutParams(-1,-1));
         Button back=new Button(this); back.setText("返回控制台");
@@ -57,7 +58,7 @@ public class GameActivity extends Activity {
     }
     private static File findDir(File p,String n){File[] a=p.listFiles();if(a==null)return null;for(File f:a)if(f.isDirectory()&&f.getName().equalsIgnoreCase(n))return f;return null;}
     private static File findFirst(File d,String ext){File[] a=d.listFiles();if(a==null)return null;Arrays.sort(a,(x,y)->x.getName().compareToIgnoreCase(y.getName()));for(File f:a){if(f.isDirectory()){File q=findFirst(f,ext);if(q!=null)return q;}else if(f.getName().toLowerCase(Locale.ROOT).endsWith(ext))return f;}return null;}
-    @Override protected void onDestroy(){if(gameView!=null)gameView.saveNow();nativeStopWorld();if(player!=null){try{player.stop();}catch(Exception ignored){}player.release();player=null;}if(saveStore!=null)saveStore.close();super.onDestroy();}
+    @Override protected void onDestroy(){if(gameView!=null)gameView.saveNow();nativeStopWorld();getSharedPreferences("mir2_launcher_prefs",MODE_PRIVATE).edit().putBoolean("coreRunning",false).apply();if(player!=null){try{player.stop();}catch(Exception ignored){}player.release();player=null;}if(saveStore!=null)saveStore.close();super.onDestroy();}
 
     private static class MapData {
         int width,height; short[] ground,objects; String name,error;
