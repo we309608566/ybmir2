@@ -26,7 +26,8 @@ public class GameActivity extends Activity {
         boolean bgm=getIntent().getBooleanExtra("bgm",true);
         boolean sfx=getIntent().getBooleanExtra("sfx",true);
         saveStore=new LocalGameStore(this);
-        LocalGameStore.Player saved=saveStore.loadPlayer();\n        gameView=new GameView(this,new File(root),report,saved,saveStore);
+        LocalGameStore.Player saved=saveStore.loadPlayer();
+        gameView=new GameView(this,new File(root),report,saved,saveStore);
         FrameLayout frame=new FrameLayout(this);
         frame.addView(gameView,new FrameLayout.LayoutParams(-1,-1));
         Button back=new Button(this); back.setText("返回控制台");
@@ -79,14 +80,17 @@ public class GameActivity extends Activity {
     }
 
     private static class GameView extends View {
-        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); final File root; final String scan;\n        final LocalGameStore store; final LocalGameStore.Player playerState; long lastSave=0;
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); final File root; final String scan;
+        final LocalGameStore store; final LocalGameStore.Player playerState; long lastSave=0;
         final LocalSimDriver sim=new LocalSimDriver(); final MapData map;
         float sx,sy; boolean dragging=false; float worldX=20,worldY=20; long last=System.currentTimeMillis(); int frame=0;
         GameView(android.content.Context c,File r,String report,LocalGameStore.Player saved,LocalGameStore db){super(c);root=r;scan=report;store=db;playerState=saved;map=MapData.load(root);worldX=saved.x;worldY=saved.y;sim.x=worldX;sim.y=worldY;sim.send(new LocalSimDriver.Msg("LOGIN",0,0,0,0));sim.drain();sim.send(new LocalSimDriver.Msg("ENTER_MAP",0,0,0,0));sim.drain();if(map!=null&&map.width>0&&worldX<=0&&worldY<=0){worldX=map.width/2f;worldY=map.height/2f;sim.x=worldX;sim.y=worldY;}setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
-        void saveNow(){if(store==null||playerState==null)return;playerState.x=worldX;playerState.y=worldY;playerState.mapName=map!=null&&map.name!=null?map.name:"0";store.savePlayer(playerState);}\n        void text(Canvas c,String s,float x,float y,int size,int color){p.setColor(color);p.setTextSize(size);c.drawText(s,x,y,p);}
+        void saveNow(){if(store==null||playerState==null)return;playerState.x=worldX;playerState.y=worldY;playerState.mapName=map!=null&&map.name!=null?map.name:"0";store.savePlayer(playerState);}
+        void text(Canvas c,String s,float x,float y,int size,int color){p.setColor(color);p.setTextSize(size);c.drawText(s,x,y,p);}
         @Override protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight();c.drawColor(Color.rgb(27,25,23));long now=System.currentTimeMillis();float dt=Math.min(.05f,(now-last)/1000f);last=now;
             if(dragging){float mag=(float)Math.hypot(sx,sy);float speed=mag>.72f?5.2f:2.7f;worldX+=sx*speed*dt;worldY+=sy*speed*dt;int d=direction(sx,sy);sim.send(new LocalSimDriver.Msg("MOVE",worldX,worldY,d,mag>.72f?2:1));}else sim.send(new LocalSimDriver.Msg("MOVE",worldX,worldY,sim.dir,0));
-            sim.drain();worldX=sim.x;worldY=sim.y;frame++;\n            if(now-lastSave>3000){saveNow();lastSave=now;}
+            sim.drain();worldX=sim.x;worldY=sim.y;frame++;
+            if(now-lastSave>3000){saveNow();lastSave=now;}
             if(map!=null&&map.width>0)drawMap(c,w,h);else drawFallback(c,w,h);
             drawActor(c,w/2f,h/2f,sim.dir,sim.action,frame);
             p.setColor(0x88505050);c.drawCircle(76,h-78,55,p);p.setColor(0x99E0C58B);c.drawCircle(76+sx*32,h-78+sy*32,20,p);
