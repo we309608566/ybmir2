@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,13 +40,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v0.0.5"
+          TAG="v0.0.6"
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --title "东夷蛮荒 v0.0.5" --notes "Android debug APK build v0.0.5."
+            gh release create "$TAG" "$APK" --title "东夷蛮荒 v0.0.6" --notes "Android debug APK build v0.0.6."
           fi
 
       - name: Upload APK Artifact

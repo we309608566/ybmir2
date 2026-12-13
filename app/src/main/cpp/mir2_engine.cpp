@@ -64,7 +64,7 @@ class LocalM2World {
     std::atomic<bool> running{false}; std::thread worker;
     std::mutex mutex; std::deque<WorldCommand> commands; std::deque<std::string> events;
     std::vector<uint8_t> blocked; int mapW=0,mapH=0;
-    float px=20,py=20; int hp=100,mp=50,level=1,exp=0,dir=0,action=0;
+    float px=20,py=20; int hp=100,mp=50,maxHp=100,maxMp=50,level=1,exp=0,dir=0,action=0;
     std::vector<Mob> mobs; std::vector<Loot> loot; int nextMob=1,nextLoot=1,respawnTick=0;
     void event(const std::string& s){ if(events.size()>80)events.pop_front(); events.push_back(s); }
     bool walkable(int x,int y) const {
@@ -90,10 +90,11 @@ class LocalM2World {
         if(len<52)return;
         unsigned char h[52]={}; if(!f.read((char*)h,52))return;
         int w=u16le(h),hh=u16le(h+2); uint64_t cells=(uint64_t)w*hh;
-        if(w<1||hh<1||w>4096||hh>4096||cells>2000000||52ull+cells*12ull>(uint64_t)len)return;
-        std::vector<uint8_t> b((size_t)cells,0); unsigned char rec[12];
+        if(w<1||hh<1||w>4096||hh>4096||cells>2000000)return;
+        uint64_t payload=(uint64_t)len-52;if(payload%cells!=0)return;int recordSize=(int)(payload/cells);if(recordSize!=12&&recordSize!=14)return;
+        std::vector<uint8_t> b((size_t)cells,0); unsigned char rec[14];
         for(uint64_t i=0;i<cells;i++){
-            if(!f.read((char*)rec,12))return;
+            if(!f.read((char*)rec,recordSize))return;
             uint16_t a=u16le(rec),m=u16le(rec+2),o=u16le(rec+4);
             b[(size_t)i]=((a|m|o)&0x8000)?1:0;
         }
@@ -106,20 +107,32 @@ class LocalM2World {
         for(int i=0;i<3;i++){Mob m; m.id=nextMob++;m.x=px+3+i*2;m.y=py+2;mobs.push_back(m);}
         event("MOB_SPAWN:3");
     }
+    void attackNearest(int damage,float range,const std::string& label) {
+        int best=-1;float dist=999;
+        for(size_t i=0;i<mobs.size();i++){float d=std::hypot(mobs[i].x-px,mobs[i].y-py);if(d<dist){dist=d;best=(int)i;}}
+        if(best<0||dist>range){event(label+"_MISS:OUT_OF_RANGE");return;}
+        Mob& m=mobs[(size_t)best];m.hp-=damage;
+        event(label+":MOB_"+std::to_string(m.id)+":DAMAGE_"+std::to_string(damage));
+        if(m.hp<=0){
+            event("MOB_DEAD:"+std::to_string(m.id));Loot l;l.id=nextLoot++;l.x=m.x;l.y=m.y;loot.push_back(l);
+            exp+=20;event("DROP:ITEM_1001");
+            while(exp>=level*100){exp-=level*100;level++;maxHp+=10;maxMp+=5;hp=maxHp;mp=maxMp;event("LEVEL_UP:"+std::to_string(level));}
+            mobs.erase(mobs.begin()+best);
+        }
+    }
     void handle(const WorldCommand& c) {
         if(c.type==1){
             int tx=(int)std::lround(c.x),ty=(int)std::lround(c.y);
             float dx=c.x-px,dy=c.y-py;
             if(std::fabs(dx)>0.9f||std::fabs(dy)>0.9f){event("MOVE_REJECT:STEP");return;}
-            if(walkable(tx,ty)){px=c.x;py=c.y;dir=c.dir;action=c.action;}
+            bool occupied=false;for(const auto& m:mobs)if((int)std::lround(m.x)==tx&&(int)std::lround(m.y)==ty){occupied=true;break;}
+            if(walkable(tx,ty)&&!occupied){px=c.x;py=c.y;dir=c.dir;action=c.action;}
             else {action=0;event("MOVE_REJECT:BLOCKED");}
         } else if(c.type==2) {
-            int best=-1;float dist=999;
-            for(size_t i=0;i<mobs.size();i++){float d=std::hypot(mobs[i].x-px,mobs[i].y-py);if(d<dist){dist=d;best=(int)i;}}
-            if(best>=0&&dist<=2.4f){
-                Mob& m=mobs[(size_t)best];m.hp-=25;event("HIT:MOB_"+std::to_string(m.id)+":DAMAGE_25");
-                if(m.hp<=0){event("MOB_DEAD:"+std::to_string(m.id));Loot l;l.id=nextLoot++;l.x=m.x;l.y=m.y;loot.push_back(l);exp+=20;event("DROP:ITEM_1001");mobs.erase(mobs.begin()+best);}
-            } else event("ATTACK_MISS:OUT_OF_RANGE");
+            attackNearest(25,2.4f,"HIT");
+        } else if(c.type==4) {
+            if(mp<10){event("SKILL_REJECT:NO_MP");return;}
+            mp-=10;attackNearest(40,4.5f,"SKILL_HIT");
         } else if(c.type==3) {
             for(size_t i=0;i<loot.size();i++)if(std::hypot(loot[i].x-px,loot[i].y-py)<=1.6f){event("PICKUP:ITEM_"+std::to_string(loot[i].item));loot.erase(loot.begin()+i);break;}
         }
@@ -146,15 +159,15 @@ class LocalM2World {
     }
 public:
     ~LocalM2World(){stop();}
-    void start(const fs::path& root,const std::string& mapName,float x,float y,int savedHp,int savedMp,int savedExp,int savedLevel){
-        stop();px=x;py=y;hp=std::max(1,savedHp);mp=std::max(0,savedMp);exp=std::max(0,savedExp);level=std::max(1,savedLevel);mobs.clear();loot.clear();blocked.clear();mapW=mapH=0;nextMob=nextLoot=1;respawnTick=0;
+    void start(const fs::path& root,const std::string& mapName,float x,float y,int savedHp,int savedMp,int savedExp,int savedLevel,int savedMaxHp,int savedMaxMp){
+        stop();px=x;py=y;maxHp=std::max(1,savedMaxHp);maxMp=std::max(0,savedMaxMp);hp=std::max(1,std::min(maxHp,savedHp));mp=std::max(0,std::min(maxMp,savedMp));exp=std::max(0,savedExp);level=std::max(1,savedLevel);mobs.clear();loot.clear();blocked.clear();mapW=mapH=0;nextMob=nextLoot=1;respawnTick=0;
         loadMap(root,mapName);spawnInitial();event("M2_WORLD_THREAD_STARTED");running=true;worker=std::thread(&LocalM2World::loop,this);
     }
     void stop(){if(running.exchange(false)&&worker.joinable())worker.join();else if(worker.joinable())worker.join();}
     void send(WorldCommand c){std::lock_guard<std::mutex> g(mutex);if(commands.size()<256)commands.push_back(c);}
     std::string poll(){
         std::ostringstream o;std::lock_guard<std::mutex> g(mutex);
-        o<<px<<","<<py<<","<<hp<<","<<mp<<","<<mobs.size()<<","<<loot.size()<<","<<exp<<"|";
+        o<<px<<","<<py<<","<<hp<<","<<mp<<","<<mobs.size()<<","<<loot.size()<<","<<exp<<","<<level<<","<<maxHp<<","<<maxMp<<"|";
         bool first=true;while(!events.empty()){if(!first)o<<";";first=false;o<<events.front();events.pop_front();}
         o<<"|";first=true;for(const auto& m:mobs){if(!first)o<<";";first=false;o<<m.x<<","<<m.y;}
         o<<"|";first=true;for(const auto& l:loot){if(!first)o<<";";first=false;o<<l.x<<","<<l.y;}
@@ -228,13 +241,14 @@ static std::string scan(const std::string& root) {
 extern "C" JNIEXPORT jstring JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeScan(JNIEnv* env,jclass,jstring root) {
     const char* p=env->GetStringUTFChars(root,nullptr);std::string r=scan(p?p:"");if(p)env->ReleaseStringUTFChars(root,p);return env->NewStringUTF(r.c_str());
 }
-extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeStartWorld(JNIEnv* env,jclass,jstring root,jstring mapName,jfloat x,jfloat y,jint hp,jint mp,jint exp,jint level) {
+extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeStartWorld(JNIEnv* env,jclass,jstring root,jstring mapName,jfloat x,jfloat y,jint hp,jint mp,jint exp,jint level,jint maxHp,jint maxMp) {
     const char* r=env->GetStringUTFChars(root,nullptr);const char* m=env->GetStringUTFChars(mapName,nullptr);
-    world()->start(fs::path(r?r:""),m?m:"",x,y,hp,mp,exp,level);
+    world()->start(fs::path(r?r:""),m?m:"",x,y,hp,mp,exp,level,maxHp,maxMp);
     if(m)env->ReleaseStringUTFChars(mapName,m);if(r)env->ReleaseStringUTFChars(root,r);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeMoveWorld(JNIEnv*,jclass,jfloat x,jfloat y,jint dir,jint action) { world()->send({1,x,y,dir,action}); }
 extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeAttackWorld(JNIEnv*,jclass) { world()->send({2,0,0,0,0}); }
 extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativePickupWorld(JNIEnv*,jclass) { world()->send({3,0,0,0,0}); }
+extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeSkillWorld(JNIEnv*,jclass) { world()->send({4,0,0,0,0}); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativePollWorld(JNIEnv* env,jclass) { auto s=world()->poll();return env->NewStringUTF(s.c_str()); }
 extern "C" JNIEXPORT void JNICALL Java_com_dongyimanhuang_mir2_GameActivity_nativeStopWorld(JNIEnv*,jclass) { world()->stop(); }

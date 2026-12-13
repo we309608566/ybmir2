@@ -67,6 +67,31 @@ final class LocalGameStore extends SQLiteOpenHelper {
         return p;
     }
 
+    synchronized void addItem(int itemId, String name, int amount) {
+        SQLiteDatabase db=getWritableDatabase(); db.beginTransaction();
+        try {
+            int slot=-1,count=0;
+            try(Cursor c=db.rawQuery("SELECT slot,count FROM inventory WHERE item_id=? LIMIT 1",new String[]{String.valueOf(itemId)})) {
+                if(c.moveToFirst()){slot=c.getInt(0);count=c.getInt(1);}
+            }
+            if(slot>=0) {
+                ContentValues v=new ContentValues();v.put("count",count+Math.max(1,amount));
+                db.update("inventory",v,"slot=?",new String[]{String.valueOf(slot)});
+            } else {
+                try(Cursor c=db.rawQuery("SELECT COALESCE(MAX(slot),-1)+1 FROM inventory",null)){if(c.moveToFirst())slot=c.getInt(0);}
+                ContentValues v=new ContentValues();v.put("slot",slot);v.put("item_id",itemId);v.put("item_name",name);v.put("count",Math.max(1,amount));
+                db.insert("inventory",null,v);
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
+    synchronized int getInventoryCount() {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT COALESCE(SUM(count),0) FROM inventory",null)) {
+            return c.moveToFirst()?c.getInt(0):0;
+        } catch(RuntimeException ignored) { return 0; }
+    }
+
     synchronized void putInventory(int slot, int itemId, String name, int count) {
         ContentValues v=new ContentValues(); v.put("slot",slot); v.put("item_id",itemId);
         v.put("item_name",name); v.put("count",Math.max(0,count));

@@ -14,10 +14,11 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public class GameActivity extends Activity {
     static { System.loadLibrary("mir2engine"); }
     private static native String nativeScan(String root);
-    private static native void nativeStartWorld(String root,String mapName,float x,float y,int hp,int mp,int exp,int level);
+    private static native void nativeStartWorld(String root,String mapName,float x,float y,int hp,int mp,int exp,int level,int maxHp,int maxMp);
     private static native void nativeMoveWorld(float x,float y,int dir,int action);
     private static native void nativeAttackWorld();
     private static native void nativePickupWorld();
+    private static native void nativeSkillWorld();
     private static native String nativePollWorld();
     private static native void nativeStopWorld();
     private GameView gameView;
@@ -42,7 +43,8 @@ public class GameActivity extends Activity {
         LinearLayout actions=new LinearLayout(this); actions.setOrientation(LinearLayout.VERTICAL);
         Button attack=new Button(this); attack.setText("攻击"); attack.setOnClickListener(v->nativeAttackWorld());
         Button pickup=new Button(this); pickup.setText("拾取"); pickup.setOnClickListener(v->nativePickupWorld());
-        actions.addView(attack); actions.addView(pickup);
+        Button skill=new Button(this); skill.setText("施法"); skill.setOnClickListener(v->nativeSkillWorld());
+        actions.addView(attack); actions.addView(skill); actions.addView(pickup);
         FrameLayout.LayoutParams ap=new FrameLayout.LayoutParams(-2,-2,Gravity.RIGHT|Gravity.BOTTOM); frame.addView(actions,ap);
         setContentView(frame);
         if(bgm && sfx) startOptionalWav(new File(root));
@@ -69,9 +71,10 @@ public class GameActivity extends Activity {
                 RandomAccessFile in=new RandomAccessFile(f,"r");
                 int w=readU16(in),h=readU16(in);
                 long cells=(long)w*h;
-                if(w<1||h<1||w>4096||h>4096||cells>2000000||52L+cells*12L>in.length())throw new IOException("宽高或12字节瓦片区长度异常");
+                if(w<1||h<1||w>4096||h>4096||cells>2000000)throw new IOException("地图宽高异常");
+                long payload=in.length()-52;if(payload%cells!=0)throw new IOException("地图瓦片区长度不整除");int recordSize=(int)(payload/cells);if(recordSize!=12&&recordSize!=14)throw new IOException("仅支持12/14字节经典瓦片记录");
                 in.seek(52); MapData m=new MapData();m.width=w;m.height=h;m.name=f.getName();m.ground=new short[(int)cells];m.objects=new short[(int)cells];
-                byte[] rec=new byte[12];
+                byte[] rec=new byte[recordSize];
                 for(int i=0;i<cells;i++){in.readFully(rec);m.ground[i]=(short)((rec[0]&255)|((rec[1]&255)<<8));m.objects[i]=(short)((rec[4]&255)|((rec[5]&255)<<8));}
                 in.close();return m;
             }catch(Exception e){last=f.getName()+": "+e.getMessage();}}
@@ -84,12 +87,12 @@ public class GameActivity extends Activity {
     private static class GameView extends View {
         final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); final File root; final String scan;
         final LocalGameStore store; final LocalGameStore.Player playerState; long lastSave=0;
-        final MapData map; int currentDir=0,currentAction=0,mobCount=0,lootCount=0; String eventText="M2核心启动中";
+        final MapData map; int currentDir=0,currentAction=0,mobCount=0,lootCount=0,inventoryCount=0; String eventText="M2核心启动中";
         final ArrayList<PointF> mobPositions=new ArrayList<>(),lootPositions=new ArrayList<>();
         float sx,sy,serverX=20,serverY=20; boolean dragging=false; float worldX=20,worldY=20; long last=System.currentTimeMillis(); int frame=0;
-        GameView(android.content.Context c,File r,String report,LocalGameStore.Player saved,LocalGameStore db){super(c);root=r;scan=report;store=db;playerState=saved;map=MapData.load(root);worldX=saved.x;worldY=saved.y;if(map!=null&&map.width>0&&(worldX<0||worldY<0||worldX>=map.width||worldY>=map.height)){worldX=map.width/2f;worldY=map.height/2f;}nativeStartWorld(root.getAbsolutePath(),map!=null&&map.name!=null?map.name:"",worldX,worldY,saved.hp,saved.mp,saved.exp,saved.level);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        GameView(android.content.Context c,File r,String report,LocalGameStore.Player saved,LocalGameStore db){super(c);root=r;scan=report;store=db;playerState=saved;map=MapData.load(root);worldX=saved.x;worldY=saved.y;if(map!=null&&map.width>0&&(worldX<0||worldY<0||worldX>=map.width||worldY>=map.height)){worldX=map.width/2f;worldY=map.height/2f;}inventoryCount=store.getInventoryCount();nativeStartWorld(root.getAbsolutePath(),map!=null&&map.name!=null?map.name:"",worldX,worldY,saved.hp,saved.mp,saved.exp,saved.level,saved.maxHp,saved.maxMp);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
         void saveNow(){if(store==null||playerState==null)return;playerState.x=worldX;playerState.y=worldY;playerState.mapName=map!=null&&map.name!=null?map.name:"0";store.savePlayer(playerState);}
-        void updateWorldState(String raw){if(raw==null)return;String[] parts=raw.split("\\|",4);String[] v=parts[0].split(",");try{if(v.length>=7){serverX=Float.parseFloat(v[0]);serverY=Float.parseFloat(v[1]);if(!dragging){worldX=serverX;worldY=serverY;}playerState.hp=Integer.parseInt(v[2]);playerState.mp=Integer.parseInt(v[3]);mobCount=Integer.parseInt(v[4]);lootCount=Integer.parseInt(v[5]);playerState.exp=Integer.parseInt(v[6]);}}catch(Exception ignored){}if(parts.length>1&&!parts[1].isEmpty()){String[] ev=parts[1].split(";");for(String e:ev){eventText=e;store.logEvent(e);if(e.startsWith("MOVE_REJECT")){worldX=serverX;worldY=serverY;}}}
+        void updateWorldState(String raw){if(raw==null)return;String[] parts=raw.split("\\|",4);String[] v=parts[0].split(",");try{if(v.length>=10){serverX=Float.parseFloat(v[0]);serverY=Float.parseFloat(v[1]);if(!dragging){worldX=serverX;worldY=serverY;}playerState.hp=Integer.parseInt(v[2]);playerState.mp=Integer.parseInt(v[3]);mobCount=Integer.parseInt(v[4]);lootCount=Integer.parseInt(v[5]);playerState.exp=Integer.parseInt(v[6]);playerState.level=Integer.parseInt(v[7]);playerState.maxHp=Integer.parseInt(v[8]);playerState.maxMp=Integer.parseInt(v[9]);}}catch(Exception ignored){}if(parts.length>1&&!parts[1].isEmpty()){String[] ev=parts[1].split(";");for(String e:ev){eventText=e;store.logEvent(e);if(e.startsWith("PICKUP:ITEM_1001")){store.addItem(1001,"测试掉落物",1);inventoryCount=store.getInventoryCount();}if(e.startsWith("MOVE_REJECT")){worldX=serverX;worldY=serverY;}}}
             parsePositions(parts.length>2?parts[2]:"",mobPositions);parsePositions(parts.length>3?parts[3]:"",lootPositions);}
         void parsePositions(String raw,ArrayList<PointF> out){out.clear();if(raw==null||raw.isEmpty())return;for(String item:raw.split(";")){String[] xy=item.split(",");try{if(xy.length==2)out.add(new PointF(Float.parseFloat(xy[0]),Float.parseFloat(xy[1])));}catch(Exception ignored){}}}
         void text(Canvas c,String s,float x,float y,int size,int color){p.setColor(color);p.setTextSize(size);c.drawText(s,x,y,p);}
@@ -104,7 +107,7 @@ public class GameActivity extends Activity {
             text(c,"世界线程: 运行中  怪物:"+mobCount+" 地面物品:"+lootCount+"  HP:"+playerState.hp+" MP:"+playerState.mp,18,43,11,Color.WHITE);
             text(c,"MAP: "+(map!=null&&map.width>0?map.name+" "+map.width+"x"+map.height+" tiles="+(map.width*map.height):"未解析 · "+(map==null?"map目录缺失":map.error)),18,59,11,Color.YELLOW);
             text(c,"核心事件: "+eventText,18,75,11,Color.rgb(255,210,150));
-            text(c,"角色: "+(dragging?(currentAction==2?"跑步":"行走"):"站立")+"  坐标:"+String.format(Locale.US,"%.1f,%.1f",worldX,worldY)+"  朝向:"+currentDir+"  EXP:"+playerState.exp,18,91,11,Color.WHITE);
+            text(c,"角色: "+(dragging?(currentAction==2?"跑步":"行走"):"站立")+"  坐标:"+String.format(Locale.US,"%.1f,%.1f",worldX,worldY)+"  朝向:"+currentDir+"  EXP:"+playerState.exp+"  背包:"+inventoryCount,18,91,11,Color.WHITE);
             int yy=107;for(String line:scan.split("\\n")){if(yy>h-120)break;text(c,line,18,yy,9,0xffd4d4d4);yy+=12;}
             postInvalidateDelayed(33);
         }
