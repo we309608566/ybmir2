@@ -55,7 +55,7 @@ public class GameActivity extends Activity {
             p.setColor(0x88505050);c.drawCircle(75,h-78,55,p);
             p.setColor(0x99E0C58B);c.drawCircle(75+stickX*32,h-78+stickY*32,20,p);
             p.setColor(Color.WHITE);c.drawText("虚拟摇杆（角色测试点）",145,h-72,p);
-            c.postInvalidateDelayed(16);
+            postInvalidateDelayed(16);
         }
         @Override public boolean onTouchEvent(android.view.MotionEvent e){
             float cx=75,cy=getHeight()-78;
