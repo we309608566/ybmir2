@@ -25,7 +25,8 @@ public class GameActivity extends Activity {
         String report=nativeScan(root);
         boolean bgm=getIntent().getBooleanExtra("bgm",true);
         boolean sfx=getIntent().getBooleanExtra("sfx",true);
-        saveStore=new LocalGameStore(this);\n        LocalGameStore.Player saved=saveStore.loadPlayer();\n        gameView=new GameView(this,new File(root),report,saved,saveStore);
+        saveStore=new LocalGameStore(this);
+        LocalGameStore.Player saved=saveStore.loadPlayer();\n        gameView=new GameView(this,new File(root),report,saved,saveStore);
         FrameLayout frame=new FrameLayout(this);
         frame.addView(gameView,new FrameLayout.LayoutParams(-1,-1));
         Button back=new Button(this); back.setText("返回控制台");
