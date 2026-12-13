@@ -81,7 +81,9 @@ public class MainActivity extends AppCompatActivity {
             }
             savePrefs();
             Intent game = new Intent(MainActivity.this, GameActivity.class);
-            game.putExtra("assetRoot", etAssetDir.getText().toString().trim());\n            game.putExtra("bgm", cbBgm.isChecked());\n            game.putExtra("sfx", cbSfx.isChecked());
+            game.putExtra("assetRoot", etAssetDir.getText().toString().trim());
+            game.putExtra("bgm", cbBgm.isChecked());
+            game.putExtra("sfx", cbSfx.isChecked());
             startActivity(game);
             appendLog("已进入阶段 2 本地模拟画面：尝试读取 MAP 并启动 LOGIN / 进图 / MOVE 本地消息循环。");
         });
