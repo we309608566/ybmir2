@@ -1,7 +1,0 @@
-cmake_minimum_required(VERSION 3.22.1)
-project(mir2engine LANGUAGES CXX)
-add_library(mir2engine SHARED mir2_engine.cpp)
-target_compile_features(mir2engine PRIVATE cxx_std_17)
-target_compile_options(mir2engine PRIVATE -Wall -Wextra)
-find_library(log-lib log)
-target_link_libraries(mir2engine ${log-lib})
