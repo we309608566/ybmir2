@@ -68,6 +68,12 @@ public final class Mir2LoginCanvasView extends View {
         if (frameCache == null || frameCache.isClosed()) {
             frameCache = new AndroidFrameCache(48L * 1024L * 1024L);
         }
+        // onDetachedFromWindow() releases native/file resources. A View may be
+        // detached and attached again without a new Activity instance, so do
+        // not leave scene commands backed by a closed asset store after return.
+        if (assets == null && Mir2ResourcePaths.defaultLocation().data().isDirectory()) {
+            reloadResources();
+        }
     }
 
     /** Re-run after the platform storage permission flow returns. */
