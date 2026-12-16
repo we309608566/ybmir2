@@ -803,6 +803,8 @@ public final class Mir2LoginCanvasView extends View {
             if (value.trim().isEmpty()) return false;
             if (index == 3 && !newPassword.equals(newPasswordConfirmation)) {
                 focusedAccountField = 2;
+                refreshLoginCommands();
+                requestLoginKeyboard();
                 Toast.makeText(getContext(), "两次确认不一致，请重新输入", Toast.LENGTH_SHORT).show();
                 return false;
             }
