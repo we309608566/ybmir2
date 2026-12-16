@@ -70,6 +70,29 @@ public class Mir2CombatWorldTest {
         assertEquals(2, npc.options.size());
     }
 
+    @Test public void entitySnapshotsAreImmutableAndNpcSnapshotsAreExposed() {
+        Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 100, 20);
+        world.addNpc(7, "铁匠", 1, 0, "需要修理装备吗？", Arrays.asList("修理", "离开"));
+        assertEquals(1, world.npcs().size());
+        assertEquals("铁匠", world.npcs().get(0).name);
+        try {
+            world.npcs().clear();
+            fail("NPC snapshot must be immutable");
+        } catch (UnsupportedOperationException expected) { }
+        int monster = world.spawnMonster("稻草人", 20, 0, 1, 1);
+        try {
+            world.monsters().clear();
+            fail("Monster snapshot must be immutable");
+        } catch (UnsupportedOperationException expected) { }
+        int item = world.dropItem("金币", 1, 0, 1);
+        try {
+            world.groundItems().clear();
+            fail("Ground item snapshot must be immutable");
+        } catch (UnsupportedOperationException expected) { }
+        assertNotNull(world.monster(monster));
+        assertEquals(item, world.groundItems().get(0).id);
+    }
+
     @Test public void rejectsInvalidEntitiesAndCapsWorldCollections() {
         Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 10, 0);
         try { world.spawnMonster("", 1, 0, 0, 0); fail(); }
