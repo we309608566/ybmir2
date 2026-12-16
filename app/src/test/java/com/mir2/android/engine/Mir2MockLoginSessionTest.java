@@ -16,6 +16,21 @@ public class Mir2MockLoginSessionTest {
         assertEquals("Hero", session.characters().get(0).name);
     }
 
+    @Test public void defaultCredentialsReachBiqiWithThePrecreatedHero() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.submitLogin("111111", "111111"));
+        assertTrue(session.selectServer(0));
+        assertEquals(1, session.characters().size());
+        Mir2MockLoginSession.CharacterInfo hero = session.characters().get(0);
+        assertEquals("Hero", hero.name);
+        assertTrue(session.selectCharacter(hero.id));
+        assertTrue(session.enterWorld());
+        assertEquals(Mir2MockLoginSession.Stage.WORLD, session.stage());
+        assertEquals("Biqi", session.worldMapName());
+        assertEquals(2, session.worldSpawnX());
+        assertEquals(2, session.worldSpawnY());
+    }
+
     @Test public void supportsCreateDeleteSelectAndEnterWorld() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertTrue(session.submitLogin("111111", "111111"));
