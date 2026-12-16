@@ -55,6 +55,7 @@ public class Mir2CombatWorldTest {
         assertEquals(nearer, world.selectedMonsterId());
         assertTrue(world.attack(nearer, Mir2CombatWorld.ATTACK_HEAVY));
         assertFalse(world.monster(nearer).alive);
+        assertEquals(0, world.selectedMonsterId());
         assertEquals(farther, world.selectMonsterAt(5, 5, 2));
         assertEquals(0, world.selectMonsterAt(5, 5, 0));
         assertNull(world.selectedMonster());
