@@ -12,6 +12,10 @@ import static org.junit.Assert.*;
 
 public class Mir2ServerSelectSceneTest {
     private static Mir2MapScene.FrameProvider fixture() throws Exception {
+        return fixture(new java.util.ArrayList<>());
+    }
+
+    private static Mir2MapScene.FrameProvider fixture(List<Integer> requestedFrames) throws Exception {
         Path root = Files.createTempDirectory("mir2-server-ui");
         byte[] wzl = new byte[64 + 3 * (16 + 3)];
         ByteBuffer b = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
@@ -45,6 +49,7 @@ public class Mir2ServerSelectSceneTest {
             assertTrue(frame == Mir2ServerSelectScene.PANEL_FRAME
                     || frame == Mir2ServerSelectScene.BUTTON_NORMAL_FRAME
                     || frame == Mir2ServerSelectScene.BUTTON_PRESSED_FRAME);
+            requestedFrames.add(frame);
             return lib.readFrame(frame);
         };
     }
@@ -59,10 +64,14 @@ public class Mir2ServerSelectSceneTest {
     }
 
     @Test public void pressedServerUsesTheOriginalPressedButtonFrame() throws Exception {
-        Mir2MapScene.FrameProvider frames = fixture();
+        List<Integer> requestedFrames = new java.util.ArrayList<>();
+        Mir2MapScene.FrameProvider frames = fixture(requestedFrames);
         Mir2ServerSelectScene scene = new Mir2ServerSelectScene(frames,
                 Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
         assertEquals(2, scene.buildCommands(0).size());
+        assertTrue(requestedFrames.contains(Mir2ServerSelectScene.PANEL_FRAME));
+        assertTrue(requestedFrames.contains(Mir2ServerSelectScene.BUTTON_PRESSED_FRAME));
+        assertFalse(requestedFrames.contains(Mir2ServerSelectScene.BUTTON_NORMAL_FRAME));
     }
 
     @Test public void hitTestingUsesTheSameCenteredButtonGeometry() throws Exception {
