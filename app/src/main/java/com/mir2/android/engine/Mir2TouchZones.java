@@ -25,6 +25,18 @@ public final class Mir2TouchZones {
                 && logicalY >= 320f && logicalY <= 382f;
     }
 
+    public static boolean isSkillButton(float logicalX, float logicalY) {
+        return Float.isFinite(logicalX) && Float.isFinite(logicalY)
+                && logicalX >= 430f && logicalX <= 520f
+                && logicalY >= 320f && logicalY <= 382f;
+    }
+
+    public static boolean isInteractButton(float logicalX, float logicalY) {
+        return Float.isFinite(logicalX) && Float.isFinite(logicalY)
+                && logicalX >= 430f && logicalX <= 520f
+                && logicalY >= 400f && logicalY <= 462f;
+    }
+
     public static boolean isRunToggle(float logicalX, float logicalY) {
         return !Float.isNaN(logicalX) && !Float.isInfinite(logicalX)
                 && !Float.isNaN(logicalY) && !Float.isInfinite(logicalY)
