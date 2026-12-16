@@ -994,11 +994,9 @@ public final class Mir2LoginCanvasView extends View {
             if (blank(index)) return focusRegistrationField(index);
         }
         registerFields[0] = account.toLowerCase(java.util.Locale.ROOT);
-        registerFields[3] = registerFields[3].trim();
-        registerFields[6] = registerFields[6].trim();
-        registerFields[7] = registerFields[7].trim();
-        registerFields[9] = registerFields[9].trim();
-        if (registerFields[12] != null) registerFields[12] = registerFields[12].trim();
+        for (int index = 3; index < registerFields.length; index++) {
+            if (registerFields[index] != null) registerFields[index] = registerFields[index].trim();
+        }
         return session.registerAccount(registerFields[0], password, confirmation, registerFields);
     }
 
