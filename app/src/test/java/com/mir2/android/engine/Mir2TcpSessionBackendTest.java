@@ -172,9 +172,10 @@ public class Mir2TcpSessionBackendTest {
                                               int param, int tag, int series, byte[] body)
             throws Exception {
         byte[] header = Mir2ProtocolCodec.encodeMessage(ident, recog, param, tag, series);
-        byte[] payload = new byte[header.length + body.length];
+        byte[] encodedBody = Mir2ProtocolCodec.encode6Bit(body);
+        byte[] payload = new byte[header.length + encodedBody.length];
         System.arraycopy(header, 0, payload, 0, header.length);
-        System.arraycopy(body, 0, payload, header.length, body.length);
+        System.arraycopy(encodedBody, 0, payload, header.length, encodedBody.length);
         out.write(Mir2ProtocolCodec.serverFrame(payload));
         out.flush();
     }
