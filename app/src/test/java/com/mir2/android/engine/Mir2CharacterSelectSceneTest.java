@@ -62,7 +62,7 @@ public class Mir2CharacterSelectSceneTest {
         scene.setCreateName("新角色");
         scene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
         scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
-        assertEquals(8, scene.buildCommands().size());
+        assertEquals(11, scene.buildCommands().size());
         Mir2MockLoginSession.CharacterInfo created = scene.confirmCreate();
         assertEquals("新角色", created.name);
         assertEquals(0, scene.selectedIndex());
@@ -85,7 +85,10 @@ public class Mir2CharacterSelectSceneTest {
         scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
         scene.buildCommands();
         assertTrue(requested.contains(Mir2CharacterSelectScene.CREATE_PANEL_FRAME));
+        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_WARRIOR_FRAME));
         assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_MAGE_FRAME));
+        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_TAOIST_FRAME));
+        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_MALE_FRAME));
         assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_FEMALE_FRAME));
         assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_AGREE_FRAME));
     }
