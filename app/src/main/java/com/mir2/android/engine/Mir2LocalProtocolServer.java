@@ -70,9 +70,8 @@ public final class Mir2LocalProtocolServer {
                 return new Response(SM_REGISTER_FAIL, 0, "");
             }
         }
-        String[] stored = Arrays.copyOf(fields, fields.length);
+        String[] stored = Arrays.copyOf(decoded, decoded.length);
         stored[0] = registeredAccount;
-        stored[2] = decoded[1];
         accounts.put(registeredAccount, decoded[1]);
         storeRegistrationProfile(registeredAccount, stored);
         trace.add("MOCK_CM_2002_BINARY bytes=" + Mir2RegistrationCodec.ENCODED_BODY_SIZE
