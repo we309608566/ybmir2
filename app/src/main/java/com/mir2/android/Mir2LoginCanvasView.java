@@ -534,7 +534,9 @@ public final class Mir2LoginCanvasView extends View {
         if (!onCheckIsTextEditor()) return null;
         boolean creatingCharacter = showingCharacterSelect && characterScene != null && characterScene.isCreateMode();
         boolean editingAccountDialog = accountDialogMode != null && focusedAccountField >= 0;
-        outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+        // Account identifiers and passwords are case-sensitive protocol fields;
+        // do not let the IME silently capitalize or suggest replacements.
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         if ((!creatingCharacter && !editingAccountDialog && focusedLoginField == 1)
                 || (editingAccountDialog && accountDialogFieldIsPassword())) {
             outAttrs.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD;
