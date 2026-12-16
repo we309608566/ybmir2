@@ -60,7 +60,7 @@ public final class Mir2ServerSelectScene {
                 surface.drawFrameScaled(button, buttonX, buttonY, scale, scale);
                 String label = servers.get(index).name + statusText(servers.get(index).status);
                 surface.text(label, visibleButtonX + 8f * scale, visibleButtonY + 23f * scale,
-                        11f * scale, 0xffffffff);
+                        11f * scale, statusColor(servers.get(index).status));
             }));
         }
         return Collections.unmodifiableList(commands);
@@ -112,6 +112,17 @@ public final class Mir2ServerSelectScene {
         if (count == 2) return index == 0 ? 190f : 235f;
         float first = count == 3 ? 155f : 100f;
         return first + index * 45f;
+    }
+
+    private static int statusColor(int status) {
+        switch (status) {
+            case 0: return 0xff404040;
+            case 1: return 0xff00ff00;
+            case 2: return 0xff008000;
+            case 3: return 0xff800000;
+            case 4: return 0xffff0000;
+            default: return 0xffffff00;
+        }
     }
 
     private static String statusText(int status) {
