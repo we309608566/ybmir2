@@ -26,6 +26,7 @@ public final class Mir2LocalProtocolServer {
     private enum State { CONNECTED, AUTHENTICATED, RECONNECT_REQUIRED, SEL_GATE_CONNECTED, CHARACTER_SELECTED, IN_WORLD }
     private State state = State.CONNECTED;
     private int clientSequence = 1;
+    private boolean protocolNegotiated;
     private int certification = 1357911;
     private int worldX = 2, worldY = 2, worldDirection = 4;
     private static final int[] DX = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -210,10 +211,13 @@ public final class Mir2LocalProtocolServer {
         switch (ident) {
             case CM_PROTOCOL:
                 require(State.CONNECTED);
+                if (protocolNegotiated) throw new IllegalStateException("client protocol was already negotiated");
                 if (recog != 120040918) throw new IllegalArgumentException("unsupported client protocol version");
+                protocolNegotiated = true;
                 return null;
             case CM_ID_PASSWORD:
                 if (state != State.CONNECTED) throw new IllegalStateException("login already authenticated");
+                if (!protocolNegotiated) throw new IllegalStateException("CM_PROTOCOL negotiation is required before login");
                 String[] credentials = body.split("/", -1);
                 if (credentials.length != 2 || !"111111".equals(credentials[0]) || !"111111".equals(credentials[1])) {
                     return new Response(SM_PASSWORD_FAIL, 0, "");
