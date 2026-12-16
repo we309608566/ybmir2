@@ -37,6 +37,17 @@ public final class Mir2MockLoginSession {
     public synchronized int worldWeapon() { return worldWeapon; }
     public synchronized int worldJob() { return worldJob; }
     public synchronized int worldGender() { return worldGender; }
+
+    /** Preserve the last server-confirmed tile before the render scene releases its MAP resources. */
+    public synchronized void rememberWorldPosition(int tileX, int tileY, int direction) {
+        requireStage(Stage.WORLD);
+        if (tileX < 0 || tileY < 0 || direction < 0 || direction > 7) {
+            throw new IllegalArgumentException("invalid world position snapshot");
+        }
+        worldSpawnX = tileX;
+        worldSpawnY = tileY;
+        worldDirection = direction;
+    }
     public synchronized List<Server> servers() {
         return Collections.unmodifiableList(new ArrayList<>(servers));
     }
