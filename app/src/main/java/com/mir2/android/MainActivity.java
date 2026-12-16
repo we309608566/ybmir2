@@ -81,11 +81,6 @@ public final class MainActivity extends Activity {
             created = new Mir2AudioEngine(this, wavDirectory);
             File soundList = new File(wavDirectory, "sound.lst");
             if (soundList.isFile()) created.loadSoundList(soundList);
-            File loginMusic = new File(wavDirectory, "log-in-long2.wav");
-            if (loginMusic.isFile()) {
-                try { created.playBgm("log-in-long2.wav", 0.8f); }
-                catch (IOException | RuntimeException ignored) { }
-            }
             audioEngine = created;
             loginView.setAudioEngine(created);
         } catch (IOException | RuntimeException unavailableAudio) {
