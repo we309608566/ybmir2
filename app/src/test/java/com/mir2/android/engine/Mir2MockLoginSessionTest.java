@@ -27,6 +27,10 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.selectCharacter(created.id));
         assertTrue(session.enterWorld());
         assertEquals(Mir2MockLoginSession.Stage.WORLD, session.stage());
+        assertEquals("Biqi", session.worldMapName());
+        assertEquals(2, session.worldSpawnX());
+        assertEquals(2, session.worldSpawnY());
+        assertEquals(4, session.worldDirection());
         assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2001")));
         assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_100")));
         assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_103")));
