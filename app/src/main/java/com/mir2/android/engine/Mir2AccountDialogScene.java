@@ -76,28 +76,49 @@ public final class Mir2AccountDialogScene {
         return Collections.unmodifiableList(commands);
     }
 
-    public Action hit(float px, float py) {
-        float left = CanvasViewport.LOGICAL_WIDTH * 0.25f;
-        float top = CanvasViewport.LOGICAL_HEIGHT * 0.20f;
-        float width = CanvasViewport.LOGICAL_WIDTH * 0.50f;
-        float height = CanvasViewport.LOGICAL_HEIGHT * 0.60f;
-        if (px < left || px >= left + width) return Action.CANCEL;
-        // The original submit control can sit just below the bitmap's lower edge.
-        // Its touch target therefore extends beyond the panel rectangle.
-        if (py >= top + height * 0.88f && py <= top + height + 32f) return Action.SUBMIT;
-        if (py < top || py >= top + height) return Action.CANCEL;
-        float relativeY = (py - top) / height;
+    public Action hit(float px, float py) throws IOException {
+        WzlWzxLibrary.Frame panel = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY,
+                mode == Mode.REGISTER ? Mir2OriginalUiManifest.REGISTER_PANEL_FRAME
+                        : Mir2OriginalUiManifest.CHANGE_PASSWORD_PANEL_FRAME);
+        if (panel == null) throw new IOException("original account dialog frame is missing: " + mode);
+        WzlWzxLibrary.Frame submit = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY, 62);
+        float left = (CanvasViewport.LOGICAL_WIDTH - panel.width * SCALE) / 2f
+                - panel.offsetX * SCALE;
+        float top = (CanvasViewport.LOGICAL_HEIGHT - panel.height * SCALE) / 2f
+                - panel.offsetY * SCALE;
+        float width = panel.width * SCALE;
+        float height = panel.height * SCALE;
+        float submitLeft = submit == null ? left + width * 0.25f
+                : left + width * 0.5f - submit.width * SCALE * 0.5f - submit.offsetX * SCALE;
+        float submitTop = submit == null ? top + height - 32f
+                : top + height - submit.height * SCALE - 8f - submit.offsetY * SCALE;
+        float submitWidth = submit == null ? width * 0.5f : submit.width * SCALE;
+        float submitHeight = submit == null ? 32f : submit.height * SCALE;
+        return hitForGeometry(px, py, left, top, width, height,
+                submitLeft, submitTop, submitWidth, submitHeight);
+    }
+
+    Action hitForGeometry(float px, float py, float left, float top, float width, float height,
+                          float submitLeft, float submitTop, float submitWidth, float submitHeight) {
+        if (px >= submitLeft && px < submitLeft + submitWidth
+                && py >= submitTop && py < submitTop + submitHeight) return Action.SUBMIT;
+        if (px < left || px >= left + width || py < top || py >= top + height) return Action.CANCEL;
+
+        float line = Math.max(24f, height / (mode == Mode.REGISTER ? 5.5f : 6.5f));
+        float firstRow = top + Math.max(34f, height * 0.34f);
+        int row = Math.round((py - firstRow) / line);
+        float rowCenter = firstRow + row * line;
+        if (row < 0 || row >= (mode == Mode.REGISTER ? 3 : 4)
+                || Math.abs(py - rowCenter) > line * 0.48f) return Action.CANCEL;
         if (mode == Mode.REGISTER) {
-            if (relativeY < 0.40f) return Action.ACCOUNT;
-            if (relativeY < 0.61f) return Action.PASSWORD;
-            return Action.CONFIRM;
+            return row == 0 ? Action.ACCOUNT : row == 1 ? Action.PASSWORD : Action.CONFIRM;
         }
-        // The change-password artwork has four evenly spaced input rows.
-        // Keep hit testing aligned with the row centers exercised by the UI test.
-        if (relativeY < 0.52f) return Action.ACCOUNT;
-        if (relativeY < 0.64f) return Action.OLD_PASSWORD;
-        if (relativeY < 0.76f) return Action.NEW_PASSWORD;
-        return Action.CONFIRM;
+        switch (row) {
+            case 0: return Action.ACCOUNT;
+            case 1: return Action.OLD_PASSWORD;
+            case 2: return Action.NEW_PASSWORD;
+            default: return Action.CONFIRM;
+        }
     }
 
     private static String safe(String value) { return value == null ? "" : value; }
