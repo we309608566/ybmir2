@@ -26,7 +26,7 @@ public class Mir2PlayerControllerTest {
         return new Mir2MapCollision(map);
     }
 
-    @Test public void usesOriginalStandWalkAndRunFrameRanges() {
+    @Test public void usesOriginalStandWalkAndRunFrameRanges() throws Exception {
         Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 0, 0, 0, 0);
         assertEquals(16, player.bodyFrameIndex());
         assertTrue(player.move(2, false, collision(20, 20, -1, -1)));
@@ -54,15 +54,13 @@ public class Mir2PlayerControllerTest {
         assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
     }
 
-    @Test public void mapsDirectionsToDelphiEightWayFrameBandsAndEquipmentLayers() {
+    @Test public void mapsDirectionsToDelphiEightWayFrameBandsAndEquipmentLayers() throws Exception {
         Mir2PlayerController player = new Mir2PlayerController(0, 0, 0, 2, 3, 4, 1);
         assertEquals(1200, player.bodyFrameIndex());
         assertEquals(5400, player.hairFrameIndex());
         assertEquals(1800, player.weaponFrameIndex());
-        assertTrue(player.move(7, false, safeCollision()));
+        assertTrue(player.move(7, false, collision(20, 20, -1, -1)));
         assertEquals(1200 + 64 + 7 * 8, player.bodyFrameIndex());
     }
 
-    private static Mir2MapCollision safeCollision() {
 
-}
