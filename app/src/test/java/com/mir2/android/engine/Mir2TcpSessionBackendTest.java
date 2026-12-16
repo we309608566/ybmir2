@@ -24,6 +24,11 @@ public class Mir2TcpSessionBackendTest {
             AtomicReference<Throwable> serverFailure = new AtomicReference<>();
             Thread server = new Thread(() -> {
                 try (Socket peer = listener.accept()) {
+                    byte[] protocolFrame = readClientFrame(peer.getInputStream());
+                    int[] protocolHeader = requestHeader(protocolFrame);
+                    assertEquals(Mir2LocalProtocolServer.CM_PROTOCOL, protocolHeader[1]);
+                    assertEquals(120040918, protocolHeader[0]);
+
                     byte[] frame = readClientFrame(peer.getInputStream());
                     byte[] payload = Mir2ProtocolCodec.framePayload(frame, true);
                     int[] header = Mir2ProtocolCodec.decodeMessage(
