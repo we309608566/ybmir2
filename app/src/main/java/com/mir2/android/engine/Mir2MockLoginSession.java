@@ -29,8 +29,8 @@ public final class Mir2MockLoginSession {
         this(new Mir2LocalSessionBackend(new Mir2LocalProtocolServer()));
     }
 
-    /** Package-visible injection keeps the UI default deterministic while allowing backend tests. */
-    Mir2MockLoginSession(Mir2SessionBackend protocolServer) {
+    /** Injects a gate backend while preserving the local mock as the default implementation. */
+    public Mir2MockLoginSession(Mir2SessionBackend protocolServer) {
         if (protocolServer == null) throw new IllegalArgumentException("protocol backend is required");
         this.protocolServer = protocolServer;
     }
