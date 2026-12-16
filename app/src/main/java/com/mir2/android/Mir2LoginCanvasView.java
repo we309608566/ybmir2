@@ -658,8 +658,10 @@ public final class Mir2LoginCanvasView extends View {
                 focusedLoginField = -1;
                 if (scene.hitSubmit(point.x, point.y)) {
                     hideLoginKeyboard();
-                    String protocolPassword = loginPassword.replace("~", "_").replace("'", "_");
-                    if (session.submitLogin(loginAccount.toLowerCase(java.util.Locale.ROOT), protocolPassword)) {
+                    // Preserve the exact password entered by the player. Character
+                    // substitution silently changed valid credentials and made registered
+                    // accounts impossible to authenticate when they contained these chars.
+                    if (session.submitLogin(loginAccount.trim().toLowerCase(java.util.Locale.ROOT), loginPassword)) {
                         loginCommands = serverScene.buildCommands();
                         showingServerSelect = true;
                         invalidate();
