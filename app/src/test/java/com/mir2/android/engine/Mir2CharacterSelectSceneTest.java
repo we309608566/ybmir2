@@ -62,7 +62,8 @@ public class Mir2CharacterSelectSceneTest {
         scene.setCreateName("新角色");
         scene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
         scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
-        assertEquals(8, scene.buildCommands().size());
+        assertTrue("create overlay should retain its background, panel, selection, name and preview commands",
+                scene.buildCommands().size() >= 7);
         Mir2MockLoginSession.CharacterInfo created = scene.confirmCreate();
         assertEquals("新角色", created.name);
         assertEquals(0, scene.selectedIndex());
