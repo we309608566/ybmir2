@@ -103,6 +103,34 @@ public class Mir2CombatWorldTest {
         catch (IllegalArgumentException expected) { }
     }
 
+    @Test public void mapBoundedWorldRejectsEntitiesOutsideLoadedMap() {
+        Mir2CombatWorld world = new Mir2CombatWorld(5, 5, 100, 30, 20, 12);
+        assertTrue(world.spawnMonster("稻草人", 20, 19, 11, 1) > 0);
+        assertTrue(world.dropItem("金币", 1, 0, 0) > 0);
+        world.addNpc(1, "守卫", 19, 11, "你好", Collections.singletonList("离开"));
+        for (Runnable invalid : Arrays.asList(
+                () -> world.spawnMonster("越界怪", 10, 20, 1, 0),
+                () -> world.dropItem("越界物品", 1, 1, 12),
+                () -> world.addNpc(2, "越界NPC", 20, 2, "", Collections.emptyList()),
+                () -> world.movePlayer(20, 5))) {
+            try { invalid.run(); fail("expected map bounds rejection"); }
+            catch (IllegalArgumentException expected) { }
+        }
+    }
+
+    @Test public void extremeCoordinatesCannotOverflowNearestEntityRangeChecks() {
+        Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 100, 20);
+        int monster = world.spawnMonster("远处怪物", 10, Integer.MAX_VALUE, Integer.MAX_VALUE, 0);
+        int item = world.dropItem("远处金币", 1, Integer.MAX_VALUE, 0);
+        world.addNpc(1, "远处NPC", 0, Integer.MAX_VALUE, "", Collections.emptyList());
+        assertEquals(-1, world.nearestMonsterId(1));
+        assertEquals(-1, world.nearestItemId(1));
+        assertEquals(-1, world.nearestNpcId(1));
+        assertFalse(world.attack(monster, Mir2CombatWorld.ATTACK_NORMAL));
+        assertFalse(world.pickup(item));
+        assertEquals(0, world.selectMonsterAt(0, 0, 1));
+    }
+
     @Test public void eventHistoryRemainsBoundedAfterLongCombatSessions() {
         Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 100, 3000);
         int monster = world.spawnMonster("训练木桩", 100000, 1, 0, 0);
