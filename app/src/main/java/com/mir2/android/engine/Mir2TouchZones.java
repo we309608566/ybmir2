@@ -4,6 +4,13 @@ package com.mir2.android.engine;
 public final class Mir2TouchZones {
     private Mir2TouchZones() { }
 
+    public static boolean isAttackButton(float logicalX, float logicalY) {
+        return !Float.isNaN(logicalX) && !Float.isInfinite(logicalX)
+                && !Float.isNaN(logicalY) && !Float.isInfinite(logicalY)
+                && logicalX >= 538f && logicalX <= 630f
+                && logicalY >= 320f && logicalY <= 382f;
+    }
+
     public static boolean isRunToggle(float logicalX, float logicalY) {
         return !Float.isNaN(logicalX) && !Float.isInfinite(logicalX)
                 && !Float.isNaN(logicalY) && !Float.isInfinite(logicalY)
