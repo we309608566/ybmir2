@@ -344,6 +344,10 @@ public final class Mir2LoginCanvasView extends View {
                         }
                         break;
                     case CREATE:
+                        if (session.characters().size() >= Mir2CharacterSelectScene.MAX_CHARACTERS) {
+                            Toast.makeText(getContext(), "最多创建两个角色", Toast.LENGTH_SHORT).show();
+                            break;
+                        }
                         characterScene.beginCreate();
                         loginCommands = characterScene.buildCommands();
                         break;
