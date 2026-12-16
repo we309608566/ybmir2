@@ -36,6 +36,7 @@ public final class Mir2LoginCanvasView extends View {
     private List<SceneRenderer.DrawCommand> loginCommands = Collections.emptyList();
     private String loadError = "正在检查 /storage/emulated/0/mir2/data 原始素材…";
     private boolean showingServerSelect;
+    private int pressedServerIndex = -1;
     private boolean showingCharacterSelect;
     private Mir2CharacterSelectScene characterScene;
     private String selectedServerName;
@@ -174,6 +175,29 @@ public final class Mir2LoginCanvasView extends View {
             handleWorldTouch(point.x, point.y, event.getActionMasked());
             return true;
         }
+        if (showingServerSelect && serverScene != null) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                int hit = serverScene.hitServer(point.x, point.y);
+                if (hit != pressedServerIndex) {
+                    pressedServerIndex = hit;
+                    try {
+                        loginCommands = serverScene.buildCommands(pressedServerIndex);
+                    } catch (IOException error) {
+                        loadError = "区服按钮状态素材加载失败：" + error.getMessage();
+                    }
+                    invalidate();
+                }
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                pressedServerIndex = -1;
+                try { loginCommands = serverScene.buildCommands(); }
+                catch (IOException error) { loadError = "区服按钮素材加载失败：" + error.getMessage(); }
+                invalidate();
+                return true;
+            }
+        }
         if (event.getActionMasked() != MotionEvent.ACTION_UP || loginCommands.isEmpty()) return true;
         try {
             if (showingCharacterSelect) {
@@ -273,6 +297,7 @@ public final class Mir2LoginCanvasView extends View {
                 invalidate();
             } else if (showingServerSelect) {
                 int selected = serverScene.hitServer(point.x, point.y);
+                pressedServerIndex = -1;
                 if (selected >= 0 && session.selectServer(selected)) {
                     selectedServerName = session.selectedServer();
                     characterScene = new Mir2CharacterSelectScene(assets::readFrame,
@@ -280,6 +305,7 @@ public final class Mir2LoginCanvasView extends View {
                     loginCommands = characterScene.buildCommands();
                     showingServerSelect = false;
                     showingCharacterSelect = true;
+                    pressedServerIndex = -1;
                     invalidate();
                 }
             } else {
