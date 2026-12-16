@@ -35,6 +35,15 @@ public final class Mir2MockLoginSession {
         if (protocolServer == null) throw new IllegalArgumentException("protocol backend is required");
         this.protocolServer = protocolServer;
     }
+    private boolean ensureProtocolNegotiated() {
+        if (protocolNegotiated) return true;
+        Mir2SessionResponse negotiation = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
+        if (negotiation.ident != 0) return false;
+        protocolNegotiated = true;
+        return true;
+    }
+
     // Protocol negotiation is connection-scoped. A rejected credential attempt
     // must not renegotiate on the same connection before the user retries login.
     private boolean protocolNegotiated;
@@ -77,6 +86,7 @@ public final class Mir2MockLoginSession {
         if (normalizedAccount.isEmpty() || normalizedAccount.indexOf('/') >= 0
                 || password == null || password.isEmpty() || password.indexOf('/') >= 0
                 || confirmation == null || !password.equals(confirmation)) return false;
+        if (!ensureProtocolNegotiated()) return false;
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, normalizedAccount + "/" + password);
         return response.ident == Mir2LocalProtocolServer.SM_REGISTER_OK;
@@ -98,6 +108,7 @@ public final class Mir2MockLoginSession {
         for (int required : new int[]{3, 4, 5, 6, 7, 8, 9}) {
             if (profileFields[required] == null || profileFields[required].trim().isEmpty()) return false;
         }
+        if (!ensureProtocolNegotiated()) return false;
         String[] normalizedProfile = java.util.Arrays.copyOf(profileFields, profileFields.length);
         normalizedProfile[0] = account.trim().toLowerCase(java.util.Locale.ROOT);
         for (int index = 3; index < normalizedProfile.length; index++) {
@@ -122,6 +133,7 @@ public final class Mir2MockLoginSession {
                 || oldPassword == null || oldPassword.isEmpty() || oldPassword.indexOf('/') >= 0
                 || newPassword == null || newPassword.isEmpty() || newPassword.indexOf('/') >= 0
                 || confirmation == null || !newPassword.equals(confirmation)) return false;
+        if (!ensureProtocolNegotiated()) return false;
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
                 normalizedAccount + String.valueOf((char) 9) + oldPassword + String.valueOf((char) 9) + newPassword);
@@ -134,12 +146,7 @@ public final class Mir2MockLoginSession {
         String normalizedAccount = account == null ? "" : account.trim().toLowerCase(java.util.Locale.ROOT);
         if (normalizedAccount.isEmpty() || normalizedAccount.indexOf('/') >= 0
                 || password == null || password.isEmpty() || password.indexOf('/') >= 0) return false;
-        if (!protocolNegotiated) {
-            Mir2SessionResponse negotiation = protocolServer.exchange(
-                    Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
-            if (negotiation.ident != 0) return false;
-            protocolNegotiated = true;
-        }
+        if (!ensureProtocolNegotiated()) return false;
         Mir2SessionResponse auth = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_ID_PASSWORD, normalizedAccount + "/" + password);
         if (auth.ident != Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER) return false;
