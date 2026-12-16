@@ -429,7 +429,7 @@ public class Mir2WorldSceneTest {
             assertTrue(world.attackSelectedMonster(Mir2LocalProtocolServer.CM_HIT));
             assertEquals(target.hp - 10, world.combatWorld().monster(target.id).hp);
             assertTrue(world.castMockSkill(Mir2CombatWorld.SKILL_FIREBALL, target.id, 100));
-            assertEquals(target.hp - 38, world.combatWorld().monster(target.id).hp);
+            assertEquals(Math.max(0, target.hp - 38), world.combatWorld().monster(target.id).hp);
 
             Mir2CombatWorld.GroundItem item = world.combatWorld().groundItems().get(0);
             assertTrue(world.pickupGroundItem(item.id));
