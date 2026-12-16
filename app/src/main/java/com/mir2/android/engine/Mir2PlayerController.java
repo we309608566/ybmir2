@@ -89,9 +89,16 @@ public final class Mir2PlayerController {
         if (motion == Motion.STAND) return;
         int frameDuration = motion == Motion.WALK ? 90 : 120;
         animationElapsedMs += elapsedMs;
-        while (animationElapsedMs >= frameDuration) {
+        while (animationElapsedMs >= frameDuration && motion != Motion.STAND) {
             animationElapsedMs -= frameDuration;
-            animationFrame = (animationFrame + 1) % 6;
+            if (animationFrame >= 5) {
+                // Delphi human HA actions are one-shot; the next idle tick returns to Stand.
+                motion = Motion.STAND;
+                animationFrame = 0;
+                animationElapsedMs = 0;
+            } else {
+                animationFrame++;
+            }
         }
     }
 
