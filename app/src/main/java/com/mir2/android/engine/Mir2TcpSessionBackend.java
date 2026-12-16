@@ -163,6 +163,23 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         return result;
     }
 
+    @Override public boolean supportsRegistrationProfile() { return true; }
+
+    @Override public synchronized Mir2SessionResponse registerAccountProfile(String[] fields) {
+        try {
+            connectIfNeeded();
+            byte[] encodedBody = Mir2RegistrationCodec.encode(fields);
+            List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
+                    Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, 0, 0, 0, 0,
+                    encodedBody, responseTimeoutMs);
+            Mir2SessionResponse result = firstResponse(packets, "CM_ADDNEWUSER");
+            trace.add("CM_ADDNEWUSER binary-profile -> SM_" + result.ident);
+            return result;
+        } catch (IOException failure) {
+            throw new IllegalStateException("MIR2 TCP registration exchange failed", failure);
+        }
+    }
+
     @Override public void storeRegistrationProfile(String account, String[] fields) {
         // Registration profile fields are sent as part of the original account form.
         // There is no client-side profile database in a remote gate session.
