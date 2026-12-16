@@ -11,25 +11,36 @@ The client reference `lzxsz/MIR2` at commit `98711da`, file `GameOfMir/MirClient
 - The middle image value is read separately as the small-tile layer.
 - A door is marked by bit 7 of `doorIndex`; bit 7 of `doorOffset` indicates open state.
 - Original movement checks both back and front blocking bits and rejects a closed door. Fly movement checks the front blocking bit and door state.
+- `Grobal2.pas` defines `UNITX=48`, `UNITY=32`, and `LOGICALMAPUNIT=40`.
 
 The current `Mir2MapFile` reader preserves all nine cell fields and exposes those movement predicates. It reads requested map blocks by columns rather than loading the full map file into memory.
 
+## Original map image routing
+
+The `pyq0109/mirgo` client reference documents the original library routing in `internal/mapformat/map.go` and `internal/engine/resourcemanager.go`:
+
+- Back image -> `Tiles.wzl`.
+- Middle/small image -> `SmTiles.wzl`.
+- Front object -> `Objects.wzl` for area 0; `Objects{area+1}.wzl` for positive areas.
+
+`Mir2OriginalMapFrameResolver` implements these routes. File-pair discovery is case-insensitive, so the library names are not dependent on case. Object areas outside the supported original library range fail explicitly rather than silently using the wrong file.
+
 ## Layer conversion
 
-`Mir2MapScene` turns the three cell image channels into render commands:
+`Mir2MapScene` turns MAP cell channels into render commands:
 
-1. Back tile -> Ground pass.
+1. Back tile -> Ground pass. Original base tiles are stored only at even X/even Y map coordinates and cover a 2x2 cell area.
 2. Middle/small tile -> Decor pass.
-3. Front object -> Object pass, sorted by world Y by `SceneRenderer`.
+3. Front object -> Object pass, bottom-aligned to the 48x32 cell baseline and sorted by world Y by `SceneRenderer`.
 
-The scene uses the project's 48x32 map-cell spacing. Decoded WZL frame origin offsets are not recalculated by the scene; the Android draw surface applies the frame's original offsets.
+Front-object frame selection preserves the MAP animation count/tick rule and the open-door frame offset. WZL frame origin offsets are not recomputed by the scene; the Android draw surface applies the frame's original offsets after the scene's layer anchor is selected.
 
-## Asset routing is deliberately explicit
+## Runtime and collision
 
-The reference client routes back tiles, middle tiles, and front objects through distinct image collections. Front objects are further selected by the cell's area/object group. Therefore the renderer does not guess a single WZL filename for all three fields. A target-client asset manifest must supply a `Mir2MapScene.FrameResolver` that maps each layer/cell to its correct library and frame. This resolver must be validated against the actual ten-anniversary `data` assets before the map is considered visually accepted.
+`Mir2WorldMapRuntime` owns the external MAP file and bounded WZL asset store. It reads only the visible map-cell rectangle plus a one-cell margin based on the camera center, then converts that block to scene commands. `Mir2MapCollision` converts world pixels to 48x32 cell coordinates and applies the original walk/fly/door flag rules.
 
-## Current boundary
+## Remaining validation boundary
 
-Implemented: MAP parsing, block reads, original movement-bit predicates, three-layer draw-command generation, Y-sorted front objects, and WZL origin-aware drawing.
+Implemented: MAP parsing, column-block reads, world-pixel collision queries, original layer-to-library routing, 2x2 base tile placement, front-object Y sorting and bottom alignment, animation/door frame selection, WZL origin-aware drawing, visible-block runtime, and bounded asset caches.
 
-Still required: identify and verify the exact ten-anniversary WZL libraries and object-group routing, compare rendered BiQi tiles against the original client, wire the map scene into the running game state, implement original player animation/movement timing and touch joystick, and connect the original login/character screens. A synthetic MAP/WZL test validates the adapter contract only; it is not a substitute for real-asset verification.
+Still required before visual/gameplay acceptance: validate the exact `Tiles.wzl`, `SmTiles.wzl`, and `Objects*.wzl` names/contents against the user's actual ten-anniversary `data` directory; compare BiQi output against the original client; verify WZL origin/transparency behavior against real frames; connect the map runtime to the in-game state; implement original player movement timing, sprite animation and joystick; and connect the original login, region and character screens. Synthetic MAP/WZL fixtures validate the adapter contract only and are not a substitute for real-asset verification.
