@@ -111,6 +111,8 @@ public final class Mir2CombatWorld {
     private int nextItemId = 1;
     private int playerX;
     private int playerY;
+    private final int mapWidth;
+    private final int mapHeight;
     private int hp;
     private final int maxHp;
     private int mp;
@@ -120,36 +122,66 @@ public final class Mir2CombatWorld {
     private int selectedMonsterId;
 
     public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp) {
-        if (tileX < 0 || tileY < 0 || maxHp <= 0 || maxMp < 0) {
-            throw new IllegalArgumentException("invalid mock player state");
+        this(tileX, tileY, maxHp, maxMp, 0, 0);
+    }
+
+    /** Optional map bounds prevent local mock entities from being placed outside the loaded MAP. */
+    public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp, int mapWidth, int mapHeight) {
+        if (maxHp <= 0 || maxMp < 0 || mapWidth < 0 || mapHeight < 0
+                || (mapWidth == 0) != (mapHeight == 0)
+                || (mapWidth > 0 && (tileX >= mapWidth || tileY >= mapHeight))
+                || tileX < 0 || tileY < 0) {
+            throw new IllegalArgumentException("invalid mock player state or map bounds");
         }
         playerX=tileX; playerY=tileY; hp=maxHp; this.maxHp=maxHp; mp=maxMp; this.maxMp=maxMp;
+        this.mapWidth=mapWidth; this.mapHeight=mapHeight;
+    }
+
+    private void requireValidTile(int tileX, int tileY) {
+        if (tileX < 0 || tileY < 0 || (mapWidth > 0 && (tileX >= mapWidth || tileY >= mapHeight))) {
+            throw new IllegalArgumentException("entity tile is outside the loaded map");
+        }
+    }
+
+    private int nextEntityId(boolean monster) {
+        int id = monster ? nextMonsterId : nextItemId;
+        if (id <= 0) throw new IllegalStateException("mock entity identifier space exhausted");
+        if (monster) nextMonsterId = id == Integer.MAX_VALUE ? 0 : id + 1;
+        else nextItemId = id == Integer.MAX_VALUE ? 0 : id + 1;
+        return id;
+    }
+
+    private long distanceToPlayer(int x, int y) {
+        return Math.max(Math.abs((long) x - playerX), Math.abs((long) y - playerY));
     }
 
     public synchronized int spawnMonster(String name, int hp, int tileX, int tileY, int experience) {
-        if (name == null || name.trim().isEmpty() || hp <= 0 || tileX < 0 || tileY < 0 || experience < 0) {
+        if (name == null || name.trim().isEmpty() || hp <= 0 || experience < 0) {
             throw new IllegalArgumentException("invalid monster definition");
         }
+        requireValidTile(tileX, tileY);
         if (monsters.size() >= MAX_MONSTERS) throw new IllegalStateException("mock monster capacity reached");
-        int id=nextMonsterId++;
+        int id=nextEntityId(true);
         monsters.put(id, new Monster(id, name.trim(), hp, tileX, tileY, experience));
         return id;
     }
 
     public synchronized int dropItem(String name, int count, int tileX, int tileY) {
-        if (name == null || name.trim().isEmpty() || count <= 0 || tileX < 0 || tileY < 0) {
+        if (name == null || name.trim().isEmpty() || count <= 0) {
             throw new IllegalArgumentException("invalid ground item");
         }
+        requireValidTile(tileX, tileY);
         if (items.size() >= MAX_ITEMS) throw new IllegalStateException("mock ground item capacity reached");
-        int id=nextItemId++;
+        int id=nextEntityId(false);
         items.put(id, new Item(id, name.trim(), count, tileX, tileY));
         return id;
     }
 
     public synchronized void addNpc(int id, String name, int tileX, int tileY,
                                     String greeting, List<String> options) {
-        if (id <= 0 || name == null || name.trim().isEmpty() || tileX < 0 || tileY < 0
+        if (id <= 0 || name == null || name.trim().isEmpty()
                 || greeting == null || options == null) throw new IllegalArgumentException("invalid NPC");
+        requireValidTile(tileX, tileY);
         List<String> clean = new ArrayList<>();
         for (String option : options) {
             if (option == null || option.trim().isEmpty()) throw new IllegalArgumentException("invalid NPC option");
@@ -258,7 +290,7 @@ public final class Mir2CombatWorld {
     }
 
     public synchronized void movePlayer(int tileX, int tileY) {
-        if (tileX < 0 || tileY < 0) throw new IllegalArgumentException("invalid player tile");
+        requireValidTile(tileX, tileY);
         playerX=tileX; playerY=tileY;
     }
 
@@ -293,16 +325,17 @@ public final class Mir2CombatWorld {
     }
 
     private boolean inRange(int x, int y, int range) {
-        return Math.max(Math.abs(x-playerX), Math.abs(y-playerY)) <= range;
+        return distanceToPlayer(x, y) <= range;
     }
 
     /** Returns the closest living mock monster within Chebyshev tile range, or -1. */
     public synchronized int nearestMonsterId(int range) {
         if (range < 0) throw new IllegalArgumentException("range cannot be negative");
-        int selected = -1, bestDistance = Integer.MAX_VALUE;
+        int selected = -1;
+        long bestDistance = Long.MAX_VALUE;
         for (Monster monster : monsters.values()) {
             if (monster.hp <= 0) continue;
-            int distance = Math.max(Math.abs(monster.x - playerX), Math.abs(monster.y - playerY));
+            long distance = distanceToPlayer(monster.x, monster.y);
             if (distance <= range && distance < bestDistance) { selected = monster.id; bestDistance = distance; }
         }
         return selected;
@@ -313,7 +346,7 @@ public final class Mir2CombatWorld {
         if (range < 0) throw new IllegalArgumentException("range cannot be negative");
         int selected = -1, bestDistance = Integer.MAX_VALUE;
         for (Item item : items.values()) {
-            int distance = Math.max(Math.abs(item.x - playerX), Math.abs(item.y - playerY));
+            long distance = distanceToPlayer(item.x, item.y);
             if (distance <= range && distance < bestDistance) { selected = item.id; bestDistance = distance; }
         }
         return selected;
@@ -324,7 +357,7 @@ public final class Mir2CombatWorld {
         if (range < 0) throw new IllegalArgumentException("range cannot be negative");
         int selected = -1, bestDistance = Integer.MAX_VALUE;
         for (Npc npc : npcs.values()) {
-            int distance = Math.max(Math.abs(npc.tileX - playerX), Math.abs(npc.tileY - playerY));
+            long distance = distanceToPlayer(npc.tileX, npc.tileY);
             if (distance <= range && distance < bestDistance) { selected = npc.id; bestDistance = distance; }
         }
         return selected;
