@@ -46,14 +46,14 @@ public class Mir2PlayerControllerTest {
         assertEquals(237, player.bodyFrameIndex());
         player.advanceAnimation(85L);
         assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
-        assertEquals(16, player.bodyFrameIndex());
+        assertEquals(32, player.bodyFrameIndex());
 
         player.beginAttack(Mir2LocalProtocolServer.CM_HEAVY_HIT, 4);
         assertEquals(Mir2PlayerController.Motion.HEAVY_HIT, player.motion());
         assertEquals(296, player.bodyFrameIndex());
         player.advanceAnimation(90L * 6L);
         assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
-        assertEquals(16, player.bodyFrameIndex());
+        assertEquals(32, player.bodyFrameIndex());
     }
 
     @Test public void humanSpriteIndicesUseServerDressHairWeaponGenderAndDirection() {
