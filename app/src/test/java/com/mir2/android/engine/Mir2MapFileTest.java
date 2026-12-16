@@ -64,4 +64,37 @@ public class Mir2MapFileTest {
         Files.write(root.resolve("bad.map"), data.array());
         Mir2MapFile.open(root.resolve("bad.map").toFile());
     }
+
+    @Test public void collisionUsesHalfOpenWorldCellBoundsAndRejectsOutsideMap() throws Exception {
+        Path root = Files.createTempDirectory("mir2-map-collision");
+        Path map = root.resolve("collision.map");
+        ByteBuffer data = ByteBuffer.allocate(52 + 2 * 2 * 12).order(ByteOrder.LITTLE_ENDIAN);
+        data.putShort((short) 2).putShort((short) 2);
+        data.position(52);
+        // Column-major records: (0,0) blocked; (0,1), (1,0), (1,1) walkable.
+        data.putShort((short) 0x8001).putShort((short) 1).putShort((short) 1);
+        data.put(new byte[6]);
+        for (int i = 0; i < 3; i++) {
+            data.putShort((short) 1).putShort((short) 1).putShort((short) 1);
+            data.put(new byte[6]);
+        }
+        Files.write(map, data.array());
+        try (Mir2MapFile reader = Mir2MapFile.open(map.toFile())) {
+            Mir2MapCollision collision = new Mir2MapCollision(reader);
+            assertFalse(collision.canWalkAt(47.999f, 31.999f));
+            assertTrue(collision.canWalkAt(48f, 0f));
+            assertTrue(collision.canWalkAt(0f, 32f));
+            assertTrue(collision.canWalkAt(48f, 32f));
+            assertFalse(collision.canWalkAt(-0.001f, 0f));
+            assertFalse(collision.canWalkAt(96f, 32f));
+            assertFalse(collision.canWalkAt(48f, 64f));
+            try {
+                collision.canWalkAt(Float.NaN, 0f);
+                fail("NaN world coordinate must be rejected");
+            } catch (IllegalArgumentException expected) {
+                // Expected: invalid coordinates must not silently map to a cell.
+            }
+        }
+    }
+
 }
