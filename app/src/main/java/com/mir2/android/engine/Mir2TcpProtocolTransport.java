@@ -139,8 +139,17 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
     public List<Mir2ProtocolPacket> exchangeRequest(int ident, int recog, int param, int tag,
                                                      int series, byte[] encodedBody,
                                                      int responseTimeoutMs) throws IOException {
-        if (responseTimeoutMs < 1) {
-            throw new IllegalArgumentException("response timeout must be positive");
+        return exchangeRequest(ident, recog, param, tag, series, encodedBody,
+                responseTimeoutMs, 1);
+    }
+
+    /** Waits for a minimum number of complete packets, useful for multi-packet gate transitions. */
+    public List<Mir2ProtocolPacket> exchangeRequest(int ident, int recog, int param, int tag,
+                                                     int series, byte[] encodedBody,
+                                                     int responseTimeoutMs, int minimumPackets)
+            throws IOException {
+        if (responseTimeoutMs < 1 || minimumPackets < 1) {
+            throw new IllegalArgumentException("response timeout and packet count must be positive");
         }
         synchronized (exchangeLock) {
             final Socket active;
@@ -151,12 +160,14 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                 previousTimeout = active.getSoTimeout();
             }
             long deadline = System.nanoTime() + responseTimeoutMs * 1_000_000L;
+            List<Mir2ProtocolPacket> collected = new java.util.ArrayList<>();
             try {
                 sendRequest(ident, recog, param, tag, series, encodedBody);
-                while (true) {
+                while (collected.size() < minimumPackets) {
                     long remainingNanos = deadline - System.nanoTime();
                     if (remainingNanos <= 0) {
-                        throw new SocketTimeoutException("timed out waiting for MIR2 gate response");
+                        throw new SocketTimeoutException("timed out waiting for " + minimumPackets
+                                + " MIR2 gate response packets");
                     }
                     long remainingMs = Math.max(1L,
                             (remainingNanos + 999_999L) / 1_000_000L);
@@ -166,9 +177,9 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                         }
                         active.setSoTimeout((int) Math.min(Integer.MAX_VALUE, remainingMs));
                     }
-                    List<Mir2ProtocolPacket> packets = readPackets();
-                    if (!packets.isEmpty()) return packets;
+                    collected.addAll(readPackets());
                 }
+                return collected;
             } finally {
                 synchronized (this) {
                     if (socket == active && isConnected()) active.setSoTimeout(previousTimeout);
