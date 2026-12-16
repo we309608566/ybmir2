@@ -103,10 +103,9 @@ public final class Mir2CharacterSelectScene {
         for (int i = 0; i < characters.size(); i++) {
             final int slot = i;
             Mir2MockLoginSession.CharacterInfo character = characters.get(i);
-            // Protocol class IDs follow the original client: warrior=0, taoist=1, sorcerer=2.
+            // 10th-anniversary class IDs: warrior=0, mage=1, taoist=2.
             int job = character.job.ordinal();
-            // The create-panel layout is ordered warrior, mage, taoist; keep
-            // visual placement separate from the original wire/class index.
+            // Keep visual placement explicit so UI order changes cannot alter wire/class IDs.
             int layoutJob = displayJobIndex(character.job);
             int gender = character.gender.ordinal();
             int frame;
