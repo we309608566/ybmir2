@@ -22,8 +22,10 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.selectServer(0));
         assertEquals(1, session.characters().size());
         Mir2MockLoginSession.CharacterInfo created = session.createCharacter(
-                "测试角色", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+                "测试角色", Mir2MockLoginSession.Job.MAGE, Mir2MockLoginSession.Gender.FEMALE);
         assertEquals(2, session.characters().size());
+        assertEquals(Mir2MockLoginSession.Job.MAGE, session.characters().get(1).job);
+        assertEquals(Mir2MockLoginSession.Gender.FEMALE, session.characters().get(1).gender);
         assertTrue(session.selectCharacter(created.id));
         assertTrue(session.enterWorld());
         assertEquals(Mir2MockLoginSession.Stage.WORLD, session.stage());
