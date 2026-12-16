@@ -250,6 +250,8 @@ public final class Mir2CharacterSelectScene {
         createJob = Mir2MockLoginSession.Job.WARRIOR;
         createGender = Mir2MockLoginSession.Gender.MALE;
         createName = "";
+        createPreviewFrame = 0;
+        createPreviewElapsedMs = 0;
     }
 
     public void setCreateName(String name) {
