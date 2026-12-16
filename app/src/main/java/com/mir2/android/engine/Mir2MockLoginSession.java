@@ -105,8 +105,9 @@ public final class Mir2MockLoginSession {
     /** The local test endpoint accepts the seeded account and accounts registered in this session. */
     public synchronized boolean submitLogin(String account, String password) {
         requireStage(Stage.LOGIN);
-        if (account == null || account.trim().isEmpty() || password == null || password.isEmpty()) return false;
-        if (account.trim().isEmpty()) return false;
+        String normalizedAccount = account == null ? "" : account.trim();
+        if (normalizedAccount.isEmpty() || normalizedAccount.indexOf('/') >= 0
+                || password == null || password.isEmpty() || password.indexOf('/') >= 0) return false;
         if (!protocolNegotiated) {
             Mir2SessionResponse negotiation = protocolServer.exchange(
                     Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
@@ -114,9 +115,9 @@ public final class Mir2MockLoginSession {
             protocolNegotiated = true;
         }
         Mir2SessionResponse auth = protocolServer.exchange(
-                Mir2LocalProtocolServer.CM_ID_PASSWORD, account + "/" + password);
+                Mir2LocalProtocolServer.CM_ID_PASSWORD, normalizedAccount + "/" + password);
         if (auth.ident != Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER) return false;
-        this.account = account;
+        this.account = normalizedAccount;
         stage = Stage.SERVER_SELECT;
         return true;
     }
