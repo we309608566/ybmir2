@@ -162,6 +162,14 @@ public final class Mir2CharacterSelectScene {
     }
     public int selectedIndex() { return selected; }
     public boolean isCreateMode() { return createMode; }
+    public String createName() { return createName; }
+    public boolean hitCreateNameField(float logicalX, float logicalY) {
+        if (!createMode) return false;
+        float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
+        float panelX = createSlot == 0 ? 87f : 469f;
+        return inside(logicalX / scale, logicalY / scale,
+                panelX + 62f, 63f + 104f, 128f, 20f);
+    }
     public List<Mir2MockLoginSession.CharacterInfo> characters() {
         return Collections.unmodifiableList(new ArrayList<>(characters));
     }
