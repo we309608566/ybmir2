@@ -29,6 +29,7 @@ import java.util.Map;
 public final class Mir2AudioEngine implements Closeable {
     public static final int DEFAULT_MAX_SAMPLES = 32;
     public static final int MAX_SOUND_LIST_ENTRIES = 4096;
+    private static final long MAX_SOUND_LIST_BYTES = 1L << 20;
 
     private static final class Sample {
         final int soundId;
@@ -145,6 +146,9 @@ public final class Mir2AudioEngine implements Closeable {
         if (!canonical.getPath().startsWith(root + File.separator) || !canonical.isFile()) {
             throw new IOException("sound.lst must be a file inside the external WAV directory");
         }
+        if (canonical.length() > MAX_SOUND_LIST_BYTES) {
+            throw new IOException("sound.lst exceeds the 1 MiB safety limit");
+        }
         List<String> lines = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 new FileInputStream(canonical), StandardCharsets.UTF_8))) {
@@ -174,9 +178,11 @@ public final class Mir2AudioEngine implements Closeable {
         for (String raw : lines) {
             if (raw == null) continue;
             String line = raw.trim();
-            if (line.isEmpty() || line.startsWith(";")) continue;
+            if (line.isEmpty() || line.startsWith(";") || line.startsWith("//")) continue;
 
-            int separator = line.indexOf(':');
+            int colon = line.indexOf(':');
+            int equals = line.indexOf('=');
+            int separator = colon < 0 ? equals : equals < 0 ? colon : Math.min(colon, equals);
             if (separator < 0) {
                 for (int i = 0; i < line.length(); i++) {
                     if (Character.isWhitespace(line.charAt(i))) {
