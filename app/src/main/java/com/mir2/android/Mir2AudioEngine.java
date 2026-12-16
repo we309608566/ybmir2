@@ -61,7 +61,11 @@ public final class Mir2AudioEngine implements Closeable {
                 .build();
         soundPool.setOnLoadCompleteListener((pool, sampleId, status) -> {
             synchronized (Mir2AudioEngine.this) {
-                if (closed || status != 0) {
+                if (closed) {
+                    removeSampleById(sampleId);
+                    return; // release() already retired all native SoundPool resources.
+                }
+                if (status != 0) {
                     removeSampleById(sampleId);
                     pool.unload(sampleId);
                     return;
@@ -106,6 +110,16 @@ public final class Mir2AudioEngine implements Closeable {
         }
         if (!sample.loaded) return false;
         return soundPool.play(sample.soundId, volume, volume, 1, 0, 1f) != 0;
+    }
+
+    /** Pause all active game effects while the Activity is backgrounded. */
+    public synchronized void pause() {
+        if (!closed) soundPool.autoPause();
+    }
+
+    /** Resume effects after the Activity returns to the foreground. */
+    public synchronized void resume() {
+        if (!closed) soundPool.autoResume();
     }
 
     public synchronized int cachedSampleCount() {
