@@ -37,6 +37,7 @@ public final class Mir2AccountDialogScene {
                         : Mir2OriginalUiManifest.CHANGE_PASSWORD_PANEL_FRAME);
         if (panel == null) throw new IOException("original account dialog frame is missing: " + mode);
         final WzlWzxLibrary.Frame submit = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY, 62);
+        if (submit == null) throw new IOException("original account dialog submit frame is missing");
         // Keep the visible panel rectangle separate from its Delphi frame origin.
         final float left = (CanvasViewport.LOGICAL_WIDTH - panel.width * SCALE) / 2f;
         final float top = (CanvasViewport.LOGICAL_HEIGHT - panel.height * SCALE) / 2f;
@@ -82,16 +83,15 @@ public final class Mir2AccountDialogScene {
                         : Mir2OriginalUiManifest.CHANGE_PASSWORD_PANEL_FRAME);
         if (panel == null) throw new IOException("original account dialog frame is missing: " + mode);
         WzlWzxLibrary.Frame submit = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY, 62);
+        if (submit == null) throw new IOException("original account dialog submit frame is missing");
         float left = (CanvasViewport.LOGICAL_WIDTH - panel.width * SCALE) / 2f;
         float top = (CanvasViewport.LOGICAL_HEIGHT - panel.height * SCALE) / 2f;
         float width = panel.width * SCALE;
         float height = panel.height * SCALE;
-        float submitLeft = submit == null ? left + width * 0.25f
-                : left + width * 0.5f - submit.width * SCALE * 0.5f;
-        float submitTop = submit == null ? top + height - 32f
-                : top + height - submit.height * SCALE - 8f;
-        float submitWidth = submit == null ? width * 0.5f : submit.width * SCALE;
-        float submitHeight = submit == null ? 32f : submit.height * SCALE;
+        float submitLeft = left + width * 0.5f - submit.width * SCALE * 0.5f;
+        float submitTop = top + height - submit.height * SCALE - 8f;
+        float submitWidth = submit.width * SCALE;
+        float submitHeight = submit.height * SCALE;
         return hitForGeometry(px, py, left, top, width, height,
                 submitLeft, submitTop, submitWidth, submitHeight);
     }
