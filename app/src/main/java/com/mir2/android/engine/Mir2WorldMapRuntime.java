@@ -1,0 +1,81 @@
+package com.mir2.android.engine;
+
+import java.io.Closeable;
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+/** Owns the external MAP file and its frame source for a running world scene. */
+public final class Mir2WorldMapRuntime implements Closeable {
+    private final Mir2MapFile map;
+    private final Mir2AssetStore assets;
+    private final Mir2MapScene scene;
+    private boolean closed;
+
+    private Mir2WorldMapRuntime(Mir2MapFile map, Mir2AssetStore assets, Mir2MapScene scene) {
+        this.map = map;
+        this.assets = assets;
+        this.scene = scene;
+    }
+
+    public static Mir2WorldMapRuntime open(Mir2ResourcePaths paths, String mapName,
+                                           Mir2MapScene.FrameResolver resolver,
+                                           int maxOpenLibraries, int maxCachedFrames) throws IOException {
+        if (paths == null) throw new IllegalArgumentException("resource paths are required");
+        if (mapName == null || mapName.trim().isEmpty()) throw new IllegalArgumentException("map name is required");
+        String filename = mapName.toLowerCase(java.util.Locale.ROOT).endsWith(".map")
+                ? mapName : mapName + ".map";
+        File mapFile = new File(paths.map(), filename);
+        Mir2MapFile openedMap = Mir2MapFile.open(mapFile);
+        Mir2AssetStore openedAssets = null;
+        try {
+            openedAssets = new Mir2AssetStore(paths, maxOpenLibraries, maxCachedFrames);
+            Mir2MapScene openedScene = new Mir2MapScene(openedAssets::readFrame, resolver);
+            return new Mir2WorldMapRuntime(openedMap, openedAssets, openedScene);
+        } catch (Throwable error) {
+            try { openedMap.close(); } catch (IOException ignored) { }
+            if (openedAssets != null) {
+                try { openedAssets.close(); } catch (IOException ignored) { }
+            }
+            if (error instanceof IOException) throw (IOException) error;
+            if (error instanceof RuntimeException) throw (RuntimeException) error;
+            throw new IOException("Unable to initialize world map runtime", error);
+        }
+    }
+
+    /** Reads only the visible tile rectangle plus a one-cell safety margin. */
+    public synchronized List<SceneRenderer.DrawCommand> visibleCommands(CameraSystem camera) throws IOException {
+        ensureOpen();
+        if (camera == null) throw new IllegalArgumentException("camera is required");
+        int startX = (int) Math.floor((camera.centerWorldX() - CanvasViewport.LOGICAL_WIDTH / 2f)
+                / (float) Mir2MapScene.CELL_WIDTH) - 1;
+        int startY = (int) Math.floor((camera.centerWorldY() - CanvasViewport.LOGICAL_HEIGHT / 2f)
+                / (float) Mir2MapScene.CELL_HEIGHT) - 1;
+        int columns = (int) Math.ceil(CanvasViewport.LOGICAL_WIDTH / (double) Mir2MapScene.CELL_WIDTH) + 3;
+        int rows = (int) Math.ceil(CanvasViewport.LOGICAL_HEIGHT / (double) Mir2MapScene.CELL_HEIGHT) + 3;
+        Mir2MapFile.MapBlock block = map.readBlock(startX, startY, columns, rows);
+        return scene.buildCommands(block);
+    }
+
+    public int mapWidth() { return map.width(); }
+    public int mapHeight() { return map.height(); }
+    public String mapTitle() { return map.title(); }
+    public int cachedLibraryCount() { return assets.cachedLibraryCount(); }
+    public int cachedFrameCount() { return assets.cachedFrameCount(); }
+
+    private void ensureOpen() throws IOException {
+        if (closed) throw new IOException("world map runtime is closed");
+    }
+
+    @Override public synchronized void close() throws IOException {
+        if (closed) return;
+        closed = true;
+        IOException failure = null;
+        try { map.close(); } catch (IOException e) { failure = e; }
+        try { assets.close(); } catch (IOException e) {
+            if (failure == null) failure = e;
+            else failure.addSuppressed(e);
+        }
+        if (failure != null) throw failure;
+    }
+}
