@@ -50,6 +50,35 @@ public final class Mir2LocalProtocolServer {
         registrationProfiles.put(normalizeAccount(account), Arrays.copyOf(fields, fields.length));
     }
 
+    /** Processes the exact binary CM_ADDNEWUSER profile buffers used by the 10th-anniversary client. */
+    public synchronized Response registerAccountProfile(String[] fields) {
+        if (fields == null || fields.length != 13) return new Response(SM_REGISTER_FAIL, 0, "");
+        final String[] decoded;
+        try {
+            decoded = Mir2RegistrationCodec.decode(Mir2RegistrationCodec.encode(fields));
+        } catch (IllegalArgumentException failure) {
+            return new Response(SM_REGISTER_FAIL, 0, "");
+        }
+        String registeredAccount = normalizeAccount(decoded[0]);
+        if (!validAccount(registeredAccount) || !validPassword(decoded[1])
+                || accounts.containsKey(registeredAccount)) {
+            return new Response(SM_REGISTER_FAIL, 0, "");
+        }
+        for (int required : new int[]{3, 4, 5, 6, 7, 8, 9}) {
+            if (decoded[required] == null || decoded[required].trim().isEmpty()) {
+                return new Response(SM_REGISTER_FAIL, 0, "");
+            }
+        }
+        String[] stored = Arrays.copyOf(fields, fields.length);
+        stored[0] = registeredAccount;
+        stored[2] = decoded[1];
+        accounts.put(registeredAccount, decoded[1]);
+        storeRegistrationProfile(registeredAccount, stored);
+        trace.add("MOCK_CM_2002_BINARY bytes=" + Mir2RegistrationCodec.ENCODED_BODY_SIZE
+                + " -> SM_" + SM_REGISTER_OK);
+        return new Response(SM_REGISTER_OK, 0, "");
+    }
+
     public synchronized String[] registrationProfile(String account) {
         String[] fields = registrationProfiles.get(normalizeAccount(account));
         return fields == null ? null : Arrays.copyOf(fields, fields.length);
