@@ -26,6 +26,11 @@ public final class Mir2OriginalUiManifest {
     public static final int CREATE_MALE_FRAME = 77;
     public static final int CREATE_FEMALE_FRAME = 78;
     public static final int CREATE_AGREE_FRAME = 81;
+    public static final int CREATE_WARRIOR_HIGHLIGHT_FRAME = 55;
+    public static final int CREATE_MAGE_HIGHLIGHT_FRAME = 56;
+    public static final int CREATE_TAOIST_HIGHLIGHT_FRAME = 57;
+    public static final int CREATE_MALE_HIGHLIGHT_FRAME = 58;
+    public static final int CREATE_FEMALE_HIGHLIGHT_FRAME = 59;
     public static final int SELECT_FIRST_FRAME = 66;
     public static final int SELECT_SECOND_FRAME = 67;
     public static final int SELECT_START_FRAME = 68;
