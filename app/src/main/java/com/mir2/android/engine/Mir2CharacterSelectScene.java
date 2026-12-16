@@ -67,7 +67,7 @@ public final class Mir2CharacterSelectScene {
         commands.add(command(surface -> {
             float size = 12f * scale;
             float textX = (CanvasViewport.LOGICAL_WIDTH - surface.measureText(serverName, size)) / 2f;
-            surface.text(serverName, textX, 8f * scale, size, 0xffffffff);
+            surface.textOutline(serverName, textX, 8f * scale, size, 0xffffffff, 0xff000000, 1.2f * scale);
         }));
         if (createMode) addCreateCommands(commands, scale);
         if (deleteConfirm) addDeleteCommands(commands, scale);
@@ -138,12 +138,15 @@ public final class Mir2CharacterSelectScene {
             float[] jobNamePosition = slot == 0 ? new float[]{136, 548} : new float[]{638, 548};
             String levelText = Integer.toString(character.level);
             String jobText = jobName(character.job);
-            commands.add(command(surface -> surface.text(character.name,
-                    name[0] * scale, name[1] * scale, 13f * scale, 0xffffffff)));
-            commands.add(command(surface -> surface.text(levelText,
-                    level[0] * scale, level[1] * scale, 13f * scale, 0xffffffff)));
-            commands.add(command(surface -> surface.text(jobText,
-                    jobNamePosition[0] * scale, jobNamePosition[1] * scale, 13f * scale, 0xffffffff)));
+            commands.add(command(surface -> surface.textOutline(character.name,
+                    name[0] * scale, name[1] * scale, 13f * scale, 0xffffffff,
+                    0xff000000, 1.2f * scale)));
+            commands.add(command(surface -> surface.textOutline(levelText,
+                    level[0] * scale, level[1] * scale, 13f * scale, 0xffffffff,
+                    0xff000000, 1.2f * scale)));
+            commands.add(command(surface -> surface.textOutline(jobText,
+                    jobNamePosition[0] * scale, jobNamePosition[1] * scale, 13f * scale, 0xffffffff,
+                    0xff000000, 1.2f * scale)));
         }
     }
 
