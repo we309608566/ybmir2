@@ -151,6 +151,7 @@ public final class Mir2LocalProtocolServer {
             if (!collision.canWalkAt(targetX * 48f + 24f, targetY * 32f + 16f)) {
                 Response failed = serverResponse(SM_MOVE_FAIL, 1, worldX, worldY, worldDirection, "");
                 trace.add("CM_" + cm + " dir=" + direction + " -> SM_MOVEFAIL at " + worldX + "," + worldY);
+                trace.add("+FAIL");
                 return failed;
             }
         }
@@ -160,6 +161,7 @@ public final class Mir2LocalProtocolServer {
         Response accepted = serverResponse(sm, 1, worldX, worldY, worldDirection, "");
         trace.add("CM_" + cm + " dir=" + direction + " -> SM_" + sm
                 + " x=" + accepted.param + " y=" + accepted.tag + " dir=" + accepted.series);
+        trace.add("+GOOD");
         return accepted;
     }
 
