@@ -195,7 +195,8 @@ public final class Mir2CombatWorld {
 
     /** Selects the nearest living monster at the supplied map tile within the requested radius. */
     public synchronized int selectMonsterAt(int tileX, int tileY, int radius) {
-        if (tileX < 0 || tileY < 0 || radius < 0) throw new IllegalArgumentException("invalid target selection point");
+        requireValidTile(tileX, tileY);
+        if (radius < 0) throw new IllegalArgumentException("invalid target selection radius");
         Monster best = null;
         long bestDistance = Long.MAX_VALUE;
         for (Monster monster : monsters.values()) {
