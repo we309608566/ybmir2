@@ -41,6 +41,7 @@ public final class Mir2LoginCanvasView extends View {
     private String loadError = "正在检查 /storage/emulated/0/mir2/data 原始素材…";
     private boolean showingServerSelect;
     private int pressedServerIndex = -1;
+    private boolean pressedServerClose;
     private boolean showingCharacterSelect;
     private Mir2CharacterSelectScene characterScene;
     private String selectedServerName;
@@ -272,6 +273,7 @@ public final class Mir2LoginCanvasView extends View {
             }
             if (showingServerSelect && serverScene != null) {
                 pressedServerIndex = -1;
+                pressedServerClose = false;
                 try { loginCommands = serverScene.buildCommands(); }
                 catch (IOException error) { loadError = "区服按钮取消素材加载失败：" + error.getMessage(); }
             }
@@ -335,7 +337,8 @@ public final class Mir2LoginCanvasView extends View {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
                 try {
-                    int hit = serverScene.hitServer(point.x, point.y);
+                    pressedServerClose = serverScene.hitClose(point.x, point.y);
+                    int hit = pressedServerClose ? -1 : serverScene.hitServer(point.x, point.y);
                     if (hit != pressedServerIndex) {
                         pressedServerIndex = hit;
                         loginCommands = serverScene.buildCommands(pressedServerIndex);
@@ -348,6 +351,7 @@ public final class Mir2LoginCanvasView extends View {
             }
             if (action == MotionEvent.ACTION_CANCEL) {
                 pressedServerIndex = -1;
+                pressedServerClose = false;
                 try { loginCommands = serverScene.buildCommands(); }
                 catch (IOException error) { loadError = "区服按钮素材加载失败：" + error.getMessage(); }
                 invalidate();
@@ -511,9 +515,16 @@ public final class Mir2LoginCanvasView extends View {
                 }
                 invalidate();
             } else if (showingServerSelect) {
+                boolean closeRequested = pressedServerClose;
+                boolean closeReleased = serverScene.hitClose(point.x, point.y);
                 int selected = serverScene.hitServer(point.x, point.y);
                 boolean hadPressedServer = pressedServerIndex >= 0;
                 pressedServerIndex = -1;
+                pressedServerClose = false;
+                if (closeRequested && closeReleased) {
+                    closeLoginClient();
+                    return true;
+                }
                 if (selected >= 0 && session.selectServer(selected)) {
                     selectedServerName = session.selectedServer();
                     characterScene = new Mir2CharacterSelectScene(assets::readFrame,
