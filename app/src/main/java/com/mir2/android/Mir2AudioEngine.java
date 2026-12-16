@@ -122,7 +122,7 @@ public final class Mir2AudioEngine implements Closeable {
         return candidate;
     }
 
-    private static String normalizeName(String filename) {
+    static String normalizeName(String filename) {
         if (filename == null || filename.trim().isEmpty()) {
             throw new IllegalArgumentException("WAV filename is required");
         }
