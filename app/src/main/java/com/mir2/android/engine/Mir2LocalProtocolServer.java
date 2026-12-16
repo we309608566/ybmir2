@@ -294,18 +294,17 @@ public final class Mir2LocalProtocolServer {
                 return new Response(SM_QUERY_CHR, 0, list.toString());
             case CM_NEW_CHR:
                 require(State.SEL_GATE_CONNECTED);
-                // Original ClientSocket::OnNewChar sends name/hair/job/sex; the
-                // selected account is already bound to this SelGate session.
+                // The 10th-anniversary client sends account/name/hair/job/sex.
                 String[] created = body.split("/", -1);
-                if (created.length != 4 || created[0].trim().isEmpty()
-                        || created[0].trim().length() > 14 || created[0].indexOf('/') >= 0
-                        || charactersFor(account).size() >= 2 || charactersFor(account).contains(created[0].trim())) {
+                if (created.length != 5 || !account.equals(created[0]) || created[1].trim().isEmpty()
+                        || created[1].trim().length() > 14 || created[1].indexOf('/') >= 0
+                        || charactersFor(account).size() >= 2 || charactersFor(account).contains(created[1].trim())) {
                     return new Response(522, 0, "");
                 }
-                String createdName = created[0].trim();
-                int hair = parseNonNegative(created[1], -1);
-                int job = parseNonNegative(created[2], -1);
-                int gender = parseNonNegative(created[3], -1);
+                String createdName = created[1].trim();
+                int hair = parseNonNegative(created[2], -1);
+                int job = parseNonNegative(created[3], -1);
+                int gender = parseNonNegative(created[4], -1);
                 if (hair < 0 || job < 0 || job > 2 || gender < 0 || gender > 1) {
                     return new Response(522, 0, "");
                 }
