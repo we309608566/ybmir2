@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
@@ -25,12 +26,21 @@ public final class WzlWzxLibrary implements Closeable {
     private final RandomAccessFile imageFile;
     private final WilWixIndexReader.Index index;
     private final long imageLength;
+    // Sorted once at open: readFrame is on the render path and must not clone/scan the full index.
+    private final long[] occupiedFrameOffsets;
     private boolean closed;
 
     private WzlWzxLibrary(RandomAccessFile imageFile, WilWixIndexReader.Index index, long imageLength) {
         this.imageFile = imageFile;
         this.index = index;
         this.imageLength = imageLength;
+        long[] positions = index.positions();
+        int occupied = 0;
+        for (long position : positions) if (position != 0) occupied++;
+        this.occupiedFrameOffsets = new long[occupied];
+        int cursor = 0;
+        for (long position : positions) if (position != 0) this.occupiedFrameOffsets[cursor++] = position;
+        Arrays.sort(this.occupiedFrameOffsets);
     }
 
     public static WzlWzxLibrary open(File wzlFile, File wzxFile) throws IOException {
@@ -154,14 +164,17 @@ public final class WzlWzxLibrary implements Closeable {
                 decodePixels(bitDepth, width, height, pixels));
     }
 
-    /** Finds the next occupied frame boundary without assuming index offsets are sorted. */
+    /** Finds the next occupied frame boundary in O(log n), independent of WZX table order. */
     private long nextFrameOffset(long currentOffset) {
-        long boundary = imageLength;
-        long[] positions = index.positions();
-        for (long candidate : positions) {
-            if (candidate > currentOffset && candidate < boundary) boundary = candidate;
+        int low = 0;
+        int high = occupiedFrameOffsets.length;
+        // Upper bound: first offset strictly greater than currentOffset.
+        while (low < high) {
+            int middle = (low + high) >>> 1;
+            if (occupiedFrameOffsets[middle] <= currentOffset) low = middle + 1;
+            else high = middle;
         }
-        return boundary;
+        return low == occupiedFrameOffsets.length ? imageLength : occupiedFrameOffsets[low];
     }
 
     private static int bytesPerPixel(int bitDepth) throws IOException {

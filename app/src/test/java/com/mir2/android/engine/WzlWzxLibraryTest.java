@@ -40,6 +40,36 @@ public class WzlWzxLibraryTest {
     }
 
 
+
+    @Test public void findsFrameBoundariesWhenWzxOffsetsAreNotSorted() throws Exception {
+        Path root = Files.createTempDirectory("wzl-unsorted-index");
+        byte[] wzl = new byte[64 + 19 + 19];
+        ByteBuffer image = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
+        image.putInt(44, 2);
+        image.position(64);
+        image.put((byte) 6).put((byte) 0).putShort((short) 0);
+        image.putShort((short) 1).putShort((short) 1);
+        image.putShort((short) 0).putShort((short) 0);
+        image.putInt(3).put(new byte[]{1, 2, 3});
+        image.position(83);
+        image.put((byte) 6).put((byte) 0).putShort((short) 0);
+        image.putShort((short) 1).putShort((short) 1);
+        image.putShort((short) 0).putShort((short) 0);
+        image.putInt(3).put(new byte[]{4, 5, 6});
+        Files.write(root.resolve("test.wzl"), wzl);
+
+        ByteBuffer index = ByteBuffer.allocate(56).order(ByteOrder.LITTLE_ENDIAN);
+        index.position(44);
+        index.putInt(2).putInt(83).putInt(64); // deliberately reversed
+        Files.write(root.resolve("test.wzx"), index.array());
+
+        try (WzlWzxLibrary library = WzlWzxLibrary.open(root.resolve("test.wzl").toFile(),
+                root.resolve("test.wzx").toFile())) {
+            assertEquals(0xff010203, library.readFrame(1).pixel(0, 0));
+            assertEquals(0xff040506, library.readFrame(0).pixel(0, 0));
+        }
+    }
+
     @Test public void rejectsFramePayloadThatWouldReadIntoNextIndexedFrame() throws Exception {
         Path root = Files.createTempDirectory("wzl-overlap");
         byte[] wzl = new byte[128];
