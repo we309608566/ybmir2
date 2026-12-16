@@ -115,9 +115,7 @@ public final class Mir2MockLoginSession {
             if (normalizedProfile[index] != null) normalizedProfile[index] = normalizedProfile[index].trim();
         }
         Mir2SessionResponse response = protocolServer.registerAccountProfile(normalizedProfile);
-        if (response == null || response.ident != Mir2LocalProtocolServer.SM_REGISTER_OK) return false;
-        protocolServer.storeRegistrationProfile(normalizedProfile[0], normalizedProfile);
-        return true;
+        return response != null && response.ident == Mir2LocalProtocolServer.SM_REGISTER_OK;
     }
 
     public synchronized String[] registrationProfile(String account) {
