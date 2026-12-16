@@ -14,6 +14,7 @@ import android.widget.Toast;
 import android.os.SystemClock;
 
 import com.mir2.android.engine.CanvasViewport;
+import com.mir2.android.engine.Mir2AccountDialogScene;
 import com.mir2.android.engine.Mir2AssetStore;
 import com.mir2.android.engine.Mir2CharacterSelectScene;
 import com.mir2.android.engine.Mir2LoginScene;
