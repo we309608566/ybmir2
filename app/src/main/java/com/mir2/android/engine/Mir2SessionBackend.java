@@ -13,6 +13,8 @@ public interface Mir2SessionBackend {
     Mir2SessionResponse runLogin(String raw);
     Mir2SessionResponse[] acknowledgeLoginNotice();
     Mir2SessionResponse move(int direction, boolean run, Mir2MapCollision collision) throws IOException;
+    /** True only when the backend can persist all original registration profile fields. */
+    default boolean supportsRegistrationProfile() { return false; }
     void storeRegistrationProfile(String account, String[] fields);
     String[] registrationProfile(String account);
     List<String> trace();
