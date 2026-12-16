@@ -14,6 +14,8 @@ public final class Mir2WorldScene implements Closeable {
     private final Mir2PlayerController player;
     private final CameraSystem camera;
     private boolean runMode;
+    private int lastFootstepSoundIndex = -1;
+    private boolean nextFootstepLeft = true;
     private float joystickOffsetX;
     private float joystickOffsetY;
     private boolean closed;
