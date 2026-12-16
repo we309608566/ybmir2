@@ -47,7 +47,7 @@ public final class Mir2ServerSelectScene {
             final WzlWzxLibrary.Frame button = required(
                     index == pressedServerIndex ? BUTTON_PRESSED_FRAME : BUTTON_NORMAL_FRAME,
                     index == pressedServerIndex ? "pressed server button" : "server button");
-            float buttonX = panelX + (panel.width - BUTTON_WIDTH) * scale / 2f;
+            float buttonX = panelX + (panel.width - button.width) * scale / 2f;
             float buttonY = panelY + buttonTop(i, servers.size()) * scale;
             commands.add(command(context -> {
                 SceneRenderer.DrawSurface surface = context.surface();
@@ -68,11 +68,16 @@ public final class Mir2ServerSelectScene {
                 - panel.offsetX * scale;
         float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f
                 - panel.offsetY * scale;
-        float buttonX = panelX + (panel.width - BUTTON_WIDTH) * scale / 2f;
+        WzlWzxLibrary.Frame button = required(BUTTON_NORMAL_FRAME, "server button");
+        float buttonX = panelX + (panel.width - button.width) * scale / 2f
+                + button.offsetX * scale;
+        float buttonWidth = button.width * scale;
+        float buttonHeight = button.height * scale;
         for (int i = 0; i < servers.size(); i++) {
-            float buttonY = panelY + buttonTop(i, servers.size()) * scale;
-            if (logicalX >= buttonX && logicalX < buttonX + BUTTON_WIDTH * scale
-                    && logicalY >= buttonY && logicalY < buttonY + BUTTON_HEIGHT * scale) return i;
+            float buttonY = panelY + buttonTop(i, servers.size()) * scale
+                    + button.offsetY * scale;
+            if (logicalX >= buttonX && logicalX < buttonX + buttonWidth
+                    && logicalY >= buttonY && logicalY < buttonY + buttonHeight) return i;
         }
         return -1;
     }
