@@ -19,15 +19,15 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
 
     private final RandomAccessFile imageFile;
     private final int[] palette;
-    private final int[] offsets;
+    private final long[] offsets;
     private final int colorCount;
     private final int bitVersion;
     private final long imageLength;
     private final long frameDataStart;
-    private final int[] occupiedOffsets;
+    private final long[] occupiedOffsets;
     private boolean closed;
 
-    private WilWixLibrary(RandomAccessFile imageFile, int[] palette, int[] offsets,
+    private WilWixLibrary(RandomAccessFile imageFile, int[] palette, long[] offsets,
                           int colorCount, int bitVersion, long imageLength, long frameDataStart) {
         this.imageFile = imageFile;
         this.palette = palette;
@@ -38,7 +38,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         this.frameDataStart = frameDataStart;
         int occupied = 0;
         for (int offset : offsets) if (offset != 0) occupied++;
-        occupiedOffsets = new int[occupied];
+        occupiedOffsets = new long[occupied];
         int cursor = 0;
         for (int offset : offsets) if (offset != 0) occupiedOffsets[cursor++] = offset;
         Arrays.sort(occupiedOffsets);
@@ -97,9 +97,9 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
                 palette[i] = (alpha << 24) | (red << 16) | (green << 8) | blue;
             }
             long frameDataStart = image.getFilePointer();
-            int[] offsets = loadWix(wixFile, imageCount, bitVersion);
-            for (int offset : offsets) {
-                if (offset < 0 || (offset != 0 && (offset < frameDataStart || offset > imageLength - 8L))) {
+            long[] offsets = loadWix(wixFile, imageCount, bitVersion);
+            for (long offset : offsets) {
+                if (offset != 0 && (offset < frameDataStart || offset > imageLength - 8L)) {
                     throw new IOException("WIX contains a frame offset outside the WIL data region");
                 }
             }
@@ -114,7 +114,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         }
     }
 
-    private static int[] loadWix(File wixFile, int expectedCount, int bitVersion) throws IOException {
+    private static long[] loadWix(File wixFile, int expectedCount, int bitVersion) throws IOException {
         try (RandomAccessFile index = new RandomAccessFile(wixFile, "r")) {
             byte[] magic = new byte[5];
             index.readFully(magic);
@@ -133,16 +133,16 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
                     || index.getFilePointer() + (long) count * 4L > wixFile.length()) {
                 throw new IOException("WIX image count or offset table length is invalid");
             }
-            int[] offsets = new int[count];
-            for (int i = 0; i < count; i++) offsets[i] = readInt(index);
+            long[] offsets = new long[count];
+            for (int i = 0; i < count; i++) offsets[i] = readUnsignedInt(index);
             return offsets;
         }
     }
 
-    private static int readInt(RandomAccessFile file) throws IOException {
+    private static long readUnsignedInt(RandomAccessFile file) throws IOException {
         byte[] value = new byte[4];
         file.readFully(value);
-        return ByteBuffer.wrap(value).order(ByteOrder.LITTLE_ENDIAN).getInt();
+        return ByteBuffer.wrap(value).order(ByteOrder.LITTLE_ENDIAN).getInt() & 0xffffffffL;
     }
 
     public int frameCount() { return offsets.length; }
@@ -152,7 +152,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         if (frameIndex < 0 || frameIndex >= offsets.length) {
             throw new IndexOutOfBoundsException("frame " + frameIndex);
         }
-        int offset = offsets[frameIndex];
+        long offset = offsets[frameIndex];
         if (offset == 0) return null;
         long boundary = nextFrameOffset(offset);
         if (offset < frameDataStart || offset > imageLength - 8L || offset + 8L > boundary) {
