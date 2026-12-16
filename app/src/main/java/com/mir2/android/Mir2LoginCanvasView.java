@@ -553,8 +553,11 @@ public final class Mir2LoginCanvasView extends View {
                         hideLoginKeyboard();
                         refreshLoginCommands();
                     } else {
-                        focusedAccountField = accountFieldIndex(action);
-                        requestLoginKeyboard();
+                        int fieldIndex = accountFieldIndex(action);
+                        if (fieldIndex >= 0) {
+                            focusedAccountField = fieldIndex;
+                            requestLoginKeyboard();
+                        }
                     }
                     invalidate();
                     return true;
