@@ -83,6 +83,18 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void skipsOptionalHairWhenServerFrameIndexIsOutsideLibrary() throws Exception {
+        Mir2ResourcePaths paths = resources();
+        writeLibrary(paths.data().toPath(), "Hair", 1, 0);
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openMap(paths, "Biqi", character, 4, 128,
+                -1, -1, 4, 0, 5, 0, 0)) {
+            assertTrue(world.buildCommands().stream()
+                    .anyMatch(command -> command.pass() == SceneRenderer.Pass.OBJECT));
+        }
+    }
+
     @Test public void rejectsPartialServerSpawnCoordinatesInsteadOfGuessingMissingAxis() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
