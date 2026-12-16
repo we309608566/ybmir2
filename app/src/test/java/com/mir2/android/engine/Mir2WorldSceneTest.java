@@ -394,6 +394,28 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void localMockScenarioSeedsOnlyWalkableEntitiesAndIsIdempotent() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            world.seedLocalMockScenario();
+            int monsters = world.combatWorld().monsters().size();
+            int items = world.combatWorld().groundItems().size();
+            int npcs = world.combatWorld().npcs().size();
+            assertTrue(monsters > 0);
+            assertTrue(items > 0);
+            assertTrue(npcs > 0);
+            for (Mir2CombatWorld.Actor monster : world.combatWorld().monsters()) {
+                assertTrue(world.mapWidth() > monster.tileX);
+                assertTrue(world.mapHeight() > monster.tileY);
+            }
+            world.seedLocalMockScenario();
+            assertEquals(monsters, world.combatWorld().monsters().size());
+            assertEquals(items, world.combatWorld().groundItems().size());
+            assertEquals(npcs, world.combatWorld().npcs().size());
+        }
+    }
+
     @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
