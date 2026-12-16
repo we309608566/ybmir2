@@ -216,13 +216,21 @@ public final class Mir2LoginCanvasView extends View {
                         }
                         break;
                     case DELETE:
+                        if (characterScene.requestDelete()) loginCommands = characterScene.buildCommands();
+                        break;
+                    case DELETE_CONFIRM:
                         int selectedIndex = characterScene.selectedIndex();
                         if (selectedIndex >= 0 && selectedIndex < session.characters().size()) {
                             session.deleteCharacter(session.characters().get(selectedIndex).id);
+                            characterScene.confirmDelete();
                             characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                                     session.selectedServer(), session.characters());
                             loginCommands = characterScene.buildCommands();
                         }
+                        break;
+                    case DELETE_CANCEL:
+                        characterScene.cancelDelete();
+                        loginCommands = characterScene.buildCommands();
                         break;
                     default:
                         break;
