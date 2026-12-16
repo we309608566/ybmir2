@@ -103,12 +103,13 @@ public final class Mir2MockLoginSession {
                 Mir2LocalProtocolServer.Response response = protocolServer.exchange(
                         Mir2LocalProtocolServer.CM_DEL_CHR, characters.get(i).name);
                 if (response.ident != 523) return false;
-                characters.remove(i);
-                if (id.equals(selectedCharacterId)) selectedCharacterId = null;
                 Mir2LocalProtocolServer.Response query = protocolServer.exchange(
                         Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
                 if (query.ident != Mir2LocalProtocolServer.SM_QUERY_CHR) return false;
+                // The gate's refreshed character list is authoritative; do not mutate local
+                // slots optimistically before that response has been validated.
                 refreshCharacterList(query.body);
+                if (id.equals(selectedCharacterId)) selectedCharacterId = null;
                 return true;
             }
         }
