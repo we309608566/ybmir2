@@ -69,6 +69,17 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void rejectsPartialServerSpawnCoordinatesInsteadOfGuessingMissingAxis() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try {
+            Mir2WorldScene.openBiqi(resources(), character, 4, 128, 1, -1, 4);
+            fail("partial server spawn must not be combined with a local fallback coordinate");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("both be supplied"));
+        }
+    }
+
     @Test public void usesServerReturnedSpawnTileAndDirection() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
