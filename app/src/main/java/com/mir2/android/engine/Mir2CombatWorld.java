@@ -358,7 +358,8 @@ public final class Mir2CombatWorld {
     /** Returns the closest NPC within the requested interaction range, or -1. */
     public synchronized int nearestNpcId(int range) {
         if (range < 0) throw new IllegalArgumentException("range cannot be negative");
-        int selected = -1, bestDistance = Integer.MAX_VALUE;
+        int selected = -1;
+        long bestDistance = Long.MAX_VALUE;
         for (Npc npc : npcs.values()) {
             long distance = distanceToPlayer(npc.tileX, npc.tileY);
             if (distance <= range && distance < bestDistance) { selected = npc.id; bestDistance = distance; }
