@@ -238,7 +238,10 @@ public final class Mir2LoginCanvasView extends View {
                             ? com.mir2.android.engine.Mir2LocalProtocolServer.DEFAULT_RUN_INTERVAL_MS
                             : com.mir2.android.engine.Mir2LocalProtocolServer.DEFAULT_WALK_INTERVAL_MS;
                     if (now - lastMovementTick >= movementInterval) {
-                        worldScene.move(joystickDirection, session);
+                        if (worldScene.move(joystickDirection, session)) {
+                            int footstepSound = worldScene.consumeFootstepSoundIndex();
+                            if (footstepSound >= 0) playOriginalSound(footstepSound);
+                        }
                         lastMovementTick = now;
                     }
                 }
