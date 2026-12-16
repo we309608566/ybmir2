@@ -37,10 +37,10 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         this.imageLength = imageLength;
         this.frameDataStart = frameDataStart;
         int occupied = 0;
-        for (int offset : offsets) if (offset != 0) occupied++;
+        for (long offset : offsets) if (offset != 0) occupied++;
         occupiedOffsets = new long[occupied];
         int cursor = 0;
-        for (int offset : offsets) if (offset != 0) occupiedOffsets[cursor++] = offset;
+        for (long offset : offsets) if (offset != 0) occupiedOffsets[cursor++] = offset;
         Arrays.sort(occupiedOffsets);
     }
 
