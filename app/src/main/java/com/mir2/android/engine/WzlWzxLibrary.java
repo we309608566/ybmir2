@@ -215,6 +215,8 @@ public final class WzlWzxLibrary implements Closeable {
                 if (count == 0) {
                     if (inflater.needsDictionary()) throw new IOException("WZL zlib stream requires a dictionary");
                     if (inflater.needsInput()) break;
+                    // A malformed stream must not spin forever when Inflater cannot make progress.
+                    throw new IOException("WZL zlib stream made no decompression progress");
                 }
             }
             if (!inflater.finished()) {
