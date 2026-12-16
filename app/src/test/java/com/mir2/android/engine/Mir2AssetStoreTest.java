@@ -43,6 +43,18 @@ public class Mir2AssetStoreTest {
         }
     }
 
+    @Test public void reusesImmutableDecodedFrameFromFrameCache() throws Exception {
+        Path root = Files.createTempDirectory("mir2-store-cache");
+        Path data = Files.createDirectories(root.resolve("data"));
+        createPair(data, "ui/ChrSel.wzl");
+        try (Mir2AssetStore store = new Mir2AssetStore(new Mir2ResourcePaths(root.toFile()), 1, 1)) {
+            WzlWzxLibrary.Frame first = store.readFrame("ui/ChrSel.wzl", 0);
+            WzlWzxLibrary.Frame second = store.readFrame("UI/CHRSEL.WZL", 0);
+            assertSame(first, second);
+            assertEquals(1, store.cachedFrameCount());
+        }
+    }
+
     @Test(expected = java.io.IOException.class)
     public void rejectsUncataloguedResource() throws Exception {
         Path root = Files.createTempDirectory("mir2-store");
