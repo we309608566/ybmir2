@@ -1,0 +1,228 @@
+package com.mir2.android.engine;
+
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Configurable blocking TCP implementation of the MIR2 session contract.
+ *
+ * The caller must invoke this backend from a worker thread. Login-gate and
+ * RunGate addresses are learned from the corresponding server responses;
+ * only the initial login-gate address is supplied by configuration.
+ */
+public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoCloseable {
+    private final Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+    private final String loginHost;
+    private final int loginPort;
+    private final int connectTimeoutMs;
+    private final int responseTimeoutMs;
+    private final List<String> trace = new ArrayList<>();
+    private String gateHost;
+    private int gatePort;
+    private String runHost;
+    private int runPort;
+    private int certification;
+
+    public Mir2TcpSessionBackend(String loginHost, int loginPort) {
+        this(loginHost, loginPort, 5000, 10000);
+    }
+
+    public Mir2TcpSessionBackend(String loginHost, int loginPort,
+                                 int connectTimeoutMs, int responseTimeoutMs) {
+        if (loginHost == null || loginHost.trim().isEmpty()) {
+            throw new IllegalArgumentException("login gate host is required");
+        }
+        if (loginPort < 1 || loginPort > 65535
+                || connectTimeoutMs < 1 || responseTimeoutMs < 1) {
+            throw new IllegalArgumentException("invalid TCP gate configuration");
+        }
+        this.loginHost = loginHost.trim();
+        this.loginPort = loginPort;
+        this.connectTimeoutMs = connectTimeoutMs;
+        this.responseTimeoutMs = responseTimeoutMs;
+        this.gateHost = this.loginHost;
+        this.gatePort = loginPort;
+    }
+
+    private void connectIfNeeded() throws IOException {
+        if (!transport.isConnected()) {
+            transport.connect(gateHost, gatePort, connectTimeoutMs, responseTimeoutMs);
+            trace.add("TCP_CONNECTED " + gateHost + ":" + gatePort);
+        }
+    }
+
+    @Override public synchronized Mir2SessionResponse exchange(int messageId, String body) {
+        return exchange(messageId, 0, body);
+    }
+
+    @Override public synchronized Mir2SessionResponse exchange(int messageId, int recog, String body) {
+        try {
+            connectIfNeeded();
+            byte[] encodedBody = body == null || body.isEmpty()
+                    ? new byte[0] : Mir2ProtocolCodec.encodeString(body);
+            // CM_PROTOCOL is a one-way version negotiation in the original login
+            // flow; it does not produce a TDefaultMessage response.
+            if (messageId == Mir2LocalProtocolServer.CM_PROTOCOL) {
+                transport.sendRequest(messageId, recog, 0, 0, 0, encodedBody);
+                trace.add("CM_PROTOCOL version=" + recog);
+                return response(0, 0, 0, 0, 0, "");
+            }
+            List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
+                    messageId, recog, 0, 0, 0, encodedBody, responseTimeoutMs);
+            Mir2SessionResponse result = firstResponse(packets, "CM_" + messageId);
+            trace.add("CM_" + messageId + " -> SM_" + result.ident);
+            if (messageId == Mir2LocalProtocolServer.CM_SELECT_SERVER) {
+                Endpoint endpoint = parseEndpoint(result.body, "SelGate");
+                gateHost = endpoint.host;
+                gatePort = endpoint.port;
+                certification = endpoint.certification;
+            } else if (messageId == Mir2LocalProtocolServer.CM_SEL_CHR) {
+                Endpoint endpoint = parseEndpoint(result.body, "RunGate");
+                runHost = endpoint.host;
+                runPort = endpoint.port;
+            }
+            return result;
+        } catch (IOException failure) {
+            throw new IllegalStateException("MIR2 TCP exchange failed for CM_" + messageId, failure);
+        }
+    }
+
+    @Override public synchronized void reconnectAfterServerSelect() {
+        try {
+            transport.close();
+            if (gateHost == null || gatePort < 1) {
+                throw new IOException("SelGate endpoint was not supplied by SM_SELECTSERVEROK");
+            }
+            transport.connect(gateHost, gatePort, connectTimeoutMs, responseTimeoutMs);
+            trace.add("TCP_RECONNECTED SelGate " + gateHost + ":" + gatePort);
+        } catch (IOException failure) {
+            throw new IllegalStateException("unable to reconnect to SelGate", failure);
+        }
+    }
+
+    @Override public synchronized int certification() {
+        return certification;
+    }
+
+    /** RunGate chooses the authoritative spawn; the MAP collision grid is client-side only. */
+    @Override public void setSpawn(int x, int y) {
+        if (x < 0 || y < 0) throw new IllegalArgumentException("spawn coordinates must be non-negative");
+    }
+
+    @Override public synchronized Mir2SessionResponse runLogin(String raw) {
+        if (raw == null || !raw.startsWith("**")) {
+            throw new IllegalArgumentException("invalid RunLogin payload");
+        }
+        try {
+            if (runHost == null || runPort < 1) {
+                throw new IOException("RunGate endpoint was not supplied by SM_STARTPLAY");
+            }
+            transport.close();
+            transport.connect(runHost, runPort, connectTimeoutMs, responseTimeoutMs);
+            List<Mir2ProtocolPacket> packets = transport.exchangeRawRequest(
+                    Mir2ProtocolCodec.encodeString(raw), responseTimeoutMs);
+            Mir2SessionResponse result = firstResponse(packets, "RAW_RUN_LOGIN");
+            trace.add("RAW_RUN_LOGIN -> SM_" + result.ident);
+            return result;
+        } catch (IOException failure) {
+            throw new IllegalStateException("MIR2 RunGate login failed", failure);
+        }
+    }
+
+    @Override public synchronized Mir2SessionResponse[] acknowledgeLoginNotice() {
+        try {
+            List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
+                    Mir2LocalProtocolServer.CM_LOGIN_NOTICE_OK, 0, 0, 0, 0,
+                    new byte[0], responseTimeoutMs);
+            if (packets.size() < 2) {
+                throw new IOException("RunGate notice acknowledgement returned fewer than two start packets");
+            }
+            Mir2SessionResponse[] result = new Mir2SessionResponse[2];
+            result[0] = adapt(packets.get(0));
+            result[1] = adapt(packets.get(1));
+            trace.add("CM_LOGIN_NOTICE_OK -> SM_" + result[0].ident + "+SM_" + result[1].ident);
+            return result;
+        } catch (IOException failure) {
+            throw new IllegalStateException("MIR2 RunGate start sequence failed", failure);
+        }
+    }
+
+    @Override public synchronized Mir2SessionResponse move(
+            int direction, boolean run, Mir2MapCollision collision) throws IOException {
+        if (direction < 0 || direction > 7 || collision == null) {
+            throw new IllegalArgumentException("valid direction and collision map are required");
+        }
+        int message = run ? Mir2LocalProtocolServer.CM_RUN : Mir2LocalProtocolServer.CM_WALK;
+        List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
+                message, 0, direction, 0, 0, new byte[0], responseTimeoutMs);
+        Mir2SessionResponse result = firstResponse(packets, "CM_" + message);
+        trace.add("CM_" + message + " dir=" + direction + " -> SM_" + result.ident);
+        return result;
+    }
+
+    @Override public void storeRegistrationProfile(String account, String[] fields) {
+        // Registration profile fields are sent as part of the original account form.
+        // There is no client-side profile database in a remote gate session.
+    }
+
+    @Override public String[] registrationProfile(String account) {
+        return null;
+    }
+
+    @Override public synchronized List<String> trace() {
+        return Collections.unmodifiableList(new ArrayList<>(trace));
+    }
+
+    @Override public synchronized void close() {
+        transport.close();
+    }
+
+    private static Mir2SessionResponse firstResponse(List<Mir2ProtocolPacket> packets, String operation)
+            throws IOException {
+        if (packets == null || packets.isEmpty()) {
+            throw new SocketTimeoutException(operation + " returned no complete response packet");
+        }
+        return adapt(packets.get(0));
+    }
+
+    private static Mir2SessionResponse adapt(Mir2ProtocolPacket packet) {
+        return response(packet.ident, packet.recog, packet.param, packet.tag, packet.series,
+                packet.bodyUtf8());
+    }
+
+    private static Mir2SessionResponse response(int ident, int recog, int param,
+                                                int tag, int series, String body) {
+        return new Mir2SessionResponse(ident, recog, param, tag, series, body);
+    }
+
+    private static Endpoint parseEndpoint(String value, String role) throws IOException {
+        if (value == null) throw new IOException(role + " endpoint is missing");
+        String[] fields = value.trim().split("/", -1);
+        if (fields.length < 2 || fields[0].isEmpty()) {
+            throw new IOException("invalid " + role + " endpoint response: " + value);
+        }
+        try {
+            int port = Integer.parseInt(fields[1]);
+            int cert = fields.length > 2 && !fields[2].isEmpty()
+                    ? Integer.parseInt(fields[2]) : 0;
+            if (port < 1 || port > 65535) throw new NumberFormatException("port out of range");
+            return new Endpoint(fields[0], port, cert);
+        } catch (NumberFormatException invalid) {
+            throw new IOException("invalid " + role + " endpoint response: " + value, invalid);
+        }
+    }
+
+    private static final class Endpoint {
+        final String host;
+        final int port;
+        final int certification;
+        Endpoint(String host, int port, int certification) {
+            this.host = host;
+            this.port = port;
+            this.certification = certification;
+        }
+    }
+}
