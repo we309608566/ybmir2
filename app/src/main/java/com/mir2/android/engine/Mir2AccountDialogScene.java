@@ -165,9 +165,9 @@ public final class Mir2AccountDialogScene {
             if (relativeY < 0.61f) return Action.PASSWORD;
             return Action.CONFIRM;
         }
-        if (relativeY < 0.52f) return Action.ACCOUNT;
-        if (relativeY < 0.64f) return Action.OLD_PASSWORD;
-        if (relativeY < 0.76f) return Action.NEW_PASSWORD;
+        if (relativeY < 0.40f) return Action.ACCOUNT;
+        if (relativeY < 0.55f) return Action.OLD_PASSWORD;
+        if (relativeY < 0.70f) return Action.NEW_PASSWORD;
         return Action.CONFIRM;
     }
 
