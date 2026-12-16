@@ -237,7 +237,8 @@ public final class Mir2WorldScene implements Closeable {
 
     /** Updates the visible mobile joystick knob, clamped to its original touch radius. */
     public synchronized void setJoystickVector(float dx, float dy) {
-        if (!Float.isFinite(dx) || !Float.isFinite(dy)) {
+        if (Float.isNaN(dx) || Float.isInfinite(dx)
+                || Float.isNaN(dy) || Float.isInfinite(dy)) {
             joystickOffsetX = joystickOffsetY = 0f;
             return;
         }
