@@ -127,6 +127,22 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void joystickVectorRemainsFiniteAndClampedForVeryLargeFiniteInputs() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            world.setJoystickVector(Float.MAX_VALUE, Float.MAX_VALUE);
+            float x = world.joystickOffsetX();
+            float y = world.joystickOffsetY();
+            assertTrue(Float.isFinite(x));
+            assertTrue(Float.isFinite(y));
+            assertEquals(40f, (float) Math.hypot(x, y), 0.001f);
+            world.setJoystickVector(Float.NaN, 10f);
+            assertEquals(0f, world.joystickOffsetX(), 0f);
+            assertEquals(0f, world.joystickOffsetY(), 0f);
+        }
+    }
+
     @Test public void joystickMovementUsesCMAndAppliesServerSMCoordinates() throws Exception {
         Mir2ResourcePaths paths = resources();
         Mir2MockLoginSession session = new Mir2MockLoginSession();
