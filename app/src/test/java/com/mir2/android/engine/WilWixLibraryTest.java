@@ -43,6 +43,19 @@ public class WilWixLibraryTest {
         }
     }
 
+    @Test public void supportsILibAndIndxHeaderVariants() throws Exception {
+        for (int bitVersion : new int[]{0, 1}) {
+            PairFiles files = writeILibPair(Files.createTempDirectory("ilib-wil-v" + bitVersion), bitVersion);
+            try (WilWixLibrary library = WilWixLibrary.open(files.wil, files.wix)) {
+                WzlWzxLibrary.Frame frame = library.readFrame(0);
+                assertNotNull(frame);
+                assertEquals(0xffff0000, frame.pixel(0, 0));
+                assertEquals(5, frame.offsetX);
+                assertEquals(-3, frame.offsetY);
+            }
+        }
+    }
+
     @Test public void decodesSixteenBitRgb565Frames() throws Exception {
         Path directory = Files.createTempDirectory("wil-wix-565");
         PairFiles files = writeRgb565Pair(directory, 1);
@@ -139,6 +152,34 @@ public class WilWixLibraryTest {
         File wixFile = directory.resolve(base + ".wix").toFile();
         Files.write(wilFile.toPath(), wil.toByteArray());
         Files.write(wixFile.toPath(), buildWix(bitVersion, offsets));
+        return new PairFiles(wilFile, wixFile);
+    }
+
+    private static PairFiles writeILibPair(Path directory, int bitVersion) throws Exception {
+        ByteArrayOutputStream wil = new ByteArrayOutputStream();
+        wil.write("#ILIB".getBytes(StandardCharsets.US_ASCII));
+        wil.write(new byte[35]); // version flag begins at byte 40.
+        writeInt(wil, bitVersion == 0 ? 0 : 1);
+        writeInt(wil, 1);
+        writeInt(wil, 256);
+        writeInt(wil, 1024);
+        byte[] palette = new byte[1024];
+        setPalette(palette, 1, 0, 0, 255);
+        wil.write(palette);
+        int frameOffset = wil.size();
+        writeFrameHeader(wil, 2, 2, 5, -3, bitVersion);
+        wil.write(new byte[]{3, 0, 0, 0, 1, 2, 0, 0});
+
+        ByteArrayOutputStream wix = new ByteArrayOutputStream();
+        wix.write("#INDX".getBytes(StandardCharsets.US_ASCII));
+        wix.write(new byte[39]); // index count begins at byte 44.
+        writeInt(wix, 1);
+        writeInt(wix, frameOffset);
+
+        File wilFile = directory.resolve("ilib.wil").toFile();
+        File wixFile = directory.resolve("ilib.wix").toFile();
+        Files.write(wilFile.toPath(), wil.toByteArray());
+        Files.write(wixFile.toPath(), wix.toByteArray());
         return new PairFiles(wilFile, wixFile);
     }
 
