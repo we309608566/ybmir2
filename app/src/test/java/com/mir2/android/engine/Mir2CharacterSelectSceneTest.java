@@ -34,7 +34,7 @@ public class Mir2CharacterSelectSceneTest {
                 "c1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "本地模拟区",
                 Collections.singletonList(hero));
-        assertEquals(3, scene.buildCommands().size());
+        assertEquals(4, scene.buildCommands().size());
     }
 
     @Test public void supportsCreateSelectAndDeleteCharacter() throws Exception {
@@ -44,7 +44,7 @@ public class Mir2CharacterSelectSceneTest {
         scene.setCreateName("新角色");
         scene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
         scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
-        assertEquals(5, scene.buildCommands().size());
+        assertEquals(6, scene.buildCommands().size());
         Mir2MockLoginSession.CharacterInfo created = scene.confirmCreate();
         assertEquals("新角色", created.name);
         assertEquals(0, scene.selectedIndex());
