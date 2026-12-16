@@ -39,6 +39,40 @@ public class WzlWzxLibraryTest {
         Files.write(root.resolve("test.wzx"), index.array());
     }
 
+
+    @Test public void rejectsFramePayloadThatWouldReadIntoNextIndexedFrame() throws Exception {
+        Path root = Files.createTempDirectory("wzl-overlap");
+        byte[] wzl = new byte[128];
+        ByteBuffer image = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
+        image.putInt(44, 2);
+        image.position(64);
+        image.put((byte) 6).put((byte) 0).putShort((short) 0);
+        image.putShort((short) 4).putShort((short) 4);
+        image.putShort((short) 0).putShort((short) 0);
+        image.putInt(0); // Legacy uncompressed frames may omit dataSize.
+        image.position(96); // Second indexed frame starts before the first frame's 48-byte pixel block ends.
+        image.put((byte) 6).put((byte) 0).putShort((short) 0);
+        image.putShort((short) 1).putShort((short) 1);
+        image.putShort((short) 0).putShort((short) 0);
+        image.putInt(3).put(new byte[]{1, 2, 3});
+        Files.write(root.resolve("test.wzl"), wzl);
+
+        ByteBuffer index = ByteBuffer.allocate(56).order(ByteOrder.LITTLE_ENDIAN);
+        index.position(44);
+        index.putInt(2).putInt(64).putInt(96);
+        Files.write(root.resolve("test.wzx"), index.array());
+
+        try (WzlWzxLibrary library = WzlWzxLibrary.open(root.resolve("test.wzl").toFile(),
+                root.resolve("test.wzx").toFile())) {
+            try {
+                library.readFrame(0);
+                fail("frame payload must not consume bytes belonging to the next indexed frame");
+            } catch (java.io.IOException expected) {
+                assertTrue(expected.getMessage().contains("overlaps"));
+            }
+        }
+    }
+
     @Test public void decodesCompressedRgb565AndPreservesFrameOrigin() throws Exception {
         Path root = Files.createTempDirectory("wzl565");
         byte[] raw = new byte[]{0x00, (byte) 0xf8, (byte) 0xe0, 0x07};
