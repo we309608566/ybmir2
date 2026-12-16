@@ -33,6 +33,7 @@ public final class Mir2AudioEngine implements Closeable {
     private static final class Sample {
         final int soundId;
         boolean loaded;
+        float pendingVolume = -1f;
 
         Sample(int soundId) {
             this.soundId = soundId;
@@ -82,6 +83,11 @@ public final class Mir2AudioEngine implements Closeable {
                 for (Sample sample : samples.values()) {
                     if (sample.soundId == sampleId) {
                         sample.loaded = true;
+                        if (sample.pendingVolume >= 0f) {
+                            float volume = sample.pendingVolume;
+                            sample.pendingVolume = -1f;
+                            pool.play(sample.soundId, volume, volume, 1, 0, 1f);
+                        }
                         return;
                     }
                 }
@@ -114,10 +120,16 @@ public final class Mir2AudioEngine implements Closeable {
         String key = normalizeName(filename);
         Sample sample = samples.get(key);
         if (sample == null) {
-            preload(key);
+            if (!preload(key)) return false;
+            sample = samples.get(key);
+            if (sample == null) return false;
+        }
+        if (!sample.loaded) {
+            // Preserve the first play request so a cold sound.lst entry is audible
+            // on the first user interaction after asynchronous sample loading.
+            sample.pendingVolume = volume;
             return false;
         }
-        if (!sample.loaded) return false;
         return soundPool.play(sample.soundId, volume, volume, 1, 0, 1f) != 0;
     }
 
