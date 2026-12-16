@@ -245,15 +245,17 @@ public final class Mir2LocalProtocolServer {
             case CM_NEW_CHR:
                 require(State.SEL_GATE_CONNECTED);
                 String[] created = body.split("/", -1);
-                if (created.length < 5 || !account.equals(created[0]) || created[1].trim().isEmpty()
+                if (created.length != 5 || !account.equals(created[0]) || created[1].trim().isEmpty()
+                        || created[1].trim().length() > 14 || created[1].indexOf('/') >= 0
                         || characters.size() >= 2 || characters.contains(created[1].trim())) {
                     return new Response(522, 0, "");
                 }
                 String createdName = created[1].trim();
-                characters.add(createdName);
                 int hair = parseNonNegative(created[2], 0);
-                int job = Math.max(0, Math.min(2, parseNonNegative(created[3], 0)));
-                int gender = Math.max(0, Math.min(1, parseNonNegative(created[4], 0)));
+                int job = parseNonNegative(created[3], -1);
+                int gender = parseNonNegative(created[4], -1);
+                if (job < 0 || job > 2 || gender < 0 || gender > 1) return new Response(522, 0, "");
+                characters.add(createdName);
                 characterDescriptors.put(createdName, job + "/" + hair + "/1/" + gender);
                 return new Response(521, 0, "");
             case CM_DEL_CHR:
