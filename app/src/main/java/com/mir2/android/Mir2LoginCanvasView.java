@@ -669,6 +669,22 @@ public final class Mir2LoginCanvasView extends View {
                 }
                 return true;
             }
+            @Override public boolean performEditorAction(int actionCode) {
+                if (actionCode == EditorInfo.IME_ACTION_DONE
+                        || actionCode == EditorInfo.IME_ACTION_NEXT
+                        || actionCode == EditorInfo.IME_ACTION_GO) {
+                    if (editingAccountDialog) {
+                        advanceAccountDialogField();
+                    } else if (!creatingCharacter && focusedLoginField == 0) {
+                        focusedLoginField = 1;
+                        requestLoginKeyboard();
+                    } else {
+                        hideLoginKeyboard();
+                    }
+                    return true;
+                }
+                return false;
+            }
             @Override public boolean deleteSurroundingText(int beforeLength, int afterLength) {
                 String current = creatingCharacter ? characterScene.createName()
                         : (editingAccountDialog ? accountDialogFieldValue()
@@ -764,6 +780,52 @@ public final class Mir2LoginCanvasView extends View {
             case MOBILE: return 11;
             case EMAIL: return 12;
             default: return -1;
+        }
+    }
+
+    private void advanceAccountDialogField() {
+        if (focusedAccountField < 0 || accountDialogMode == null
+                || !validateAccountDialogField(focusedAccountField)) return;
+        int count = accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? 13 : 4;
+        focusedAccountField = (focusedAccountField + 1) % count;
+        refreshLoginCommands();
+        requestLoginKeyboard();
+    }
+
+    private boolean validateAccountDialogField(int index) {
+        String value = accountDialogFieldValue();
+        if (accountDialogMode == Mir2AccountDialogScene.Mode.CHANGE_PASSWORD) {
+            if (value.trim().isEmpty()) return false;
+            if (index == 3 && !newPassword.equals(newPasswordConfirmation)) {
+                focusedAccountField = 2;
+                Toast.makeText(getContext(), "两次确认不一致，请重新输入", Toast.LENGTH_SHORT).show();
+                return false;
+            }
+            return true;
+        }
+        if (index == 0) {
+            String account = value.trim();
+            if (account.length() < 3) return false;
+            registerFields[0] = account;
+            return true;
+        }
+        if (index == 1) return value.length() >= 4;
+        if (index == 2) return value.equals(registerFields[1]);
+        if (index == 5) return validRegistrationBirth(value);
+        return !value.trim().isEmpty();
+    }
+
+    private boolean validRegistrationBirth(String value) {
+        String[] parts = value.split("/", -1);
+        if (parts.length != 3) return false;
+        try {
+            int year = Integer.parseInt(parts[0]);
+            int month = Integer.parseInt(parts[1]);
+            int day = Integer.parseInt(parts[2]);
+            return year > 1890 && year <= 2101 && month >= 1 && month <= 12
+                    && day >= 1 && day <= 31;
+        } catch (NumberFormatException invalidDate) {
+            return false;
         }
     }
 
