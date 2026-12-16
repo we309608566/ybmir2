@@ -129,6 +129,11 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(2, requestHeader(move)[2]);
                         writeResponseWithPosition(peer.getOutputStream(),
                                 Mir2LocalProtocolServer.SM_WALK, 1, 129, 128, 2);
+                        byte[] run = readClientFrame(peer.getInputStream());
+                        assertEquals(Mir2LocalProtocolServer.CM_RUN, requestHeader(run)[1]);
+                        assertEquals(2, requestHeader(run)[2]);
+                        writeResponseWithPosition(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_RUN, 2, 130, 128, 2);
                     }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
@@ -167,6 +172,11 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(129, moved.param);
                     assertEquals(128, moved.tag);
                     assertEquals(2, moved.series);
+                    Mir2SessionResponse ran = backend.move(2, true, new Mir2MapCollision(map));
+                    assertEquals(Mir2LocalProtocolServer.SM_RUN, ran.ident);
+                    assertEquals(130, ran.param);
+                    assertEquals(128, ran.tag);
+                    assertEquals(2, ran.series);
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
