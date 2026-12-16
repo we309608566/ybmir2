@@ -13,8 +13,12 @@ public interface Mir2SessionBackend {
     Mir2SessionResponse runLogin(String raw);
     Mir2SessionResponse[] acknowledgeLoginNotice();
     Mir2SessionResponse move(int direction, boolean run, Mir2MapCollision collision) throws IOException;
-    /** True only when the backend can persist all original registration profile fields. */
+    /** True when the backend can submit the original fixed-layout registration payload. */
     default boolean supportsRegistrationProfile() { return false; }
+    /** Sends CM_ADDNEWUSER with the original TUserEntry + TUserEntryAdd buffers. */
+    default Mir2SessionResponse registerAccountProfile(String[] fields) {
+        throw new UnsupportedOperationException("original registration payload is not supported");
+    }
     void storeRegistrationProfile(String account, String[] fields);
     String[] registrationProfile(String account);
     List<String> trace();
