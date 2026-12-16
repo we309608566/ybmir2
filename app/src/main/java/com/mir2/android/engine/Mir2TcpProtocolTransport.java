@@ -72,6 +72,23 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
         }
     }
 
+    /** Sends an original headerless RunLogin payload on the active gate connection. */
+    public void sendRawRequest(byte[] encodedPayload) throws IOException {
+        synchronized (exchangeLock) {
+            synchronized (this) {
+                ensureConnected();
+                byte[] frame = protocol.encodeRawRequest(encodedPayload);
+                try {
+                    output.write(frame);
+                    output.flush();
+                } catch (IOException failure) {
+                    closeAfterFailure();
+                    throw failure;
+                }
+            }
+        }
+    }
+
     /**
      * Sends one request and waits for the next complete server packet(s).
      * Exchanges are serialized so two callers cannot consume each other's replies.
