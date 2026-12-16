@@ -263,7 +263,8 @@ public final class Mir2LocalProtocolServer {
                 return new Response(SM_REGISTER_OK, 0, ""); // SM_NEWID_SUCCESS
             case CM_CHANGE_PASSWORD:
                 require(State.CONNECTED);
-                String[] change = body.split("/", -1);
+                // Original ClientSocket::OnChangePassword separates fields with TAB (0x09).
+                String[] change = body.split("\\t", -1);
                 String changedAccount = change.length == 3 ? normalizeAccount(change[0]) : "";
                 if (change.length != 3 || !accounts.containsKey(changedAccount)
                         || !accounts.get(changedAccount).equals(change[1]) || !validPassword(change[2])) {
@@ -293,16 +294,18 @@ public final class Mir2LocalProtocolServer {
                 return new Response(SM_QUERY_CHR, 0, list.toString());
             case CM_NEW_CHR:
                 require(State.SEL_GATE_CONNECTED);
+                // Original ClientSocket::OnNewChar sends name/hair/job/sex; the
+                // selected account is already bound to this SelGate session.
                 String[] created = body.split("/", -1);
-                if (created.length != 5 || !account.equals(created[0]) || created[1].trim().isEmpty()
-                        || created[1].trim().length() > 14 || created[1].indexOf('/') >= 0
-                        || charactersFor(account).size() >= 2 || charactersFor(account).contains(created[1].trim())) {
+                if (created.length != 4 || created[0].trim().isEmpty()
+                        || created[0].trim().length() > 14 || created[0].indexOf('/') >= 0
+                        || charactersFor(account).size() >= 2 || charactersFor(account).contains(created[0].trim())) {
                     return new Response(522, 0, "");
                 }
-                String createdName = created[1].trim();
-                int hair = parseNonNegative(created[2], -1);
-                int job = parseNonNegative(created[3], -1);
-                int gender = parseNonNegative(created[4], -1);
+                String createdName = created[0].trim();
+                int hair = parseNonNegative(created[1], -1);
+                int job = parseNonNegative(created[2], -1);
+                int gender = parseNonNegative(created[3], -1);
                 if (hair < 0 || job < 0 || job > 2 || gender < 0 || gender > 1) {
                     return new Response(522, 0, "");
                 }
