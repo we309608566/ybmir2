@@ -336,7 +336,7 @@ public final class Mir2LoginCanvasView extends View {
         double angle = Math.atan2(dx, -dy);
         if (angle < 0) angle += Math.PI * 2;
         int direction = ((int) Math.floor(angle / (Math.PI / 4.0) + 0.5)) & 7;
-        worldScene.move(direction);
+        worldScene.move(direction, session);
     }
 
     private synchronized void closeWorldScene() {
