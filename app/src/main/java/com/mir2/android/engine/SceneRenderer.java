@@ -15,6 +15,10 @@ public final class SceneRenderer {
         void strokeRect(float left, float top, float right, float bottom, int color, float width);
         void line(float x1, float y1, float x2, float y2, int color, float width);
         void text(String value, float x, float y, float size, int color);
+        default void textOutline(String value, float x, float y, float size, int color,
+                                 int outlineColor, float outlineWidth) {
+            text(value, x, y, size, color);
+        }
         default float measureText(String value, float size) {
             return value == null ? 0f : value.length() * size * 0.6f;
         }
