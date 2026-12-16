@@ -322,6 +322,8 @@ public final class Mir2WorldScene implements Closeable {
     public synchronized int playerTileX() { return player.tileX(); }
     public synchronized int playerTileY() { return player.tileY(); }
     public synchronized int playerDirection() { return player.direction(); }
+    public synchronized Mir2PlayerController.Motion playerMotion() { return player.motion(); }
+    public synchronized int playerBodyFrameIndex() { return player.bodyFrameIndex(); }
     public synchronized CameraSystem camera() { return camera; }
     public int mapWidth() { return mapRuntime.mapWidth(); }
     public int mapHeight() { return mapRuntime.mapHeight(); }
