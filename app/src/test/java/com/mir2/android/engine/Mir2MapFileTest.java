@@ -42,6 +42,22 @@ public class Mir2MapFileTest {
         }
     }
 
+    @Test public void decodesChineseMapTitleFromOriginalAnsiHeader() throws Exception {
+        Path root = Files.createTempDirectory("mir2-map-title");
+        Path map = root.resolve("0.map");
+        byte[] title = "比奇".getBytes(java.nio.charset.Charset.forName("GBK"));
+        ByteBuffer data = ByteBuffer.allocate(52 + 12).order(ByteOrder.LITTLE_ENDIAN);
+        data.putShort((short) 1).putShort((short) 1);
+        data.put((byte) title.length).put(title);
+        data.position(52);
+        data.putShort((short) 1).putShort((short) 1).putShort((short) 1);
+        data.put(new byte[6]);
+        Files.write(map, data.array());
+        try (Mir2MapFile reader = Mir2MapFile.open(map.toFile())) {
+            assertEquals("比奇", reader.title());
+        }
+    }
+
     @Test public void supportsExtendedFourteenAndTwentyByteCellRecords() throws Exception {
         for (int cellSize : new int[]{14, 20}) {
             Path root = Files.createTempDirectory("mir2-map-cell-" + cellSize);
