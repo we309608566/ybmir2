@@ -1,6 +1,8 @@
 package com.mir2.android;
 
 import org.junit.Test;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
@@ -22,6 +24,33 @@ public class Mir2AudioEngineTest {
         assertInvalid("effects/hit.ogg");
         assertInvalid("effects/.");
         assertInvalid("effects//hit.wav");
+    }
+
+    @Test public void parsesOriginalSoundListWithSparseIndicesAndComments() {
+        List<String> sounds = Mir2AudioEngine.parseSoundList(Arrays.asList(
+                "; original sound table",
+                "",
+                "0: Login.wav",
+                "2: effects/hit.wav",
+                "1: ignored-out-of-order.wav",
+                "3: ../outside.wav",
+                "4 effects\\\\run.wav",
+                "bad: not-a-sound.wav"));
+        assertEquals(5, sounds.size());
+        assertEquals("Login.wav", sounds.get(0));
+        assertEquals("", sounds.get(1));
+        assertEquals("effects/hit.wav", sounds.get(2));
+        assertEquals("", sounds.get(3));
+        assertEquals("effects/run.wav", sounds.get(4));
+    }
+
+    @Test public void rejectsOutOfRangeSoundListIndices() {
+        List<String> sounds = Mir2AudioEngine.parseSoundList(Arrays.asList(
+                "-1: invalid.wav",
+                "4096: too-many.wav",
+                "0: valid.wav"));
+        assertEquals(1, sounds.size());
+        assertEquals("valid.wav", sounds.get(0));
     }
 
     private static void assertInvalid(String name) {
