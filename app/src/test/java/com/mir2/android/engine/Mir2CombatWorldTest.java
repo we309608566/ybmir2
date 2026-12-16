@@ -80,6 +80,16 @@ public class Mir2CombatWorldTest {
         catch (IllegalArgumentException expected) { }
     }
 
+    @Test public void eventHistoryRemainsBoundedAfterLongCombatSessions() {
+        Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 100, 3000);
+        int monster = world.spawnMonster("训练木桩", 100000, 1, 0, 0);
+        for (int i = 0; i < 300; i++) {
+            assertTrue(world.castSkill(Mir2CombatWorld.SKILL_FIREBALL, monster, i * 1200L));
+        }
+        assertEquals(256, world.eventLog().size());
+        assertEquals("skill:" + Mir2CombatWorld.SKILL_FIREBALL, world.eventLog().get(0));
+    }
+
     @Test public void rejectsNegativeTimeAndUnknownSkillOrAttack() {
         Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 10, 20);
         int monster = world.spawnMonster("怪物", 10, 0, 0, 0);
