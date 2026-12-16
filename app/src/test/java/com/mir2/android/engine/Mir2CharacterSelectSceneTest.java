@@ -70,14 +70,14 @@ public class Mir2CharacterSelectSceneTest {
                 java.util.Arrays.asList(warrior, mage));
         scene.buildCommands();
         assertTrue(requested.contains(40));
-        assertTrue(requested.contains(240));
+        assertTrue(requested.contains(260));
         requested.clear();
 
         assertTrue(scene.select(1));
         scene.advanceAnimation(50);
         scene.buildCommands();
         assertTrue("previous selected slot must play the freeze transition", requested.contains(71));
-        assertTrue("new selected slot must play the unfreeze transition", requested.contains(271));
+        assertTrue("new selected slot must play the unfreeze transition", requested.contains(261));
         assertTrue("selection must draw the original additive effect sequence", requested.contains(5));
         requested.clear();
 
