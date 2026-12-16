@@ -79,4 +79,22 @@ public class Mir2WorldMapRuntimeTest {
         runtime.close();
         runtime.visibleCommands(new CameraSystem(0, 0));
     }
+
+    @Test public void returnsNoVisibleCommandsWhenCameraViewportIsOutsideMap() throws Exception {
+        Path root = Files.createTempDirectory("mir2-world-offscreen");
+        Files.createDirectories(root.resolve("data"));
+        Files.createDirectories(root.resolve("map"));
+        Files.createDirectories(root.resolve("wav"));
+        ByteBuffer mapData = ByteBuffer.allocate(52 + 12).order(ByteOrder.LITTLE_ENDIAN);
+        mapData.putShort((short) 1).putShort((short) 1);
+        mapData.position(52);
+        mapData.put(new byte[12]);
+        Files.write(root.resolve("map/one.map"), mapData.array());
+        try (Mir2WorldMapRuntime runtime = Mir2WorldMapRuntime.open(
+                new Mir2ResourcePaths(root.toFile()), "one", (layer, cell) -> null, 1, 1)) {
+            assertTrue(runtime.visibleCommands(new CameraSystem(1.0e20f, 1.0e20f)).isEmpty());
+            assertTrue(runtime.visibleCommands(new CameraSystem(-1.0e20f, -1.0e20f)).isEmpty());
+        }
+    }
+
 }
