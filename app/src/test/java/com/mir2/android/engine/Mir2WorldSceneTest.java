@@ -242,6 +242,41 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void rejectsOutOfBoundsAuthoritativeMovementCoordinates() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        Mir2SessionBackend backend = new Mir2SessionBackend() {
+            @Override public Mir2SessionResponse exchange(int id, String body) { return null; }
+            @Override public Mir2SessionResponse exchange(int id, int recog, String body) { return null; }
+            @Override public void reconnectAfterServerSelect() { }
+            @Override public int certification() { return 0; }
+            @Override public void setSpawn(int x, int y) { }
+            @Override public Mir2SessionResponse runLogin(String raw) { return null; }
+            @Override public Mir2SessionResponse[] acknowledgeLoginNotice() { return new Mir2SessionResponse[0]; }
+            @Override public Mir2SessionResponse move(int direction, boolean run, Mir2MapCollision collision) {
+                return new Mir2SessionResponse(Mir2LocalProtocolServer.SM_WALK,
+                        1, 999, 999, direction, "");
+            }
+            @Override public void storeRegistrationProfile(String account, String[] fields) { }
+            @Override public String[] registrationProfile(String account) { return null; }
+            @Override public java.util.List<String> trace() { return java.util.Collections.emptyList(); }
+        };
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            float beforeX = world.camera().centerWorldX();
+            float beforeY = world.camera().centerWorldY();
+            try {
+                world.move(2, backend);
+                fail("out-of-bounds gate coordinates must be rejected");
+            } catch (java.io.IOException expected) {
+                assertTrue(expected.getMessage().contains("outside the loaded MAP bounds"));
+            }
+            assertEquals(2, world.playerTileX());
+            assertEquals(2, world.playerTileY());
+            assertEquals(beforeX, world.camera().centerWorldX(), 0.001f);
+            assertEquals(beforeY, world.camera().centerWorldY(), 0.001f);
+        }
+    }
+
     @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
