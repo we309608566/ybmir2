@@ -75,6 +75,9 @@ public class Mir2MapSceneTest {
                 @Override public void drawFrameScaled(WzlWzxLibrary.Frame f,float ax,float ay,float sx,float sy) {
                     drawn.add("scaled:" + sx + "," + sy);
                 }
+                @Override public void drawFrameAdditiveScaled(WzlWzxLibrary.Frame f,float ax,float ay,float sx,float sy) {
+                    drawn.add("additive:" + sx + "," + sy);
+                }
             };
             @Override public void beginPass(SceneRenderer.Pass pass) { }
             @Override public void applyCamera(CameraSystem camera) { }
