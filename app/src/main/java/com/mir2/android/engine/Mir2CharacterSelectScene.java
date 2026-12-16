@@ -11,7 +11,7 @@ public final class Mir2CharacterSelectScene {
     public static final int CREATE_PANEL_FRAME = 73;
     public static final int MAX_CHARACTERS = 2;
 
-    public enum Action { NONE, SELECT_FIRST, SELECT_SECOND, START, CREATE, DELETE, EXIT, CREATE_OK, CREATE_CLOSE, JOB_WARRIOR, JOB_MAGE, JOB_TAOIST, GENDER_MALE, GENDER_FEMALE }
+    public enum Action { NONE, SELECT_FIRST, SELECT_SECOND, START, CREATE, DELETE, EXIT, CREATE_OK, CREATE_CLOSE, JOB_WARRIOR, JOB_MAGE, JOB_TAOIST, GENDER_MALE, GENDER_FEMALE, DELETE_CONFIRM, DELETE_CANCEL }
 
     private final Mir2MapScene.FrameProvider frames;
     private final List<Mir2MockLoginSession.CharacterInfo> characters = new ArrayList<>();
@@ -22,6 +22,8 @@ public final class Mir2CharacterSelectScene {
     private Mir2MockLoginSession.Job createJob = Mir2MockLoginSession.Job.WARRIOR;
     private Mir2MockLoginSession.Gender createGender = Mir2MockLoginSession.Gender.MALE;
     private String createName = "";
+    private boolean deleteConfirm;
+    private String deleteName = "";
 
     public Mir2CharacterSelectScene(Mir2MapScene.FrameProvider frames, String serverName,
                                     List<Mir2MockLoginSession.CharacterInfo> initialCharacters) {
@@ -44,6 +46,7 @@ public final class Mir2CharacterSelectScene {
         commands.add(command(surface -> surface.text(serverName,
                 400f * scale - serverName.length() * 4f * scale, 8f * scale, 12f * scale, 0xffffffff)));
         if (createMode) addCreateCommands(commands, scale);
+        if (deleteConfirm) addDeleteCommands(commands, scale);
         return Collections.unmodifiableList(commands);
     }
 
@@ -62,6 +65,27 @@ public final class Mir2CharacterSelectScene {
             commands.add(command(surface -> surface.text(character.name,
                     name[0] * scale, name[1] * scale, 13f * scale, 0xffffffff)));
         }
+    }
+
+    private void addDeleteCommands(List<SceneRenderer.DrawCommand> commands, float scale) throws IOException {
+        WzlWzxLibrary.Frame panel = required(Mir2OriginalUiManifest.UI_LIBRARY, 360);
+        WzlWzxLibrary.Frame yes = required(Mir2OriginalUiManifest.UI_LIBRARY, 363);
+        WzlWzxLibrary.Frame no = required(Mir2OriginalUiManifest.UI_LIBRARY, 367);
+        WzlWzxLibrary.Frame cancel = required(Mir2OriginalUiManifest.UI_LIBRARY, 365);
+        float panelX = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
+        float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
+        commands.add(command(surface -> surface.fillRect(0, 0, 640, 480, 0x88000000)));
+        commands.add(command(surface -> surface.drawFrameScaled(panel, panelX, panelY, scale, scale)));
+        WzlWzxLibrary.Frame[] buttons = {yes, no, cancel};
+        float[] buttonX = {104, 214, 324};
+        for (int i = 0; i < buttons.length; i++) {
+            final WzlWzxLibrary.Frame button = buttons[i];
+            final float x = panelX + buttonX[i] * scale;
+            final float y = panelY + 126f * scale;
+            commands.add(command(surface -> surface.drawFrameScaled(button, x, y, scale, scale)));
+        }
+        commands.add(command(surface -> surface.text("确定删除角色 \"" + deleteName + "\"？",
+                panelX + 39f * scale, panelY + 68f * scale, 13f * scale, 0xffffffff)));
     }
 
     private void addCreateCommands(List<SceneRenderer.DrawCommand> commands, float scale) throws IOException {
@@ -97,6 +121,16 @@ public final class Mir2CharacterSelectScene {
     public Action hitAction(float logicalX, float logicalY) {
         float x = logicalX / (CanvasViewport.LOGICAL_WIDTH / 800f);
         float y = logicalY / (CanvasViewport.LOGICAL_HEIGHT / 600f);
+        if (deleteConfirm) {
+            float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
+            // Delphi DMessageDlg normal panel; button hit regions are relative to the centered dialog.
+            float panelX = (400f - 380f / 2f);
+            float panelY = (300f - 180f / 2f);
+            if (inside(x, y, panelX + 104, panelY + 126, 96, 34)) return Action.DELETE_CONFIRM;
+            if (inside(x, y, panelX + 214, panelY + 126, 96, 34)
+                    || inside(x, y, panelX + 324, panelY + 126, 96, 34)) return Action.DELETE_CANCEL;
+            return Action.NONE;
+        }
         if (createMode) {
             float panelX = createSlot == 0 ? 87f : 469f;
             if (inside(x, y, panelX + 246, 63 + 30, 18, 20)) return Action.CREATE_CLOSE;
@@ -156,6 +190,18 @@ public final class Mir2CharacterSelectScene {
     }
 
     public void cancelCreate() { createMode = false; }
+    public boolean requestDelete() {
+        if (selected < 0 || selected >= characters.size()) return false;
+        deleteName = characters.get(selected).name;
+        deleteConfirm = true;
+        return true;
+    }
+    public boolean confirmDelete() {
+        if (!deleteConfirm) return false;
+        deleteConfirm = false;
+        return deleteSelected();
+    }
+    public void cancelDelete() { deleteConfirm = false; }
     public boolean deleteSelected() {
         if (selected < 0 || selected >= characters.size()) return false;
         characters.remove(selected);
