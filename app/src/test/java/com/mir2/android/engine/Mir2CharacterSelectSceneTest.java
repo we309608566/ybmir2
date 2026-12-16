@@ -1,0 +1,67 @@
+package com.mir2.android.engine;
+
+import org.junit.Test;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+import static org.junit.Assert.*;
+
+public class Mir2CharacterSelectSceneTest {
+    private static Mir2MapScene.FrameProvider frames() throws Exception {
+        Path root = Files.createTempDirectory("mir2-character-scene");
+        byte[] wzl = new byte[83];
+        ByteBuffer image = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
+        image.putInt(44, 1);
+        image.position(64);
+        image.put((byte) 6).put((byte) 0).putShort((short) 0);
+        image.putShort((short) 1).putShort((short) 1);
+        image.putShort((short) 0).putShort((short) 0);
+        image.putInt(3).put(new byte[]{3, 2, 1});
+        Files.write(root.resolve("one.wzl"), wzl);
+        ByteBuffer index = ByteBuffer.allocate(52).order(ByteOrder.LITTLE_ENDIAN);
+        index.position(44);
+        index.putInt(1).putInt(64);
+        Files.write(root.resolve("one.wzx"), index.array());
+        WzlWzxLibrary library = WzlWzxLibrary.open(root.resolve("one.wzl").toFile(),
+                root.resolve("one.wzx").toFile());
+        return (name, frameIndex) -> library.readFrame(0);
+    }
+
+    @Test public void drawsOriginalCharacterSelectBackgroundAndCharacterSprite() throws Exception {
+        Mir2MockLoginSession.CharacterInfo hero = new Mir2MockLoginSession.CharacterInfo(
+                "c1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "本地模拟区",
+                Collections.singletonList(hero));
+        assertEquals(3, scene.buildCommands().size());
+    }
+
+    @Test public void supportsCreateSelectAndDeleteCharacter() throws Exception {
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "本地模拟区",
+                Collections.emptyList());
+        scene.beginCreate();
+        scene.setCreateName("新角色");
+        scene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
+        scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
+        assertEquals(5, scene.buildCommands().size());
+        Mir2MockLoginSession.CharacterInfo created = scene.confirmCreate();
+        assertEquals("新角色", created.name);
+        assertEquals(0, scene.selectedIndex());
+        assertTrue(scene.deleteSelected());
+        assertEquals(0, scene.characters().size());
+        assertEquals(-1, scene.selectedIndex());
+    }
+
+    @Test public void hitZonesUseOriginal800By600CoordinatesMappedToLogicalCanvas() throws Exception {
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
+                Collections.emptyList());
+        assertEquals(Mir2CharacterSelectScene.Action.CREATE,
+                scene.hitAction(400 * 0.8f, 496 * 0.8f));
+        scene.beginCreate();
+        assertEquals(Mir2CharacterSelectScene.Action.CREATE_OK,
+                scene.hitAction((87 + 100) * 0.8f, (63 + 360) * 0.8f));
+        assertEquals(Mir2CharacterSelectScene.Action.CREATE_CLOSE,
+                scene.hitAction((87 + 250) * 0.8f, (63 + 31) * 0.8f));
+    }
+}
