@@ -259,12 +259,7 @@ public final class Mir2WorldScene implements Closeable {
                         + "  Lv." + status.level, 12, 24, 13, 0xffffffff);
                 surface.text("经验 " + status.experience + "  金币 " + combatWorld.inventoryCount("金币"),
                         12, 43, 11, 0xffffe082);
-                surface.fillRect(430, 320, 520, 382, 0xdd6a1b9a);
-                surface.strokeRect(430, 320, 520, 382, 0xfff3e5f5, 2);
-                surface.text("火球", 458, 358, 16, 0xffffffff);
-                surface.fillRect(430, 400, 520, 462, 0xdd33691e);
-                surface.strokeRect(430, 400, 520, 462, 0xffdcedc8, 2);
-                surface.text("拾取/对话", 435, 438, 13, 0xffffffff);
+
             }
         });
         return commands;
