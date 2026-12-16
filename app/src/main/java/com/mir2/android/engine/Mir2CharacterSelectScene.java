@@ -103,22 +103,26 @@ public final class Mir2CharacterSelectScene {
         for (int i = 0; i < characters.size(); i++) {
             final int slot = i;
             Mir2MockLoginSession.CharacterInfo character = characters.get(i);
+            // Protocol class IDs follow the original client: warrior=0, taoist=1, sorcerer=2.
             int job = character.job.ordinal();
+            // The create-panel layout is ordered warrior, mage, taoist; keep
+            // visual placement separate from the original wire/class index.
+            int layoutJob = displayJobIndex(character.job);
             int gender = character.gender.ordinal();
             int frame;
             float[] position;
             if (unfreezing[slot]) {
                 frame = 60 + transitionFrame[slot];
-                position = slotPosition(job, gender, slot);
+                position = slotPosition(layoutJob, gender, slot);
             } else if (freezing[slot]) {
                 frame = 60 + Math.max(0, 12 - transitionFrame[slot]);
-                position = slotPosition(job, gender, slot);
+                position = slotPosition(layoutJob, gender, slot);
             } else if (freezeState[slot] || slot != selected) {
                 frame = 60;
-                position = slotPosition(job, gender, slot);
+                position = slotPosition(layoutJob, gender, slot);
             } else {
                 frame = 40 + selectedAnimationFrame;
-                position = standingPosition(job, gender, slot);
+                position = standingPosition(layoutJob, gender, slot);
             }
             int frameIndex = frame + job * 40 + gender * 120;
             WzlWzxLibrary.Frame sprite = required(Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY, frameIndex);
@@ -186,6 +190,7 @@ public final class Mir2CharacterSelectScene {
                 panelX - panel.offsetX * scale, panelY - panel.offsetY * scale, scale, scale)));
 
         int jobIndex = createJob.ordinal();
+        int layoutJobIndex = displayJobIndex(createJob);
         int[] jobHighlightFrames = {
                 Mir2OriginalUiManifest.CREATE_WARRIOR_HIGHLIGHT_FRAME,
                 Mir2OriginalUiManifest.CREATE_MAGE_HIGHLIGHT_FRAME,
@@ -193,8 +198,8 @@ public final class Mir2CharacterSelectScene {
         };
         float[] jobX = {47, 92, 137};
         WzlWzxLibrary.Frame jobHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY,
-                jobHighlightFrames[jobIndex]);
-        float jobHighlightX = panelX + jobX[jobIndex] * scale;
+                jobHighlightFrames[layoutJobIndex]);
+        float jobHighlightX = panelX + jobX[layoutJobIndex] * scale;
         float jobHighlightY = panelY + 156f * scale;
         commands.add(command(surface -> surface.drawFrameScaled(jobHighlight,
                 jobHighlightX - jobHighlight.offsetX * scale,
@@ -254,7 +259,7 @@ public final class Mir2CharacterSelectScene {
 
         int previewIndex = 40 + jobIndex * 40 + genderIndex * 120 + createPreviewFrame;
         WzlWzxLibrary.Frame preview = required(Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY, previewIndex);
-        float[] position = standingPosition(jobIndex, genderIndex, createSlot);
+        float[] position = standingPosition(layoutJobIndex, genderIndex, createSlot);
         commands.add(command(surface -> surface.drawFrameScaled(
                 preview, position[0] * scale, position[1] * scale, scale, scale)));
     }
@@ -521,6 +526,13 @@ public final class Mir2CharacterSelectScene {
         WzlWzxLibrary.Frame frame = frames.readFrame(library, index);
         if (frame == null) throw new IOException("original character-select frame missing: " + library + "#" + index);
         return frame;
+    }
+
+    private static int displayJobIndex(Mir2MockLoginSession.Job job) {
+        if (job == Mir2MockLoginSession.Job.WARRIOR) return 0;
+        if (job == Mir2MockLoginSession.Job.MAGE) return 1;
+        if (job == Mir2MockLoginSession.Job.TAOIST) return 2;
+        throw new IllegalArgumentException("unknown character job");
     }
 
     private static String jobName(Mir2MockLoginSession.Job job) {
