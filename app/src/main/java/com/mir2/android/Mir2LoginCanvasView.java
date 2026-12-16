@@ -454,10 +454,17 @@ public final class Mir2LoginCanvasView extends View {
                         Toast.makeText(getContext(), success
                                 ? (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? "注册成功，请返回登录" : "密码修改成功")
                                 : "提交失败，请检查输入或账号密码", Toast.LENGTH_SHORT).show();
-                        if (success) { accountDialogMode = null; focusedAccountField = -1; }
+                        if (success) {
+                            accountDialogMode = null;
+                            focusedAccountField = -1;
+                            hideLoginKeyboard();
+                        }
                         refreshLoginCommands();
                     } else if (action == Mir2AccountDialogScene.Action.CANCEL) {
-                        accountDialogMode = null; focusedAccountField = -1; refreshLoginCommands();
+                        accountDialogMode = null;
+                        focusedAccountField = -1;
+                        hideLoginKeyboard();
+                        refreshLoginCommands();
                     } else {
                         focusedAccountField = accountFieldIndex(action);
                         requestLoginKeyboard();
@@ -593,6 +600,12 @@ public final class Mir2LoginCanvasView extends View {
         InputMethodManager input = (InputMethodManager) getContext()
                 .getSystemService(Context.INPUT_METHOD_SERVICE);
         if (input != null) input.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    private void hideLoginKeyboard() {
+        InputMethodManager input = (InputMethodManager) getContext()
+                .getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (input != null) input.hideSoftInputFromWindow(getWindowToken(), 0);
     }
 
     private Mir2AccountDialogScene buildAccountDialog() {
