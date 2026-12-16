@@ -38,7 +38,9 @@ public final class CanvasViewport {
 
     public void update(int widthPx, int heightPx, float density) {
         if (widthPx <= 0 || heightPx <= 0) throw new IllegalArgumentException("Viewport dimensions must be positive");
-        if (!(density > 0.0f)) throw new IllegalArgumentException("Density must be positive");
+        if (!(density > 0.0f) || !isFinite(density)) {
+            throw new IllegalArgumentException("Density must be finite and positive");
+        }
         this.physicalWidth = widthPx;
         this.physicalHeight = heightPx;
         this.density = density;
@@ -49,23 +51,50 @@ public final class CanvasViewport {
     }
 
     public Point logicalToPhysical(float x, float y) {
-        return new Point(offsetX + x * scale, offsetY + y * scale);
+        requireFinite(x, "logical x");
+        requireFinite(y, "logical y");
+        float physicalX = offsetX + x * scale;
+        float physicalY = offsetY + y * scale;
+        requireFinite(physicalX, "physical x");
+        requireFinite(physicalY, "physical y");
+        return new Point(physicalX, physicalY);
     }
 
     public Point physicalToLogical(float xPx, float yPx) {
-        return new Point((xPx - offsetX) / scale, (yPx - offsetY) / scale);
+        requireFinite(xPx, "physical x");
+        requireFinite(yPx, "physical y");
+        float logicalX = (xPx - offsetX) / scale;
+        float logicalY = (yPx - offsetY) / scale;
+        requireFinite(logicalX, "logical x");
+        requireFinite(logicalY, "logical y");
+        return new Point(logicalX, logicalY);
     }
 
     public boolean isInsideCanvas(float xPx, float yPx) {
+        if (!isFinite(xPx) || !isFinite(yPx)) return false;
         return xPx >= offsetX && yPx >= offsetY
                 && xPx < offsetX + LOGICAL_WIDTH * scale
                 && yPx < offsetY + LOGICAL_HEIGHT * scale;
     }
 
     public Rect logicalRectToPhysical(Rect logical) {
+        if (logical == null) throw new IllegalArgumentException("logical rectangle is required");
+        if (!isFinite(logical.left) || !isFinite(logical.top)
+                || !isFinite(logical.right) || !isFinite(logical.bottom)
+                || logical.right < logical.left || logical.bottom < logical.top) {
+            throw new IllegalArgumentException("logical rectangle bounds are invalid");
+        }
         Point tl = logicalToPhysical(logical.left, logical.top);
         Point br = logicalToPhysical(logical.right, logical.bottom);
         return new Rect(tl.x, tl.y, br.x, br.y);
+    }
+
+    private static boolean isFinite(float value) {
+        return !Float.isNaN(value) && !Float.isInfinite(value);
+    }
+
+    private static void requireFinite(float value, String name) {
+        if (!isFinite(value)) throw new IllegalArgumentException(name + " must be finite");
     }
 
     public float scale() { return scale; }
