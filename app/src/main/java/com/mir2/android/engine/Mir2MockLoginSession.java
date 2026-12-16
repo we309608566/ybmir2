@@ -133,6 +133,9 @@ public final class Mir2MockLoginSession {
                 || oldPassword == null || oldPassword.isEmpty() || oldPassword.indexOf('/') >= 0
                 || newPassword == null || newPassword.isEmpty() || newPassword.indexOf('/') >= 0
                 || confirmation == null || !newPassword.equals(confirmation)) return false;
+        if (!normalizedAccount.matches("[A-Za-z0-9_]{3,10}")
+                || !oldPassword.matches("[A-Za-z0-9_]{3,10}")
+                || !newPassword.matches("[A-Za-z0-9_]{3,10}")) return false;
         if (!ensureProtocolNegotiated()) return false;
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
