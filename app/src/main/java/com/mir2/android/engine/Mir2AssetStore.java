@@ -87,7 +87,7 @@ public final class Mir2AssetStore implements Closeable {
     }
 
     private void evictFramesIfNeeded() {
-        while (frameCache.size() > maxCachedFrames) {
+        while (frameCache.size() > maxCachedFrames || cachedPixels > maxCachedPixels) {
             Iterator<Map.Entry<String, WzlWzxLibrary.Frame>> iterator = frameCache.entrySet().iterator();
             Map.Entry<String, WzlWzxLibrary.Frame> eldest = iterator.next();
             cachedPixels -= eldest.getValue().pixelCount();
