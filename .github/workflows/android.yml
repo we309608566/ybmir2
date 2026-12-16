@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest build for a branch; stale queued APK builds are not useful.
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
