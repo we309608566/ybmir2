@@ -4,6 +4,8 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 
 import com.mir2.android.engine.CameraSystem;
@@ -14,6 +16,7 @@ import com.mir2.android.engine.WzlWzxLibrary;
 public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarget, SceneRenderer.DrawSurface {
     private final Canvas canvas;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final PorterDuffXfermode additiveBlend = new PorterDuffXfermode(PorterDuff.Mode.ADD);
     private final AndroidFrameCache frameCache;
     private int passSaveCount = -1;
     private int cameraSaveCount = -1;
@@ -100,6 +103,16 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
     /** Draws a frame using its original origin offset relative to the supplied logical anchor. */
     @Override public void drawFrame(WzlWzxLibrary.Frame frame, float anchorX, float anchorY) {
         drawFrameScaled(frame, anchorX, anchorY, 1f, 1f);
+    }
+
+    @Override public void drawFrameAdditiveScaled(WzlWzxLibrary.Frame frame, float anchorX, float anchorY,
+                                                  float scaleX, float scaleY) {
+        paint.setXfermode(additiveBlend);
+        try {
+            drawFrameScaled(frame, anchorX, anchorY, scaleX, scaleY);
+        } finally {
+            paint.setXfermode(null);
+        }
     }
 
     @Override public void drawFrameScaled(WzlWzxLibrary.Frame frame, float anchorX, float anchorY,
