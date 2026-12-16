@@ -92,14 +92,20 @@ public final class Mir2PlayerController {
         if (elapsedMs < 0) throw new IllegalArgumentException("elapsed time cannot be negative");
         if (motion == Motion.STAND) return;
         int frameDuration = motion == Motion.WALK ? 90 : 120;
-        animationElapsedMs += elapsedMs;
-        while (animationElapsedMs >= frameDuration && motion != Motion.STAND) {
-            animationElapsedMs -= frameDuration;
-            // Keep the six-frame movement cycle running until stop() or a new
-            // movement state arrives. Server position acknowledgements must not
-            // restart the animation on every walk/run packet.
-            animationFrame = (animationFrame + 1) % 6;
+        // Reduce elapsed time before accumulation so even a very large valid
+        // frame delta (Long.MAX_VALUE) cannot overflow animationElapsedMs.
+        long frameSteps = elapsedMs / frameDuration;
+        long remainder = elapsedMs % frameDuration;
+        long accumulated = animationElapsedMs + remainder;
+        if (accumulated >= frameDuration) {
+            frameSteps++;
+            accumulated -= frameDuration;
         }
+        animationElapsedMs = accumulated;
+        // Keep the six-frame movement cycle running until stop() or a new
+        // movement state arrives. Server position acknowledgements must not
+        // restart the animation on every walk/run packet.
+        animationFrame = (animationFrame + (int) (frameSteps % 6L)) % 6;
     }
 
     public synchronized int bodyFrameIndex() {
