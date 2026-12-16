@@ -107,10 +107,22 @@ public final class Mir2LoginCanvasView extends View {
         canvas.translate(viewport.offsetX(), viewport.offsetY());
         canvas.scale(viewport.scale(), viewport.scale());
         canvas.drawColor(0xff000000);
-        if (loadError == null && !loginCommands.isEmpty()) {
+        if (loadError == null && worldScene != null) {
+            try {
+                long now = SystemClock.uptimeMillis();
+                if (lastWorldFrameTime != 0) {
+                    worldScene.advanceAnimation(Math.min(100, Math.max(0, now - lastWorldFrameTime)));
+                }
+                lastWorldFrameTime = now;
+                renderer.render(worldScene.buildCommands(), worldScene.camera(),
+                        new AndroidCanvasRenderTarget(canvas, frameCache));
+                postInvalidateOnAnimation();
+            } catch (IOException | RuntimeException error) {
+                loadError = "比奇地图运行失败：" + error.getMessage();
+            }
+        } else if (loadError == null && !loginCommands.isEmpty()) {
             renderer.render(loginCommands, new com.mir2.android.engine.CameraSystem(0, 0),
                     new AndroidCanvasRenderTarget(canvas, frameCache));
-
         } else {
             AndroidCanvasRenderTarget target = new AndroidCanvasRenderTarget(canvas, frameCache);
             target.text("MIR2 ORIGINAL CLIENT", 18, 34, 18, 0xffffffff);
