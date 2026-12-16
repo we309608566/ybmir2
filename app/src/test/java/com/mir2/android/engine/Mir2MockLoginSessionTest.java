@@ -31,8 +31,9 @@ public class Mir2MockLoginSessionTest {
         assertEquals(2, session.worldSpawnX());
         assertEquals(2, session.worldSpawnY());
         assertEquals(4, session.worldDirection());
-        assertTrace(session, "CM_2000", "SM_500");
+        assertTrace(session, "CM_2000", "no response (protocol negotiation)");
         assertTrace(session, "CM_2001", "SM_529");
+        assertTrace(session, "GATE_RECONNECT", "selected-server session");
         assertTrace(session, "CM_104", "SM_530");
         assertTrace(session, "CM_100", "SM_520");
         assertTrace(session, "CM_103", "SM_525");
