@@ -661,7 +661,7 @@ public final class Mir2LoginCanvasView extends View {
                     if (next.length() <= maxLength) setAccountDialogFieldValue(next);
                     refreshLoginCommands();
                 } else {
-                    int maxLength = focusedLoginField == 0 ? 16 : 32;
+                    int maxLength = 10; // Original Delphi login ID and password edit boxes both cap at 10.
                     if (next.length() <= maxLength) {
                         if (focusedLoginField == 0) loginAccount = next;
                         else loginPassword = next;
