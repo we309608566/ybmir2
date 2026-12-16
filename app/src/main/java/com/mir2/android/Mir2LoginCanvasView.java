@@ -230,6 +230,7 @@ public final class Mir2LoginCanvasView extends View {
                     java.util.Collections.singletonList(
                             new Mir2ServerSelectScene.Server("本地模拟区", 1)));
             loadError = null;
+            playOriginalBgm("log-in-long2.wav");
         } catch (IOException | RuntimeException error) {
             closeAssets();
             loadError = "原版登录素材加载失败：" + error.getMessage();
