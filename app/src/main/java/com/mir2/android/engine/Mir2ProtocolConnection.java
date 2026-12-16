@@ -24,6 +24,17 @@ public final class Mir2ProtocolConnection {
         return frame;
     }
 
+    /**
+     * Frames a raw Delphi client message that has no TDefaultMessage header
+     * (used by the original RunLogin handshake).
+     */
+    public synchronized byte[] encodeRawRequest(byte[] encodedPayload) {
+        byte[] payload = encodedPayload == null ? new byte[0] : encodedPayload;
+        byte[] frame = Mir2ProtocolCodec.clientFrame(payload, nextSequence);
+        nextSequence = nextSequence == 9 ? 1 : nextSequence + 1;
+        return frame;
+    }
+
     /** Accepts arbitrary TCP read chunks and returns all complete server messages in wire order. */
     public synchronized List<Mir2ProtocolPacket> receive(byte[] socketBytes) {
         if (socketBytes == null || socketBytes.length == 0) return Collections.emptyList();
