@@ -180,6 +180,38 @@ public final class Mir2WorldScene implements Closeable {
                 // Weapon is optional for the default mock character.
             }
         }
+        for (Mir2CombatWorld.Actor monster : combatWorld.monsters()) {
+            commands.add(entityCommand(monster.name, monster.tileX, monster.tileY, 0xffd32f2f,
+                    monster.hp, monster.maxHp, monster.alive));
+        }
+        for (Mir2CombatWorld.GroundItem item : combatWorld.groundItems()) {
+            commands.add(new SceneRenderer.DrawCommand() {
+                @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+                @Override public float worldY() { return item.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT; }
+                @Override public void draw(SceneRenderer.RenderContext context) {
+                    float x = item.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                    float y = item.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                    SceneRenderer.DrawSurface surface = context.surface();
+                    surface.fillRect(x - 5, y - 5, x + 5, y + 5, 0xffffd54f);
+                    surface.strokeRect(x - 5, y - 5, x + 5, y + 5, 0xff5d4037, 1);
+                    surface.text(item.name + (item.count > 1 ? " x" + item.count : ""),
+                            x + 8, y - 4, 10, 0xfffff59d);
+                }
+            });
+        }
+        for (Mir2CombatWorld.Npc npc : combatWorld.npcs()) {
+            commands.add(new SceneRenderer.DrawCommand() {
+                @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+                @Override public float worldY() { return npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT; }
+                @Override public void draw(SceneRenderer.RenderContext context) {
+                    float x = npc.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                    float y = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                    SceneRenderer.DrawSurface surface = context.surface();
+                    surface.circle(x, y, 9, 0xff42a5f5, 2);
+                    surface.text(npc.name, x + 12, y - 8, 11, 0xff90caf9);
+                }
+            });
+        }
         commands.add(new SceneRenderer.DrawCommand() {
             @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OVERLAY; }
             @Override public float worldY() { return 0; }
@@ -200,6 +232,28 @@ public final class Mir2WorldScene implements Closeable {
             }
         });
         return commands;
+    }
+
+    private static SceneRenderer.DrawCommand entityCommand(String name, int tileX, int tileY,
+                                                              int color, int hp, int maxHp, boolean alive) {
+        final float x = tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+        final float y = tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+        return new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+            @Override public float worldY() { return tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT; }
+            @Override public void draw(SceneRenderer.RenderContext context) {
+                SceneRenderer.DrawSurface surface = context.surface();
+                surface.circle(x, y, 9, alive ? color : 0xff616161, 2);
+                surface.text(name, x + 12, y - 9, 11, 0xffffeeee);
+                if (maxHp > 0 && alive) {
+                    float width = 30f;
+                    surface.fillRect(x - width / 2, y - 19, x + width / 2, y - 15, 0xff3e2723);
+                    surface.fillRect(x - width / 2, y - 19,
+                            x - width / 2 + width * Math.max(0, Math.min(1, hp / (float) maxHp)),
+                            y - 15, 0xff66bb6a);
+                }
+            }
+        };
     }
 
     private static SceneRenderer.DrawCommand frameCommand(WzlWzxLibrary.Frame frame,
