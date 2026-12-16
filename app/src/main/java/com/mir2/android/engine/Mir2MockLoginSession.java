@@ -230,6 +230,13 @@ public final class Mir2MockLoginSession {
         return false;
     }
 
+    /** Sends an attack action to the local/selected RunGate backend. */
+    public synchronized Mir2SessionResponse attack(int messageId, int direction) throws java.io.IOException {
+        requireStage(Stage.WORLD);
+        if (direction < 0 || direction > 7) throw new IllegalArgumentException("direction must be 0..7");
+        return protocolServer.attack(messageId, direction);
+    }
+
     /** The external MAP collision grid supplies a safe spawn for the local mock RunGate. */
     public synchronized boolean enterWorld(Mir2ResourcePaths paths) throws java.io.IOException {
         requireStage(Stage.CHARACTER_SELECT);
