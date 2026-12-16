@@ -111,7 +111,9 @@ public final class Mir2MockLoginSession {
         if (!ensureProtocolNegotiated()) return false;
         String[] normalizedProfile = java.util.Arrays.copyOf(profileFields, profileFields.length);
         normalizedProfile[0] = account.trim().toLowerCase(java.util.Locale.ROOT);
-        for (int index = 3; index < normalizedProfile.length; index++) {
+        // Match the 10th-anniversary form: only security answers and email
+        // are TrimSpace'd before populating TUserEntry/TUserEntryAdd.
+        for (int index : new int[]{7, 9, 12}) {
             if (normalizedProfile[index] != null) normalizedProfile[index] = normalizedProfile[index].trim();
         }
         Mir2SessionResponse response = protocolServer.registerAccountProfile(normalizedProfile);
