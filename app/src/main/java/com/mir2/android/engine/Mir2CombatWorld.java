@@ -283,6 +283,10 @@ public final class Mir2CombatWorld {
         return inventory.getOrDefault(name, 0);
     }
 
+    public synchronized List<Npc> npcs() {
+        return Collections.unmodifiableList(new ArrayList<>(npcs.values()));
+    }
+
     public synchronized List<InventoryStack> inventory() {
         List<InventoryStack> result=new ArrayList<>();
         for (Map.Entry<String,Integer> entry : inventory.entrySet()) {
