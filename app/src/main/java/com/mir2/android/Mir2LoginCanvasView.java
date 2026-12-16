@@ -258,6 +258,10 @@ public final class Mir2LoginCanvasView extends View {
         // release every screen's pressed control and leave the world idle.
         if (motionAction == MotionEvent.ACTION_CANCEL || event.getPointerCount() == 0) {
             if (worldScene != null) stopJoystick();
+            if (accountDialogMode != null) {
+                pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
+                refreshLoginCommands();
+            }
             if (showingCharacterSelect && characterScene != null) {
                 try {
                     characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
@@ -311,6 +315,21 @@ public final class Mir2LoginCanvasView extends View {
         if (worldScene != null) {
             handleWorldTouch(point.x, point.y, motionAction, event.getPointerId(pointerIndex));
             return true;
+        }
+        if (accountDialogMode != null
+                && (motionAction == MotionEvent.ACTION_DOWN || motionAction == MotionEvent.ACTION_MOVE)) {
+            try {
+                pressedAccountDialogAction = buildAccountDialog().hit(point.x, point.y);
+                refreshLoginCommands();
+            } catch (IOException error) {
+                loadError = "账号面板按下素材加载失败：" + error.getMessage();
+            }
+            invalidate();
+            return true;
+        }
+        if (accountDialogMode != null && motionAction == MotionEvent.ACTION_UP) {
+            pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
+            refreshLoginCommands();
         }
         if (showingServerSelect && serverScene != null) {
             int action = event.getActionMasked();
@@ -526,7 +545,8 @@ public final class Mir2LoginCanvasView extends View {
                             hideLoginKeyboard();
                         }
                         refreshLoginCommands();
-                    } else if (action == Mir2AccountDialogScene.Action.CANCEL) {
+                    } else if (action == Mir2AccountDialogScene.Action.CANCEL
+                            || action == Mir2AccountDialogScene.Action.CLOSE) {
                         accountDialogMode = null;
                         focusedAccountField = -1;
                         pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
