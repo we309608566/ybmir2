@@ -25,6 +25,7 @@ public final class Mir2OriginalUiManifest {
     public static final int CREATE_TAOIST_FRAME = 76;
     public static final int CREATE_MALE_FRAME = 77;
     public static final int CREATE_FEMALE_FRAME = 78;
+    public static final int CREATE_AGREE_FRAME = 81;
 
     public static final int REFERENCE_WIDTH = 800;
     public static final int REFERENCE_HEIGHT = 600;
