@@ -36,10 +36,10 @@ public final class Mir2LocalProtocolServer {
     private String account = "";
     private String selectedCharacter = "";
     private int selectedJob, selectedDress, selectedHair, selectedWeapon, selectedGender;
-    private final List<String> characters = new ArrayList<>(Collections.singletonList("Hero"));
+    private final Map<String, List<String>> charactersByAccount = new HashMap<>();
     private final Map<String, String> accounts = new HashMap<>();
     private final Map<String, String[]> registrationProfiles = new HashMap<>();
-    private final Map<String, String> characterDescriptors = new HashMap<>();
+    private final Map<String, Map<String, String>> characterDescriptorsByAccount = new HashMap<>();
     private final List<String> trace = new ArrayList<>();
 
     public synchronized void storeRegistrationProfile(String account, String[] fields) {
@@ -52,8 +52,19 @@ public final class Mir2LocalProtocolServer {
         return fields == null ? null : Arrays.copyOf(fields, fields.length);
     }
 
+    private List<String> charactersFor(String accountName) {
+        return charactersByAccount.computeIfAbsent(accountName, ignored -> new ArrayList<>());
+    }
+
+    private Map<String, String> descriptorsFor(String accountName) {
+        return characterDescriptorsByAccount.computeIfAbsent(accountName, ignored -> new HashMap<>());
+    }
+
     public Mir2LocalProtocolServer() {
-        characterDescriptors.put("Hero", "0/0/1/0");
+        charactersByAccount.put("111111", new ArrayList<>(Collections.singletonList("Hero")));
+        Map<String, String> defaultDescriptors = new HashMap<>();
+        defaultDescriptors.put("Hero", "0/0/1/0");
+        characterDescriptorsByAccount.put("111111", defaultDescriptors);
         accounts.put("111111", "111111");
     }
 
@@ -265,11 +276,13 @@ public final class Mir2LocalProtocolServer {
                 if (!(account + "/" + certification).equals(body)) {
                     throw new IllegalArgumentException("CM_QUERYCHR account/certification mismatch");
                 }
+                List<String> accountCharacters = charactersFor(account);
+                Map<String, String> accountDescriptors = descriptorsFor(account);
                 StringBuilder list = new StringBuilder("*");
-                for (int i = 0; i < characters.size(); i++) {
+                for (int i = 0; i < accountCharacters.size(); i++) {
                     if (i > 0) list.append("/");
-                    String name = characters.get(i);
-                    list.append(name).append("/").append(characterDescriptors.getOrDefault(name, "0/0/1/0"));
+                    String name = accountCharacters.get(i);
+                    list.append(name).append("/").append(accountDescriptors.getOrDefault(name, "0/0/1/0"));
                 }
                 return new Response(SM_QUERY_CHR, 0, list.toString());
             case CM_NEW_CHR:
@@ -277,7 +290,7 @@ public final class Mir2LocalProtocolServer {
                 String[] created = body.split("/", -1);
                 if (created.length != 5 || !account.equals(created[0]) || created[1].trim().isEmpty()
                         || created[1].trim().length() > 14 || created[1].indexOf('/') >= 0
-                        || characters.size() >= 2 || characters.contains(created[1].trim())) {
+                        || charactersFor(account).size() >= 2 || charactersFor(account).contains(created[1].trim())) {
                     return new Response(522, 0, "");
                 }
                 String createdName = created[1].trim();
@@ -287,22 +300,22 @@ public final class Mir2LocalProtocolServer {
                 if (hair < 0 || job < 0 || job > 2 || gender < 0 || gender > 1) {
                     return new Response(522, 0, "");
                 }
-                characters.add(createdName);
-                characterDescriptors.put(createdName, job + "/" + hair + "/1/" + gender);
+                charactersFor(account).add(createdName);
+                descriptorsFor(account).put(createdName, job + "/" + hair + "/1/" + gender);
                 return new Response(521, 0, "");
             case CM_DEL_CHR:
                 require(State.SEL_GATE_CONNECTED);
-                if (!characters.remove(body)) return new Response(524, 0, "");
-                characterDescriptors.remove(body);
+                if (!charactersFor(account).remove(body)) return new Response(524, 0, "");
+                descriptorsFor(account).remove(body);
                 return new Response(523, 0, "");
             case CM_SEL_CHR:
                 require(State.SEL_GATE_CONNECTED);
                 String[] selection = body.split("/", -1);
-                if (selection.length != 2 || !account.equals(selection[0]) || !characters.contains(selection[1])) {
+                if (selection.length != 2 || !account.equals(selection[0]) || !charactersFor(account).contains(selection[1])) {
                     throw new IllegalArgumentException("mock character not found");
                 }
                 selectedCharacter = selection[1];
-                String[] descriptor = characterDescriptors.getOrDefault(selectedCharacter, "0/0/1/0").split("/");
+                String[] descriptor = descriptorsFor(account).getOrDefault(selectedCharacter, "0/0/1/0").split("/");
                 selectedJob = descriptor.length > 0 ? Math.max(0, Math.min(2, parseNonNegative(descriptor[0], 0))) : 0;
                 selectedHair = descriptor.length > 1 ? parseNonNegative(descriptor[1], 0) : 0;
                 // The third CM_QUERYCHR descriptor field is the character level,
