@@ -37,24 +37,24 @@ public final class Mir2AccountDialogScene {
                         : Mir2OriginalUiManifest.CHANGE_PASSWORD_PANEL_FRAME);
         if (panel == null) throw new IOException("original account dialog frame is missing: " + mode);
         final WzlWzxLibrary.Frame submit = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY, 62);
-        final float left = (CanvasViewport.LOGICAL_WIDTH - panel.width * SCALE) / 2f
-                - panel.offsetX * SCALE;
-        final float top = (CanvasViewport.LOGICAL_HEIGHT - panel.height * SCALE) / 2f
-                - panel.offsetY * SCALE;
-        final float x = left;
-        final float y = top;
+        // Keep the visible panel rectangle separate from its Delphi frame origin.
+        final float left = (CanvasViewport.LOGICAL_WIDTH - panel.width * SCALE) / 2f;
+        final float top = (CanvasViewport.LOGICAL_HEIGHT - panel.height * SCALE) / 2f;
+        final float anchorX = left - panel.offsetX * SCALE;
+        final float anchorY = top - panel.offsetY * SCALE;
         final float w = panel.width * SCALE;
         final float h = panel.height * SCALE;
         List<SceneRenderer.DrawCommand> commands = new ArrayList<>();
-        commands.add(command(context -> context.surface().drawFrameScaled(panel, x, y, SCALE, SCALE)));
+        commands.add(command(context -> context.surface().drawFrameScaled(panel,
+                anchorX, anchorY, SCALE, SCALE)));
         if (submit != null) {
             commands.add(command(context -> context.surface().drawFrameScaled(submit,
-                    x + w * 0.5f - submit.width * SCALE * 0.5f - submit.offsetX * SCALE,
-                    y + h - submit.height * SCALE - 8f - submit.offsetY * SCALE, SCALE, SCALE)));
+                    left + w * 0.5f - submit.width * SCALE * 0.5f - submit.offsetX * SCALE,
+                    top + h - submit.height * SCALE - 8f - submit.offsetY * SCALE, SCALE, SCALE)));
         }
         float line = Math.max(24f, h / (mode == Mode.REGISTER ? 5.5f : 6.5f));
-        float textX = x + 24f;
-        float textY = y + Math.max(34f, h * 0.34f);
+        float textX = left + 24f;
+        float textY = top + Math.max(34f, h * 0.34f);
         commands.add(command(context -> {
             SceneRenderer.DrawSurface draw = context.surface();
             draw.text("账号", textX, textY, 12, 0xffffffff);
@@ -82,16 +82,14 @@ public final class Mir2AccountDialogScene {
                         : Mir2OriginalUiManifest.CHANGE_PASSWORD_PANEL_FRAME);
         if (panel == null) throw new IOException("original account dialog frame is missing: " + mode);
         WzlWzxLibrary.Frame submit = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY, 62);
-        float left = (CanvasViewport.LOGICAL_WIDTH - panel.width * SCALE) / 2f
-                - panel.offsetX * SCALE;
-        float top = (CanvasViewport.LOGICAL_HEIGHT - panel.height * SCALE) / 2f
-                - panel.offsetY * SCALE;
+        float left = (CanvasViewport.LOGICAL_WIDTH - panel.width * SCALE) / 2f;
+        float top = (CanvasViewport.LOGICAL_HEIGHT - panel.height * SCALE) / 2f;
         float width = panel.width * SCALE;
         float height = panel.height * SCALE;
         float submitLeft = submit == null ? left + width * 0.25f
-                : left + width * 0.5f - submit.width * SCALE * 0.5f - submit.offsetX * SCALE;
+                : left + width * 0.5f - submit.width * SCALE * 0.5f;
         float submitTop = submit == null ? top + height - 32f
-                : top + height - submit.height * SCALE - 8f - submit.offsetY * SCALE;
+                : top + height - submit.height * SCALE - 8f;
         float submitWidth = submit == null ? width * 0.5f : submit.width * SCALE;
         float submitHeight = submit == null ? 32f : submit.height * SCALE;
         return hitForGeometry(px, py, left, top, width, height,
