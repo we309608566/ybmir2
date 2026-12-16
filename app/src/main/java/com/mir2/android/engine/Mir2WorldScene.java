@@ -67,6 +67,12 @@ public final class Mir2WorldScene implements Closeable {
                 || serverDress < 0 || serverHair < 0 || serverWeapon < 0) {
             throw new IllegalArgumentException("invalid SM_LOGON direction or appearance");
         }
+        // SM_LOGON coordinates are a pair: accepting only X or only Y would
+        // silently combine server state with a locally guessed spawn tile.
+        if ((serverSpawnX == -1) != (serverSpawnY == -1)
+                || serverSpawnX < -1 || serverSpawnY < -1) {
+            throw new IllegalArgumentException("server spawn coordinates must both be supplied or both be omitted");
+        }
         Mir2MapCatalog.Entry biqi = new Mir2MapCatalog(paths).findByServerMapName(serverMapName);
         Mir2WorldMapRuntime runtime = Mir2WorldMapRuntime.open(paths, biqi.file,
                 new Mir2OriginalMapFrameResolver(), maxOpenLibraries, maxCachedFrames);
