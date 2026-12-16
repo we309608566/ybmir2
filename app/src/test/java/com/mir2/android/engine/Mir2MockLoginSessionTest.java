@@ -36,6 +36,8 @@ public class Mir2MockLoginSessionTest {
         assertTrace(session, "#1 CM_2001", "SM_529");
         assertTrace(session, "#2 CM_104", "SM_530");
         assertTrace(session, "GATE_RECONNECT", "SelGate:7100");
+        assertFalse(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2000")));
+        assertEquals(1L, session.protocolTrace().stream().filter(line -> line.contains("CM_2001")).count());
         assertTrace(session, "#1 CM_100", "SM_520");
         assertTrace(session, "CM_103", "SM_525");
         assertTrace(session, "#1 RAW_RUN_LOGIN", "SM_SENDNOTICE");
