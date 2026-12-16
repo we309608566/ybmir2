@@ -17,6 +17,8 @@ public final class Mir2LocalProtocolServer {
             CM_SEL_CHR = 103, CM_SELECT_SERVER = 104;
     public static final int CM_PROTOCOL = 2000, CM_ID_PASSWORD = 2001, CM_REGISTER_ACCOUNT = 2002, CM_CHANGE_PASSWORD = 2003;
     public static final int CM_WALK = 3011, CM_RUN = 3013;
+    public static final int CM_HIT = 3014, CM_HEAVY_HIT = 3015;
+    public static final int SM_HIT = 14, SM_HEAVY_HIT = 15;
     public static final long DEFAULT_WALK_INTERVAL_MS = 600L, DEFAULT_RUN_INTERVAL_MS = 600L;
     public static final int CM_LOGIN_NOTICE_OK = 1018;
     public static final int SM_LOGON = 50, SM_NEW_MAP = 51, SM_WALK = 11, SM_RUN = 13, SM_MOVE_FAIL = 28;
@@ -252,6 +254,28 @@ public final class Mir2LocalProtocolServer {
     }
 
     /** Sends a real CM_WALK/CM_RUN message and returns the simulated authoritative SM movement. */
+    /** Sends a basic Delphi CM_HIT/CM_HEAVYHIT action through the local RunGate mock. */
+    public synchronized Response attack(int messageId, int direction) {
+        require(State.IN_WORLD);
+        if ((messageId != CM_HIT && messageId != CM_HEAVY_HIT)
+                || direction < 0 || direction > 7) {
+            throw new IllegalArgumentException("unsupported attack message or direction");
+        }
+        int sequence = nextClientSequence();
+        byte[] request = Mir2ProtocolCodec.encodeMessage(messageId, 0, direction, 0, 0);
+        byte[] framed = Mir2ProtocolCodec.clientFrame(request, sequence);
+        int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
+        if (decoded[1] != messageId || decoded[2] != direction) {
+            throw new IllegalStateException("invalid attack request frame");
+        }
+        worldDirection = direction;
+        int responseId = messageId == CM_HEAVY_HIT ? SM_HEAVY_HIT : SM_HIT;
+        Response response = serverResponse(responseId, 1, worldX, worldY, direction, "");
+        trace.add("#" + sequence + " CM_" + messageId + " dir=" + direction
+                + " -> SM_" + responseId + " +GOOD");
+        return response;
+    }
+
     public synchronized Response move(int direction, boolean run, Mir2MapCollision collision) throws java.io.IOException {
         require(State.IN_WORLD);
         if (direction < 0 || direction > 7 || collision == null) {
