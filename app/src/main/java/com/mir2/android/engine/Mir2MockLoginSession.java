@@ -19,12 +19,18 @@ public final class Mir2MockLoginSession {
     private final List<Server> servers = Collections.singletonList(new Server("本地模拟区", 1));
     private final List<CharacterInfo> characters = new ArrayList<>();
     private int nextCharacterId = 1;
+    private String worldMapName;
+    private int worldSpawnX = -1, worldSpawnY = -1, worldDirection = 4;
     private final Mir2LocalProtocolServer protocolServer = new Mir2LocalProtocolServer();
 
     public synchronized Stage stage() { return stage; }
     public synchronized String account() { return account; }
     public synchronized String selectedServer() { return selectedServer; }
     public synchronized String selectedCharacterId() { return selectedCharacterId; }
+    public synchronized String worldMapName() { return worldMapName; }
+    public synchronized int worldSpawnX() { return worldSpawnX; }
+    public synchronized int worldSpawnY() { return worldSpawnY; }
+    public synchronized int worldDirection() { return worldDirection; }
     public synchronized List<Server> servers() {
         return Collections.unmodifiableList(new ArrayList<>(servers));
     }
@@ -130,6 +136,10 @@ public final class Mir2MockLoginSession {
                 || startMessages[0].ident != Mir2LocalProtocolServer.SM_NEW_MAP
                 || !"Biqi".equalsIgnoreCase(startMessages[0].body)
                 || startMessages[1].ident != Mir2LocalProtocolServer.SM_LOGON) return false;
+        worldMapName = startMessages[0].body;
+        worldSpawnX = startMessages[1].param;
+        worldSpawnY = startMessages[1].tag;
+        worldDirection = startMessages[1].series & 0xff;
         stage = Stage.WORLD;
         return true;
     }
