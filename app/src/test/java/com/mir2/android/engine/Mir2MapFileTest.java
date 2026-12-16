@@ -42,6 +42,30 @@ public class Mir2MapFileTest {
         }
     }
 
+    @Test public void supportsExtendedFourteenAndTwentyByteCellRecords() throws Exception {
+        for (int cellSize : new int[]{14, 20}) {
+            Path root = Files.createTempDirectory("mir2-map-cell-" + cellSize);
+            Path map = root.resolve("extended.map");
+            ByteBuffer data = ByteBuffer.allocate(52 + 2 * cellSize).order(ByteOrder.LITTLE_ENDIAN);
+            data.putShort((short) 2).putShort((short) 1);
+            data.position(52);
+            for (int x = 0; x < 2; x++) {
+                data.putShort((short) 1);
+                data.putShort((short) (0x8000 | (300 + x)));
+                data.putShort((short) (400 + x));
+                data.put(new byte[6]);
+                data.put(new byte[cellSize - 12]);
+            }
+            Files.write(map, data.array());
+            try (Mir2MapFile reader = Mir2MapFile.open(map.toFile())) {
+                assertEquals(cellSize, reader.cellSize());
+                Mir2MapFile.MapBlock block = reader.readBlock(0, 0, 2, 1);
+                assertEquals(300, block.cellAt(1, 0).middleFrameIndex());
+                assertEquals(400, block.cellAt(0, 0).frontFrameIndex());
+            }
+        }
+    }
+
     @Test public void movementUsesBackAndFrontBlockingBitsAndDoorState() throws Exception {
         Path root = Files.createTempDirectory("mir2-map-walk");
         Path map = root.resolve("walk.map");
