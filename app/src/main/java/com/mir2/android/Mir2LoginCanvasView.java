@@ -33,7 +33,11 @@ import java.util.List;
 
 /** Direct-start original-asset login canvas. No launcher or diagnostic shell is shown. */
 public final class Mir2LoginCanvasView extends View {
+    private static final int SOUND_NORMAL_BUTTON = 103;
+    private static final int SOUND_ROCK_BUTTON = 104;
+
     private final CanvasViewport viewport;
+    private Mir2AudioEngine audioEngine;
     private final SceneRenderer renderer = new SceneRenderer();
     private AndroidFrameCache frameCache = new AndroidFrameCache(48L * 1024L * 1024L);
     private Mir2AssetStore assets;
@@ -78,6 +82,21 @@ public final class Mir2LoginCanvasView extends View {
         setFocusable(true);
         setFocusableInTouchMode(true);
         reloadResources();
+    }
+
+    /** Supplies the Activity-owned audio service; a missing WAV table degrades to silence. */
+    public synchronized void setAudioEngine(Mir2AudioEngine engine) {
+        audioEngine = engine;
+    }
+
+    private void playOriginalSound(int index) {
+        Mir2AudioEngine engine = audioEngine;
+        if (engine == null) return;
+        try {
+            engine.playSound(index, 1f);
+        } catch (IOException | RuntimeException ignored) {
+            // Sound is optional: missing/corrupt WAV files must never block gameplay.
+        }
     }
 
     @Override protected void onAttachedToWindow() {
@@ -442,6 +461,7 @@ public final class Mir2LoginCanvasView extends View {
                 // hit target where the press began. Tapping/dragging across controls
                 // must not accidentally activate the release target.
                 if (action != releasedCharacterAction) action = Mir2CharacterSelectScene.Action.NONE;
+                if (action != Mir2CharacterSelectScene.Action.NONE) playOriginalSound(SOUND_ROCK_BUTTON);
                 switch (action) {
                     case SELECT_FIRST:
                     case SELECT_SECOND:
@@ -572,6 +592,7 @@ public final class Mir2LoginCanvasView extends View {
                     return true;
                 }
                 if (selected >= 0 && session.selectServer(selected)) {
+                    playOriginalSound(SOUND_ROCK_BUTTON);
                     selectedServerName = session.selectedServer();
                     characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                             selectedServerName, session.characters());
@@ -593,6 +614,7 @@ public final class Mir2LoginCanvasView extends View {
                     // other original UI screens; dragging across dialog controls
                     // must not submit or cancel a different action.
                     if (action != releasedAccountDialogAction) action = Mir2AccountDialogScene.Action.NONE;
+                    if (action != Mir2AccountDialogScene.Action.NONE) playOriginalSound(SOUND_NORMAL_BUTTON);
                     if (action == Mir2AccountDialogScene.Action.SUBMIT) {
                         boolean success;
                         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
