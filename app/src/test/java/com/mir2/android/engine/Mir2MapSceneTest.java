@@ -90,6 +90,45 @@ public class Mir2MapSceneTest {
         assertTrue(drawn.contains("0.0,0.0:-3,5"));
     }
 
+    @Test public void additiveMapFlagUsesOriginalAdditiveBlendSurface() throws Exception {
+        Path root = Files.createTempDirectory("map-scene-additive");
+        ByteBuffer data = ByteBuffer.allocate(52 + 12).order(ByteOrder.LITTLE_ENDIAN);
+        data.putShort((short) 1).putShort((short) 1);
+        data.position(52);
+        data.putShort((short) 0).putShort((short) 0).putShort((short) 1);
+        data.put(new byte[]{0, 0, (byte) 0x80, 0, 0, 0});
+        Files.write(root.resolve("additive.map"), data.array());
+
+        try (Mir2MapFile map = Mir2MapFile.open(root.resolve("additive.map").toFile())) {
+            WzlWzxLibrary.Frame frame = onePixelFrame();
+            Mir2MapScene scene = new Mir2MapScene((library, index) -> frame,
+                    (layer, cell) -> new Mir2MapScene.FrameRef("Objects.wzl", 0));
+            List<SceneRenderer.DrawCommand> commands = scene.buildCommands(map.readBlock(0, 0, 1, 1));
+            final int[] normal = {0};
+            final int[] additive = {0};
+            SceneRenderer.DrawSurface surface = new SceneRenderer.DrawSurface() {
+                @Override public void fillRect(float l,float t,float r,float b,int color) { }
+                @Override public void strokeRect(float l,float t,float r,float b,int color,float width) { }
+                @Override public void line(float x1,float y1,float x2,float y2,int color,float width) { }
+                @Override public void text(String value,float x,float y,float size,int color) { }
+                @Override public void circle(float x,float y,float radius,int color,float width) { }
+                @Override public void drawFrame(WzlWzxLibrary.Frame f,float x,float y) { normal[0]++; }
+                @Override public void drawFrameScaled(WzlWzxLibrary.Frame f,float x,float y,float sx,float sy) { normal[0]++; }
+                @Override public void drawFrameAdditiveScaled(WzlWzxLibrary.Frame f,float x,float y,float sx,float sy) { additive[0]++; }
+            };
+            SceneRenderer.RenderTarget target = new SceneRenderer.RenderTarget() {
+                @Override public void beginPass(SceneRenderer.Pass pass) { }
+                @Override public void applyCamera(CameraSystem camera) { }
+                @Override public void clearCamera() { }
+                @Override public SceneRenderer.DrawSurface drawSurface() { return surface; }
+                @Override public void endFrame() { }
+            };
+            new SceneRenderer().render(commands, new CameraSystem(0, 0), target);
+            assertEquals(0, normal[0]);
+            assertEquals(1, additive[0]);
+        }
+    }
+
     @Test public void skipsEmptyMapFrames() throws Exception {
         Path root = Files.createTempDirectory("map-scene-empty");
         ByteBuffer data = ByteBuffer.allocate(52 + 12).order(ByteOrder.LITTLE_ENDIAN);
