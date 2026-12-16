@@ -397,7 +397,6 @@ public final class Mir2WorldScene implements Closeable {
             throw new IOException("attack acknowledgement does not match requested action");
         }
         player.beginAttack(messageId, direction);
-        attackSelectedMonster(messageId);
         return true;
     }
 
