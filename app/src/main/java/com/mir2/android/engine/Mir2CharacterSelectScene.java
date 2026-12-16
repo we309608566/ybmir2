@@ -147,6 +147,19 @@ public final class Mir2CharacterSelectScene {
                     x - jobArtwork.offsetX * scale, y - jobArtwork.offsetY * scale, scale, scale)));
         }
 
+        int[] jobHighlightFrames = {
+                Mir2OriginalUiManifest.CREATE_WARRIOR_HIGHLIGHT_FRAME,
+                Mir2OriginalUiManifest.CREATE_MAGE_HIGHLIGHT_FRAME,
+                Mir2OriginalUiManifest.CREATE_TAOIST_HIGHLIGHT_FRAME
+        };
+        WzlWzxLibrary.Frame jobHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY,
+                jobHighlightFrames[jobIndex]);
+        float jobHighlightX = panelX + jobX[jobIndex] * scale;
+        float jobHighlightY = panelY + 156f * scale;
+        commands.add(command(surface -> surface.drawFrameScaled(jobHighlight,
+                jobHighlightX - jobHighlight.offsetX * scale,
+                jobHighlightY - jobHighlight.offsetY * scale, scale, scale)));
+
         int genderIndex = createGender.ordinal();
         int[] genderFrames = {
                 Mir2OriginalUiManifest.CREATE_MALE_FRAME,
@@ -164,6 +177,17 @@ public final class Mir2CharacterSelectScene {
             commands.add(command(surface -> surface.text(createName,
                     panelX + 62f * scale, panelY + 121f * scale, 12f * scale, 0xffffffff)));
         }
+
+        int genderHighlightFrame = genderIndex == 0
+                ? Mir2OriginalUiManifest.CREATE_MALE_HIGHLIGHT_FRAME
+                : Mir2OriginalUiManifest.CREATE_FEMALE_HIGHLIGHT_FRAME;
+        WzlWzxLibrary.Frame genderHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY,
+                genderHighlightFrame);
+        float genderHighlightX = panelX + genderX[genderIndex] * scale;
+        float genderHighlightY = panelY + 230f * scale;
+        commands.add(command(surface -> surface.drawFrameScaled(genderHighlight,
+                genderHighlightX - genderHighlight.offsetX * scale,
+                genderHighlightY - genderHighlight.offsetY * scale, scale, scale)));
 
         WzlWzxLibrary.Frame agree = required(Mir2OriginalUiManifest.UI_LIBRARY,
                 Mir2OriginalUiManifest.CREATE_AGREE_FRAME);
