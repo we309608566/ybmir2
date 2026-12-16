@@ -223,6 +223,7 @@ public final class Mir2WorldScene implements Closeable {
     }
 
     private boolean applyMovementResponse(Mir2SessionResponse response, int requestedDirection) throws IOException {
+        if (response == null) throw new IOException("movement backend returned no response");
         int expected = runMode ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
         if (response.ident == Mir2LocalProtocolServer.SM_MOVE_FAIL) {
             player.stop();
