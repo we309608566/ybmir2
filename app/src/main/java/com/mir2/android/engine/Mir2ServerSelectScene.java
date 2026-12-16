@@ -35,20 +35,24 @@ public final class Mir2ServerSelectScene {
         }
         WzlWzxLibrary.Frame panel = required(PANEL_FRAME, "server selection panel");
         float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
-        // Center the visible bitmap, not its un-offset Delphi origin.
-        float panelX = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f
-                - panel.offsetX * scale;
-        float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f
-                - panel.offsetY * scale;
+        // Panel artwork is centered by its visible bounds; child controls stay
+        // relative to that visible panel rather than its un-offset frame origin.
+        float panelLeft = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
+        float panelTop = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
+        float panelAnchorX = panelLeft - panel.offsetX * scale;
+        float panelAnchorY = panelTop - panel.offsetY * scale;
         List<SceneRenderer.DrawCommand> commands = new ArrayList<>();
-        commands.add(command(context -> context.surface().drawFrameScaled(panel, panelX, panelY, scale, scale)));
+        commands.add(command(context -> context.surface().drawFrameScaled(
+                panel, panelAnchorX, panelAnchorY, scale, scale)));
         for (int i = 0; i < servers.size(); i++) {
             final int index = i;
             final WzlWzxLibrary.Frame button = required(
                     index == pressedServerIndex ? BUTTON_PRESSED_FRAME : BUTTON_NORMAL_FRAME,
                     index == pressedServerIndex ? "pressed server button" : "server button");
-            float buttonX = panelX + (panel.width - button.width) * scale / 2f;
-            float buttonY = panelY + buttonTop(i, servers.size()) * scale;
+            float buttonX = panelLeft + (panel.width - button.width) * scale / 2f
+                    - button.offsetX * scale;
+            float buttonY = panelTop + buttonTop(i, servers.size()) * scale
+                    - button.offsetY * scale;
             commands.add(command(context -> {
                 SceneRenderer.DrawSurface surface = context.surface();
                 surface.drawFrameScaled(button, buttonX, buttonY, scale, scale);
@@ -64,20 +68,19 @@ public final class Mir2ServerSelectScene {
         WzlWzxLibrary.Frame panel = required(PANEL_FRAME, "server selection panel");
         float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
         // Center the visible bitmap, not its un-offset Delphi origin.
-        float panelX = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f
-                - panel.offsetX * scale;
-        float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f
-                - panel.offsetY * scale;
+        float panelLeft = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
+        float panelTop = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
         WzlWzxLibrary.Frame button = required(BUTTON_NORMAL_FRAME, "server button");
-        float buttonX = panelX + (panel.width - button.width) * scale / 2f
-                + button.offsetX * scale;
+        float buttonX = panelLeft + (panel.width - button.width) * scale / 2f;
+        float buttonYBase = panelTop;
         float buttonWidth = button.width * scale;
         float buttonHeight = button.height * scale;
         for (int i = 0; i < servers.size(); i++) {
-            float buttonY = panelY + buttonTop(i, servers.size()) * scale
-                    + button.offsetY * scale;
-            if (logicalX >= buttonX && logicalX < buttonX + buttonWidth
-                    && logicalY >= buttonY && logicalY < buttonY + buttonHeight) return i;
+            float buttonY = buttonYBase + buttonTop(i, servers.size()) * scale;
+            if (logicalX >= buttonX + button.offsetX * scale
+                    && logicalX < buttonX + (button.offsetX + button.width) * scale
+                    && logicalY >= buttonY + button.offsetY * scale
+                    && logicalY < buttonY + (button.offsetY + button.height) * scale) return i;
         }
         return -1;
     }
