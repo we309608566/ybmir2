@@ -182,6 +182,29 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void attackButtonActionSendsCMHitAndRunsOriginalAnimation() throws Exception {
+        Mir2ResourcePaths paths = resources();
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.submitLogin("111111", "111111"));
+        assertTrue(session.selectServer(0));
+        Mir2MockLoginSession.CharacterInfo hero = session.characters().get(0);
+        assertTrue(session.selectCharacter(hero.id));
+        assertTrue(session.enterWorld(paths));
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(paths, hero, 4, 128,
+                session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
+            assertTrue(world.attack(Mir2LocalProtocolServer.CM_HIT, 4, session));
+            assertEquals(Mir2PlayerController.Motion.ATTACK, world.playerMotion());
+            assertEquals(232, world.playerBodyFrameIndex());
+            assertTrue(session.protocolTrace().stream()
+                    .anyMatch(line -> line.contains("CM_3014 dir=4 -> SM_14")));
+            assertFalse(world.attack(Mir2LocalProtocolServer.CM_HIT, 4, session));
+            world.advanceAnimation(85L * 6L);
+            assertEquals(Mir2PlayerController.Motion.STAND, world.playerMotion());
+            assertTrue(world.attack(Mir2LocalProtocolServer.CM_HEAVY_HIT, 4, session));
+            assertEquals(Mir2PlayerController.Motion.HEAVY_HIT, world.playerMotion());
+        }
+    }
+
     @Test public void worldMovementCanUseAnInjectedSessionBackend() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
