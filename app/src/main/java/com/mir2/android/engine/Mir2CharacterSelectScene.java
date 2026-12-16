@@ -11,7 +11,7 @@ public final class Mir2CharacterSelectScene {
     public static final int CREATE_PANEL_FRAME = 73;
     public static final int MAX_CHARACTERS = 2;
 
-    public enum Action { NONE, SELECT_FIRST, SELECT_SECOND, START, CREATE, DELETE, EXIT, CREATE_OK, CREATE_CLOSE, JOB_WARRIOR, JOB_MAGE, JOB_TAOIST, GENDER_MALE, GENDER_FEMALE, DELETE_CONFIRM, DELETE_CANCEL }
+    public enum Action { NONE, SELECT_FIRST, SELECT_SECOND, START, CREATE, DELETE, EXIT, CREATE_OK, CREATE_CLOSE, JOB_WARRIOR, JOB_MAGE, JOB_TAOIST, GENDER_MALE, GENDER_FEMALE, DELETE_CONFIRM, DELETE_NO, DELETE_CANCEL }
 
     private final Mir2MapScene.FrameProvider frames;
     private final List<Mir2MockLoginSession.CharacterInfo> characters = new ArrayList<>();
@@ -104,9 +104,12 @@ public final class Mir2CharacterSelectScene {
 
     private void addDeleteCommands(List<SceneRenderer.DrawCommand> commands, float scale) throws IOException {
         WzlWzxLibrary.Frame panel = required(Mir2OriginalUiManifest.UI_LIBRARY, 360);
-        WzlWzxLibrary.Frame yes = required(Mir2OriginalUiManifest.UI_LIBRARY, 363);
-        WzlWzxLibrary.Frame no = required(Mir2OriginalUiManifest.UI_LIBRARY, 367);
-        WzlWzxLibrary.Frame cancel = required(Mir2OriginalUiManifest.UI_LIBRARY, 365);
+        int yesFrame = pressedAction == Action.DELETE_CONFIRM ? 364 : 363;
+        int noFrame = pressedAction == Action.DELETE_NO ? 368 : 367;
+        int cancelFrame = pressedAction == Action.DELETE_CANCEL ? 366 : 365;
+        WzlWzxLibrary.Frame yes = required(Mir2OriginalUiManifest.UI_LIBRARY, yesFrame);
+        WzlWzxLibrary.Frame no = required(Mir2OriginalUiManifest.UI_LIBRARY, noFrame);
+        WzlWzxLibrary.Frame cancel = required(Mir2OriginalUiManifest.UI_LIBRARY, cancelFrame);
         float panelLeft = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
         float panelTop = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
         float panelAnchorX = panelLeft - panel.offsetX * scale;
@@ -135,25 +138,12 @@ public final class Mir2CharacterSelectScene {
                 panelX - panel.offsetX * scale, panelY - panel.offsetY * scale, scale, scale)));
 
         int jobIndex = createJob.ordinal();
-        int[] jobFrames = {
-                Mir2OriginalUiManifest.CREATE_WARRIOR_FRAME,
-                Mir2OriginalUiManifest.CREATE_MAGE_FRAME,
-                Mir2OriginalUiManifest.CREATE_TAOIST_FRAME
-        };
-        float[] jobX = {47, 92, 137};
-        for (int i = 0; i < jobFrames.length; i++) {
-            final WzlWzxLibrary.Frame jobArtwork = required(Mir2OriginalUiManifest.UI_LIBRARY, jobFrames[i]);
-            final float x = panelX + jobX[i] * scale;
-            final float y = panelY + 156f * scale;
-            commands.add(command(surface -> surface.drawFrameScaled(jobArtwork,
-                    x - jobArtwork.offsetX * scale, y - jobArtwork.offsetY * scale, scale, scale)));
-        }
-
         int[] jobHighlightFrames = {
                 Mir2OriginalUiManifest.CREATE_WARRIOR_HIGHLIGHT_FRAME,
                 Mir2OriginalUiManifest.CREATE_MAGE_HIGHLIGHT_FRAME,
                 Mir2OriginalUiManifest.CREATE_TAOIST_HIGHLIGHT_FRAME
         };
+        float[] jobX = {47, 92, 137};
         WzlWzxLibrary.Frame jobHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY,
                 jobHighlightFrames[jobIndex]);
         float jobHighlightX = panelX + jobX[jobIndex] * scale;
@@ -161,25 +151,26 @@ public final class Mir2CharacterSelectScene {
         commands.add(command(surface -> surface.drawFrameScaled(jobHighlight,
                 jobHighlightX - jobHighlight.offsetX * scale,
                 jobHighlightY - jobHighlight.offsetY * scale, scale, scale)));
+        int pressedJobIndex = pressedAction == Action.JOB_WARRIOR ? 0
+                : pressedAction == Action.JOB_MAGE ? 1
+                : pressedAction == Action.JOB_TAOIST ? 2 : -1;
+        if (pressedJobIndex >= 0) {
+            int[] jobFrames = {
+                    Mir2OriginalUiManifest.CREATE_WARRIOR_FRAME,
+                    Mir2OriginalUiManifest.CREATE_MAGE_FRAME,
+                    Mir2OriginalUiManifest.CREATE_TAOIST_FRAME
+            };
+            WzlWzxLibrary.Frame pressedJob = required(Mir2OriginalUiManifest.UI_LIBRARY,
+                    jobFrames[pressedJobIndex]);
+            float pressedX = panelX + jobX[pressedJobIndex] * scale;
+            float pressedY = panelY + 156f * scale;
+            commands.add(command(surface -> surface.drawFrameScaled(pressedJob,
+                    pressedX - pressedJob.offsetX * scale,
+                    pressedY - pressedJob.offsetY * scale, scale, scale)));
+        }
 
         int genderIndex = createGender.ordinal();
-        int[] genderFrames = {
-                Mir2OriginalUiManifest.CREATE_MALE_FRAME,
-                Mir2OriginalUiManifest.CREATE_FEMALE_FRAME
-        };
         float[] genderX = {92f, 137f};
-        for (int i = 0; i < genderFrames.length; i++) {
-            final WzlWzxLibrary.Frame genderArtwork = required(Mir2OriginalUiManifest.UI_LIBRARY, genderFrames[i]);
-            final float x = panelX + genderX[i] * scale;
-            final float y = panelY + 230f * scale;
-            commands.add(command(surface -> surface.drawFrameScaled(genderArtwork,
-                    x - genderArtwork.offsetX * scale, y - genderArtwork.offsetY * scale, scale, scale)));
-        }
-        if (!createName.isEmpty()) {
-            commands.add(command(surface -> surface.text(createName,
-                    panelX + 62f * scale, panelY + 121f * scale, 12f * scale, 0xffffffff)));
-        }
-
         int genderHighlightFrame = genderIndex == 0
                 ? Mir2OriginalUiManifest.CREATE_MALE_HIGHLIGHT_FRAME
                 : Mir2OriginalUiManifest.CREATE_FEMALE_HIGHLIGHT_FRAME;
@@ -190,6 +181,21 @@ public final class Mir2CharacterSelectScene {
         commands.add(command(surface -> surface.drawFrameScaled(genderHighlight,
                 genderHighlightX - genderHighlight.offsetX * scale,
                 genderHighlightY - genderHighlight.offsetY * scale, scale, scale)));
+        int pressedGenderIndex = pressedAction == Action.GENDER_MALE ? 0
+                : pressedAction == Action.GENDER_FEMALE ? 1 : -1;
+        if (pressedGenderIndex >= 0) {
+            int[] genderFrames = {
+                    Mir2OriginalUiManifest.CREATE_MALE_FRAME,
+                    Mir2OriginalUiManifest.CREATE_FEMALE_FRAME
+            };
+            WzlWzxLibrary.Frame pressedGender = required(Mir2OriginalUiManifest.UI_LIBRARY,
+                    genderFrames[pressedGenderIndex]);
+            float pressedX = panelX + genderX[pressedGenderIndex] * scale;
+            float pressedY = panelY + 230f * scale;
+            commands.add(command(surface -> surface.drawFrameScaled(pressedGender,
+                    pressedX - pressedGender.offsetX * scale,
+                    pressedY - pressedGender.offsetY * scale, scale, scale)));
+        }
 
         WzlWzxLibrary.Frame agree = required(Mir2OriginalUiManifest.UI_LIBRARY,
                 Mir2OriginalUiManifest.CREATE_AGREE_FRAME);
@@ -216,8 +222,8 @@ public final class Mir2CharacterSelectScene {
             if (inside(x, y, panelX + 104 + deleteYesOffsetX, panelY + 126 + deleteYesOffsetY,
                     deleteYesWidth, deleteYesHeight)) return Action.DELETE_CONFIRM;
             if (inside(x, y, panelX + 214 + deleteNoOffsetX, panelY + 126 + deleteNoOffsetY,
-                    deleteNoWidth, deleteNoHeight)
-                    || inside(x, y, panelX + 324 + deleteCancelOffsetX, panelY + 126 + deleteCancelOffsetY,
+                    deleteNoWidth, deleteNoHeight)) return Action.DELETE_NO;
+            if (inside(x, y, panelX + 324 + deleteCancelOffsetX, panelY + 126 + deleteCancelOffsetY,
                     deleteCancelWidth, deleteCancelHeight)) return Action.DELETE_CANCEL;
             return Action.NONE;
         }
@@ -350,7 +356,11 @@ public final class Mir2CharacterSelectScene {
     public void setPressedAction(Action action) {
         if (action == Action.SELECT_FIRST || action == Action.SELECT_SECOND
                 || action == Action.START || action == Action.CREATE
-                || action == Action.DELETE || action == Action.EXIT) {
+                || action == Action.DELETE || action == Action.EXIT
+                || action == Action.JOB_WARRIOR || action == Action.JOB_MAGE
+                || action == Action.JOB_TAOIST || action == Action.GENDER_MALE
+                || action == Action.GENDER_FEMALE || action == Action.DELETE_CONFIRM
+                || action == Action.DELETE_NO || action == Action.DELETE_CANCEL) {
             pressedAction = action;
         } else {
             pressedAction = Action.NONE;
