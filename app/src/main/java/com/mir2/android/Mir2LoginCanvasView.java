@@ -994,7 +994,8 @@ public final class Mir2LoginCanvasView extends View {
             if (blank(index)) return focusRegistrationField(index);
         }
         registerFields[0] = account.toLowerCase(java.util.Locale.ROOT);
-        for (int index = 3; index < registerFields.length; index++) {
+        // The original 10th-anniversary form trims only the two answers and email.
+        for (int index : new int[]{7, 9, 12}) {
             if (registerFields[index] != null) registerFields[index] = registerFields[index].trim();
         }
         return session.registerAccount(registerFields[0], password, confirmation, registerFields);
