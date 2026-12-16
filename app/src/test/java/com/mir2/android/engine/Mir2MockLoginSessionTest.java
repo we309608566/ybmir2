@@ -4,10 +4,10 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class Mir2MockLoginSessionTest {
-    @Test public void jobEnumUsesWarriorTaoistMageWireOrder() {
+    @Test public void jobEnumUsesTenthAnniversaryClientOrder() {
         assertEquals(0, Mir2MockLoginSession.Job.WARRIOR.ordinal());
-        assertEquals(1, Mir2MockLoginSession.Job.TAOIST.ordinal());
-        assertEquals(2, Mir2MockLoginSession.Job.MAGE.ordinal());
+        assertEquals(1, Mir2MockLoginSession.Job.MAGE.ordinal());
+        assertEquals(2, Mir2MockLoginSession.Job.TAOIST.ordinal());
     }
 
 
