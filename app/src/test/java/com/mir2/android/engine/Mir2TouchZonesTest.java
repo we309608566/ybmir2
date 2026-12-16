@@ -4,6 +4,21 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class Mir2TouchZonesTest {
+    @Test public void acceptsAttackButtonLogicalCanvasBounds() {
+        assertTrue(Mir2TouchZones.isAttackButton(538f, 320f));
+        assertTrue(Mir2TouchZones.isAttackButton(630f, 382f));
+        assertTrue(Mir2TouchZones.isAttackButton(584f, 351f));
+    }
+
+    @Test public void rejectsPointsOutsideAttackButtonAndNonFiniteCoordinates() {
+        assertFalse(Mir2TouchZones.isAttackButton(537.99f, 351f));
+        assertFalse(Mir2TouchZones.isAttackButton(630.01f, 351f));
+        assertFalse(Mir2TouchZones.isAttackButton(584f, 319.99f));
+        assertFalse(Mir2TouchZones.isAttackButton(584f, 382.01f));
+        assertFalse(Mir2TouchZones.isAttackButton(Float.NaN, 351f));
+        assertFalse(Mir2TouchZones.isAttackButton(584f, Float.NEGATIVE_INFINITY));
+    }
+
     @Test public void acceptsRunToggleLogicalCanvasBounds() {
         assertTrue(Mir2TouchZones.isRunToggle(538f, 400f));
         assertTrue(Mir2TouchZones.isRunToggle(630f, 462f));
