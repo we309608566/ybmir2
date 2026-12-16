@@ -211,7 +211,7 @@ public final class Mir2WorldScene implements Closeable {
     public synchronized boolean move(int direction, Mir2MockLoginSession session) throws IOException {
         ensureOpen();
         if (session == null) throw new IllegalArgumentException("mock session is required");
-        Mir2LocalProtocolServer.Response response = session.move(direction, runMode, collision);
+        Mir2SessionResponse response = session.move(direction, runMode, collision);
         int expected = runMode ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
         if (response.ident == Mir2LocalProtocolServer.SM_MOVE_FAIL) {
             player.stop();
