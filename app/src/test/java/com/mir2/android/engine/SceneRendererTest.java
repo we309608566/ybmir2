@@ -19,6 +19,7 @@ public class SceneRendererTest {
             @Override public void strokeRect(float l, float t, float r, float b, int c, float w) { }
             @Override public void line(float x1, float y1, float x2, float y2, int c, float w) { }
             @Override public void text(String v, float x, float y, float s, int c) { }
+            @Override public void drawFrame(WzlWzxLibrary.Frame frame, float x, float y) { }
         }; }
         @Override public void endFrame() { frameEnded = true; events.add("frame:end"); }
     }
