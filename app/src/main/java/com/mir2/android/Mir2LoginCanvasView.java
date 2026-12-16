@@ -42,9 +42,12 @@ public final class Mir2LoginCanvasView extends View {
     private boolean showingServerSelect;
     private int pressedServerIndex = -1;
     private boolean pressedServerClose;
+    private int gestureStartServerIndex = -1;
+    private boolean gestureStartServerClose;
     private boolean showingCharacterSelect;
     private Mir2CharacterSelectScene characterScene;
     private Mir2CharacterSelectScene.Action pressedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
+    private Mir2CharacterSelectScene.Action gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
     private String selectedServerName;
     private Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2WorldScene worldScene;
@@ -66,6 +69,7 @@ public final class Mir2LoginCanvasView extends View {
     private String newPasswordConfirmation = "";
     private int focusedAccountField = -1;
     private Mir2AccountDialogScene.Action pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
+    private Mir2AccountDialogScene.Action gestureStartAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
 
     public Mir2LoginCanvasView(Context context) {
         super(context);
@@ -159,6 +163,10 @@ public final class Mir2LoginCanvasView extends View {
         accountDialogMode = null;
         focusedAccountField = -1;
         pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
+        gestureStartAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
+        gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
+        gestureStartServerIndex = -1;
+        gestureStartServerClose = false;
         registerFields = new String[13];
         changeAccount = oldPassword = newPassword = newPasswordConfirmation = "";
         showingServerSelect = false;
@@ -266,11 +274,13 @@ public final class Mir2LoginCanvasView extends View {
             if (worldScene != null) stopJoystick();
             if (accountDialogMode != null) {
                 pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
+                gestureStartAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
                 refreshLoginCommands();
             }
             if (showingCharacterSelect && characterScene != null) {
                 try {
                     characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
+                    gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                     loginCommands = characterScene.buildCommands();
                 } catch (IOException error) {
                     loadError = "角色按钮取消素材加载失败：" + error.getMessage();
@@ -279,6 +289,8 @@ public final class Mir2LoginCanvasView extends View {
             if (showingServerSelect && serverScene != null) {
                 pressedServerIndex = -1;
                 pressedServerClose = false;
+                gestureStartServerIndex = -1;
+                gestureStartServerClose = false;
                 try { loginCommands = serverScene.buildCommands(); }
                 catch (IOException error) { loadError = "区服按钮取消素材加载失败：" + error.getMessage(); }
             }
@@ -327,6 +339,9 @@ public final class Mir2LoginCanvasView extends View {
                 && (motionAction == MotionEvent.ACTION_DOWN || motionAction == MotionEvent.ACTION_MOVE)) {
             try {
                 pressedAccountDialogAction = buildAccountDialog().hit(point.x, point.y);
+                if (motionAction == MotionEvent.ACTION_DOWN) {
+                    gestureStartAccountDialogAction = pressedAccountDialogAction;
+                }
                 refreshLoginCommands();
             } catch (IOException error) {
                 loadError = "账号面板按下素材加载失败：" + error.getMessage();
@@ -336,7 +351,8 @@ public final class Mir2LoginCanvasView extends View {
         }
         Mir2AccountDialogScene.Action releasedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
         if (accountDialogMode != null && motionAction == MotionEvent.ACTION_UP) {
-            releasedAccountDialogAction = pressedAccountDialogAction;
+            releasedAccountDialogAction = gestureStartAccountDialogAction;
+            gestureStartAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
             pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
             refreshLoginCommands();
         }
@@ -346,6 +362,10 @@ public final class Mir2LoginCanvasView extends View {
                 try {
                     pressedServerClose = serverScene.hitClose(point.x, point.y);
                     int hit = pressedServerClose ? -1 : serverScene.hitServer(point.x, point.y);
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        gestureStartServerClose = pressedServerClose;
+                        gestureStartServerIndex = hit;
+                    }
                     if (hit != pressedServerIndex) {
                         pressedServerIndex = hit;
                         loginCommands = serverScene.buildCommands(pressedServerIndex);
@@ -370,6 +390,9 @@ public final class Mir2LoginCanvasView extends View {
             if (motionAction == MotionEvent.ACTION_DOWN || motionAction == MotionEvent.ACTION_MOVE) {
                 try {
                     pressedCharacterAction = characterScene.hitAction(point.x, point.y);
+                    if (motionAction == MotionEvent.ACTION_DOWN) {
+                        gestureStartCharacterAction = pressedCharacterAction;
+                    }
                     characterScene.setPressedAction(pressedCharacterAction);
                     loginCommands = characterScene.buildCommands();
                 } catch (IOException error) {
@@ -380,6 +403,7 @@ public final class Mir2LoginCanvasView extends View {
             }
             if (motionAction == MotionEvent.ACTION_CANCEL) {
                 pressedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
+                gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                 try {
                     characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
                     loginCommands = characterScene.buildCommands();
@@ -390,7 +414,8 @@ public final class Mir2LoginCanvasView extends View {
                 return true;
             }
             if (motionAction == MotionEvent.ACTION_UP) {
-                releasedCharacterAction = pressedCharacterAction;
+                releasedCharacterAction = gestureStartCharacterAction;
+                gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                 pressedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                 try {
                     characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
@@ -532,14 +557,16 @@ public final class Mir2LoginCanvasView extends View {
                 }
                 invalidate();
             } else if (showingServerSelect) {
-                boolean closeRequested = pressedServerClose;
+                boolean closeRequested = gestureStartServerClose;
                 boolean closeReleased = serverScene.hitClose(point.x, point.y);
-                int pressedIndex = pressedServerIndex;
+                int pressedIndex = gestureStartServerIndex;
                 int releasedIndex = serverScene.hitServer(point.x, point.y);
                 boolean hadPressedServer = pressedIndex >= 0;
                 int selected = hadPressedServer && releasedIndex == pressedIndex ? releasedIndex : -1;
                 pressedServerIndex = -1;
                 pressedServerClose = false;
+                gestureStartServerIndex = -1;
+                gestureStartServerClose = false;
                 if (closeRequested && closeReleased) {
                     closeLoginClient();
                     return true;
