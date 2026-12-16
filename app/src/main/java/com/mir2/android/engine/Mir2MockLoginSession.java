@@ -21,7 +21,7 @@ public final class Mir2MockLoginSession {
     private int nextCharacterId = 1;
     private String worldMapName;
     private int worldSpawnX = -1, worldSpawnY = -1, worldDirection = 4;
-    private int worldDress, worldHair, worldWeapon, worldJob;
+    private int worldDress, worldHair, worldWeapon, worldJob, worldGender;
     private final Mir2LocalProtocolServer protocolServer = new Mir2LocalProtocolServer();
 
     public synchronized Stage stage() { return stage; }
@@ -36,6 +36,7 @@ public final class Mir2MockLoginSession {
     public synchronized int worldHair() { return worldHair; }
     public synchronized int worldWeapon() { return worldWeapon; }
     public synchronized int worldJob() { return worldJob; }
+    public synchronized int worldGender() { return worldGender; }
     public synchronized List<Server> servers() {
         return Collections.unmodifiableList(new ArrayList<>(servers));
     }
@@ -160,6 +161,7 @@ public final class Mir2MockLoginSession {
             worldDress = (feature >>> 24) & 0xff;
             worldHair = (feature >>> 16) & 0xff;
             worldWeapon = (feature >>> 8) & 0xff;
+            worldGender = feature & 0xff;
             worldJob = appearance.getInt(8);
         }
         stage = Stage.WORLD;
