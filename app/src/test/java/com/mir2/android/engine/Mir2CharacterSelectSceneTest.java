@@ -53,6 +53,19 @@ public class Mir2CharacterSelectSceneTest {
         assertEquals(-1, scene.selectedIndex());
     }
 
+    @Test public void deleteRequiresOriginalYesNoConfirmationBeforeRemovingCharacter() throws Exception {
+        Mir2MockLoginSession.CharacterInfo hero = new Mir2MockLoginSession.CharacterInfo(
+                "c1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
+                Collections.singletonList(hero));
+        assertTrue(scene.requestDelete());
+        assertEquals(10, scene.buildCommands().size());
+        assertEquals(Mir2CharacterSelectScene.Action.DELETE_CONFIRM,
+                scene.hitAction((504f) * 0.8f, (426f) * 0.8f));
+        assertTrue(scene.confirmDelete());
+        assertTrue(scene.characters().isEmpty());
+    }
+
     @Test public void hitZonesUseOriginal800By600CoordinatesMappedToLogicalCanvas() throws Exception {
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
                 Collections.emptyList());
