@@ -87,12 +87,14 @@ public class WilWixLibraryTest {
             // Expected.
         }
 
-        Files.write(files.wix.toPath(), buildWix(0, new int[]{Integer.MAX_VALUE}));
-        try {
-            WilWixLibrary.open(files.wil, files.wix);
-            fail("Expected invalid WIX offset");
-        } catch (java.io.IOException expected) {
-            // Expected.
+        for (int invalidOffset : new int[]{Integer.MAX_VALUE, -1}) {
+            Files.write(files.wix.toPath(), buildWix(0, new int[]{invalidOffset}));
+            try {
+                WilWixLibrary.open(files.wil, files.wix);
+                fail("Expected invalid unsigned WIX offset: " + invalidOffset);
+            } catch (java.io.IOException expected) {
+                // Expected.
+            }
         }
     }
 
