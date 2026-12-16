@@ -121,6 +121,21 @@ public class Mir2MockLoginSessionTest {
                 "111111" + String.valueOf((char) 9) + "111111" + String.valueOf((char) 9) + "abc").ident);
     }
 
+    @Test public void localBinaryRegistrationRequiresProtocolNegotiation() {
+        Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
+        String[] profile = {
+                "profile03", "secret1", "secret1", "Test User", "ID123456",
+                "1990/01/01", "First question", "First answer",
+                "Second question", "Second answ", "1234567890",
+                "1234567890123", "user@example.test"
+        };
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_FAIL,
+                server.registerAccountProfile(profile).ident);
+        assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "").ident);
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_OK,
+                server.registerAccountProfile(profile).ident);
+    }
+
     @Test public void registrationTrimsOnlyAnswersAndEmailLikeOriginalClient() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         String[] profile = {
