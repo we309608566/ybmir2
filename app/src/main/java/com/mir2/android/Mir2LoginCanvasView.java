@@ -76,6 +76,7 @@ public final class Mir2LoginCanvasView extends View {
         }
         closeAssets();
         closeWorldScene();
+        resetJoystickState();
         session = new Mir2MockLoginSession();
         loginCommands = Collections.emptyList();
         loginAccount = Mir2LoginScene.DEFAULT_ACCOUNT;
@@ -503,10 +504,18 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private synchronized void closeWorldScene() {
+        resetJoystickState();
         if (worldScene != null) {
             try { worldScene.close(); } catch (IOException ignored) { }
             worldScene = null;
         }
+    }
+
+    private void resetJoystickState() {
+        joystickActive = false;
+        activeJoystickPointerId = MotionEvent.INVALID_POINTER_ID;
+        joystickDirection = -1;
+        lastMovementTick = 0;
     }
 
     private synchronized void closeAssets() {
