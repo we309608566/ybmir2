@@ -937,13 +937,6 @@ public final class Mir2LoginCanvasView extends View {
         return value != null && value.matches("[A-Za-z0-9_]{3,10}");
     }
 
-    private boolean accountDialogFieldRejectsCharacters() {
-        if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
-            return focusedAccountField == 1 || focusedAccountField == 2;
-        }
-        return focusedAccountField == 2 || focusedAccountField == 3;
-    }
-
     private boolean accountDialogFieldIsPassword() {
         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
             return focusedAccountField == 1 || focusedAccountField == 2;
