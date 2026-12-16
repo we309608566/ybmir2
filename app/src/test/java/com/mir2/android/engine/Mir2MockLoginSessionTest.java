@@ -121,6 +121,25 @@ public class Mir2MockLoginSessionTest {
                 "111111" + String.valueOf((char) 9) + "111111" + String.valueOf((char) 9) + "abc").ident);
     }
 
+    @Test public void registrationTrimsOnlyAnswersAndEmailLikeOriginalClient() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        String[] profile = {
+                "profile02", "secret1", "secret1", " Test User ", "ID123456",
+                "1990/01/01", " First question ", " First answer ",
+                " Second question ", " Second answ ", " 1234567890 ",
+                "123456789012345", " user@example.test "
+        };
+        assertTrue(session.registerAccount("profile02", "secret1", "secret1", profile));
+        String[] stored = session.registrationProfile("profile02");
+        assertEquals(" Test User ", stored[3]);
+        assertEquals(" First question ", stored[6]);
+        assertEquals("First answer", stored[7]);
+        assertEquals(" Second question ", stored[8]);
+        assertEquals("Second answ", stored[9]);
+        assertEquals(" 1234567890 ", stored[10]);
+        assertEquals("user@example.test", stored[12]);
+    }
+
     @Test public void remoteBackendSupportsOriginalBinaryRegistrationPayload() {
         Mir2TcpSessionBackend remote = new Mir2TcpSessionBackend("127.0.0.1", 7000);
         assertTrue(remote.supportsRegistrationProfile());
