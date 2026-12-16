@@ -134,8 +134,16 @@ public final class Mir2CharacterSelectScene {
                         scale, scale)));
             }
             float[] name = slot == 0 ? new float[]{136, 476} : new float[]{586, 476};
+            float[] level = slot == 0 ? new float[]{136, 513} : new float[]{666, 513};
+            float[] jobNamePosition = slot == 0 ? new float[]{136, 548} : new float[]{638, 548};
+            String levelText = Integer.toString(character.level);
+            String jobText = jobName(character.job);
             commands.add(command(surface -> surface.text(character.name,
                     name[0] * scale, name[1] * scale, 13f * scale, 0xffffffff)));
+            commands.add(command(surface -> surface.text(levelText,
+                    level[0] * scale, level[1] * scale, 13f * scale, 0xffffffff)));
+            commands.add(command(surface -> surface.text(jobText,
+                    jobNamePosition[0] * scale, jobNamePosition[1] * scale, 13f * scale, 0xffffffff)));
         }
     }
 
@@ -497,6 +505,12 @@ public final class Mir2CharacterSelectScene {
         WzlWzxLibrary.Frame frame = frames.readFrame(library, index);
         if (frame == null) throw new IOException("original character-select frame missing: " + library + "#" + index);
         return frame;
+    }
+
+    private static String jobName(Mir2MockLoginSession.Job job) {
+        if (job == Mir2MockLoginSession.Job.MAGE) return "法师";
+        if (job == Mir2MockLoginSession.Job.TAOIST) return "道士";
+        return "战士";
     }
 
     private static float[] slotPosition(int job, int gender, int slot) {
