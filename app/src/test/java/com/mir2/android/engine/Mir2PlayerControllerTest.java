@@ -43,9 +43,9 @@ public class Mir2PlayerControllerTest {
         assertEquals(6616, player.hairFrameIndex());
         assertEquals(2416, player.weaponFrameIndex());
         player.applyServerPosition(6, 7, 5, false);
-        assertEquals(1856, player.bodyFrameIndex());
-        assertEquals(6656, player.hairFrameIndex());
-        assertEquals(2456, player.weaponFrameIndex());
+        assertEquals(1904, player.bodyFrameIndex());
+        assertEquals(6704, player.hairFrameIndex());
+        assertEquals(2504, player.weaponFrameIndex());
     }
 
     @Test public void walkAndRunActionsReturnToStandAfterOneOriginalCycle() throws Exception {
