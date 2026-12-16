@@ -5,6 +5,8 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 /** BiQi world scene joining the original MAP renderer, human sprites and local movement. */
 public final class Mir2WorldScene implements Closeable {
@@ -22,7 +24,7 @@ public final class Mir2WorldScene implements Closeable {
     private boolean closed;
 
     private Mir2WorldScene(Mir2WorldMapRuntime mapRuntime, Mir2MapFile collisionMapFile,
-                           Mir2PlayerController player) {
+                           Mir2PlayerController player) throws IOException {
         this.mapRuntime = mapRuntime;
         this.collisionMapFile = collisionMapFile;
         this.collision = new Mir2MapCollision(collisionMapFile);
@@ -30,6 +32,52 @@ public final class Mir2WorldScene implements Closeable {
         this.combatWorld = new Mir2CombatWorld(player.tileX(), player.tileY(), 100, 50,
                 mapRuntime.mapWidth(), mapRuntime.mapHeight());
         this.camera = new CameraSystem(player.worldX(), player.worldY());
+        seedLocalMockEntities();
+    }
+
+    /** Seeds deterministic demonstration entities only on cells confirmed walkable by MAP. */
+    private void seedLocalMockEntities() throws IOException {
+        Set<Long> occupied = new HashSet<>();
+        occupied.add(tileKey(player.tileX(), player.tileY()));
+        int[] monsterA = findNearbyWalkable(occupied, 2);
+        if (monsterA != null) {
+            combatWorld.spawnMonster("稻草人", 60, monsterA[0], monsterA[1], 25);
+            occupied.add(tileKey(monsterA[0], monsterA[1]));
+        }
+        int[] monsterB = findNearbyWalkable(occupied, 3);
+        if (monsterB != null) {
+            combatWorld.spawnMonster("鹿", 45, monsterB[0], monsterB[1], 15);
+            occupied.add(tileKey(monsterB[0], monsterB[1]));
+        }
+        int[] item = findNearbyWalkable(occupied, 1);
+        if (item != null) {
+            combatWorld.dropItem("金币", 5, item[0], item[1]);
+            occupied.add(tileKey(item[0], item[1]));
+        }
+        int[] npc = findNearbyWalkable(occupied, 4);
+        if (npc != null) {
+            combatWorld.addNpc(1, "比奇城守卫", npc[0], npc[1],
+                    "欢迎来到比奇城。", java.util.Arrays.asList("城市介绍", "离开"));
+        }
+    }
+
+    private static long tileKey(int x, int y) {
+        return (((long) x) << 32) | (y & 0xffffffffL);
+    }
+
+    private int[] findNearbyWalkable(Set<Long> occupied, int maxRadius) throws IOException {
+        int centerX = player.tileX();
+        int centerY = player.tileY();
+        for (int radius = 1; radius <= maxRadius; radius++) {
+            for (int y = Math.max(0, centerY - radius); y <= Math.min(mapRuntime.mapHeight() - 1, centerY + radius); y++) {
+                for (int x = Math.max(0, centerX - radius); x <= Math.min(mapRuntime.mapWidth() - 1, centerX + radius); x++) {
+                    if (Math.max(Math.abs(x - centerX), Math.abs(y - centerY)) != radius
+                            || occupied.contains(tileKey(x, y))) continue;
+                    if (collision.canWalkAt(x * 48f + 24f, y * 32f + 16f)) return new int[]{x, y};
+                }
+            }
+        }
+        return null;
     }
 
     public static Mir2WorldScene openBiqi(Mir2ResourcePaths paths, Mir2MockLoginSession.CharacterInfo character,
@@ -253,6 +301,17 @@ public final class Mir2WorldScene implements Closeable {
                 surface.fillRect(538, 400, 630, 462, runMode ? 0xdd8d6e63 : 0xdd37474f);
                 surface.strokeRect(538, 400, 630, 462, 0xffeceff1, 2);
                 surface.text(runMode ? "跑步" : "行走", 565, 438, 16, 0xffffffff);
+                Mir2CombatWorld.PlayerState status = combatWorld.player();
+                surface.text("HP " + status.hp + "/" + status.maxHp + "  MP " + status.mp + "/" + status.maxMp
+                        + "  Lv." + status.level, 12, 24, 13, 0xffffffff);
+                surface.text("经验 " + status.experience + "  金币 " + combatWorld.inventoryCount("金币"),
+                        12, 43, 11, 0xffffe082);
+                surface.fillRect(430, 320, 520, 382, 0xdd6a1b9a);
+                surface.strokeRect(430, 320, 520, 382, 0xfff3e5f5, 2);
+                surface.text("火球", 458, 358, 16, 0xffffffff);
+                surface.fillRect(430, 400, 520, 462, 0xdd33691e);
+                surface.strokeRect(430, 400, 520, 462, 0xffdcedc8, 2);
+                surface.text("拾取/对话", 435, 438, 13, 0xffffffff);
             }
         });
         return commands;
