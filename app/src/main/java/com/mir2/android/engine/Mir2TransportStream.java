@@ -4,10 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Converts arbitrary socket read chunks into complete encoded MIR2 payloads.
- * The caller still owns message decoding and request/response dispatch.
- */
+/** Converts arbitrary socket read chunks into complete MIR2 protocol packets. */
 public final class Mir2TransportStream {
     private final Mir2FrameDecoder decoder;
     private final boolean clientFrames;
@@ -38,6 +35,15 @@ public final class Mir2TransportStream {
             payloads.add(Mir2ProtocolCodec.framePayload(frame, clientFrames));
         }
         return payloads;
+    }
+
+    /** Decodes every complete frame into a typed TDefaultMessage packet in wire order. */
+    public synchronized List<Mir2ProtocolPacket> feedPackets(byte[] socketBytes) {
+        List<byte[]> payloads = feed(socketBytes);
+        if (payloads.isEmpty()) return Collections.emptyList();
+        List<Mir2ProtocolPacket> packets = new ArrayList<>(payloads.size());
+        for (byte[] payload : payloads) packets.add(Mir2ProtocolPacket.decode(payload));
+        return packets;
     }
 
     public synchronized int bufferedByteCount() {
