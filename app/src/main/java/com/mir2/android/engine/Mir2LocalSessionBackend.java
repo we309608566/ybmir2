@@ -8,7 +8,7 @@ import java.util.List;
 public final class Mir2LocalSessionBackend implements Mir2SessionBackend {
     private final Mir2LocalProtocolServer server;
 
-    Mir2LocalSessionBackend(Mir2LocalProtocolServer server) {
+    public Mir2LocalSessionBackend(Mir2LocalProtocolServer server) {
         if (server == null) throw new IllegalArgumentException("local protocol server is required");
         this.server = server;
     }
