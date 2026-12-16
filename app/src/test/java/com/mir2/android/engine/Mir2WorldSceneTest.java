@@ -232,6 +232,8 @@ public class Mir2WorldSceneTest {
             assertEquals(3, world.playerTileX());
             assertEquals(2, world.playerTileY());
             assertEquals(168f, world.camera().centerWorldX(), 0.01f);
+            assertEquals(1, world.consumeFootstepSoundIndex());
+            assertEquals(-1, world.consumeFootstepSoundIndex());
         }
     }
 
