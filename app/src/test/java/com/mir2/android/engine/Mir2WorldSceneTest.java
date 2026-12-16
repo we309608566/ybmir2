@@ -86,7 +86,7 @@ public class Mir2WorldSceneTest {
         assertTrue(session.selectServer(0));
         Mir2MockLoginSession.CharacterInfo hero = session.characters().get(0);
         assertTrue(session.selectCharacter(hero.id));
-        assertTrue(session.enterWorld());
+        assertTrue(session.enterWorld(paths));
         try (Mir2WorldScene world = Mir2WorldScene.openBiqi(paths, hero, 4, 128,
                 session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
             assertTrue(world.move(2, session));
@@ -109,7 +109,7 @@ public class Mir2WorldSceneTest {
         assertTrue(session.selectServer(0));
         Mir2MockLoginSession.CharacterInfo hero = session.characters().get(0);
         assertTrue(session.selectCharacter(hero.id));
-        assertTrue(session.enterWorld());
+        assertTrue(session.enterWorld(paths));
         try (Mir2WorldScene world = Mir2WorldScene.openMap(paths, session.worldMapName(), hero, 4, 128,
                 session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
             for (int i = 0; i < 8; i++) assertTrue(world.move((i & 1) == 0 ? 0 : 4, session));
