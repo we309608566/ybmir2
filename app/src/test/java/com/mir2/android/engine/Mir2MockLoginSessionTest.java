@@ -37,6 +37,11 @@ public class Mir2MockLoginSessionTest {
         };
         assertTrue(session.registerAccount("profile01", "secret1", "secret1", profile));
         assertArrayEquals(profile, session.registrationProfile("profile01"));
+        profile[3] = "mutated caller copy";
+        assertEquals("Test User", session.registrationProfile("profile01")[3]);
+        String[] returned = session.registrationProfile("profile01");
+        returned[3] = "mutated returned copy";
+        assertEquals("Test User", session.registrationProfile("profile01")[3]);
         assertTrue(session.submitLogin("profile01", "secret1"));
     }
 
