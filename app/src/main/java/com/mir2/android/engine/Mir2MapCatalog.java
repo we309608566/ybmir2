@@ -32,15 +32,32 @@ public final class Mir2MapCatalog {
         return Collections.unmodifiableList(entries);
     }
 
-    public Entry findBiqi() throws IOException {
+    public Entry findByServerMapName(String serverMapName) throws IOException {
+        if (serverMapName == null || serverMapName.trim().isEmpty()) {
+            throw new IllegalArgumentException("server map name is required");
+        }
+        String wanted = serverMapName.trim().toLowerCase(Locale.ROOT);
         List<Entry> entries = scan();
         for (Entry entry : entries) {
-            String title = entry.title.toLowerCase(Locale.ROOT);
-            String name = entry.file.getName().toLowerCase(Locale.ROOT);
-            if (title.contains("biqi") || title.contains("比奇")
-                    || name.contains("biqi") || name.contains("比奇")) return entry;
+            String title = entry.title.trim().toLowerCase(Locale.ROOT);
+            String filename = entry.file.getName().toLowerCase(Locale.ROOT);
+            String basename = filename.endsWith(".map")
+                    ? filename.substring(0, filename.length() - 4) : filename;
+            if (wanted.equals(title) || wanted.equals(filename) || wanted.equals(basename)) return entry;
         }
-        throw new IOException("BiQi map was not found by MAP title or filename in " + paths.map());
+        if ("biqi".equals(wanted) || "比奇".equals(wanted) || "比奇省".equals(wanted)) {
+            for (Entry entry : entries) {
+                String title = entry.title.toLowerCase(Locale.ROOT);
+                String filename = entry.file.getName().toLowerCase(Locale.ROOT);
+                if (title.contains("biqi") || title.contains("比奇")
+                        || filename.contains("biqi") || filename.contains("比奇")) return entry;
+            }
+        }
+        throw new IOException("server map '" + serverMapName + "' was not found by MAP title or filename in " + paths.map());
+    }
+
+    public Entry findBiqi() throws IOException {
+        return findByServerMapName("Biqi");
     }
 
     private static void collect(File directory, File root, List<File> output) throws IOException {
