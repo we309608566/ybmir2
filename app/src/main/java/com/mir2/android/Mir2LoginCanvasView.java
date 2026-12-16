@@ -177,7 +177,9 @@ public final class Mir2LoginCanvasView extends View {
                 refreshLoginCommands();
             }
             loadError = null;
-            if (worldScene == null) playOriginalBgm("log-in-long2.wav");
+            if (worldScene == null) {
+                playOriginalBgm(showingCharacterSelect ? "sellect-loop2.wav" : "log-in-long2.wav");
+            }
         } catch (IOException | RuntimeException error) {
             closeWorldScene();
             closeAssets();
