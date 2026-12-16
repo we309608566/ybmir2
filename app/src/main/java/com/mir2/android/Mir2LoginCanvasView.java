@@ -350,9 +350,16 @@ public final class Mir2LoginCanvasView extends View {
                         // Submit to the mock server first; only rebuild the visible slots after CM_NEWCHR
                         // and the authoritative CM_QUERYCHR refresh have both succeeded.
                         String requestedName = characterScene.createName().trim();
+                        if (requestedName.isEmpty() || requestedName.length() > 14
+                                || requestedName.indexOf('/') >= 0) {
+                            Toast.makeText(getContext(), "角色名需为1至14个字符，且不能包含 /",
+                                    Toast.LENGTH_SHORT).show();
+                            break;
+                        }
                         Mir2MockLoginSession.Job requestedJob = characterScene.createJob();
                         Mir2MockLoginSession.Gender requestedGender = characterScene.createGender();
                         session.createCharacter(requestedName, requestedJob, requestedGender);
+                        hideLoginKeyboard();
                         characterScene.cancelCreate();
                         characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                                 session.selectedServer(), session.characters());
@@ -360,6 +367,7 @@ public final class Mir2LoginCanvasView extends View {
                         loginCommands = characterScene.buildCommands();
                         break;
                     case CREATE_CLOSE:
+                        hideLoginKeyboard();
                         characterScene.cancelCreate();
                         loginCommands = characterScene.buildCommands();
                         break;
