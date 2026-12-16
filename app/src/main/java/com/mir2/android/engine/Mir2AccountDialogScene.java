@@ -77,9 +77,12 @@ public final class Mir2AccountDialogScene {
     }
 
     public Action hit(float px, float py) {
-        Mir2OriginalUiManifest.Rect panel = dialogBounds();
-        if (!panel.contains(px, py)) return Action.CANCEL;
-        float relativeY = (py - panel.y) / panel.height;
+        float left = CanvasViewport.LOGICAL_WIDTH * 0.25f;
+        float top = CanvasViewport.LOGICAL_HEIGHT * 0.20f;
+        float width = CanvasViewport.LOGICAL_WIDTH * 0.50f;
+        float height = CanvasViewport.LOGICAL_HEIGHT * 0.60f;
+        if (px < left || py < top || px >= left + width || py >= top + height) return Action.CANCEL;
+        float relativeY = (py - top) / height;
         if (relativeY > 0.78f) return Action.SUBMIT;
         if (relativeY < 0.40f) return Action.ACCOUNT;
         if (mode == Mode.REGISTER) {
@@ -89,16 +92,6 @@ public final class Mir2AccountDialogScene {
         if (relativeY < 0.55f) return Action.OLD_PASSWORD;
         if (relativeY < 0.72f) return Action.NEW_PASSWORD;
         return Action.CONFIRM;
-    }
-
-    public Mir2OriginalUiManifest.Rect dialogBounds() {
-        // The frame's actual dimensions are used when rendering. This conservative
-        // logical hit rectangle keeps the modal centered and scales with the canvas.
-        return new Mir2OriginalUiManifest.Rect(
-                CanvasViewport.LOGICAL_WIDTH * 0.25f,
-                CanvasViewport.LOGICAL_HEIGHT * 0.20f,
-                CanvasViewport.LOGICAL_WIDTH * 0.50f,
-                CanvasViewport.LOGICAL_HEIGHT * 0.60f);
     }
 
     private static String safe(String value) { return value == null ? "" : value; }
