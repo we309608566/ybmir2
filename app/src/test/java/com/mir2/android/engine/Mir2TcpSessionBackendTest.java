@@ -150,6 +150,8 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(Mir2LocalProtocolServer.SM_LOGON, start[1].ident);
                 assertEquals(128, start[1].param);
                 assertEquals(4, start[1].series);
+                assertEquals("SM_LOGON binary feature block must retain all 16 bytes",
+                        16, start[1].body.length());
             } finally {
                 backend.close();
                 server.join(3000);
