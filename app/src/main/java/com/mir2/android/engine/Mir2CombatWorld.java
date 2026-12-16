@@ -1,0 +1,283 @@
+package com.mir2.android.engine;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Deterministic local combat/world model used until a real RunGate entity stream is connected.
+ * IDs and damage values here are explicitly mock semantics, not claimed original wire IDs.
+ */
+public final class Mir2CombatWorld {
+    public static final int SKILL_FIREBALL = 1;
+    public static final int SKILL_HEAL = 2;
+    public static final int SKILL_LIGHTNING = 3;
+    public static final int SKILL_POISON = 4;
+
+    public static final int ATTACK_NORMAL = 1;
+    public static final int ATTACK_HEAVY = 2;
+
+    private static final int MAX_INVENTORY_STACKS = 128;
+    private static final int MAX_MONSTERS = 256;
+    private static final int MAX_ITEMS = 256;
+
+    public static final class Actor {
+        public final int id;
+        public final String name;
+        public final int tileX;
+        public final int tileY;
+        public final int hp;
+        public final int maxHp;
+        public final boolean alive;
+        public final boolean poisoned;
+
+        private Actor(Monster m) {
+            id = m.id; name = m.name; tileX = m.x; tileY = m.y;
+            hp = m.hp; maxHp = m.maxHp; alive = m.hp > 0; poisoned = m.poisoned;
+        }
+    }
+
+    public static final class GroundItem {
+        public final int id;
+        public final String name;
+        public final int count;
+        public final int tileX;
+        public final int tileY;
+        private GroundItem(Item item) {
+            id = item.id; name = item.name; count = item.count; tileX = item.x; tileY = item.y;
+        }
+    }
+
+    public static final class InventoryStack {
+        public final String name;
+        public final int count;
+        private InventoryStack(String name, int count) { this.name = name; this.count = count; }
+    }
+
+    public static final class Npc {
+        public final int id;
+        public final String name;
+        public final int tileX;
+        public final int tileY;
+        public final String greeting;
+        public final List<String> options;
+        private Npc(int id, String name, int x, int y, String greeting, List<String> options) {
+            this.id = id; this.name = name; tileX = x; tileY = y;
+            this.greeting = greeting; this.options = Collections.unmodifiableList(new ArrayList<>(options));
+        }
+    }
+
+    public static final class PlayerState {
+        public final int tileX;
+        public final int tileY;
+        public final int hp;
+        public final int maxHp;
+        public final int mp;
+        public final int maxMp;
+        public final int level;
+        public final int experience;
+        private PlayerState(int x, int y, int hp, int maxHp, int mp, int maxMp, int level, int exp) {
+            tileX=x; tileY=y; this.hp=hp; this.maxHp=maxHp; this.mp=mp; this.maxMp=maxMp;
+            this.level=level; experience=exp;
+        }
+    }
+
+    private static final class Monster {
+        final int id; final String name; final int maxHp; final int x; final int y; final int experience;
+        int hp; boolean poisoned;
+        Monster(int id, String name, int hp, int x, int y, int experience) {
+            this.id=id; this.name=name; maxHp=hp; this.hp=hp; this.x=x; this.y=y; this.experience=experience;
+        }
+    }
+
+    private static final class Item {
+        final int id; final String name; final int x; final int y; int count;
+        Item(int id, String name, int count, int x, int y) {
+            this.id=id; this.name=name; this.count=count; this.x=x; this.y=y;
+        }
+    }
+
+    private final Map<Integer, Monster> monsters = new LinkedHashMap<>();
+    private final Map<Integer, Item> items = new LinkedHashMap<>();
+    private final Map<Integer, Npc> npcs = new LinkedHashMap<>();
+    private final Map<String, Integer> inventory = new LinkedHashMap<>();
+    private final Map<Integer, Long> cooldownUntil = new LinkedHashMap<>();
+    private final List<String> eventLog = new ArrayList<>();
+    private int nextMonsterId = 1;
+    private int nextItemId = 1;
+    private int playerX;
+    private int playerY;
+    private int hp;
+    private final int maxHp;
+    private int mp;
+    private final int maxMp;
+    private int level = 1;
+    private int experience;
+
+    public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp) {
+        if (tileX < 0 || tileY < 0 || maxHp <= 0 || maxMp < 0) {
+            throw new IllegalArgumentException("invalid mock player state");
+        }
+        playerX=tileX; playerY=tileY; hp=maxHp; this.maxHp=maxHp; mp=maxMp; this.maxMp=maxMp;
+    }
+
+    public synchronized int spawnMonster(String name, int hp, int tileX, int tileY, int experience) {
+        if (name == null || name.trim().isEmpty() || hp <= 0 || tileX < 0 || tileY < 0 || experience < 0) {
+            throw new IllegalArgumentException("invalid monster definition");
+        }
+        if (monsters.size() >= MAX_MONSTERS) throw new IllegalStateException("mock monster capacity reached");
+        int id=nextMonsterId++;
+        monsters.put(id, new Monster(id, name.trim(), hp, tileX, tileY, experience));
+        return id;
+    }
+
+    public synchronized int dropItem(String name, int count, int tileX, int tileY) {
+        if (name == null || name.trim().isEmpty() || count <= 0 || tileX < 0 || tileY < 0) {
+            throw new IllegalArgumentException("invalid ground item");
+        }
+        if (items.size() >= MAX_ITEMS) throw new IllegalStateException("mock ground item capacity reached");
+        int id=nextItemId++;
+        items.put(id, new Item(id, name.trim(), count, tileX, tileY));
+        return id;
+    }
+
+    public synchronized void addNpc(int id, String name, int tileX, int tileY,
+                                    String greeting, List<String> options) {
+        if (id <= 0 || name == null || name.trim().isEmpty() || tileX < 0 || tileY < 0
+                || greeting == null || options == null) throw new IllegalArgumentException("invalid NPC");
+        List<String> clean = new ArrayList<>();
+        for (String option : options) {
+            if (option == null || option.trim().isEmpty()) throw new IllegalArgumentException("invalid NPC option");
+            clean.add(option.trim());
+        }
+        npcs.put(id, new Npc(id, name.trim(), tileX, tileY, greeting, clean));
+    }
+
+    public synchronized boolean attack(int monsterId, int attackType) {
+        Monster target = monsters.get(monsterId);
+        if (target == null || target.hp <= 0 || !inRange(target.x, target.y, 1)) return false;
+        int damage;
+        if (attackType == ATTACK_NORMAL) damage = 10;
+        else if (attackType == ATTACK_HEAVY) damage = 18;
+        else throw new IllegalArgumentException("unknown mock attack type");
+        damageMonster(target, damage);
+        return true;
+    }
+
+    public synchronized boolean castSkill(int skillId, int monsterId, long nowMs) {
+        if (nowMs < 0) throw new IllegalArgumentException("time cannot be negative");
+        Monster target = monsterId == 0 ? null : monsters.get(monsterId);
+        int cost;
+        int damage;
+        int range;
+        long cooldown;
+        switch (skillId) {
+            case SKILL_FIREBALL: cost=8; damage=28; range=5; cooldown=1200; break;
+            case SKILL_LIGHTNING: cost=12; damage=42; range=6; cooldown=1800; break;
+            case SKILL_POISON: cost=10; damage=6; range=5; cooldown=2500; break;
+            case SKILL_HEAL: cost=10; damage=0; range=0; cooldown=3000; break;
+            default: throw new IllegalArgumentException("unknown mock skill");
+        }
+        if (mp < cost || nowMs < cooldownUntil.getOrDefault(skillId, 0L)) return false;
+        if (skillId == SKILL_HEAL) {
+            if (hp == maxHp) return false;
+            mp -= cost;
+            hp = Math.min(maxHp, hp + 35);
+        } else {
+            if (target == null || target.hp <= 0 || !inRange(target.x, target.y, range)) return false;
+            mp -= cost;
+            if (skillId == SKILL_POISON) {
+                target.poisoned = true;
+                damageMonster(target, damage);
+            } else {
+                damageMonster(target, damage);
+            }
+        }
+        cooldownUntil.put(skillId, nowMs + cooldown);
+        eventLog.add("skill:" + skillId);
+        return true;
+    }
+
+    public synchronized boolean pickup(int itemId) {
+        Item item = items.get(itemId);
+        if (item == null || !inRange(item.x, item.y, 1)) return false;
+        Integer existing = inventory.get(item.name);
+        if (existing == null && inventory.size() >= MAX_INVENTORY_STACKS) return false;
+        int count = existing == null ? 0 : existing;
+        if (count > Integer.MAX_VALUE - item.count) return false;
+        inventory.put(item.name, count + item.count);
+        items.remove(itemId);
+        eventLog.add("pickup:" + item.name);
+        return true;
+    }
+
+    public synchronized Npc talk(int npcId) {
+        Npc npc = npcs.get(npcId);
+        if (npc == null || !inRange(npc.tileX, npc.tileY, 2)) return null;
+        eventLog.add("talk:" + npc.id);
+        return npc;
+    }
+
+    public synchronized void movePlayer(int tileX, int tileY) {
+        if (tileX < 0 || tileY < 0) throw new IllegalArgumentException("invalid player tile");
+        playerX=tileX; playerY=tileY;
+    }
+
+    public synchronized void restoreMana(int amount) {
+        if (amount < 0) throw new IllegalArgumentException("mana restore cannot be negative");
+        mp = (int) Math.min(maxMp, (long) mp + amount);
+    }
+
+    private void damageMonster(Monster target, int damage) {
+        target.hp = Math.max(0, target.hp - damage);
+        if (target.hp == 0) {
+            experience = Math.min(Integer.MAX_VALUE, experience + target.experience);
+            while (level < 99 && experience >= level * 100) level++;
+            eventLog.add("kill:" + target.id);
+        } else {
+            eventLog.add("damage:" + target.id + ":" + damage);
+        }
+    }
+
+    private boolean inRange(int x, int y, int range) {
+        return Math.max(Math.abs(x-playerX), Math.abs(y-playerY)) <= range;
+    }
+
+    public synchronized PlayerState player() {
+        return new PlayerState(playerX, playerY, hp, maxHp, mp, maxMp, level, experience);
+    }
+
+    public synchronized Actor monster(int id) {
+        Monster m=monsters.get(id); return m == null ? null : new Actor(m);
+    }
+
+    public synchronized List<Actor> monsters() {
+        List<Actor> result=new ArrayList<>();
+        for (Monster m : monsters.values()) result.add(new Actor(m));
+        return Collections.unmodifiableList(result);
+    }
+
+    public synchronized List<GroundItem> groundItems() {
+        List<GroundItem> result=new ArrayList<>();
+        for (Item item : items.values()) result.add(new GroundItem(item));
+        return Collections.unmodifiableList(result);
+    }
+
+    public synchronized int inventoryCount(String name) {
+        return inventory.getOrDefault(name, 0);
+    }
+
+    public synchronized List<InventoryStack> inventory() {
+        List<InventoryStack> result=new ArrayList<>();
+        for (Map.Entry<String,Integer> entry : inventory.entrySet()) {
+            result.add(new InventoryStack(entry.getKey(), entry.getValue()));
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    public synchronized List<String> eventLog() {
+        return Collections.unmodifiableList(new ArrayList<>(eventLog));
+    }
+}
