@@ -89,6 +89,14 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
         canvas.drawText(value, x, y, paint);
     }
 
+    @Override public void circle(float centerX, float centerY, float radius, int color, float strokeWidth) {
+        paint.setColor(color);
+        paint.setStyle(strokeWidth > 0 ? Paint.Style.STROKE : Paint.Style.FILL);
+        paint.setStrokeWidth(Math.max(1f, strokeWidth));
+        canvas.drawCircle(centerX, centerY, radius, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
     /** Draws a frame using its original origin offset relative to the supplied logical anchor. */
     @Override public void drawFrame(WzlWzxLibrary.Frame frame, float anchorX, float anchorY) {
         drawFrameScaled(frame, anchorX, anchorY, 1f, 1f);
