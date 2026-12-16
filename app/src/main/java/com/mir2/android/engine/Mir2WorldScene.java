@@ -12,6 +12,7 @@ public final class Mir2WorldScene implements Closeable {
     private final Mir2MapFile collisionMapFile;
     private final Mir2MapCollision collision;
     private final Mir2PlayerController player;
+    private final Mir2CombatWorld combatWorld;
     private final CameraSystem camera;
     private boolean runMode;
     private int lastFootstepSoundIndex = -1;
@@ -26,6 +27,7 @@ public final class Mir2WorldScene implements Closeable {
         this.collisionMapFile = collisionMapFile;
         this.collision = new Mir2MapCollision(collisionMapFile);
         this.player = player;
+        this.combatWorld = new Mir2CombatWorld(player.tileX(), player.tileY(), 100, 50);
         this.camera = new CameraSystem(player.worldX(), player.worldY());
     }
 
@@ -286,6 +288,7 @@ public final class Mir2WorldScene implements Closeable {
                 Mir2FootstepSoundSelector.baseIndex(stepCell), runMode, nextFootstepLeft);
         nextFootstepLeft = !nextFootstepLeft;
         player.applyServerPosition(response.param, response.tag, response.series, runMode);
+        combatWorld.movePlayer(player.tileX(), player.tileY());
         camera.setCenter(player.worldX(), player.worldY());
         return true;
     }
@@ -294,8 +297,17 @@ public final class Mir2WorldScene implements Closeable {
     public synchronized boolean move(int direction) throws IOException {
         ensureOpen();
         boolean moved = player.move(direction, runMode, collision);
-        if (moved) camera.setCenter(player.worldX(), player.worldY());
+        if (moved) {
+            combatWorld.movePlayer(player.tileX(), player.tileY());
+            camera.setCenter(player.worldX(), player.worldY());
+        }
         return moved;
+    }
+
+    /** Local mock world state for monsters, skills, inventory, pickups, and NPC dialogue. */
+    public synchronized Mir2CombatWorld combatWorld() {
+        ensureOpen();
+        return combatWorld;
     }
 
     public synchronized void advanceAnimation(long elapsedMs) {
