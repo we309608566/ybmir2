@@ -6,6 +6,8 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
 import static org.junit.Assert.*;
 
 public class Mir2CharacterSelectSceneTest {
@@ -67,6 +69,25 @@ public class Mir2CharacterSelectSceneTest {
         assertTrue(scene.deleteSelected());
         assertEquals(0, scene.characters().size());
         assertEquals(-1, scene.selectedIndex());
+    }
+
+    @Test public void createPanelRequestsOriginalJobAndGenderFrames() throws Exception {
+        Mir2MapScene.FrameProvider base = frames();
+        List<Integer> requested = new ArrayList<>();
+        Mir2MapScene.FrameProvider recording = (library, index) -> {
+            assertEquals(Mir2OriginalUiManifest.UI_LIBRARY, library);
+            requested.add(index);
+            return base.readFrame(library, index);
+        };
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording,
+                "一区", Collections.emptyList());
+        scene.beginCreate();
+        scene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
+        scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
+        scene.buildCommands();
+        assertTrue(requested.contains(73));
+        assertTrue(requested.contains(75));
+        assertTrue(requested.contains(78));
     }
 
     @Test public void deleteRequiresOriginalYesNoConfirmationBeforeRemovingCharacter() throws Exception {
