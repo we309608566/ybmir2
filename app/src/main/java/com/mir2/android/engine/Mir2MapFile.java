@@ -145,7 +145,7 @@ public final class Mir2MapFile implements Closeable {
         }
 
         public int backFrameIndex() { return (backImage & 0x7fff) == 0 ? -1 : (backImage & 0x7fff) - 1; }
-        public int middleFrameIndex() { return middleImage == 0 ? -1 : middleImage - 1; }
+        public int middleFrameIndex() { return (middleImage & 0x7fff) == 0 ? -1 : (middleImage & 0x7fff) - 1; }
         public int frontFrameIndex() { return (frontImage & 0x7fff) == 0 ? -1 : (frontImage & 0x7fff) - 1; }
         public boolean isDoor() { return (doorIndex & 0x80) != 0; }
         public boolean isDoorOpen() { return (doorOffset & 0x80) != 0; }
