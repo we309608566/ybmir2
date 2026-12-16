@@ -27,10 +27,23 @@ public class Mir2ResourcePathsTest {
         assertTrue(paths.missingDirectories().isEmpty());
     }
 
+    @Test public void resolvesFilesInsideRoot() throws Exception {
+        Path temp = Files.createTempDirectory("mir2-resources");
+        Mir2ResourcePaths paths = new Mir2ResourcePaths(temp.toFile());
+        assertEquals(new File(temp.toFile(), "data/ChrSel.wzl").getCanonicalFile(),
+                paths.resolve("data/ChrSel.wzl"));
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsTraversalOutsideResourceRoot() throws Exception {
         Path temp = Files.createTempDirectory("mir2-resources");
         new Mir2ResourcePaths(temp.toFile()).resolve("../outside/file.dat");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsAbsoluteResourcePath() throws Exception {
+        Path temp = Files.createTempDirectory("mir2-resources");
+        new Mir2ResourcePaths(temp.toFile()).resolve(new File(temp.toFile(), "outside.dat").getAbsolutePath());
     }
 
     @Test(expected = IllegalArgumentException.class)
