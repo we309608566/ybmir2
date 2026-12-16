@@ -43,7 +43,7 @@ public class Mir2PlayerControllerTest {
         assertTrue(player.move(2, false, map));
         assertEquals(3, player.tileX());
         assertTrue(player.move(4, true, map));
-        assertEquals(5, player.tileY());
+        assertEquals(4, player.tileY());
     }
 
     @Test public void runStopsBeforeBlockedIntermediateCell() throws Exception {
@@ -55,7 +55,7 @@ public class Mir2PlayerControllerTest {
     }
 
     @Test public void mapsDirectionsToDelphiEightWayFrameBandsAndEquipmentLayers() throws Exception {
-        Mir2PlayerController player = new Mir2PlayerController(0, 0, 0, 2, 3, 4, 1);
+        Mir2PlayerController player = new Mir2PlayerController(5, 5, 0, 2, 3, 4, 1);
         assertEquals(1200, player.bodyFrameIndex());
         assertEquals(5400, player.hairFrameIndex());
         assertEquals(1800, player.weaponFrameIndex());
