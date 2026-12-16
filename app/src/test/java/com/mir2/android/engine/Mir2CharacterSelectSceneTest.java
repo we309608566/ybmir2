@@ -37,6 +37,22 @@ public class Mir2CharacterSelectSceneTest {
         assertEquals(4, scene.buildCommands().size());
     }
 
+    @Test public void selectedCharacterUsesSixteenFrameIdleLoopAtThreeHundredMs() throws Exception {
+        Mir2MockLoginSession.CharacterInfo hero = new Mir2MockLoginSession.CharacterInfo(
+                "c1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
+                Collections.singletonList(hero));
+        assertEquals(0, scene.selectedAnimationFrame());
+        scene.advanceAnimation(299);
+        assertEquals(0, scene.selectedAnimationFrame());
+        scene.advanceAnimation(1);
+        assertEquals(1, scene.selectedAnimationFrame());
+        scene.advanceAnimation(15L * 300L);
+        assertEquals(0, scene.selectedAnimationFrame());
+        scene.advanceAnimation(300);
+        assertEquals(1, scene.selectedAnimationFrame());
+    }
+
     @Test public void supportsCreateSelectAndDeleteCharacter() throws Exception {
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "本地模拟区",
                 Collections.emptyList());
