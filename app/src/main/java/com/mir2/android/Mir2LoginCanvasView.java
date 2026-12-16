@@ -329,6 +329,7 @@ public final class Mir2LoginCanvasView extends View {
                 invalidate();
             } else if (showingServerSelect) {
                 int selected = serverScene.hitServer(point.x, point.y);
+                boolean hadPressedServer = pressedServerIndex >= 0;
                 pressedServerIndex = -1;
                 if (selected >= 0 && session.selectServer(selected)) {
                     selectedServerName = session.selectedServer();
@@ -337,7 +338,11 @@ public final class Mir2LoginCanvasView extends View {
                     loginCommands = characterScene.buildCommands();
                     showingServerSelect = false;
                     showingCharacterSelect = true;
-                    pressedServerIndex = -1;
+                    invalidate();
+                } else if (hadPressedServer) {
+                    // Restore the normal button frame when a press is released
+                    // outside a server row, rather than leaving it visually stuck.
+                    loginCommands = serverScene.buildCommands();
                     invalidate();
                 }
             } else {
