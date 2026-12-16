@@ -55,7 +55,7 @@ The shared asset store caches either format through the same immutable ARGB fram
 
 ## Renderer integration
 
-`SceneRenderer.DrawSurface.drawFrame` accepts decoded WZL frames without exposing Android Canvas to game commands. The Android adapter converts immutable ARGB pixels into cached bitmaps and draws at `anchor + (offsetX, offsetY)`. The asset store has bounded LRUs for open WZL libraries and decoded frames; the Android bitmap cache is separately bounded by bytes.
+`SceneRenderer.DrawSurface.drawFrame` accepts decoded frames from either image format without exposing Android Canvas to game commands. The Android adapter converts immutable ARGB pixels into cached bitmaps and draws at `anchor + (offsetX, offsetY)`. The asset store has bounded LRUs for open WZL/WZX or WIL/WIX libraries and decoded frames; the Android bitmap cache is separately bounded by bytes.
 
 ## Decoder acceptance requirements
 
