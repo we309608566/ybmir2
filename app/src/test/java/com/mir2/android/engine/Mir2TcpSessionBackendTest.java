@@ -111,6 +111,16 @@ public class Mir2TcpSessionBackendTest {
                                 Mir2ProtocolCodec.decodeString(Mir2ProtocolCodec.framePayload(raw, true)));
                         writeResponse(peer.getOutputStream(),
                                 Mir2LocalProtocolServer.SM_SEND_NOTICE, 0, "welcome");
+                        byte[] noticeAck = readClientFrame(peer.getInputStream());
+                        assertEquals(Mir2LocalProtocolServer.CM_LOGIN_NOTICE_OK,
+                                requestHeader(noticeAck)[1]);
+                        writeResponse(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_NEW_MAP, 128, "Biqi");
+                        byte[] logonBody = new byte[16];
+                        java.nio.ByteBuffer.wrap(logonBody).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                                .putInt(0x01020300).putInt(0).putInt(1).putInt(0);
+                        writeBinaryResponse(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_LOGON, 1, 128, 128, 4, logonBody);
                     }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
@@ -133,6 +143,13 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(24680, backend.certification());
                 assertEquals(Mir2LocalProtocolServer.SM_SEND_NOTICE,
                         backend.runLogin("**tester/Hero/24680/120040918/9").ident);
+                Mir2SessionResponse[] start = backend.acknowledgeLoginNotice();
+                assertEquals(2, start.length);
+                assertEquals(Mir2LocalProtocolServer.SM_NEW_MAP, start[0].ident);
+                assertEquals("Biqi", start[0].body);
+                assertEquals(Mir2LocalProtocolServer.SM_LOGON, start[1].ident);
+                assertEquals(128, start[1].param);
+                assertEquals(4, start[1].series);
             } finally {
                 backend.close();
                 server.join(3000);
@@ -149,6 +166,17 @@ public class Mir2TcpSessionBackendTest {
     private static String requestBody(byte[] frame) {
         byte[] payload = Mir2ProtocolCodec.framePayload(frame, true);
         return Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(payload, 16, payload.length));
+    }
+
+    private static void writeBinaryResponse(OutputStream out, int ident, int recog,
+                                              int param, int tag, int series, byte[] body)
+            throws Exception {
+        byte[] header = Mir2ProtocolCodec.encodeMessage(ident, recog, param, tag, series);
+        byte[] payload = new byte[header.length + body.length];
+        System.arraycopy(header, 0, payload, 0, header.length);
+        System.arraycopy(body, 0, payload, header.length, body.length);
+        out.write(Mir2ProtocolCodec.serverFrame(payload));
+        out.flush();
     }
 
     private static void writeResponse(OutputStream out, int ident, int recog, String body)
