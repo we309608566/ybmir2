@@ -11,12 +11,6 @@ public class SceneRendererTest {
         final List<String> events = new ArrayList<>();
         boolean cameraActive;
         boolean frameEnded;
-        @Override public SceneRenderer.DrawSurface drawSurface() { return new SceneRenderer.DrawSurface() {
-            @Override public void fillRect(float l, float t, float r, float b, int c) { }
-            @Override public void strokeRect(float l, float t, float r, float b, int c, float w) { }
-            @Override public void line(float x1, float y1, float x2, float y2, int c, float w) { }
-            @Override public void text(String v, float x, float y, float s, int c) { }
-        }; }
         @Override public void beginPass(SceneRenderer.Pass pass) { events.add("pass:" + pass); }
         @Override public void applyCamera(CameraSystem camera) { cameraActive = true; events.add("camera:on"); }
         @Override public void clearCamera() { cameraActive = false; events.add("camera:off"); }
