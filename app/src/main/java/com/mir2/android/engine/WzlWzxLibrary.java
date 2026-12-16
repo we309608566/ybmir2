@@ -93,7 +93,9 @@ public final class WzlWzxLibrary implements Closeable {
         if (frameIndex < 0 || frameIndex >= index.size()) throw new IndexOutOfBoundsException("frame " + frameIndex);
         long offset = index.position(frameIndex);
         if (offset == 0) return null;
-        if (offset < WZL_HEADER_BYTES || offset > imageLength - FRAME_HEADER_BYTES) {
+        long frameBoundary = nextFrameOffset(offset);
+        if (offset < WZL_HEADER_BYTES || offset > imageLength - FRAME_HEADER_BYTES
+                || offset + FRAME_HEADER_BYTES > frameBoundary) {
             throw new IOException("WZL frame header is outside file bounds: " + frameIndex);
         }
 
@@ -121,8 +123,9 @@ public final class WzlWzxLibrary implements Closeable {
         int expectedBytes = (int) expectedLong;
 
         long payloadOffset = offset + FRAME_HEADER_BYTES;
-        if (dataSize < 0 || (dataSize > 0 && payloadOffset + dataSize > imageLength)) {
-            throw new IOException("WZL frame payload is outside file bounds: " + frameIndex);
+        if (dataSize < 0 || (dataSize > 0
+                && (payloadOffset + dataSize > imageLength || payloadOffset + dataSize > frameBoundary))) {
+            throw new IOException("WZL frame payload overlaps the next frame or exceeds file bounds: " + frameIndex);
         }
 
         byte[] pixels;
@@ -139,8 +142,8 @@ public final class WzlWzxLibrary implements Closeable {
             if (dataSize != 0 && dataSize != expectedBytes) {
                 throw new IOException("Uncompressed WZL frame size does not match dimensions");
             }
-            if (payloadOffset + expectedBytes > imageLength) {
-                throw new IOException("Uncompressed WZL frame payload is truncated");
+            if (payloadOffset + expectedBytes > imageLength || payloadOffset + expectedBytes > frameBoundary) {
+                throw new IOException("Uncompressed WZL frame payload is truncated or overlaps the next frame");
             }
             pixels = new byte[expectedBytes];
             imageFile.seek(payloadOffset);
@@ -149,6 +152,16 @@ public final class WzlWzxLibrary implements Closeable {
 
         return new Frame(frameIndex, width, height, offsetX, offsetY,
                 decodePixels(bitDepth, width, height, pixels));
+    }
+
+    /** Finds the next occupied frame boundary without assuming index offsets are sorted. */
+    private long nextFrameOffset(long currentOffset) {
+        long boundary = imageLength;
+        long[] positions = index.positions();
+        for (long candidate : positions) {
+            if (candidate > currentOffset && candidate < boundary) boundary = candidate;
+        }
+        return boundary;
     }
 
     private static int bytesPerPixel(int bitDepth) throws IOException {
