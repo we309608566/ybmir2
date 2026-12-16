@@ -312,6 +312,7 @@ public final class Mir2CombatWorld {
     private void damageMonster(Monster target, int damage) {
         target.hp = Math.max(0, target.hp - damage);
         if (target.hp == 0) {
+            if (selectedMonsterId == target.id) selectedMonsterId = 0;
             experience = (int) Math.min(Integer.MAX_VALUE, (long) experience + target.experience);
             while (level < 99 && experience >= level * 100) level++;
             logEvent("kill:" + target.id);
