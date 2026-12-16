@@ -98,6 +98,7 @@ public class Mir2WorldSceneTest {
             assertEquals(0, world.playerTileY());
             assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_3011 dir=2 -> SM_11 x=3 y=2")));
             assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_3013 dir=0 -> SM_13 x=3 y=0")));
+            assertTrue(session.protocolTrace().stream().anyMatch(line -> line.equals("+GOOD")));
         }
     }
 
