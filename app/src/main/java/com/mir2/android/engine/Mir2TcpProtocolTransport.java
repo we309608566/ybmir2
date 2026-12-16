@@ -15,6 +15,7 @@ import java.util.List;
  */
 public final class Mir2TcpProtocolTransport implements AutoCloseable {
     private final Mir2ProtocolConnection protocol = new Mir2ProtocolConnection();
+    private final Object exchangeLock = new Object();
     private Socket socket;
     private InputStream input;
     private OutputStream output;
@@ -60,6 +61,53 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
         } catch (IOException failure) {
             closeAfterFailure();
             throw failure;
+        }
+    }
+
+    /**
+     * Sends one request and waits for the next complete server packet(s).
+     * Exchanges are serialized so two callers cannot consume each other's replies.
+     * The transport monitor is never held across blocking reads, so close() can interrupt
+     * an in-flight exchange. The original socket read timeout is restored afterward.
+     */
+    public List<Mir2ProtocolPacket> exchangeRequest(int ident, int recog, int param, int tag,
+                                                     int series, byte[] encodedBody,
+                                                     int responseTimeoutMs) throws IOException {
+        if (responseTimeoutMs < 1) {
+            throw new IllegalArgumentException("response timeout must be positive");
+        }
+        synchronized (exchangeLock) {
+            final Socket active;
+            final int previousTimeout;
+            synchronized (this) {
+                ensureConnected();
+                active = socket;
+                previousTimeout = active.getSoTimeout();
+            }
+            long deadline = System.nanoTime() + responseTimeoutMs * 1_000_000L;
+            try {
+                sendRequest(ident, recog, param, tag, series, encodedBody);
+                while (true) {
+                    long remainingNanos = deadline - System.nanoTime();
+                    if (remainingNanos <= 0) {
+                        throw new SocketTimeoutException("timed out waiting for MIR2 gate response");
+                    }
+                    long remainingMs = Math.max(1L,
+                            (remainingNanos + 999_999L) / 1_000_000L);
+                    synchronized (this) {
+                        if (socket != active || !isConnected()) {
+                            throw new IOException("MIR2 gate connection was closed during exchange");
+                        }
+                        active.setSoTimeout((int) Math.min(Integer.MAX_VALUE, remainingMs));
+                    }
+                    List<Mir2ProtocolPacket> packets = readPackets();
+                    if (!packets.isEmpty()) return packets;
+                }
+            } finally {
+                synchronized (this) {
+                    if (socket == active && isConnected()) active.setSoTimeout(previousTimeout);
+                }
+            }
         }
     }
 
