@@ -95,9 +95,13 @@ public final class Mir2MockLoginSession {
         for (int required : new int[]{3, 4, 5, 6, 7, 8, 9}) {
             if (profileFields[required] == null || profileFields[required].trim().isEmpty()) return false;
         }
-        if (!registerAccount(account, password, confirmation)) return false;
         String[] normalizedProfile = java.util.Arrays.copyOf(profileFields, profileFields.length);
         normalizedProfile[0] = account.trim().toLowerCase(java.util.Locale.ROOT);
+        for (int index = 3; index < normalizedProfile.length; index++) {
+            if (normalizedProfile[index] != null) normalizedProfile[index] = normalizedProfile[index].trim();
+        }
+        Mir2SessionResponse response = protocolServer.registerAccountProfile(normalizedProfile);
+        if (response == null || response.ident != Mir2LocalProtocolServer.SM_REGISTER_OK) return false;
         protocolServer.storeRegistrationProfile(normalizedProfile[0], normalizedProfile);
         return true;
     }
