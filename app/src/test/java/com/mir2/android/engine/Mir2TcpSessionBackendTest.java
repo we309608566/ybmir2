@@ -12,6 +12,45 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
 public class Mir2TcpSessionBackendTest {
+    @Test public void sendsOriginalBinaryRegistrationBuffersToLoginGate() throws Exception {
+        String[] fields = {
+                "profile01", "secret1", "secret1", "Test User", "ID123456",
+                "1990/01/01", "First question", "First answer",
+                "Second question", "Second answer", "1234567890",
+                "123456789012345", "user@example.test"
+        };
+        byte[] expectedBody = Mir2RegistrationCodec.encode(fields);
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    byte[] frame = readClientFrame(peer.getInputStream());
+                    byte[] payload = Mir2ProtocolCodec.framePayload(frame, true);
+                    int[] header = Mir2ProtocolCodec.decodeMessage(
+                            java.util.Arrays.copyOfRange(payload, 0, 16));
+                    assertEquals(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, header[1]);
+                    assertTrue(java.util.Arrays.equals(expectedBody,
+                            java.util.Arrays.copyOfRange(payload, 16, payload.length)));
+                    writeResponse(peer.getOutputStream(), Mir2LocalProtocolServer.SM_REGISTER_OK, 0, "");
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpSessionBackend backend = new Mir2TcpSessionBackend(
+                    "127.0.0.1", listener.getLocalPort(), 2000, 1500);
+            try {
+                assertTrue(backend.supportsRegistrationProfile());
+                assertEquals(Mir2LocalProtocolServer.SM_REGISTER_OK,
+                        backend.registerAccountProfile(fields).ident);
+            } finally {
+                backend.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
     @Test public void negotiatesProtocolThenAuthenticatesOnTheConfiguredLoginGate() throws Exception {
         try (ServerSocket listener = new ServerSocket(0)) {
             AtomicReference<Throwable> serverFailure = new AtomicReference<>();
