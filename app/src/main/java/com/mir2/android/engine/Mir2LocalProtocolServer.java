@@ -16,6 +16,7 @@ public final class Mir2LocalProtocolServer {
             CM_SEL_CHR = 103, CM_SELECT_SERVER = 104;
     public static final int CM_PROTOCOL = 2000, CM_ID_PASSWORD = 2001;
     public static final int CM_WALK = 3011, CM_RUN = 3013;
+    public static final long DEFAULT_WALK_INTERVAL_MS = 600L, DEFAULT_RUN_INTERVAL_MS = 600L;
     public static final int CM_LOGIN_NOTICE_OK = 1018;
     public static final int SM_LOGON = 50, SM_NEW_MAP = 51, SM_WALK = 11, SM_RUN = 13, SM_MOVE_FAIL = 28;
     public static final int SM_CERTIFICATION_SUCCESS = 500, SM_PASSWORD_FAIL = 503, SM_SEND_NOTICE = 658;
