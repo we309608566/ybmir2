@@ -20,6 +20,7 @@ import com.mir2.android.engine.Mir2MockLoginSession;
 import com.mir2.android.engine.Mir2OriginalUiManifest;
 import com.mir2.android.engine.Mir2ResourcePaths;
 import com.mir2.android.engine.Mir2ServerSelectScene;
+import com.mir2.android.engine.Mir2TouchZones;
 import com.mir2.android.engine.Mir2WorldScene;
 import com.mir2.android.engine.SceneRenderer;
 
@@ -198,8 +199,7 @@ public final class Mir2LoginCanvasView extends View {
             int actionIndex = event.getActionIndex();
             CanvasViewport.Point secondary = viewport.physicalToLogical(
                     event.getX(actionIndex), event.getY(actionIndex));
-            if (secondary.x >= 538 && secondary.x <= 630
-                    && secondary.y >= 400 && secondary.y <= 462) {
+            if (Mir2TouchZones.isRunToggle(secondary.x, secondary.y)) {
                 worldScene.toggleRunMode();
                 invalidate();
             }
@@ -491,7 +491,7 @@ public final class Mir2LoginCanvasView extends View {
     private void handleWorldTouch(float logicalX, float logicalY, int action, int pointerId) {
         try {
             if (action == MotionEvent.ACTION_DOWN) {
-                if (logicalX >= 538 && logicalX <= 630 && logicalY >= 400 && logicalY <= 462) {
+                if (Mir2TouchZones.isRunToggle(logicalX, logicalY)) {
                     worldScene.toggleRunMode();
                     invalidate();
                     return;
