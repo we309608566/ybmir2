@@ -106,21 +106,33 @@ public final class Mir2CharacterSelectScene {
                 panelX - panel.offsetX * scale, panelY - panel.offsetY * scale, scale, scale)));
 
         int jobIndex = createJob.ordinal();
-        int jobFrame = jobIndex == 0 ? Mir2OriginalUiManifest.CREATE_WARRIOR_FRAME
-                : jobIndex == 1 ? Mir2OriginalUiManifest.CREATE_MAGE_FRAME
-                : Mir2OriginalUiManifest.CREATE_TAOIST_FRAME;
-        WzlWzxLibrary.Frame jobHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY, jobFrame);
+        int[] jobFrames = {
+                Mir2OriginalUiManifest.CREATE_WARRIOR_FRAME,
+                Mir2OriginalUiManifest.CREATE_MAGE_FRAME,
+                Mir2OriginalUiManifest.CREATE_TAOIST_FRAME
+        };
         float[] jobX = {47, 92, 137};
-        commands.add(command(surface -> surface.drawFrameScaled(
-                jobHighlight, panelX + jobX[jobIndex] * scale, panelY + 156f * scale, scale, scale)));
+        for (int i = 0; i < jobFrames.length; i++) {
+            final WzlWzxLibrary.Frame jobArtwork = required(Mir2OriginalUiManifest.UI_LIBRARY, jobFrames[i]);
+            final float x = panelX + jobX[i] * scale;
+            final float y = panelY + 156f * scale;
+            commands.add(command(surface -> surface.drawFrameScaled(jobArtwork,
+                    x - jobArtwork.offsetX * scale, y - jobArtwork.offsetY * scale, scale, scale)));
+        }
 
         int genderIndex = createGender.ordinal();
-        WzlWzxLibrary.Frame genderHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY,
-                genderIndex == 0 ? Mir2OriginalUiManifest.CREATE_MALE_FRAME
-                        : Mir2OriginalUiManifest.CREATE_FEMALE_FRAME);
-        float genderX = genderIndex == 0 ? 92f : 137f;
-        commands.add(command(surface -> surface.drawFrameScaled(
-                genderHighlight, panelX + genderX * scale, panelY + 230f * scale, scale, scale)));
+        int[] genderFrames = {
+                Mir2OriginalUiManifest.CREATE_MALE_FRAME,
+                Mir2OriginalUiManifest.CREATE_FEMALE_FRAME
+        };
+        float[] genderX = {92f, 137f};
+        for (int i = 0; i < genderFrames.length; i++) {
+            final WzlWzxLibrary.Frame genderArtwork = required(Mir2OriginalUiManifest.UI_LIBRARY, genderFrames[i]);
+            final float x = panelX + genderX[i] * scale;
+            final float y = panelY + 230f * scale;
+            commands.add(command(surface -> surface.drawFrameScaled(genderArtwork,
+                    x - genderArtwork.offsetX * scale, y - genderArtwork.offsetY * scale, scale, scale)));
+        }
         if (!createName.isEmpty()) {
             commands.add(command(surface -> surface.text(createName,
                     panelX + 62f * scale, panelY + 121f * scale, 12f * scale, 0xffffffff)));
