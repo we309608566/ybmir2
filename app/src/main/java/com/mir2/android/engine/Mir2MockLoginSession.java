@@ -64,16 +64,7 @@ public final class Mir2MockLoginSession {
         Mir2LocalProtocolServer.Response query = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
         if (query.ident != Mir2LocalProtocolServer.SM_QUERY_CHR) return false;
-        characters.clear();
-        String[] fields = query.body.replaceFirst("^\\*", "").split("/", -1);
-        if (fields.length >= 5 && !fields[0].isEmpty()) {
-            int job = parseInt(fields[1], 0);
-            int gender = parseInt(fields[4], 0);
-            CharacterInfo starter = new CharacterInfo("mock-" + nextCharacterId++,
-                    fields[0], Job.values()[Math.max(0, Math.min(Job.values().length - 1, job))],
-                    gender == 1 ? Gender.FEMALE : Gender.MALE);
-            characters.add(starter);
-        }
+        refreshCharacterList(query.body);
         stage = Stage.CHARACTER_SELECT;
         return true;
     }
@@ -88,9 +79,14 @@ public final class Mir2MockLoginSession {
                 Mir2LocalProtocolServer.CM_NEW_CHR,
                 account + "/" + name.trim() + "/0/" + job.ordinal() + "/" + sex);
         if (response.ident != 521) throw new IllegalStateException("CM_NEWCHR rejected by local server: " + response.ident);
-        CharacterInfo character = new CharacterInfo("mock-" + nextCharacterId++, name.trim(), job, gender);
-        characters.add(character);
-        return character;
+        Mir2LocalProtocolServer.Response query = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
+        if (query.ident != Mir2LocalProtocolServer.SM_QUERY_CHR) {
+            throw new IllegalStateException("CM_QUERYCHR failed after create: " + query.ident);
+        }
+        refreshCharacterList(query.body);
+        for (CharacterInfo character : characters) if (character.name.equals(name.trim())) return character;
+        throw new IllegalStateException("created character missing from refreshed server list");
     }
 
     public synchronized boolean deleteCharacter(String id) {
@@ -102,6 +98,10 @@ public final class Mir2MockLoginSession {
                 if (response.ident != 523) return false;
                 characters.remove(i);
                 if (id.equals(selectedCharacterId)) selectedCharacterId = null;
+                Mir2LocalProtocolServer.Response query = protocolServer.exchange(
+                        Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
+                if (query.ident != Mir2LocalProtocolServer.SM_QUERY_CHR) return false;
+                refreshCharacterList(query.body);
                 return true;
             }
         }
@@ -145,6 +145,26 @@ public final class Mir2MockLoginSession {
     }
 
     public synchronized List<String> protocolTrace() { return protocolServer.trace(); }
+
+    private void refreshCharacterList(String body) {
+        List<CharacterInfo> previous = new ArrayList<>(characters);
+        characters.clear();
+        String payload = body == null ? "" : body.replaceFirst("^\\*", "");
+        if (payload.isEmpty()) return;
+        String[] fields = payload.split("/", -1);
+        for (int offset = 0; offset + 4 < fields.length; offset += 5) {
+            String name = fields[offset];
+            if (name.isEmpty()) continue;
+            int job = parseInt(fields[offset + 1], 0);
+            int gender = parseInt(fields[offset + 4], 0);
+            String id = null;
+            for (CharacterInfo old : previous) if (old.name.equals(name)) { id = old.id; break; }
+            if (id == null) id = "mock-" + nextCharacterId++;
+            characters.add(new CharacterInfo(id, name,
+                    Job.values()[Math.max(0, Math.min(Job.values().length - 1, job))],
+                    gender == 1 ? Gender.FEMALE : Gender.MALE));
+        }
+    }
 
     private static int parseInt(String value, int fallback) {
         try { return Integer.parseInt(value); } catch (NumberFormatException ignored) { return fallback; }
