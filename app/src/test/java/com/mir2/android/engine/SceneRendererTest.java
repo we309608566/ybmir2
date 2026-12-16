@@ -22,6 +22,7 @@ public class SceneRendererTest {
             @Override public void circle(float x, float y, float r, int c, float w) { }
             @Override public void drawFrame(WzlWzxLibrary.Frame frame, float x, float y) { }
             @Override public void drawFrameScaled(WzlWzxLibrary.Frame frame, float x, float y, float sx, float sy) { }
+            @Override public void drawFrameAdditiveScaled(WzlWzxLibrary.Frame frame, float x, float y, float sx, float sy) { }
         }; }
         @Override public void endFrame() { frameEnded = true; events.add("frame:end"); }
     }
