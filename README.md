@@ -16,9 +16,11 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
 
 - Native Android Canvas adapter and four-pass scene renderer (ground, decor, y-sorted objects, overlay).
 - WZL/WZX decoder for the currently implemented profile, frame-origin preservation, bounded library/frame/bitmap caches, and WIL/WIX index discovery.
-- MAP header/title parsing, strictly validated 12/14/20-byte cell records, block reads, collision checks, map-layer routing, player animation, camera following, joystick, and walk/run toggle; active joystick input is cancelled when Android pauses the Activity.
-- Local mock CM/SM protocol flow for account login, registration, password change, server selection, character query/create/delete/select, RunGate login, BiQi map entry, and movement responses.
-- Synthetic unit tests for protocol framing, registration buffers, resource parsing, scene transforms, map records, collision, and movement.
+- MAP header/title parsing, strictly validated 12/14/20-byte cell records, block reads, collision checks, map-layer routing, player animation, camera following, joystick, walk/run toggle, and a mobile attack control; active joystick input is cancelled when Android pauses the Activity.
+- Local mock CM/SM protocol flow for account login, registration, password change, server selection, character query/create/delete/select, RunGate login, BiQi map entry, movement responses, and basic CM_HIT/CM_HEAVYHIT attack actions.
+- Bounded Android SoundPool WAV playback from the external `wav` directory, `sound.lst` index mapping, safe relative-path validation, lazy loading, and Activity pause/resume/release handling; login, selection, and basic attack controls trigger indexed sounds.
+- Original human basic-attack and heavy-hit frame bands with one-shot animation completion back to standing.
+- Synthetic unit tests for protocol framing, registration buffers, resource parsing, `sound.lst` parsing, scene transforms, map records, collision, movement, attack frame timing, and touch zones.
 
 ## Remaining validation and integration
 
@@ -26,6 +28,8 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
 - Verify the exact original login/selection/creation artwork and hit areas against those assets.
 - Wire the TCP session backend into the interactive UI when the real server endpoint/protocol configuration is supplied; the current UI uses the local mock backend.
 - Complete WIL/WIX frame decoding if older resource sets must be supported.
-- Audio, combat, skills, item pickup, and NPC interaction are outside the current login-to-BiQi-movement milestone.
+- Extend the local combat mock with monster actors, target selection, hit/damage state, and skill casting; the current attack action only exercises the CM request/SM acknowledgement and player animation, not a damage simulation.
+- Connect real RunGate combat messages and asynchronous world-entity updates after the TCP session event pump and server endpoint/protocol configuration are available.
+- Item pickup, inventory updates, NPC interaction, map music, and full combat/skill effects remain outstanding.
 
 See [docs/canvas-contract.md](docs/canvas-contract.md) and [docs/resource-loading.md](docs/resource-loading.md).
