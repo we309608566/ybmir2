@@ -26,7 +26,7 @@ public final class Mir2CharacterSelectScene {
     private String createName = "";
     private boolean deleteConfirm;
     private String deleteName = "";
-    private int deletePanelWidth = 380, deletePanelHeight = 180, deletePanelOffsetX, deletePanelOffsetY;
+    private int deletePanelWidth = 380, deletePanelHeight = 180;
     private int deleteYesWidth = 96, deleteYesHeight = 34, deleteYesOffsetX, deleteYesOffsetY;
     private int deleteNoWidth = 96, deleteNoHeight = 34, deleteNoOffsetX, deleteNoOffsetY;
     private int deleteCancelWidth = 96, deleteCancelHeight = 34, deleteCancelOffsetX, deleteCancelOffsetY;
@@ -78,22 +78,23 @@ public final class Mir2CharacterSelectScene {
         WzlWzxLibrary.Frame yes = required(Mir2OriginalUiManifest.UI_LIBRARY, 363);
         WzlWzxLibrary.Frame no = required(Mir2OriginalUiManifest.UI_LIBRARY, 367);
         WzlWzxLibrary.Frame cancel = required(Mir2OriginalUiManifest.UI_LIBRARY, 365);
-        float panelX = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f
-                - panel.offsetX * scale;
-        float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f
-                - panel.offsetY * scale;
+        float panelLeft = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
+        float panelTop = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
+        float panelAnchorX = panelLeft - panel.offsetX * scale;
+        float panelAnchorY = panelTop - panel.offsetY * scale;
         commands.add(command(surface -> surface.fillRect(0, 0, 640, 480, 0x88000000)));
-        commands.add(command(surface -> surface.drawFrameScaled(panel, panelX, panelY, scale, scale)));
+        commands.add(command(surface -> surface.drawFrameScaled(
+                panel, panelAnchorX, panelAnchorY, scale, scale)));
         WzlWzxLibrary.Frame[] buttons = {yes, no, cancel};
         float[] buttonX = {104, 214, 324};
         for (int i = 0; i < buttons.length; i++) {
             final WzlWzxLibrary.Frame button = buttons[i];
-            final float x = panelX + buttonX[i] * scale;
-            final float y = panelY + 126f * scale;
+            final float x = panelLeft + buttonX[i] * scale;
+            final float y = panelTop + 126f * scale;
             commands.add(command(surface -> surface.drawFrameScaled(button, x, y, scale, scale)));
         }
         commands.add(command(surface -> surface.text("确定删除角色 \"" + deleteName + "\"？",
-                panelX + 39f * scale, panelY + 38f * scale, 13f * scale, 0xffffffff)));
+                panelLeft + 39f * scale, panelTop + 38f * scale, 13f * scale, 0xffffffff)));
     }
 
     private void addCreateCommands(List<SceneRenderer.DrawCommand> commands, float scale) throws IOException {
@@ -132,8 +133,8 @@ public final class Mir2CharacterSelectScene {
         if (deleteConfirm) {
             float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
             // Delphi DMessageDlg normal panel; button hit regions are relative to the centered dialog.
-            float panelX = (800f - deletePanelWidth) / 2f - deletePanelOffsetX;
-            float panelY = (600f - deletePanelHeight) / 2f - deletePanelOffsetY;
+            float panelX = (800f - deletePanelWidth) / 2f;
+            float panelY = (600f - deletePanelHeight) / 2f;
             if (inside(x, y, panelX + 104 + deleteYesOffsetX, panelY + 126 + deleteYesOffsetY,
                     deleteYesWidth, deleteYesHeight)) return Action.DELETE_CONFIRM;
             if (inside(x, y, panelX + 214 + deleteNoOffsetX, panelY + 126 + deleteNoOffsetY,
@@ -209,8 +210,6 @@ public final class Mir2CharacterSelectScene {
         WzlWzxLibrary.Frame cancel = required(Mir2OriginalUiManifest.UI_LIBRARY, 365);
         deletePanelWidth = panel.width;
         deletePanelHeight = panel.height;
-        deletePanelOffsetX = panel.offsetX;
-        deletePanelOffsetY = panel.offsetY;
         deleteYesWidth = yes.width;
         deleteYesHeight = yes.height;
         deleteYesOffsetX = yes.offsetX;
