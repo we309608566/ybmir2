@@ -10,9 +10,11 @@ public class SceneRendererTest {
     private static final class FakeTarget implements SceneRenderer.RenderTarget {
         final List<String> events = new ArrayList<>();
         boolean cameraActive;
+        boolean frameEnded;
         @Override public void beginPass(SceneRenderer.Pass pass) { events.add("pass:" + pass); }
         @Override public void applyCamera(CameraSystem camera) { cameraActive = true; events.add("camera:on"); }
         @Override public void clearCamera() { cameraActive = false; events.add("camera:off"); }
+        @Override public void endFrame() { frameEnded = true; events.add("frame:end"); }
     }
 
     private static SceneRenderer.DrawCommand command(SceneRenderer.Pass pass, float y, String name,
@@ -26,9 +28,7 @@ public class SceneRendererTest {
                     try {
                         context.worldToLogical(10, 20);
                         fail("Overlay must not access world camera transforms");
-                    } catch (IllegalStateException expected) {
-                        // UI coordinates stay in logical space and never pass through Camera.
-                    }
+                    } catch (IllegalStateException expected) { }
                 } else {
                     assertTrue(target.cameraActive);
                     assertNotNull(context.worldToLogical(10, 20));
@@ -49,16 +49,46 @@ public class SceneRendererTest {
                 command(SceneRenderer.Pass.DECOR, 0, "decor", drawn, target));
         new SceneRenderer().render(commands, new CameraSystem(100, 200), target);
         assertEquals(Arrays.asList("ground", "decor", "lower", "upper", "ui"), drawn);
+        assertTrue(target.frameEnded);
         assertEquals(Arrays.asList(
                 "pass:GROUND", "camera:on",
                 "pass:DECOR", "camera:on",
                 "pass:OBJECT", "camera:on",
                 "pass:OVERLAY", "camera:off",
-                "camera:off"), target.events);
+                "frame:end"), target.events);
+    }
+
+    @Test public void overlayContextDoesNotExposeCameraReference() {
+        FakeTarget target = new FakeTarget();
+        final SceneRenderer.RenderContext[] captured = new SceneRenderer.RenderContext[1];
+        List<SceneRenderer.DrawCommand> commands = Arrays.asList(new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OVERLAY; }
+            @Override public float worldY() { return 0; }
+            @Override public void draw(SceneRenderer.RenderContext context) { captured[0] = context; }
+        });
+        new SceneRenderer().render(commands, new CameraSystem(0, 0), target);
+        for (java.lang.reflect.Field field : captured[0].getClass().getFields()) {
+            assertNotEquals("camera", field.getName());
+        }
     }
 
     @Test(expected = IllegalArgumentException.class)
     public void rejectsMissingCamera() {
         new SceneRenderer().render(new ArrayList<>(), null, new FakeTarget());
+    }
+
+    @Test public void alwaysEndsFrameWhenDrawCommandFails() {
+        FakeTarget target = new FakeTarget();
+        List<SceneRenderer.DrawCommand> commands = Arrays.asList(new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.GROUND; }
+            @Override public float worldY() { return 0; }
+            @Override public void draw(SceneRenderer.RenderContext context) { throw new RuntimeException("draw failed"); }
+        });
+        try {
+            new SceneRenderer().render(commands, new CameraSystem(0, 0), target);
+            fail("expected draw failure");
+        } catch (RuntimeException expected) {
+            assertTrue(target.frameEnded);
+        }
     }
 }

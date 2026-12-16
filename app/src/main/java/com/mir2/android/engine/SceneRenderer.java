@@ -5,11 +5,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * Deterministic four-pass scene pipeline.
- * Scene drawing uses logical coordinates; only world passes receive CameraSystem.
- * UI/overlay is deliberately drawn last without a camera transform.
- */
+/** Four-pass scene pipeline. Only world passes receive the camera transform. */
 public final class SceneRenderer {
     public enum Pass { GROUND, DECOR, OBJECT, OVERLAY }
 
@@ -23,25 +19,27 @@ public final class SceneRenderer {
         void beginPass(Pass pass);
         void applyCamera(CameraSystem camera);
         void clearCamera();
+        void endFrame();
     }
 
     public static final class RenderContext {
         public final RenderTarget target;
-        public final CameraSystem camera;
         public final Pass pass;
+
+        private final CameraSystem worldCamera;
 
         private RenderContext(RenderTarget target, CameraSystem camera, Pass pass) {
             this.target = target;
-            this.camera = camera;
+            this.worldCamera = camera;
             this.pass = pass;
         }
 
-        /** Overlay coordinates are already logical UI coordinates and cannot use the world camera. */
+        /** World coordinates to logical coordinates; forbidden for UI commands. */
         public CameraSystem.Point worldToLogical(float x, float y) {
             if (pass == Pass.OVERLAY) {
                 throw new IllegalStateException("Camera transform is forbidden in the UI overlay pass");
             }
-            return camera.worldToLogical(x, y);
+            return worldCamera.worldToLogical(x, y);
         }
     }
 
@@ -53,25 +51,25 @@ public final class SceneRenderer {
         if (commands == null || camera == null || target == null) {
             throw new IllegalArgumentException("commands, camera and target are required");
         }
-        for (Pass pass : ORDER) {
-            target.beginPass(pass);
-            if (pass == Pass.OVERLAY) {
-                target.clearCamera();
-            } else {
-                target.applyCamera(camera);
-            }
+        try {
+            for (Pass pass : ORDER) {
+                target.beginPass(pass);
+                if (pass == Pass.OVERLAY) target.clearCamera();
+                else target.applyCamera(camera);
 
-            List<DrawCommand> selected = new ArrayList<>();
-            for (DrawCommand command : commands) {
-                if (command == null) throw new IllegalArgumentException("null draw command");
-                if (command.pass() == pass) selected.add(command);
+                List<DrawCommand> selected = new ArrayList<>();
+                for (DrawCommand command : commands) {
+                    if (command == null) throw new IllegalArgumentException("null draw command");
+                    if (command.pass() == pass) selected.add(command);
+                }
+                if (pass == Pass.OBJECT) {
+                    Collections.sort(selected, Comparator.comparingDouble(DrawCommand::worldY));
+                }
+                RenderContext context = new RenderContext(target, camera, pass);
+                for (DrawCommand command : selected) command.draw(context);
             }
-            if (pass == Pass.OBJECT) {
-                Collections.sort(selected, Comparator.comparingDouble(DrawCommand::worldY));
-            }
-            RenderContext context = new RenderContext(target, camera, pass);
-            for (DrawCommand command : selected) command.draw(context);
+        } finally {
+            target.endFrame();
         }
-        target.clearCamera();
     }
 }
