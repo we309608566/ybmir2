@@ -26,13 +26,18 @@ public class Mir2ServerSelectSceneTest {
         b.putShort((short) 1).putShort((short) 1);
         b.putShort((short) 0).putShort((short) 0);
         b.putInt(3).put(new byte[]{3, 2, 1});
-        Files.write(root.resolve("Prguse.wzl"), wzl);
+        Files.write(root.resolve("Prguse2.wzl"), wzl);
         ByteBuffer idx = ByteBuffer.allocate(56).order(ByteOrder.LITTLE_ENDIAN);
         idx.position(44);
         idx.putInt(2).putInt(64).putInt(83);
-        Files.write(root.resolve("Prguse.wzx"), idx.array());
-        WzlWzxLibrary lib = WzlWzxLibrary.open(root.resolve("Prguse.wzl").toFile(), root.resolve("Prguse.wzx").toFile());
-        return (name, frame) -> lib.readFrame(0);
+        Files.write(root.resolve("Prguse2.wzx"), idx.array());
+        WzlWzxLibrary lib = WzlWzxLibrary.open(root.resolve("Prguse2.wzl").toFile(), root.resolve("Prguse2.wzx").toFile());
+        return (name, frame) -> {
+            assertEquals(Mir2OriginalUiManifest.SERVER_UI_LIBRARY, name);
+            assertTrue(frame == Mir2ServerSelectScene.PANEL_FRAME
+                    || frame == Mir2ServerSelectScene.BUTTON_NORMAL_FRAME);
+            return lib.readFrame(0);
+        };
     }
 
     @Test public void buildsOriginalPanelAndButtonCommands() throws Exception {
