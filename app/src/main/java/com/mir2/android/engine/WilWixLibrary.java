@@ -220,7 +220,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         return new WzlWzxLibrary.Frame(frameIndex, width, height, hotX, hotY, argb);
     }
 
-    private long nextFrameOffset(int offset) {
+    private long nextFrameOffset(long offset) {
         int position = Arrays.binarySearch(occupiedOffsets, offset);
         int next = position + 1;
         while (next < occupiedOffsets.length && occupiedOffsets[next] <= offset) next++;
