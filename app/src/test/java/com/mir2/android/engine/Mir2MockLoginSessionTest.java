@@ -4,6 +4,12 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class Mir2MockLoginSessionTest {
+    @Test public void jobEnumUsesWarriorTaoistMageWireOrder() {
+        assertEquals(0, Mir2MockLoginSession.Job.WARRIOR.ordinal());
+        assertEquals(1, Mir2MockLoginSession.Job.TAOIST.ordinal());
+        assertEquals(2, Mir2MockLoginSession.Job.MAGE.ordinal());
+    }
+
 
     @Test public void accountResponseIdentifiersMatchOriginalProtocolHeader() {
         assertEquals(504, Mir2LocalProtocolServer.SM_REGISTER_OK);
