@@ -102,7 +102,8 @@ public final class Mir2MockLoginSession {
     }
 
     public synchronized String[] registrationProfile(String account) {
-        return protocolServer.registrationProfile(account);
+        String normalizedAccount = account == null ? "" : account.trim().toLowerCase(java.util.Locale.ROOT);
+        return protocolServer.registrationProfile(normalizedAccount);
     }
 
     /** Changes a local account password before authentication. */
