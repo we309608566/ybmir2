@@ -117,7 +117,9 @@ public final class Mir2LoginCanvasView extends View {
                 }
                 lastWorldFrameTime = now;
                 if (joystickActive && joystickDirection >= 0) {
-                    long movementInterval = worldScene.isRunMode() ? 280L : 420L;
+                    long movementInterval = worldScene.isRunMode()
+                            ? com.mir2.android.engine.Mir2LocalProtocolServer.DEFAULT_RUN_INTERVAL_MS
+                            : com.mir2.android.engine.Mir2LocalProtocolServer.DEFAULT_WALK_INTERVAL_MS;
                     if (now - lastMovementTick >= movementInterval) {
                         worldScene.move(joystickDirection, session);
                         lastMovementTick = now;
