@@ -1,0 +1,85 @@
+package com.mir2.android.engine;
+
+import org.junit.Test;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import static org.junit.Assert.*;
+
+public class Mir2WorldSceneTest {
+    private static void writeLibrary(Path data, String name, int count, int... frames) throws Exception {
+        long[] offsets = new long[count];
+        int size = 64;
+        for (int frame : frames) {
+            offsets[frame] = size;
+            size += 19;
+        }
+        byte[] wzl = new byte[size];
+        ByteBuffer image = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
+        image.putInt(44, count);
+        for (int frame : frames) {
+            image.position((int) offsets[frame]);
+            image.put((byte) 6).put((byte) 0).putShort((short) 0);
+            image.putShort((short) 1).putShort((short) 1);
+            image.putShort((short) 0).putShort((short) 0);
+            image.putInt(3).put(new byte[]{3, 2, 1});
+        }
+        Files.write(data.resolve(name + ".wzl"), wzl);
+        ByteBuffer index = ByteBuffer.allocate(48 + count * 4).order(ByteOrder.LITTLE_ENDIAN);
+        index.position(44);
+        index.putInt(count);
+        for (long offset : offsets) index.putInt((int) offset);
+        Files.write(data.resolve(name + ".wzx"), index.array());
+    }
+
+    private static Mir2ResourcePaths resources() throws Exception {
+        Path root = Files.createTempDirectory("mir2-world-scene");
+        Path data = Files.createDirectories(root.resolve("data"));
+        Path map = Files.createDirectories(root.resolve("map"));
+        Files.createDirectories(root.resolve("wav"));
+        writeLibrary(data, "Tiles", 1, 0);
+        writeLibrary(data, "SmTiles", 1, 0);
+        writeLibrary(data, "Objects", 1, 0);
+        writeLibrary(data, "Hum", 40, 32);
+        ByteBuffer mapData = ByteBuffer.allocate(52 + 4 * 4 * 12).order(ByteOrder.LITTLE_ENDIAN);
+        mapData.putShort((short) 4).putShort((short) 4);
+        byte[] title = "Biqi".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        mapData.put((byte) title.length).put(title);
+        mapData.position(52);
+        for (int x = 0; x < 4; x++) {
+            for (int y = 0; y < 4; y++) {
+                mapData.putShort((short) 1).putShort((short) 0).putShort((short) 0);
+                mapData.put(new byte[6]);
+            }
+        }
+        Files.write(map.resolve("city.map"), mapData.array());
+        return new Mir2ResourcePaths(root.toFile());
+    }
+
+    @Test public void opensBiqiAndBuildsMapPlusOriginalHumanSpriteCommands() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            assertEquals(4, world.mapWidth());
+            assertEquals(4, world.mapHeight());
+            assertEquals(2, world.playerTileX());
+            assertEquals(2, world.playerTileY());
+            assertTrue(world.buildCommands().size() >= 5);
+        }
+    }
+
+    @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            assertTrue(world.move(2));
+            assertEquals(3, world.playerTileX());
+            assertEquals(168f, world.camera().centerWorldX(), 0.01f);
+            world.toggleRunMode();
+            assertTrue(world.isRunMode());
+            assertFalse(world.move(2));
+            assertEquals(3, world.playerTileX());
+        }
+    }
+}
