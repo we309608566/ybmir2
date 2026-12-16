@@ -2,116 +2,203 @@ package com.mir2.android.engine;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 /** Original-artwork account registration/password dialog layered over the login scene. */
 public final class Mir2AccountDialogScene {
     public enum Mode { REGISTER, CHANGE_PASSWORD }
-    public enum Action { NONE, ACCOUNT, PASSWORD, CONFIRM, OLD_PASSWORD, NEW_PASSWORD, SUBMIT, CANCEL }
+    public enum Action {
+        NONE, ACCOUNT, PASSWORD, CONFIRM, OLD_PASSWORD, NEW_PASSWORD,
+        NAME, ID_NUMBER, BIRTH, QUESTION1, ANSWER1, QUESTION2, ANSWER2,
+        PHONE, MOBILE, EMAIL, SUBMIT, CANCEL, CLOSE
+    }
 
     private static final float SCALE = CanvasViewport.LOGICAL_WIDTH
             / (float) Mir2OriginalUiManifest.REFERENCE_WIDTH;
+    private static final int[] REGISTER_FIELD_X = {
+            241, 241, 241, 241, 241, 241, 241, 241, 241, 241, 241, 241, 241
+    };
+    private static final int[] REGISTER_FIELD_Y = {
+            180, 201, 222, 251, 272, 293, 320, 340, 361, 381, 411, 432, 452
+    };
+    private static final int[] REGISTER_FIELD_W = {
+            117, 117, 117, 117, 117, 117, 164, 164, 164, 164, 117, 117, 166
+    };
+    private static final int[] REGISTER_FIELD_H = {
+            16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16
+    };
+    private static final int[] REGISTER_MAX_LENGTH = {
+            16, 32, 32, 20, 14, 10, 20, 12, 20, 12, 14, 13, 40
+    };
+    private static final int[] CHANGE_FIELD_X = {429, 429, 429, 429};
+    private static final int[] CHANGE_FIELD_Y = {268, 300, 327, 358};
+    private static final int[] CHANGE_FIELD_W = {137, 137, 137, 137};
+    private static final int[] CHANGE_FIELD_H = {16, 16, 16, 16};
+    private static final int[] CHANGE_MAX_LENGTH = {16, 32, 32, 32};
+
     private final Mir2MapScene.FrameProvider frames;
     private final Mode mode;
-    private final String account;
-    private final String firstSecret;
-    private final String secondSecret;
-    private final String thirdSecret;
+    private final String[] fields;
+    private Action pressedAction = Action.NONE;
 
+    /** Compatibility constructor for the account/password core fields. */
     public Mir2AccountDialogScene(Mir2MapScene.FrameProvider frames, Mode mode,
                                   String account, String firstSecret,
                                   String secondSecret, String thirdSecret) {
-        if (frames == null || mode == null) throw new IllegalArgumentException("frame provider and mode are required");
+        this(frames, mode, legacyFields(mode, account, firstSecret, secondSecret, thirdSecret));
+    }
+
+    /** Fields are ordered as the original 13-field registration form or 4-field password form. */
+    public Mir2AccountDialogScene(Mir2MapScene.FrameProvider frames, Mode mode, String[] fields) {
+        if (frames == null || mode == null || fields == null) {
+            throw new IllegalArgumentException("frame provider, mode and fields are required");
+        }
+        int expected = mode == Mode.REGISTER ? 13 : 4;
+        if (fields.length != expected) throw new IllegalArgumentException("expected " + expected + " dialog fields");
         this.frames = frames;
         this.mode = mode;
-        this.account = safe(account);
-        this.firstSecret = safe(firstSecret);
-        this.secondSecret = safe(secondSecret);
-        this.thirdSecret = safe(thirdSecret);
+        this.fields = new String[expected];
+        for (int i = 0; i < expected; i++) this.fields[i] = safe(fields[i]);
+    }
+
+    private static String[] legacyFields(Mode mode, String account, String first, String second, String third) {
+        if (mode == Mode.CHANGE_PASSWORD) return new String[]{safe(account), safe(first), safe(second), safe(third)};
+        String[] values = new String[13];
+        values[0] = safe(account);
+        values[1] = safe(first);
+        values[2] = safe(second);
+        return values;
     }
 
     public List<SceneRenderer.DrawCommand> buildCommands() throws IOException {
-        final WzlWzxLibrary.Frame panel = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY,
+        final WzlWzxLibrary.Frame panel = required(
                 mode == Mode.REGISTER ? Mir2OriginalUiManifest.REGISTER_PANEL_FRAME
                         : Mir2OriginalUiManifest.CHANGE_PASSWORD_PANEL_FRAME);
-        if (panel == null) throw new IOException("original account dialog frame is missing: " + mode);
-        final WzlWzxLibrary.Frame submit = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY, 62);
-        if (submit == null) throw new IOException("original account dialog submit frame is missing");
-        // Keep the visible panel rectangle separate from its Delphi frame origin.
         final float left = (CanvasViewport.LOGICAL_WIDTH - panel.width * SCALE) / 2f;
         final float top = (CanvasViewport.LOGICAL_HEIGHT - panel.height * SCALE) / 2f;
         final float anchorX = left - panel.offsetX * SCALE;
         final float anchorY = top - panel.offsetY * SCALE;
-        final float w = panel.width * SCALE;
-        final float h = panel.height * SCALE;
         List<SceneRenderer.DrawCommand> commands = new ArrayList<>();
-        commands.add(command(context -> context.surface().drawFrameScaled(panel,
-                anchorX, anchorY, SCALE, SCALE)));
-        if (submit != null) {
-            commands.add(command(context -> context.surface().drawFrameScaled(submit,
-                    left + w * 0.5f - submit.width * SCALE * 0.5f - submit.offsetX * SCALE,
-                    top + h - submit.height * SCALE - 8f - submit.offsetY * SCALE, SCALE, SCALE)));
+        commands.add(command(context -> context.surface().drawFrameScaled(
+                panel, anchorX, anchorY, SCALE, SCALE)));
+
+        int[] xs = mode == Mode.REGISTER ? REGISTER_FIELD_X : CHANGE_FIELD_X;
+        int[] ys = mode == Mode.REGISTER ? REGISTER_FIELD_Y : CHANGE_FIELD_Y;
+        for (int i = 0; i < fields.length; i++) {
+            final int index = i;
+            final String shown = isPasswordField(i) ? mask(fields[i]) : fields[i];
+            final float x = (xs[i] + 2f) * SCALE;
+            final float y = (ys[i] + 13f) * SCALE;
+            commands.add(command(context -> context.surface().text(
+                    shown, x, y, 11f * SCALE, 0xff050505)));
         }
-        float line = Math.max(24f, h / (mode == Mode.REGISTER ? 5.5f : 6.5f));
-        float textX = left + 24f;
-        float textY = top + Math.max(34f, h * 0.34f);
-        commands.add(command(context -> {
-            SceneRenderer.DrawSurface draw = context.surface();
-            draw.text("账号", textX, textY, 12, 0xffffffff);
-            draw.text(account, textX + 74f, textY, 12, 0xffffffff);
-            if (mode == Mode.REGISTER) {
-                draw.text("密码", textX, textY + line, 12, 0xffffffff);
-                draw.text(mask(firstSecret), textX + 74f, textY + line, 12, 0xffffffff);
-                draw.text("确认密码", textX, textY + line * 2f, 12, 0xffffffff);
-                draw.text(mask(secondSecret), textX + 74f, textY + line * 2f, 12, 0xffffffff);
-            } else {
-                draw.text("旧密码", textX, textY + line, 12, 0xffffffff);
-                draw.text(mask(firstSecret), textX + 74f, textY + line, 12, 0xffffffff);
-                draw.text("新密码", textX, textY + line * 2f, 12, 0xffffffff);
-                draw.text(mask(secondSecret), textX + 74f, textY + line * 2f, 12, 0xffffffff);
-                draw.text("确认新密码", textX, textY + line * 3f, 12, 0xffffffff);
-                draw.text(mask(thirdSecret), textX + 74f, textY + line * 3f, 12, 0xffffffff);
+
+        if (pressedAction == Action.SUBMIT || pressedAction == Action.CANCEL || pressedAction == Action.CLOSE) {
+            int buttonFrame = pressedButtonFrame(pressedAction);
+            if (buttonFrame >= 0) {
+                WzlWzxLibrary.Frame button = required(buttonFrame);
+                float[] pos = pressedButtonPosition(pressedAction);
+                float buttonX = pos[0] * SCALE - button.offsetX * SCALE;
+                float buttonY = pos[1] * SCALE - button.offsetY * SCALE;
+                commands.add(command(context -> context.surface().drawFrameScaled(
+                        button, buttonX, buttonY, SCALE, SCALE)));
             }
-        }));
+        }
         return Collections.unmodifiableList(commands);
     }
 
     public Action hit(float px, float py) throws IOException {
-        WzlWzxLibrary.Frame panel = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY,
-                mode == Mode.REGISTER ? Mir2OriginalUiManifest.REGISTER_PANEL_FRAME
-                        : Mir2OriginalUiManifest.CHANGE_PASSWORD_PANEL_FRAME);
-        if (panel == null) throw new IOException("original account dialog frame is missing: " + mode);
-        WzlWzxLibrary.Frame submit = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY, 62);
-        if (submit == null) throw new IOException("original account dialog submit frame is missing");
-        float left = (CanvasViewport.LOGICAL_WIDTH - panel.width * SCALE) / 2f;
-        float top = (CanvasViewport.LOGICAL_HEIGHT - panel.height * SCALE) / 2f;
-        float width = panel.width * SCALE;
-        float height = panel.height * SCALE;
-        float submitLeft = left + width * 0.5f - submit.width * SCALE * 0.5f;
-        float submitTop = top + height - submit.height * SCALE - 8f;
-        float submitWidth = submit.width * SCALE;
-        float submitHeight = submit.height * SCALE;
-        return hitForGeometry(px, py, left, top, width, height,
-                submitLeft, submitTop, submitWidth, submitHeight);
+        float x = px / SCALE;
+        float y = py / SCALE;
+        if (mode == Mode.REGISTER) {
+            for (int i = 0; i < fields.length; i++) {
+                if (inside(x, y, REGISTER_FIELD_X[i], REGISTER_FIELD_Y[i],
+                        REGISTER_FIELD_W[i], REGISTER_FIELD_H[i])) return registerFieldAction(i);
+            }
+            if (inside(x, y, 237, 479, 82, 30)) return Action.SUBMIT;
+            if (inside(x, y, 525, 482, 82, 30)) return Action.CANCEL;
+            if (inside(x, y, 667, 97, 16, 23)) return Action.CLOSE;
+        } else {
+            for (int i = 0; i < fields.length; i++) {
+                if (inside(x, y, CHANGE_FIELD_X[i], CHANGE_FIELD_Y[i],
+                        CHANGE_FIELD_W[i], CHANGE_FIELD_H[i])) return changeFieldAction(i);
+            }
+            if (inside(x, y, 370, 402, 70, 26)) return Action.SUBMIT;
+            if (inside(x, y, 465, 401, 70, 26)) return Action.CANCEL;
+        }
+        return Action.CANCEL;
     }
 
+    public void setPressedAction(Action action) {
+        pressedAction = action == Action.SUBMIT || action == Action.CANCEL || action == Action.CLOSE
+                ? action : Action.NONE;
+    }
+
+    public int fieldCount() { return fields.length; }
+    public String fieldValue(int index) { return index < 0 || index >= fields.length ? "" : fields[index]; }
+    public void setFieldValue(int index, String value) {
+        if (index < 0 || index >= fields.length) return;
+        int max = mode == Mode.REGISTER ? REGISTER_MAX_LENGTH[index] : CHANGE_MAX_LENGTH[index];
+        fields[index] = safe(value).length() <= max ? safe(value) : safe(value).substring(0, max);
+    }
+    public int maxLength(int index) {
+        if (index < 0 || index >= fields.length) return 0;
+        return mode == Mode.REGISTER ? REGISTER_MAX_LENGTH[index] : CHANGE_MAX_LENGTH[index];
+    }
+    public boolean isPasswordField(int index) {
+        return mode == Mode.REGISTER ? index == 1 || index == 2
+                : index == 1 || index == 2 || index == 3;
+    }
+    public String[] fields() { return Arrays.copyOf(fields, fields.length); }
+
+    /** Package-visible geometry seam for deterministic unit tests. */
     Action hitForGeometry(float px, float py, float left, float top, float width, float height,
                           float submitLeft, float submitTop, float submitWidth, float submitHeight) {
         if (px >= submitLeft && px < submitLeft + submitWidth
                 && py >= submitTop && py < submitTop + submitHeight) return Action.SUBMIT;
         if (px < left || px >= left + width || py < top || py >= top + height) return Action.CANCEL;
+        return Action.ACCOUNT;
+    }
 
-        float line = Math.max(24f, height / (mode == Mode.REGISTER ? 5.5f : 6.5f));
-        float firstRow = top + Math.max(34f, height * 0.34f);
-        int row = Math.round((py - firstRow) / line);
-        float rowCenter = firstRow + row * line;
-        if (row < 0 || row >= (mode == Mode.REGISTER ? 3 : 4)
-                || Math.abs(py - rowCenter) > line * 0.48f) return Action.CANCEL;
+    private int pressedButtonFrame(Action action) {
+        if (action == Action.SUBMIT) return mode == Mode.REGISTER ? 62 : 81;
+        if (action == Action.CANCEL) return 52;
+        if (action == Action.CLOSE && mode == Mode.REGISTER) return 64;
+        return -1;
+    }
+
+    private float[] pressedButtonPosition(Action action) {
         if (mode == Mode.REGISTER) {
-            return row == 0 ? Action.ACCOUNT : row == 1 ? Action.PASSWORD : Action.CONFIRM;
+            if (action == Action.SUBMIT) return new float[]{237, 479};
+            if (action == Action.CANCEL) return new float[]{525, 482};
+            return new float[]{667, 97};
         }
-        switch (row) {
+        if (action == Action.SUBMIT) return new float[]{370, 402};
+        return new float[]{465, 401};
+    }
+
+    private Action registerFieldAction(int index) {
+        switch (index) {
+            case 0: return Action.ACCOUNT;
+            case 1: return Action.PASSWORD;
+            case 2: return Action.CONFIRM;
+            case 3: return Action.NAME;
+            case 4: return Action.ID_NUMBER;
+            case 5: return Action.BIRTH;
+            case 6: return Action.QUESTION1;
+            case 7: return Action.ANSWER1;
+            case 8: return Action.QUESTION2;
+            case 9: return Action.ANSWER2;
+            case 10: return Action.PHONE;
+            case 11: return Action.MOBILE;
+            default: return Action.EMAIL;
+        }
+    }
+
+    private Action changeFieldAction(int index) {
+        switch (index) {
             case 0: return Action.ACCOUNT;
             case 1: return Action.OLD_PASSWORD;
             case 2: return Action.NEW_PASSWORD;
@@ -119,6 +206,15 @@ public final class Mir2AccountDialogScene {
         }
     }
 
+    private WzlWzxLibrary.Frame required(int index) throws IOException {
+        WzlWzxLibrary.Frame frame = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY, index);
+        if (frame == null) throw new IOException("original account dialog frame is missing: Prguse.wzl#" + index);
+        return frame;
+    }
+
+    private static boolean inside(float x, float y, float left, float top, float width, float height) {
+        return x >= left && x < left + width && y >= top && y < top + height;
+    }
     private static String safe(String value) { return value == null ? "" : value; }
     private static String mask(String value) {
         StringBuilder result = new StringBuilder(value.length());
