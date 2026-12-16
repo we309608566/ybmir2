@@ -255,10 +255,22 @@ public final class Mir2LoginCanvasView extends View {
         }
         // CANCEL may be delivered with zero pointers (for example when the
         // window loses the gesture). Never query coordinates in that case:
-        // release the joystick immediately and leave the world scene idle.
-        if (worldScene != null
-                && (motionAction == MotionEvent.ACTION_CANCEL || event.getPointerCount() == 0)) {
-            stopJoystick();
+        // release every screen's pressed control and leave the world idle.
+        if (motionAction == MotionEvent.ACTION_CANCEL || event.getPointerCount() == 0) {
+            if (worldScene != null) stopJoystick();
+            if (showingCharacterSelect && characterScene != null) {
+                try {
+                    characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
+                    loginCommands = characterScene.buildCommands();
+                } catch (IOException error) {
+                    loadError = "角色按钮取消素材加载失败：" + error.getMessage();
+                }
+            }
+            if (showingServerSelect && serverScene != null) {
+                pressedServerIndex = -1;
+                try { loginCommands = serverScene.buildCommands(); }
+                catch (IOException error) { loadError = "区服按钮取消素材加载失败：" + error.getMessage(); }
+            }
             invalidate();
             return true;
         }
