@@ -22,7 +22,7 @@ public class Mir2AccountDialogSceneTest {
         assertEquals(Mir2AccountDialogScene.Action.ACCOUNT, scene.hit(320, 220));
         assertEquals(Mir2AccountDialogScene.Action.OLD_PASSWORD, scene.hit(320, 260));
         assertEquals(Mir2AccountDialogScene.Action.NEW_PASSWORD, scene.hit(320, 300));
-        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hit(320, 350));
+        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hit(320, 340));
         assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hit(320, 390));
     }
 }
