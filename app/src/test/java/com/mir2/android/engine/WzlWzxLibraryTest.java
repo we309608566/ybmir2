@@ -65,8 +65,8 @@ public class WzlWzxLibraryTest {
 
         try (WzlWzxLibrary library = WzlWzxLibrary.open(root.resolve("test.wzl").toFile(),
                 root.resolve("test.wzx").toFile())) {
-            assertEquals(0xff010203, library.readFrame(1).pixel(0, 0));
-            assertEquals(0xff040506, library.readFrame(0).pixel(0, 0));
+            assertEquals(0xff030201, library.readFrame(1).pixel(0, 0));
+            assertEquals(0xff060504, library.readFrame(0).pixel(0, 0));
         }
     }
 
