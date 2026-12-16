@@ -12,20 +12,23 @@ import static org.junit.Assert.*;
 public class Mir2ServerSelectSceneTest {
     private static WzlWzxLibrary.FrameProvider fixture() throws Exception {
         Path root = Files.createTempDirectory("mir2-server-ui");
-        byte[] wzl = new byte[64 + 16 + 4];
+        byte[] wzl = new byte[64 + 2 * (16 + 3)];
         ByteBuffer b = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(44, 2);
         b.position(64);
-        for (int i = 0; i < 2; i++) {
-            b.put((byte) 6).put((byte) 0).putShort((short) 0);
-            b.putShort((short) 1).putShort((short) 1);
-            b.putShort((short) 0).putShort((short) 0);
-            b.putInt(3).put(new byte[]{3, 2, 1});
-        }
+        b.put((byte) 6).put((byte) 0).putShort((short) 0);
+        b.putShort((short) 1).putShort((short) 1);
+        b.putShort((short) 0).putShort((short) 0);
+        b.putInt(3).put(new byte[]{3, 2, 1});
+        b.position(83);
+        b.put((byte) 6).put((byte) 0).putShort((short) 0);
+        b.putShort((short) 1).putShort((short) 1);
+        b.putShort((short) 0).putShort((short) 0);
+        b.putInt(3).put(new byte[]{3, 2, 1});
         Files.write(root.resolve("Prguse.wzl"), wzl);
-        ByteBuffer idx = ByteBuffer.allocate(48).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer idx = ByteBuffer.allocate(56).order(ByteOrder.LITTLE_ENDIAN);
         idx.position(44);
-        idx.putInt(2).putInt(64);
+        idx.putInt(2).putInt(64).putInt(83);
         Files.write(root.resolve("Prguse.wzx"), idx.array());
         WzlWzxLibrary lib = WzlWzxLibrary.open(root.resolve("Prguse.wzl").toFile(), root.resolve("Prguse.wzx").toFile());
         return (name, frame) -> lib.readFrame(frame);
