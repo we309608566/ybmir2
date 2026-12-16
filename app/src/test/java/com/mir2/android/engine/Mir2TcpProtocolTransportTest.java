@@ -69,4 +69,33 @@ public class Mir2TcpProtocolTransportTest {
             assertFalse(transport.isConnected());
         }
     }
+    @Test public void closeUnblocksAThreadWaitingForGateData() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    Thread.sleep(3000L);
+                } catch (Exception ignored) { }
+            });
+            server.start();
+            Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+            transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 0);
+            AtomicReference<Throwable> readFailure = new AtomicReference<>();
+            Thread reader = new Thread(() -> {
+                try {
+                    transport.readPackets();
+                    readFailure.set(new AssertionError("read should be interrupted by close"));
+                } catch (java.io.IOException expected) {
+                    readFailure.set(expected);
+                }
+            });
+            reader.start();
+            Thread.sleep(100L);
+            transport.close();
+            reader.join(1500L);
+            server.join(1500L);
+            assertFalse("blocking read thread must stop after close", reader.isAlive());
+            assertTrue("read should report socket closure", readFailure.get() instanceof java.io.IOException);
+        }
+    }
+
 }
