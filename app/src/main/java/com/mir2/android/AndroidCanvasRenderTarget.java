@@ -92,6 +92,19 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
         canvas.drawText(value, x, y, paint);
     }
 
+    @Override public void textOutline(String value, float x, float y, float size, int color,
+                                          int outlineColor, float outlineWidth) {
+        if (value == null || value.isEmpty()) return;
+        paint.setTextSize(size);
+        paint.setStrokeWidth(Math.max(1f, outlineWidth));
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(outlineColor);
+        canvas.drawText(value, x, y, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        canvas.drawText(value, x, y, paint);
+    }
+
     @Override public float measureText(String value, float size) {
         paint.setStyle(Paint.Style.FILL);
         paint.setTextSize(size);
