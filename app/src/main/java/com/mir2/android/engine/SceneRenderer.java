@@ -15,6 +15,7 @@ public final class SceneRenderer {
         void strokeRect(float left, float top, float right, float bottom, int color, float width);
         void line(float x1, float y1, float x2, float y2, int color, float width);
         void text(String value, float x, float y, float size, int color);
+        void drawFrame(WzlWzxLibrary.Frame frame, float anchorX, float anchorY);
     }
 
     public interface DrawCommand {
