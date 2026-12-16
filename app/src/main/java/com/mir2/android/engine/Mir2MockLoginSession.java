@@ -81,7 +81,8 @@ public final class Mir2MockLoginSession {
     /** Registers the original 13-field account form; profile data remains in the mock server session. */
     public synchronized boolean registerAccount(String account, String password,
                                                 String confirmation, String[] profileFields) {
-        if (profileFields == null || profileFields.length != 13) return false;
+        if (profileFields == null || profileFields.length != 13
+                || !protocolServer.supportsRegistrationProfile()) return false;
         if (!registerAccount(account, password, confirmation)) return false;
         protocolServer.storeRegistrationProfile(account, profileFields);
         return true;
