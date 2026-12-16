@@ -49,7 +49,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         if (wilFile == null || wixFile == null) throw new IllegalArgumentException("WIL and WIX files are required");
         if (!wilFile.isFile() || !wixFile.isFile()) throw new IOException("WIL/WIX file pair is missing");
         long imageLength = wilFile.length();
-        if (imageLength < 5L + 36L + 4L * 4L + 1024L || wixFile.length() < 45L
+        if (imageLength < 5L + 36L + 3L * 4L + 1024L || wixFile.length() < 45L
                 || wixFile.length() > MAX_INDEX_BYTES) {
             throw new IOException("WIL/WIX file size is outside supported bounds");
         }
