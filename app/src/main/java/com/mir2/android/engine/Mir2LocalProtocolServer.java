@@ -19,7 +19,7 @@ public final class Mir2LocalProtocolServer {
     public static final int SM_QUERY_CHR = 520, SM_START_PLAY = 525;
     public static final int SM_PASS_OK_SELECT_SERVER = 529, SM_SELECT_SERVER_OK = 530;
 
-    private enum State { CONNECTED, AUTHENTICATED, RECONNECT_REQUIRED, CHARACTER_SELECTED, IN_WORLD }
+    private enum State { CONNECTED, AUTHENTICATED, RECONNECT_REQUIRED, SEL_GATE_CONNECTED, CHARACTER_SELECTED, IN_WORLD }
     private State state = State.CONNECTED;
     private int clientSequence = 1;
     private int certification = 1357911;
@@ -86,8 +86,8 @@ public final class Mir2LocalProtocolServer {
     /** Models the gate reconnect after SM_SELECTSERVEROK before re-authentication. */
     public synchronized void reconnectAfterServerSelect() {
         require(State.RECONNECT_REQUIRED);
-        state = State.CONNECTED;
-        trace.add("GATE_RECONNECT -> selected-server session");
+        state = State.SEL_GATE_CONNECTED;
+        trace.add("GATE_RECONNECT -> SelGate:7100");
     }
 
     public synchronized Response[] acknowledgeLoginNotice() {
@@ -144,8 +144,10 @@ public final class Mir2LocalProtocolServer {
                 state = State.RECONNECT_REQUIRED;
                 return new Response(SM_SELECT_SERVER_OK, 0, "127.0.0.1/7000/" + certification);
             case CM_QUERY_CHR:
-                require(State.AUTHENTICATED);
-                if (!body.startsWith(account + "/")) throw new IllegalArgumentException("CM_QUERYCHR account mismatch");
+                require(State.SEL_GATE_CONNECTED);
+                if (!(account + "/" + certification).equals(body)) {
+                    throw new IllegalArgumentException("CM_QUERYCHR account/certification mismatch");
+                }
                 StringBuilder list = new StringBuilder("*");
                 for (int i = 0; i < characters.size(); i++) {
                     if (i > 0) list.append("/");
@@ -153,7 +155,7 @@ public final class Mir2LocalProtocolServer {
                 }
                 return new Response(SM_QUERY_CHR, 0, list.toString());
             case CM_NEW_CHR:
-                require(State.AUTHENTICATED);
+                require(State.SEL_GATE_CONNECTED);
                 String[] created = body.split("/", -1);
                 if (created.length < 5 || !account.equals(created[0]) || created[1].trim().isEmpty()
                         || characters.size() >= 2 || characters.contains(created[1].trim())) {
@@ -162,11 +164,11 @@ public final class Mir2LocalProtocolServer {
                 characters.add(created[1].trim());
                 return new Response(521, 0, "");
             case CM_DEL_CHR:
-                require(State.AUTHENTICATED);
+                require(State.SEL_GATE_CONNECTED);
                 if (!characters.remove(body)) return new Response(524, 0, "");
                 return new Response(523, 0, "");
             case CM_SEL_CHR:
-                require(State.AUTHENTICATED);
+                require(State.SEL_GATE_CONNECTED);
                 String[] selection = body.split("/", -1);
                 if (selection.length < 2 || !account.equals(selection[0]) || !characters.contains(selection[1])) {
                     throw new IllegalArgumentException("mock character not found");
