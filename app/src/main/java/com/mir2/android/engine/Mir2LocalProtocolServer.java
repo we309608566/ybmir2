@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -36,8 +37,19 @@ public final class Mir2LocalProtocolServer {
     private int selectedJob, selectedDress, selectedHair, selectedWeapon, selectedGender;
     private final List<String> characters = new ArrayList<>(Collections.singletonList("Hero"));
     private final Map<String, String> accounts = new HashMap<>();
+    private final Map<String, String[]> registrationProfiles = new HashMap<>();
     private final Map<String, String> characterDescriptors = new HashMap<>();
     private final List<String> trace = new ArrayList<>();
+
+    public synchronized void storeRegistrationProfile(String account, String[] fields) {
+        if (account == null || fields == null || fields.length != 13) return;
+        registrationProfiles.put(account.trim(), Arrays.copyOf(fields, fields.length));
+    }
+
+    public synchronized String[] registrationProfile(String account) {
+        String[] fields = registrationProfiles.get(account == null ? "" : account.trim());
+        return fields == null ? null : Arrays.copyOf(fields, fields.length);
+    }
 
     public Mir2LocalProtocolServer() {
         characterDescriptors.put("Hero", "0/0/1/0");
