@@ -11,11 +11,11 @@ import static org.junit.Assert.*;
 public class Mir2MapCatalogTest {
     private static void writeMap(Path path, String title) throws Exception {
         byte[] titleBytes = title.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-        ByteBuffer data = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer data = ByteBuffer.allocate(52 + 2 * 3 * Mir2MapFile.CELL_BYTES).order(ByteOrder.LITTLE_ENDIAN);
         data.putShort((short) 2).putShort((short) 3);
         data.put((byte) titleBytes.length).put(titleBytes);
         data.position(52);
-        data.put(new byte[12]);
+        data.put(new byte[2 * 3 * Mir2MapFile.CELL_BYTES]);
         Files.createDirectories(path.getParent());
         Files.write(path, data.array());
     }
