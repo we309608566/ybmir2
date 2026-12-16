@@ -124,6 +124,11 @@ public class Mir2TcpSessionBackendTest {
                                 .putInt(0x01020300).putInt(0).putInt(1).putInt(0);
                         writeBinaryResponse(peer.getOutputStream(),
                                 Mir2LocalProtocolServer.SM_LOGON, 1, 128, 128, 4, logonBody);
+                        byte[] move = readClientFrame(peer.getInputStream());
+                        assertEquals(Mir2LocalProtocolServer.CM_WALK, requestHeader(move)[1]);
+                        assertEquals(2, requestHeader(move)[2]);
+                        writeResponseWithPosition(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_WALK, 1, 129, 128, 2);
                     }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
@@ -155,6 +160,16 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(4, start[1].series);
                 assertEquals("SM_LOGON binary feature block must retain all 16 bytes",
                         16, start[1].body.length());
+                java.nio.file.Path collisionPath = createCollisionMap();
+                try (Mir2MapFile map = Mir2MapFile.open(collisionPath.toFile())) {
+                    Mir2SessionResponse moved = backend.move(2, false, new Mir2MapCollision(map));
+                    assertEquals(Mir2LocalProtocolServer.SM_WALK, moved.ident);
+                    assertEquals(129, moved.param);
+                    assertEquals(128, moved.tag);
+                    assertEquals(2, moved.series);
+                } finally {
+                    java.nio.file.Files.deleteIfExists(collisionPath);
+                }
             } finally {
                 backend.close();
                 server.join(4000);
@@ -172,6 +187,27 @@ public class Mir2TcpSessionBackendTest {
     private static String requestBody(byte[] frame) {
         byte[] payload = Mir2ProtocolCodec.framePayload(frame, true);
         return Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(payload, 16, payload.length));
+    }
+
+    private static java.nio.file.Path createCollisionMap() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("mir2-tcp-collision", ".map");
+        java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocate(64)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        bytes.putShort((short) 1).putShort((short) 1);
+        bytes.position(52);
+        bytes.putShort((short) 0).putShort((short) 0).putShort((short) 0);
+        bytes.put((byte) 0).put((byte) 0).put((byte) 0).put((byte) 0)
+                .put((byte) 0).put((byte) 0);
+        java.nio.file.Files.write(file, bytes.array());
+        return file;
+    }
+
+    private static void writeResponseWithPosition(OutputStream out, int ident, int recog,
+                                                   int param, int tag, int series)
+            throws Exception {
+        byte[] header = Mir2ProtocolCodec.encodeMessage(ident, recog, param, tag, series);
+        out.write(Mir2ProtocolCodec.serverFrame(header));
+        out.flush();
     }
 
     private static void writeBinaryResponse(OutputStream out, int ident, int recog,
