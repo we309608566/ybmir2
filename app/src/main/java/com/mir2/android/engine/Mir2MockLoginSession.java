@@ -124,8 +124,12 @@ public final class Mir2MockLoginSession {
         if (character == null) return false;
         Mir2LocalProtocolServer.Response world = protocolServer.runLogin(
                 "**" + account + "/" + character.name + "/" + protocolServer.certification() + "/120040918/9");
-        if (world.ident != Mir2LocalProtocolServer.SM_NEW_MAP || !"3".equals(world.body)) return false;
-        if (!protocolServer.acknowledgeLoginNotice()) return false;
+        if (world.ident != Mir2LocalProtocolServer.SM_SEND_NOTICE) return false;
+        Mir2LocalProtocolServer.Response[] startMessages = protocolServer.acknowledgeLoginNotice();
+        if (startMessages.length != 2
+                || startMessages[0].ident != Mir2LocalProtocolServer.SM_NEW_MAP
+                || !"Biqi".equalsIgnoreCase(startMessages[0].body)
+                || startMessages[1].ident != Mir2LocalProtocolServer.SM_LOGON) return false;
         stage = Stage.WORLD;
         return true;
     }
