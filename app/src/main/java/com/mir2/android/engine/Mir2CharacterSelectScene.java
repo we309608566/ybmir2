@@ -11,7 +11,7 @@ public final class Mir2CharacterSelectScene {
     public static final int CREATE_PANEL_FRAME = 73;
     public static final int MAX_CHARACTERS = 2;
 
-    public enum Action { NONE, SELECT_FIRST, SELECT_SECOND, START, CREATE, DELETE, EXIT, CREATE_OK, CREATE_CLOSE }
+    public enum Action { NONE, SELECT_FIRST, SELECT_SECOND, START, CREATE, DELETE, EXIT, CREATE_OK, CREATE_CLOSE, JOB_WARRIOR, JOB_MAGE, JOB_TAOIST, GENDER_MALE, GENDER_FEMALE }
 
     private final Mir2MapScene.FrameProvider frames;
     private final List<Mir2MockLoginSession.CharacterInfo> characters = new ArrayList<>();
@@ -101,6 +101,13 @@ public final class Mir2CharacterSelectScene {
             float panelX = createSlot == 0 ? 87f : 469f;
             if (inside(x, y, panelX + 246, 63 + 30, 18, 20)) return Action.CREATE_CLOSE;
             if (inside(x, y, panelX + 95, 63 + 359, 90, 29)) return Action.CREATE_OK;
+            float[] jobLeft = {47, 92, 137};
+            Action[] jobActions = {Action.JOB_WARRIOR, Action.JOB_MAGE, Action.JOB_TAOIST};
+            for (int i = 0; i < jobLeft.length; i++) {
+                if (inside(x, y, panelX + jobLeft[i], 63 + 156, 44, 36)) return jobActions[i];
+            }
+            if (inside(x, y, panelX + 92, 63 + 230, 44, 35)) return Action.GENDER_MALE;
+            if (inside(x, y, panelX + 137, 63 + 230, 44, 35)) return Action.GENDER_FEMALE;
             return Action.NONE;
         }
         if (inside(x, y, 134, 454, 76, 33)) return Action.SELECT_FIRST;
