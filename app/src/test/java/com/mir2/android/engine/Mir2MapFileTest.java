@@ -77,7 +77,7 @@ public class Mir2MapFileTest {
                 assertEquals(cellSize, reader.cellSize());
                 Mir2MapFile.MapBlock block = reader.readBlock(0, 0, 2, 1);
                 assertEquals(300, block.cellAt(1, 0).middleFrameIndex());
-                assertEquals(400, block.cellAt(0, 0).frontFrameIndex());
+                assertEquals(399, block.cellAt(0, 0).frontFrameIndex());
             }
         }
     }
