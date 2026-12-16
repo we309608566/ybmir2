@@ -49,24 +49,24 @@ public final class Mir2WorldScene implements Closeable {
                                          Mir2MockLoginSession.CharacterInfo character,
                                          int maxOpenLibraries, int maxCachedFrames,
                                          int serverSpawnX, int serverSpawnY, int serverDirection,
-                                         int serverDress, int serverHair, int serverWeapon, int serverGender) throws IOException {
-        if (paths == null || character == null || serverMapName == null || serverMapName.trim().isEmpty()) {
-            throw new IllegalArgumentException("paths, server map name and character are required");
-        }
-        if (serverDirection < 0 || serverDirection > 7) throw new IllegalArgumentException("server direction must be 0..7");
+                                         int serverDress, int serverHair, int serverWeapon) throws IOException {
         return openMap(paths, serverMapName, character, maxOpenLibraries, maxCachedFrames,
-                serverSpawnX, serverSpawnY, serverDirection, 0, 0, 0);
+                serverSpawnX, serverSpawnY, serverDirection, serverDress, serverHair,
+                serverWeapon, character.gender.ordinal());
     }
 
     public static Mir2WorldScene openMap(Mir2ResourcePaths paths, String serverMapName,
                                          Mir2MockLoginSession.CharacterInfo character,
                                          int maxOpenLibraries, int maxCachedFrames,
                                          int serverSpawnX, int serverSpawnY, int serverDirection,
-                                         int serverDress, int serverHair, int serverWeapon) throws IOException {
+                                         int serverDress, int serverHair, int serverWeapon, int serverGender) throws IOException {
         if (paths == null || character == null || serverMapName == null || serverMapName.trim().isEmpty()) {
             throw new IllegalArgumentException("paths, server map name and character are required");
         }
-        if (serverDirection < 0 || serverDirection > 7) throw new IllegalArgumentException("server direction must be 0..7");
+        if (serverDirection < 0 || serverDirection > 7 || serverGender < 0 || serverGender > 1
+                || serverDress < 0 || serverHair < 0 || serverWeapon < 0) {
+            throw new IllegalArgumentException("invalid SM_LOGON direction or appearance");
+        }
         Mir2MapCatalog.Entry biqi = new Mir2MapCatalog(paths).findByServerMapName(serverMapName);
         Mir2WorldMapRuntime runtime = Mir2WorldMapRuntime.open(paths, biqi.file,
                 new Mir2OriginalMapFrameResolver(), maxOpenLibraries, maxCachedFrames);
