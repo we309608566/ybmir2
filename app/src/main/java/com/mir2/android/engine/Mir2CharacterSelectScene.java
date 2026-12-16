@@ -26,6 +26,7 @@ public final class Mir2CharacterSelectScene {
     private String createName = "";
     private boolean deleteConfirm;
     private String deleteName = "";
+    private Action pressedAction = Action.NONE;
     private int deletePanelWidth = 380, deletePanelHeight = 180;
     private int deleteYesWidth = 96, deleteYesHeight = 34, deleteYesOffsetX, deleteYesOffsetY;
     private int deleteNoWidth = 96, deleteNoHeight = 34, deleteNoOffsetX, deleteNoOffsetY;
@@ -48,12 +49,38 @@ public final class Mir2CharacterSelectScene {
         List<SceneRenderer.DrawCommand> commands = new ArrayList<>();
         WzlWzxLibrary.Frame background = required(Mir2OriginalUiManifest.UI_LIBRARY, BACKGROUND_FRAME);
         commands.add(command(surface -> surface.drawFrameScaled(background, 0, 0, scale, scale)));
+        addPressedButtonCommand(commands, scale);
         addCharacterCommands(commands, scale);
         commands.add(command(surface -> surface.text(serverName,
                 400f * scale - serverName.length() * 4f * scale, 8f * scale, 12f * scale, 0xffffffff)));
         if (createMode) addCreateCommands(commands, scale);
         if (deleteConfirm) addDeleteCommands(commands, scale);
         return Collections.unmodifiableList(commands);
+    }
+
+    private void addPressedButtonCommand(List<SceneRenderer.DrawCommand> commands, float scale) throws IOException {
+        int frameIndex;
+        float x, y;
+        switch (pressedAction) {
+            case SELECT_FIRST:
+                frameIndex = Mir2OriginalUiManifest.SELECT_FIRST_FRAME; x = 134; y = 454; break;
+            case SELECT_SECOND:
+                frameIndex = Mir2OriginalUiManifest.SELECT_SECOND_FRAME; x = 685; y = 454; break;
+            case START:
+                frameIndex = Mir2OriginalUiManifest.SELECT_START_FRAME; x = 385; y = 456; break;
+            case CREATE:
+                frameIndex = Mir2OriginalUiManifest.SELECT_CREATE_FRAME; x = 348; y = 486; break;
+            case DELETE:
+                frameIndex = Mir2OriginalUiManifest.SELECT_DELETE_FRAME; x = 347; y = 506; break;
+            case EXIT:
+                frameIndex = Mir2OriginalUiManifest.SELECT_EXIT_FRAME; x = 379; y = 547; break;
+            default:
+                return;
+        }
+        final WzlWzxLibrary.Frame pressed = required(Mir2OriginalUiManifest.UI_LIBRARY, frameIndex);
+        final float anchorX = x * scale - pressed.offsetX * scale;
+        final float anchorY = y * scale - pressed.offsetY * scale;
+        commands.add(command(surface -> surface.drawFrameScaled(pressed, anchorX, anchorY, scale, scale)));
     }
 
     private void addCharacterCommands(List<SceneRenderer.DrawCommand> commands, float scale) throws IOException {
@@ -281,6 +308,16 @@ public final class Mir2CharacterSelectScene {
         while (selectedAnimationElapsedMs >= 300L) {
             selectedAnimationElapsedMs -= 300L;
             selectedAnimationFrame = (selectedAnimationFrame + 1) % 16;
+        }
+    }
+
+    public void setPressedAction(Action action) {
+        if (action == Action.SELECT_FIRST || action == Action.SELECT_SECOND
+                || action == Action.START || action == Action.CREATE
+                || action == Action.DELETE || action == Action.EXIT) {
+            pressedAction = action;
+        } else {
+            pressedAction = Action.NONE;
         }
     }
 
