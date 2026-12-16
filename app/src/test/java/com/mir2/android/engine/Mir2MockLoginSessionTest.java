@@ -124,6 +124,36 @@ public class Mir2MockLoginSessionTest {
         return server;
     }
 
+
+    @Test public void malformedCharacterQueryDoesNotEraseLastKnownGoodSlots() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        session.refreshCharacterList("*Hero/0/0/1/0");
+        String originalId = session.characters().get(0).id;
+        for (String malformed : new String[]{
+                "Hero/0/0/1/0",
+                "*Broken/0/0",
+                "*Hero/9/0/1/0",
+                "*Hero/0/not-a-number/1/0",
+                "*Hero/0/0/0/0",
+                "*Hero/0/0/1/0/Hero/1/0/1/1"
+        }) {
+            try {
+                session.refreshCharacterList(malformed);
+                fail("malformed CM_QUERYCHR payload should be rejected: " + malformed);
+            } catch (IllegalArgumentException expected) { }
+            assertEquals(1, session.characters().size());
+            assertEquals("Hero", session.characters().get(0).name);
+            assertEquals(originalId, session.characters().get(0).id);
+        }
+    }
+
+    @Test public void validEmptyCharacterQueryClearsCharacterSlots() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        session.refreshCharacterList("*Hero/0/0/1/0");
+        session.refreshCharacterList("*");
+        assertTrue(session.characters().isEmpty());
+    }
+
     private static void assertTrace(Mir2MockLoginSession session, String first, String second) {
         assertTrue("Missing protocol trace: " + first,
                 session.protocolTrace().stream().anyMatch(line -> line.contains(first)));
