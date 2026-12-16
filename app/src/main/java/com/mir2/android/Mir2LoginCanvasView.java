@@ -139,6 +139,19 @@ public final class Mir2LoginCanvasView extends View {
                 loadError = "比奇地图运行失败：" + error.getMessage();
             }
         } else if (loadError == null && !loginCommands.isEmpty()) {
+            if (showingCharacterSelect && characterScene != null) {
+                long now = SystemClock.uptimeMillis();
+                if (lastWorldFrameTime != 0) {
+                    characterScene.advanceAnimation(Math.min(1000, Math.max(0, now - lastWorldFrameTime)));
+                }
+                lastWorldFrameTime = now;
+                try {
+                    loginCommands = characterScene.buildCommands();
+                    postInvalidateOnAnimation();
+                } catch (IOException error) {
+                    loadError = "角色选择动画素材加载失败：" + error.getMessage();
+                }
+            }
             renderer.render(loginCommands, new com.mir2.android.engine.CameraSystem(0, 0),
                     new AndroidCanvasRenderTarget(canvas, frameCache));
         } else {
