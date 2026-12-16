@@ -38,7 +38,7 @@ public final class Mir2AccountDialogScene {
     private static final int[] CHANGE_FIELD_H = {16, 16, 16, 16};
     private static final int[] CHANGE_MAX_LENGTH = {10, 10, 10, 10};
     private static final String[] REGISTER_HELP = {
-            "请输入账号(必填)", "请输入密码(至少4位)", "请再次输入密码确认",
+            "请输入账号(必填)", "请输入密码(3至10位)", "请再次输入密码确认",
             "请输入真实姓名", "请输入身份证号", "生日格式: 1977/10/15",
             "请输入密码提示问题", "请输入提示问题的答案", "请输入第二个提示问题",
             "请输入第二个问题的答案", "请输入电话号码", "请输入手机号码", "请输入邮箱地址"
