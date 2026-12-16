@@ -143,12 +143,10 @@ public final class Mir2MockLoginSession {
     }
 
     /** Sends movement through the same local CM/SM protocol adapter used by login. */
-    public synchronized boolean move(int direction, boolean run, Mir2MapCollision collision)
-            throws java.io.IOException {
+    public synchronized Mir2LocalProtocolServer.Response move(
+            int direction, boolean run, Mir2MapCollision collision) throws java.io.IOException {
         requireStage(Stage.WORLD);
-        Mir2LocalProtocolServer.Response response = protocolServer.move(direction, run, collision);
-        int expected = run ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
-        return response.ident == expected;
+        return protocolServer.move(direction, run, collision);
     }
 
     public synchronized List<String> protocolTrace() { return protocolServer.trace(); }
