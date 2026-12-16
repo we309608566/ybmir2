@@ -53,6 +53,29 @@ public class Mir2MockLoginSessionTest {
         assertEquals(2, session.worldSpawnY());
     }
 
+    @Test public void rejectsInvalidCharacterNamesWithoutMutatingCharacterList() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.submitLogin("111111", "111111"));
+        assertTrue(session.selectServer(0));
+        try {
+            session.createCharacter("   ", Mir2MockLoginSession.Job.WARRIOR,
+                    Mir2MockLoginSession.Gender.MALE);
+            fail("empty character name must be rejected");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            session.createCharacter("bad/name", Mir2MockLoginSession.Job.WARRIOR,
+                    Mir2MockLoginSession.Gender.MALE);
+            fail("protocol separator must be rejected");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            session.createCharacter("123456789012345", Mir2MockLoginSession.Job.WARRIOR,
+                    Mir2MockLoginSession.Gender.MALE);
+            fail("name longer than 14 characters must be rejected");
+        } catch (IllegalArgumentException expected) { }
+        assertEquals(Mir2MockLoginSession.Stage.CHARACTER_SELECT, session.stage());
+        assertEquals(1, session.characters().size());
+    }
+
     @Test public void supportsCreateDeleteSelectAndEnterWorld() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertTrue(session.submitLogin("111111", "111111"));
