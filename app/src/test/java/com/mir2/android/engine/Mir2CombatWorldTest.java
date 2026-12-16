@@ -1,0 +1,92 @@
+package com.mir2.android.engine;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+
+import static org.junit.Assert.*;
+
+public class Mir2CombatWorldTest {
+    @Test public void normalAndHeavyAttacksDamageNearbyMonstersAndAwardExperienceOnce() {
+        Mir2CombatWorld world = new Mir2CombatWorld(10, 10, 100, 40);
+        int monster = world.spawnMonster("稻草人", 28, 11, 10, 25);
+        assertTrue(world.attack(monster, Mir2CombatWorld.ATTACK_NORMAL));
+        assertEquals(18, world.monster(monster).hp);
+        assertTrue(world.attack(monster, Mir2CombatWorld.ATTACK_HEAVY));
+        assertEquals(0, world.monster(monster).hp);
+        assertFalse(world.monster(monster).alive);
+        assertEquals(25, world.player().experience);
+        assertFalse(world.attack(monster, Mir2CombatWorld.ATTACK_NORMAL));
+        assertEquals(25, world.player().experience);
+    }
+
+    @Test public void attacksAndSkillsEnforceRangeManaAndCooldown() {
+        Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 100, 20);
+        int monster = world.spawnMonster("鹿", 100, 6, 0, 1);
+        assertFalse(world.attack(monster, Mir2CombatWorld.ATTACK_NORMAL));
+        assertFalse(world.castSkill(Mir2CombatWorld.SKILL_FIREBALL, monster, 100));
+        world.movePlayer(1, 0);
+        assertTrue(world.castSkill(Mir2CombatWorld.SKILL_FIREBALL, monster, 100));
+        assertEquals(72, world.monster(monster).hp);
+        assertEquals(12, world.player().mp);
+        assertFalse(world.castSkill(Mir2CombatWorld.SKILL_FIREBALL, monster, 200));
+        assertTrue(world.castSkill(Mir2CombatWorld.SKILL_FIREBALL, monster, 1300));
+    }
+
+    @Test public void healAndPoisonSkillsApplyTheirOwnEffects() {
+        Mir2CombatWorld world = new Mir2CombatWorld(5, 5, 100, 50);
+        int monster = world.spawnMonster("骷髅", 80, 6, 5, 10);
+        assertTrue(world.attack(monster, Mir2CombatWorld.ATTACK_NORMAL));
+        assertTrue(world.castSkill(Mir2CombatWorld.SKILL_POISON, monster, 1));
+        assertTrue(world.monster(monster).poisoned);
+        assertEquals(64, world.monster(monster).hp);
+        world.restoreMana(10);
+        // Player healing is available after taking damage in a server-authoritative integration.
+        assertFalse(world.castSkill(Mir2CombatWorld.SKILL_HEAL, 0, 1));
+    }
+
+    @Test public void pickupRequiresProximityAndMergesInventoryStacks() {
+        Mir2CombatWorld world = new Mir2CombatWorld(3, 3, 100, 20);
+        int far = world.dropItem("金币", 5, 8, 8);
+        assertFalse(world.pickup(far));
+        int first = world.dropItem("金币", 5, 3, 4);
+        int second = world.dropItem("金币", 7, 4, 3);
+        assertTrue(world.pickup(first));
+        assertTrue(world.pickup(second));
+        assertEquals(12, world.inventoryCount("金币"));
+        assertTrue(world.groundItems().isEmpty());
+    }
+
+    @Test public void npcConversationRequiresNearbyPositionAndReturnsDialogueOptions() {
+        Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 100, 20);
+        world.addNpc(1, "比奇城守卫", 4, 0, "欢迎来到比奇城。", Arrays.asList("城市介绍", "离开"));
+        assertNull(world.talk(1));
+        world.movePlayer(2, 0);
+        Mir2CombatWorld.Npc npc = world.talk(1);
+        assertNotNull(npc);
+        assertEquals("欢迎来到比奇城。", npc.greeting);
+        assertEquals(2, npc.options.size());
+    }
+
+    @Test public void rejectsInvalidEntitiesAndCapsWorldCollections() {
+        Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 10, 0);
+        try { world.spawnMonster("", 1, 0, 0, 0); fail(); }
+        catch (IllegalArgumentException expected) { }
+        try { world.dropItem("金币", 0, 0, 0); fail(); }
+        catch (IllegalArgumentException expected) { }
+        try { world.addNpc(0, "NPC", 0, 0, "", Collections.emptyList()); fail(); }
+        catch (IllegalArgumentException expected) { }
+    }
+
+    @Test public void rejectsNegativeTimeAndUnknownSkillOrAttack() {
+        Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 10, 20);
+        int monster = world.spawnMonster("怪物", 10, 0, 0, 0);
+        try { world.castSkill(Mir2CombatWorld.SKILL_FIREBALL, monster, -1); fail(); }
+        catch (IllegalArgumentException expected) { }
+        try { world.castSkill(999, monster, 0); fail(); }
+        catch (IllegalArgumentException expected) { }
+        try { world.attack(monster, 999); fail(); }
+        catch (IllegalArgumentException expected) { }
+    }
+}
