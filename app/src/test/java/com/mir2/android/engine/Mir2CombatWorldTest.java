@@ -50,7 +50,7 @@ public class Mir2CombatWorldTest {
     @Test public void targetSelectionChoosesNearestLivingMonsterAndCanClear() {
         Mir2CombatWorld world = new Mir2CombatWorld(5, 5, 100, 20);
         int farther = world.spawnMonster("鹿", 20, 7, 5, 1);
-        int nearer = world.spawnMonster("稻草人", 20, 6, 5, 1);
+        int nearer = world.spawnMonster("稻草人", 18, 6, 5, 1);
         assertEquals(nearer, world.selectMonsterAt(5, 5, 2));
         assertEquals(nearer, world.selectedMonsterId());
         assertTrue(world.attack(nearer, Mir2CombatWorld.ATTACK_HEAVY));
