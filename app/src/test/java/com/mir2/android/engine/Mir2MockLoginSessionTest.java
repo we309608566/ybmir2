@@ -29,7 +29,7 @@ public class Mir2MockLoginSessionTest {
         Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
                 120040918, "").ident);
-        assertEquals(505, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_OK, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
                 "player01/pass123").ident);
         assertEquals(Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER,
                 server.exchange(Mir2LocalProtocolServer.CM_ID_PASSWORD,
@@ -63,8 +63,8 @@ public class Mir2MockLoginSessionTest {
     @Test public void mockServerUsesLowercaseAccountKeys() {
         Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "").ident);
-        assertEquals(505, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, "MixCase01/pass123").ident);
-        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, "mixcase01/pass123").ident);
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_OK, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, "MixCase01/pass123").ident);
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_FAIL, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, "mixcase01/pass123").ident);
         String[] profile = new String[13];
         profile[0] = "MixCase01";
         server.storeRegistrationProfile("MixCase01", profile);
@@ -78,11 +78,11 @@ public class Mir2MockLoginSessionTest {
         Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
                 120040918, "").ident);
-        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_FAIL, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
                 "abcdefghijk/pass123").ident);
-        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_FAIL, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
                 "abcdefghij/password123").ident);
-        assertEquals(505, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_OK, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
                 "abcdefghij/pass1234").ident);
     }
 
@@ -90,11 +90,11 @@ public class Mir2MockLoginSessionTest {
         Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
                 120040918, "").ident);
-        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_FAIL, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
                 "user01/pass~word").ident);
-        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_FAIL, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
                 "user'01/password").ident);
-        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+        assertEquals(Mir2LocalProtocolServer.SM_REGISTER_FAIL, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
                 "user 01/password").ident);
     }
 
@@ -102,9 +102,9 @@ public class Mir2MockLoginSessionTest {
         Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
                 120040918, "").ident);
-        assertEquals(508, server.exchange(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
+        assertEquals(Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_FAIL, server.exchange(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
                 "111111/111111/abcdefghijk").ident);
-        assertEquals(507, server.exchange(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
+        assertEquals(Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK, server.exchange(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
                 "111111/111111/abc").ident);
     }
 
