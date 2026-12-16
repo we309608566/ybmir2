@@ -28,13 +28,14 @@ public class WzlWzxLibraryTest {
         image.put((byte) depth).put((byte) (compressed ? 1 : 0)).putShort((short) 0);
         image.putShort((short) width).putShort((short) height);
         image.putShort((short) ox).putShort((short) oy);
-        image.putInt(compressed ? payload.length : payload.length).put(payload);
+        image.putInt(payload.length).put(payload);
         Files.write(root.resolve("test.wzl"), wzl);
 
         ByteBuffer index = ByteBuffer.allocate(52).order(ByteOrder.LITTLE_ENDIAN);
         index.put("WZL test index".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         index.position(44);
-        index.putInt(1).putInt(64);
+        index.putInt(1);
+        index.putInt(64);
         Files.write(root.resolve("test.wzx"), index.array());
     }
 
@@ -65,7 +66,6 @@ public class WzlWzxLibraryTest {
 
     @Test public void convertsBottomUpRowsToTopDownFramePixels() throws Exception {
         Path root = Files.createTempDirectory("wzl-rows");
-        // First scanline in the file is the bottom red pixel; second is the top green pixel.
         writeLibrary(root, 6, 1, 2, 0, 0,
                 new byte[]{0, 0, (byte) 255, 0, (byte) 255, 0}, false);
         try (WzlWzxLibrary library = WzlWzxLibrary.open(root.resolve("test.wzl").toFile(),
@@ -91,7 +91,9 @@ public class WzlWzxLibraryTest {
         ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN).putInt(44, 1);
         Files.write(root.resolve("test.wzl"), wzl);
         ByteBuffer index = ByteBuffer.allocate(52).order(ByteOrder.LITTLE_ENDIAN);
-        index.position(44).putInt(1).putInt(0);
+        index.position(44);
+        index.putInt(1);
+        index.putInt(0);
         Files.write(root.resolve("test.wzx"), index.array());
         try (WzlWzxLibrary library = WzlWzxLibrary.open(root.resolve("test.wzl").toFile(),
                 root.resolve("test.wzx").toFile())) {
@@ -106,7 +108,9 @@ public class WzlWzxLibraryTest {
         ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN).putInt(44, 2);
         Files.write(root.resolve("test.wzl"), wzl);
         ByteBuffer index = ByteBuffer.allocate(52).order(ByteOrder.LITTLE_ENDIAN);
-        index.position(44).putInt(1).putInt(0);
+        index.position(44);
+        index.putInt(1);
+        index.putInt(0);
         Files.write(root.resolve("test.wzx"), index.array());
         WzlWzxLibrary.open(root.resolve("test.wzl").toFile(), root.resolve("test.wzx").toFile());
     }
