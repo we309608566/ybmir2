@@ -170,9 +170,9 @@ public final class Mir2LoginCanvasView extends View {
                         Mir2MockLoginSession.CharacterInfo created = characterScene.confirmCreate();
                         Mir2MockLoginSession.CharacterInfo serverCharacter =
                                 session.createCharacter(created.name, created.job, created.gender);
-                        session.selectCharacter(serverCharacter.id);
                         characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                                 session.selectedServer(), session.characters());
+                        characterScene.select(session.characters().size() - 1);
                         loginCommands = characterScene.buildCommands();
                         break;
                     case CREATE_CLOSE:
