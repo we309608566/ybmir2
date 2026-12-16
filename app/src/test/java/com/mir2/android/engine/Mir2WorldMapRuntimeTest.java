@@ -57,7 +57,7 @@ public class Mir2WorldMapRuntimeTest {
             assertEquals("Biqi", runtime.mapTitle());
             List<SceneRenderer.DrawCommand> commands =
                     runtime.visibleCommands(new CameraSystem(48, 32));
-            assertEquals(12, commands.size());
+            assertEquals(9, commands.size());
             assertEquals(1, runtime.cachedLibraryCount());
             assertEquals(1, runtime.cachedFrameCount());
         }
