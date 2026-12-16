@@ -48,17 +48,33 @@ public class Mir2PlayerControllerTest {
         assertEquals(2504, player.weaponFrameIndex());
     }
 
-    @Test public void walkAndRunActionsReturnToStandAfterOneOriginalCycle() throws Exception {
+    @Test public void walkAndRunAnimationsLoopUntilMovementStops() throws Exception {
         Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 0, 0, 0, 0);
         Mir2MapCollision map = collision(20, 20, -1, -1);
         assertTrue(player.move(2, false, map));
         player.advanceAnimation(6L * 90L);
-        assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
-        assertEquals(16, player.bodyFrameIndex());
+        assertEquals(Mir2PlayerController.Motion.WALK, player.motion());
+        assertEquals(80, player.bodyFrameIndex());
         assertTrue(player.move(2, true, map));
         player.advanceAnimation(6L * 120L);
+        assertEquals(Mir2PlayerController.Motion.RUN, player.motion());
+        assertEquals(144, player.bodyFrameIndex());
+        player.stop();
         assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
         assertEquals(16, player.bodyFrameIndex());
+    }
+
+    @Test public void repeatedServerAcknowledgementsPreserveMovementAnimationProgress() {
+        Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 0, 0, 0, 0);
+        player.applyServerPosition(6, 5, 2, true);
+        player.advanceAnimation(240);
+        int frameBeforeAck = player.bodyFrameIndex();
+        player.applyServerPosition(7, 5, 2, true);
+        assertEquals(frameBeforeAck, player.bodyFrameIndex());
+        player.applyServerPosition(7, 6, 3, true);
+        assertEquals(152, player.bodyFrameIndex());
+        player.applyServerPosition(8, 6, 3, false);
+        assertEquals(88, player.bodyFrameIndex());
     }
 
     @Test public void walkMovesOneCellAndRunMovesTwoCells() throws Exception {
