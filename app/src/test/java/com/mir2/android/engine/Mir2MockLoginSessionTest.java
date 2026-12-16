@@ -154,6 +154,18 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.characters().isEmpty());
     }
 
+
+    @Test public void rejectedCharacterQueryDoesNotConsumeLocalCharacterIds() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        session.refreshCharacterList("*Hero/0/0/1/0");
+        try {
+            session.refreshCharacterList("*Hero/0/0/1/0/NewHero/1/0/1/2");
+            fail("invalid second record should reject the complete list");
+        } catch (IllegalArgumentException expected) { }
+        session.refreshCharacterList("*Hero/0/0/1/0/NewHero/1/0/1/0");
+        assertEquals("mock-2", session.characters().get(1).id);
+    }
+
     private static void assertTrace(Mir2MockLoginSession session, String first, String second) {
         assertTrue("Missing protocol trace: " + first,
                 session.protocolTrace().stream().anyMatch(line -> line.contains(first)));
