@@ -4,7 +4,7 @@ import java.io.IOException;
 
 /** Local player movement and Delphi human-frame selection for the mock world session. */
 public final class Mir2PlayerController {
-    public enum Motion { STAND, WALK, RUN }
+    public enum Motion { STAND, WALK, RUN, ATTACK, HEAVY_HIT }
 
     public static final int HUMAN_FRAME_STRIDE = 600;
     private static final int[] DX = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -84,6 +84,22 @@ public final class Mir2PlayerController {
         return x == expectedX && y == expectedY;
     }
 
+    /** Starts one original human attack action after the local gate accepts its CM request. */
+    public synchronized void beginAttack(int messageId, int newDirection) {
+        if (newDirection < 0 || newDirection > 7) {
+            throw new IllegalArgumentException("direction must be 0..7");
+        }
+        if (messageId == Mir2LocalProtocolServer.CM_HIT) {
+            motion = Motion.ATTACK;
+        } else if (messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT) {
+            motion = Motion.HEAVY_HIT;
+        } else {
+            throw new IllegalArgumentException("unsupported human attack action: " + messageId);
+        }
+        direction = newDirection;
+        resetAnimation();
+    }
+
     /** Applies the coordinates acknowledged by SM_WALK/SM_RUN, not a client prediction. */
     public synchronized void applyServerPosition(int x, int y, int newDirection, boolean run) {
         if (x < 0 || y < 0 || newDirection < 0 || newDirection > 7) {
@@ -107,13 +123,22 @@ public final class Mir2PlayerController {
         animationElapsedMs = 0;
     }
 
-    /** Advances the original six-frame walk/run cycle using Delphi action timings. */
+    /** Advances original Delphi action timings; movement loops and attacks return to stand once. */
     public synchronized void advanceAnimation(long elapsedMs) {
         if (elapsedMs < 0) throw new IllegalArgumentException("elapsed time cannot be negative");
         if (motion == Motion.STAND) return;
-        int frameDuration = motion == Motion.WALK ? 90 : 120;
-        // Reduce elapsed time before accumulation so even a very large valid
-        // frame delta (Long.MAX_VALUE) cannot overflow animationElapsedMs.
+
+        int frameDuration;
+        int frameCount;
+        boolean looping;
+        switch (motion) {
+            case WALK: frameDuration = 90; frameCount = 6; looping = true; break;
+            case RUN: frameDuration = 120; frameCount = 6; looping = true; break;
+            case ATTACK: frameDuration = 85; frameCount = 6; looping = false; break;
+            case HEAVY_HIT: frameDuration = 90; frameCount = 6; looping = false; break;
+            default: return;
+        }
+        // Reduce elapsed time before accumulation so even Long.MAX_VALUE cannot overflow.
         long frameSteps = elapsedMs / frameDuration;
         long remainder = elapsedMs % frameDuration;
         long accumulated = animationElapsedMs + remainder;
@@ -122,16 +147,30 @@ public final class Mir2PlayerController {
             accumulated -= frameDuration;
         }
         animationElapsedMs = accumulated;
-        // Keep the six-frame movement cycle running until stop() or a new
-        // movement state arrives. Server position acknowledgements must not
-        // restart the animation on every walk/run packet.
-        animationFrame = (animationFrame + (int) (frameSteps % 6L)) % 6;
+        if (frameSteps == 0) return;
+
+        if (looping) {
+            animationFrame = (animationFrame + (int) (frameSteps % frameCount)) % frameCount;
+        } else if (frameSteps >= frameCount - animationFrame) {
+            motion = Motion.STAND;
+            resetAnimation();
+        } else {
+            animationFrame += (int) frameSteps;
+        }
     }
 
     public synchronized int bodyFrameIndex() {
-        int actionStart = motion == Motion.STAND ? 0 : motion == Motion.WALK ? 64 : 128;
-        int actionFrames = motion == Motion.STAND ? 4 : 6;
-        int actionSkip = motion == Motion.STAND ? 4 : 2;
+        int actionStart;
+        int actionFrames;
+        int actionSkip;
+        switch (motion) {
+            case WALK: actionStart = 64; actionFrames = 6; actionSkip = 2; break;
+            case RUN: actionStart = 128; actionFrames = 6; actionSkip = 2; break;
+            case ATTACK: actionStart = 200; actionFrames = 6; actionSkip = 2; break;
+            case HEAVY_HIT: actionStart = 264; actionFrames = 6; actionSkip = 2; break;
+            case STAND:
+            default: actionStart = 0; actionFrames = 4; actionSkip = 4; break;
+        }
         int frame = motion == Motion.STAND ? 0 : animationFrame;
         return HUMAN_FRAME_STRIDE * dress + actionStart + direction * (actionFrames + actionSkip) + frame;
     }
