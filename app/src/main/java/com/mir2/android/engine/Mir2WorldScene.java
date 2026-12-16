@@ -242,12 +242,18 @@ public final class Mir2WorldScene implements Closeable {
             joystickOffsetX = joystickOffsetY = 0f;
             return;
         }
-        float length = (float) Math.sqrt(dx * dx + dy * dy);
-        float max = 40f;
-        float scale = length > max ? max / length : 1f;
-        joystickOffsetX = dx * scale;
-        joystickOffsetY = dy * scale;
+        // Promote before squaring: finite float inputs can still overflow when
+        // dx*dx + dy*dy is evaluated as float (e.g. a large synthetic event).
+        // Math.hypot is overflow-safe and keeps the knob finite and clamped.
+        double length = Math.hypot((double) dx, (double) dy);
+        double max = 40.0;
+        double scale = length > max ? max / length : 1.0;
+        joystickOffsetX = (float) (dx * scale);
+        joystickOffsetY = (float) (dy * scale);
     }
+
+    public synchronized float joystickOffsetX() { return joystickOffsetX; }
+    public synchronized float joystickOffsetY() { return joystickOffsetY; }
 
     public synchronized void stop() { if (!closed) player.stop(); }
     public synchronized void toggleRunMode() { runMode = !runMode; }
