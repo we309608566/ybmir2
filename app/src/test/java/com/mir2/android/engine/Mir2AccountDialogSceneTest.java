@@ -16,6 +16,19 @@ public class Mir2AccountDialogSceneTest {
         assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hitForGeometry(320, 370, 160, 96, 320, 288, 280, 350, 80, 32));
     }
 
+    @Test public void registrationDialogExposesAllThirteenOriginalFields() {
+        Mir2AccountDialogScene scene = new Mir2AccountDialogScene(NO_FRAMES,
+                Mir2AccountDialogScene.Mode.REGISTER, new String[13]);
+        assertEquals(13, scene.fieldCount());
+        assertEquals(16, scene.maxLength(0));
+        assertEquals(40, scene.maxLength(12));
+        assertTrue(scene.isPasswordField(1));
+        assertTrue(scene.isPasswordField(2));
+        assertFalse(scene.isPasswordField(3));
+        scene.setFieldValue(3, "Test User");
+        assertEquals("Test User", scene.fieldValue(3));
+    }
+
     @Test public void changePasswordDialogExposesAllFourInputRows() {
         Mir2AccountDialogScene scene = new Mir2AccountDialogScene(NO_FRAMES,
                 Mir2AccountDialogScene.Mode.CHANGE_PASSWORD, "111111", "oldpass", "newpass", "newpass");
