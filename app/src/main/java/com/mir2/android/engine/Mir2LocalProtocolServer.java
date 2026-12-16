@@ -44,11 +44,11 @@ public final class Mir2LocalProtocolServer {
 
     public synchronized void storeRegistrationProfile(String account, String[] fields) {
         if (account == null || fields == null || fields.length != 13) return;
-        registrationProfiles.put(account.trim(), Arrays.copyOf(fields, fields.length));
+        registrationProfiles.put(normalizeAccount(account), Arrays.copyOf(fields, fields.length));
     }
 
     public synchronized String[] registrationProfile(String account) {
-        String[] fields = registrationProfiles.get(account == null ? "" : account.trim());
+        String[] fields = registrationProfiles.get(normalizeAccount(account));
         return fields == null ? null : Arrays.copyOf(fields, fields.length);
     }
 
@@ -240,31 +240,34 @@ public final class Mir2LocalProtocolServer {
                 if (state != State.CONNECTED) throw new IllegalStateException("login already authenticated");
                 if (!protocolNegotiated) throw new IllegalStateException("CM_PROTOCOL negotiation is required before login");
                 String[] credentials = body.split("/", -1);
-                if (credentials.length != 2 || !accounts.containsKey(credentials[0]) || !accounts.get(credentials[0]).equals(credentials[1])) {
+                String loginAccount = credentials.length == 2 ? normalizeAccount(credentials[0]) : "";
+                if (credentials.length != 2 || !accounts.containsKey(loginAccount) || !accounts.get(loginAccount).equals(credentials[1])) {
                     return new Response(SM_PASSWORD_FAIL, 0, "");
                 }
-                account = credentials[0];
+                account = loginAccount;
                 state = State.AUTHENTICATED;
                 return new Response(SM_PASS_OK_SELECT_SERVER, 0, "本地模拟区/1");
             case CM_REGISTER_ACCOUNT:
                 require(State.CONNECTED);
                 String[] registration = body.split("/", -1);
+                String registeredAccount = registration.length == 2 ? normalizeAccount(registration[0]) : "";
                 if (registration.length != 2 || !validAccount(registration[0]) || !validPassword(registration[1])
-                        || accounts.containsKey(registration[0])) {
+                        || accounts.containsKey(registeredAccount)) {
                     return new Response(506, 0, ""); // SM_REGISTER_FAIL
                 }
-                accounts.put(registration[0], registration[1]);
-                trace.add("MOCK_ACCOUNT_REGISTERED " + registration[0]);
+                accounts.put(registeredAccount, registration[1]);
+                trace.add("MOCK_ACCOUNT_REGISTERED " + registeredAccount);
                 return new Response(505, 0, ""); // SM_REGISTER_OK
             case CM_CHANGE_PASSWORD:
                 require(State.CONNECTED);
                 String[] change = body.split("/", -1);
-                if (change.length != 3 || !accounts.containsKey(change[0])
-                        || !accounts.get(change[0]).equals(change[1]) || !validPassword(change[2])) {
+                String changedAccount = change.length == 3 ? normalizeAccount(change[0]) : "";
+                if (change.length != 3 || !accounts.containsKey(changedAccount)
+                        || !accounts.get(changedAccount).equals(change[1]) || !validPassword(change[2])) {
                     return new Response(508, 0, ""); // SM_CHANGE_PASSWORD_FAIL
                 }
-                accounts.put(change[0], change[2]);
-                trace.add("MOCK_PASSWORD_CHANGED " + change[0]);
+                accounts.put(changedAccount, change[2]);
+                trace.add("MOCK_PASSWORD_CHANGED " + changedAccount);
                 return new Response(507, 0, ""); // SM_CHANGE_PASSWORD_OK
             case CM_SELECT_SERVER:
                 require(State.AUTHENTICATED);
@@ -328,6 +331,10 @@ public final class Mir2LocalProtocolServer {
             default:
                 throw new IllegalArgumentException("unsupported client message: " + ident);
         }
+    }
+
+    private static String normalizeAccount(String value) {
+        return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private static boolean validAccount(String value) {
