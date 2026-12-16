@@ -378,7 +378,12 @@ public class Mir2WorldSceneTest {
         try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
             assertTrue(world.move(2));
             assertEquals(3, world.playerTileX());
+            assertEquals(3, world.combatWorld().player().tileX);
             assertEquals(168f, world.camera().centerWorldX(), 0.01f);
+            int monster = world.combatWorld().spawnMonster("稻草人", 18, 4, 2, 5);
+            assertTrue(world.combatWorld().attack(monster, Mir2CombatWorld.ATTACK_HEAVY));
+            assertEquals(0, world.combatWorld().monster(monster).hp);
+            assertEquals(5, world.combatWorld().player().experience);
             world.toggleRunMode();
             assertTrue(world.isRunMode());
             assertFalse(world.move(2));
