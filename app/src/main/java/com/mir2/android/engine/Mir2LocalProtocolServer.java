@@ -104,7 +104,8 @@ public final class Mir2LocalProtocolServer {
         worldX = 2;
         worldY = 2;
         worldDirection = 4;
-        Response map = serverResponse(SM_NEW_MAP, 2, worldX, 0, 0, "Biqi");
+        // Delphi/Go TDefaultMessage: SM_NEWMAP Recog=X, Param=Y, Tag=day brightness.
+        Response map = serverResponse(SM_NEW_MAP, worldX, worldY, 0, 0, "Biqi");
         Response logon = serverResponse(SM_LOGON, 1, worldX, worldY, worldDirection, "");
         trace.add("SM_NEWMAP map=" + map.body + " x=" + map.recog + " y=" + map.param);
         trace.add("SM_LOGON actor=" + logon.recog + " x=" + logon.param
