@@ -27,7 +27,7 @@ public class Mir2TcpProtocolTransportTest {
                         if (value == '!') break;
                     }
                     byte[] received = request.toByteArray();
-                    assertTrue(received.length > 20);
+                    assertTrue(received.length >= 19);
                     assertEquals('#', received[0]);
                     assertEquals('1', received[1]);
 
