@@ -229,13 +229,8 @@ public final class Mir2WorldScene implements Closeable {
             return false;
         }
         if (response.ident != expected) throw new IOException("unexpected movement response: " + response.ident);
-        // Never let a malformed gate packet move the actor/camera beyond the
-        // loaded MAP bounds. The server remains authoritative for valid tiles;
-        // this is a protocol-integrity guard, not client-side path prediction.
-        float acknowledgedX = response.param * (float) Mir2MapScene.CELL_WIDTH
-                + Mir2MapScene.CELL_WIDTH / 2f;
-        float acknowledgedY = response.tag * (float) Mir2MapScene.CELL_HEIGHT
-                + Mir2MapScene.CELL_HEIGHT / 2f;
+        // Reject malformed acknowledgements and blocked intermediate run cells
+        // before changing either the player or the camera.
         if (!player.isValidServerPosition(response.param, response.tag, response.series,
                 runMode, collision)) {
             throw new IOException("movement response does not match a walkable gate path: "
