@@ -20,6 +20,18 @@ public class Mir2ProtocolConnectionTest {
         }
     }
 
+    @Test public void framesHeaderlessRunLoginAndSharesTheConnectionSequence() {
+        Mir2ProtocolConnection connection = new Mir2ProtocolConnection();
+        byte[] raw = connection.encodeRawRequest(
+                Mir2ProtocolCodec.encodeString("**111111/Hero/1357911/120040918/9"));
+        assertEquals('#', raw[0]);
+        assertEquals('1', raw[1]);
+        assertEquals("**111111/Hero/1357911/120040918/9",
+                Mir2ProtocolCodec.decodeString(Mir2ProtocolCodec.framePayload(raw, true)));
+        byte[] next = connection.encodeRequest(1018, 0, 0, 0, 0, null);
+        assertEquals('2', next[1]);
+    }
+
     @Test public void receivesFragmentedAndCoalescedServerPackets() {
         Mir2ProtocolConnection connection = new Mir2ProtocolConnection();
         byte[] a = Mir2ProtocolCodec.serverFrame(
