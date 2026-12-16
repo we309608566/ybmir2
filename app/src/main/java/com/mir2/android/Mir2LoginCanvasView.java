@@ -158,7 +158,7 @@ public final class Mir2LoginCanvasView extends View {
                     case SELECT_SECOND:
                         int slot = action == Mir2CharacterSelectScene.Action.SELECT_FIRST ? 0 : 1;
                         if (characterScene.select(slot)) {
-                            session.selectCharacter(session.characters().get(slot).id);
+                            // Slot highlighting is local UI state; CM_SELCHR is sent only by START.
                             loginCommands = characterScene.buildCommands();
                         }
                         break;
