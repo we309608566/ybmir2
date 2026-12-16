@@ -25,6 +25,7 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
     private String runHost;
     private int runPort;
     private int certification;
+    private boolean protocolVersionSent;
 
     public Mir2TcpSessionBackend(String loginHost, int loginPort) {
         this(loginHost, loginPort, 5000, 10000);
@@ -54,6 +55,16 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         }
     }
 
+    /** The original client sends CM_PROTOCOL immediately after opening the login connection. */
+    private void ensureProtocolVersionSent() throws IOException {
+        if (!protocolVersionSent) {
+            transport.sendRequest(Mir2LocalProtocolServer.CM_PROTOCOL, 120040918,
+                    0, 0, 0, new byte[0]);
+            protocolVersionSent = true;
+            trace.add("CM_PROTOCOL version=120040918");
+        }
+    }
+
     @Override public synchronized Mir2SessionResponse exchange(int messageId, String body) {
         return exchange(messageId, 0, body);
     }
@@ -63,13 +74,18 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
             connectIfNeeded();
             byte[] encodedBody = body == null || body.isEmpty()
                     ? new byte[0] : Mir2ProtocolCodec.encodeString(body);
-            // CM_PROTOCOL is a one-way version negotiation in the original login
-            // flow; it does not produce a TDefaultMessage response.
+            // CM_PROTOCOL is a one-way version negotiation. The first ordinary
+            // request also guarantees it was sent, covering register/change-password
+            // actions that can happen before the user attempts a login.
             if (messageId == Mir2LocalProtocolServer.CM_PROTOCOL) {
-                transport.sendRequest(messageId, recog, 0, 0, 0, encodedBody);
-                trace.add("CM_PROTOCOL version=" + recog);
+                if (!protocolVersionSent) {
+                    transport.sendRequest(messageId, recog, 0, 0, 0, encodedBody);
+                    protocolVersionSent = true;
+                    trace.add("CM_PROTOCOL version=" + recog);
+                }
                 return response(0, 0, 0, 0, 0, "");
             }
+            ensureProtocolVersionSent();
             List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
                     messageId, recog, 0, 0, 0, encodedBody, responseTimeoutMs);
             Mir2SessionResponse result = firstResponse(packets, "CM_" + messageId);
@@ -86,6 +102,7 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
             }
             return result;
         } catch (IOException failure) {
+            protocolVersionSent = false;
             throw new IllegalStateException("MIR2 TCP exchange failed for CM_" + messageId, failure);
         }
     }
@@ -168,6 +185,7 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
     @Override public synchronized Mir2SessionResponse registerAccountProfile(String[] fields) {
         try {
             connectIfNeeded();
+            ensureProtocolVersionSent();
             byte[] encodedBody = Mir2RegistrationCodec.encode(fields);
             List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
                     Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, 0, 0, 0, 0,
@@ -176,6 +194,7 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
             trace.add("CM_ADDNEWUSER binary-profile -> SM_" + result.ident);
             return result;
         } catch (IOException failure) {
+            protocolVersionSent = false;
             throw new IllegalStateException("MIR2 TCP registration exchange failed", failure);
         }
     }
