@@ -52,6 +52,7 @@ public final class Mir2LocalProtocolServer {
 
     /** Processes the exact binary CM_ADDNEWUSER profile buffers used by the 10th-anniversary client. */
     public synchronized Response registerAccountProfile(String[] fields) {
+        require(State.CONNECTED);
         if (fields == null || fields.length != 13) return new Response(SM_REGISTER_FAIL, 0, "");
         final String[] decoded;
         try {
