@@ -79,6 +79,28 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void joystickMovementUsesCMAndAppliesServerSMCoordinates() throws Exception {
+        Mir2ResourcePaths paths = resources();
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.submitLogin("111111", "111111"));
+        assertTrue(session.selectServer(0));
+        Mir2MockLoginSession.CharacterInfo hero = session.characters().get(0);
+        assertTrue(session.selectCharacter(hero.id));
+        assertTrue(session.enterWorld());
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(paths, hero, 4, 128,
+                session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
+            assertTrue(world.move(2, session));
+            assertEquals(3, world.playerTileX());
+            assertEquals(2, world.playerTileY());
+            world.toggleRunMode();
+            assertTrue(world.move(0, session));
+            assertEquals(3, world.playerTileX());
+            assertEquals(0, world.playerTileY());
+            assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_3011 dir=2 -> SM_11 x=3 y=2")));
+            assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_3013 dir=0 -> SM_13 x=3 y=0")));
+        }
+    }
+
     @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
