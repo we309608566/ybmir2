@@ -16,7 +16,7 @@ public final class Mir2ProtocolCodec {
         for (byte value : source) {
             int ch = value & 0xff;
             int made = (rest | (ch >>> (2 + restCount))) & 0x3f;
-            rest = ((ch << (8 - (2 + restCount))) >>> 2) & 0x3f;
+            rest = (((ch << (8 - (2 + restCount))) & 0xff) >>> 2) & 0x3f;
             restCount += 2;
             if (restCount < 6) out.append((char) (made + 0x3c));
             else {
@@ -45,7 +45,7 @@ public final class Mir2ProtocolCodec {
                 if (bitPos < 6) bitPos += 2;
                 else { bitPos = 2; continue; }
             }
-            tmp = (ch << bitPos) & masks[bitPos];
+            tmp = ((ch << bitPos) & 0xff) & masks[bitPos];
             madeBits += 8 - bitPos;
         }
         return java.util.Arrays.copyOf(out, outPos);
