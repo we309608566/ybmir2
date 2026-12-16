@@ -74,6 +74,17 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2003")));
     }
 
+    @Test public void loginTrimsAccountAndRejectsSlashDelimitedCredentialInjection() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertFalse(session.submitLogin("player/other", "secret1"));
+        assertFalse(session.submitLogin("player01", "secret/other"));
+        assertEquals(Mir2MockLoginSession.Stage.LOGIN, session.stage());
+        assertTrue(session.registerAccount("player01", "secret1", "secret1"));
+        assertTrue(session.submitLogin("  player01  ", "secret1"));
+        assertEquals("player01", session.account());
+        assertEquals(Mir2MockLoginSession.Stage.SERVER_SELECT, session.stage());
+    }
+
     @Test public void defaultCredentialsAdvanceThroughServerSelection() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertEquals(Mir2MockLoginSession.Stage.LOGIN, session.stage());
