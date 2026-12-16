@@ -49,6 +49,9 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.LOGIN);
         if (account == null || account.trim().isEmpty() || password == null || password.isEmpty()) return false;
         if (!DEFAULT_ACCOUNT.equals(account) || !DEFAULT_PASSWORD.equals(password)) return false;
+        Mir2LocalProtocolServer.Response negotiation = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
+        if (negotiation.ident != 0) return false;
         Mir2LocalProtocolServer.Response auth = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_ID_PASSWORD, account + "/" + password);
         if (auth.ident != Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER) return false;
