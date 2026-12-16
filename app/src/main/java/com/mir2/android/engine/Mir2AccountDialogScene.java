@@ -81,9 +81,12 @@ public final class Mir2AccountDialogScene {
         float top = CanvasViewport.LOGICAL_HEIGHT * 0.20f;
         float width = CanvasViewport.LOGICAL_WIDTH * 0.50f;
         float height = CanvasViewport.LOGICAL_HEIGHT * 0.60f;
-        if (px < left || py < top || px >= left + width || py >= top + height) return Action.CANCEL;
+        if (px < left || px >= left + width) return Action.CANCEL;
+        // The original submit control can sit just below the bitmap's lower edge.
+        // Its touch target therefore extends beyond the panel rectangle.
+        if (py >= top + height * 0.88f && py <= top + height + 32f) return Action.SUBMIT;
+        if (py < top || py >= top + height) return Action.CANCEL;
         float relativeY = (py - top) / height;
-        if (relativeY > 0.88f) return Action.SUBMIT;
         if (mode == Mode.REGISTER) {
             if (relativeY < 0.40f) return Action.ACCOUNT;
             if (relativeY < 0.61f) return Action.PASSWORD;
