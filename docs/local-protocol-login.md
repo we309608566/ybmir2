@@ -21,7 +21,7 @@
 
 - `TDefaultMessage` 为 12 字节小端结构：Recog、Ident、Param、Tag、Series。
 - 消息头编码后 16 个字符；正文单独使用 Delphi EDcode 6Bit 编码。
-- 客户端帧为 `#<序号><编码负载>!`；服务端帧为 `#<编码负载>!`。序号按 TCP 连接分别从 1 开始：LoginGate、SelGate、RunGate 各自重置，RunGate 的 RunLogin 使用 `#1`，公告确认使用 `#2`。
+- 客户端帧为 `#<序号><编码负载>!`；服务端帧为 `#<编码负载>!`。序号按 TCP 连接分别从 1 开始并在 1..9 循环：LoginGate、SelGate、RunGate 各自重置，RunGate 的 RunLogin 使用 `#1`，公告确认使用 `#2`。
 - RunLogin 为 `**loginID/charName/cert/version/code` 格式，当前模拟版本号 `120040918`、校验码 `9`。
 - 移动请求按方向写入 `CM_WALK/CM_RUN.Param`；服务端按地图碰撞返回 `SM_WALK/SM_RUN` 的 `Recog/Param/Tag/Series`，并附 `+GOOD` 或 `+FAIL` 控制响应。参考服务端默认走/跑间隔均为 600ms；摇杆持续按住时按该节奏重复发送。
 - LoginGate 收到 `SM_SELECTSERVEROK` 后断开；SelGate 是新的 TCP 会话，按参考客户端时序直接发送 `CM_QUERYCHR(account/cert)`，不虚构第二次 `CM_PROTOCOL` 或 `CM_IDPASSWORD`。
