@@ -28,12 +28,12 @@ public class Mir2ServerSelectSceneTest {
         b.position(83);
         b.put((byte) 6).put((byte) 0).putShort((short) 0);
         b.putShort((short) 1).putShort((short) 1);
-        b.putShort((short) 0).putShort((short) 0);
+        b.putShort((short) 2).putShort((short) -1);
         b.putInt(3).put(new byte[]{3, 2, 1});
         b.position(102);
         b.put((byte) 6).put((byte) 0).putShort((short) 0);
         b.putShort((short) 1).putShort((short) 1);
-        b.putShort((short) 0).putShort((short) 0);
+        b.putShort((short) 2).putShort((short) -1);
         b.putInt(3).put(new byte[]{3, 2, 1});
         Files.write(root.resolve("Prguse2.wzl"), wzl);
         ByteBuffer idx = ByteBuffer.allocate(48 + 288 * 4).order(ByteOrder.LITTLE_ENDIAN);
@@ -78,9 +78,10 @@ public class Mir2ServerSelectSceneTest {
         Mir2MapScene.FrameProvider frames = fixture();
         Mir2ServerSelectScene scene = new Mir2ServerSelectScene(frames,
                 Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
-        // Panel frame has offset (+5,-4); visible panel and server row hit zone
-        // must move together when the panel is centered.
-        assertEquals(0, scene.hitServer(320, 240 + 204 * 0.8f + 4 * 0.8f + 1));
+        // Panel offset (+5,-4) centers its visible bitmap; the normal button's
+        // own offset (+2,-1) determines the actual touchable pixel rectangle.
+        assertEquals(0, scene.hitServer(317.6f, 405.6f));
+        assertEquals(-1, scene.hitServer(320f, 404f));
         assertEquals(-1, scene.hitServer(20, 20));
     }
 
