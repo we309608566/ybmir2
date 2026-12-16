@@ -69,6 +69,20 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void playerSortBaselineMatchesBottomEdgeOfItsMapCell() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            float expectedBaseline = world.playerTileY() * Mir2MapScene.CELL_HEIGHT
+                    + Mir2MapScene.CELL_HEIGHT;
+            long playerObjectCommands = world.buildCommands().stream()
+                    .filter(command -> command.pass() == SceneRenderer.Pass.OBJECT
+                            && Math.abs(command.worldY() - expectedBaseline) < 0.01f)
+                    .count();
+            assertEquals(1L, playerObjectCommands);
+        }
+    }
+
     @Test public void rejectsPartialServerSpawnCoordinatesInsteadOfGuessingMissingAxis() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
