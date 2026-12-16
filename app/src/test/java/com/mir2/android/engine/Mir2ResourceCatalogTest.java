@@ -15,10 +15,23 @@ public class Mir2ResourceCatalogTest {
         Mir2ResourceCatalog.Catalog catalog =
                 new Mir2ResourceCatalog(new Mir2ResourcePaths(root.toFile())).scan();
         assertEquals(1, catalog.pairs.size());
+        assertEquals(1, catalog.pairs(Mir2ResourceCatalog.Format.WZL_WZX).size());
         assertTrue(catalog.missingIndexes.isEmpty());
         assertTrue(catalog.orphanIndexes.isEmpty());
         assertTrue(catalog.isComplete());
         assertEquals("ChrSel.WZL", catalog.pairs.get(0).image.getName());
+    }
+
+    @Test public void discoversLegacyWilWixFallbackSeparately() throws Exception {
+        Path root = Files.createTempDirectory("mir2-catalog");
+        Path data = Files.createDirectories(root.resolve("data"));
+        Files.write(data.resolve("Prguse.wil"), new byte[]{1, 2});
+        Files.write(data.resolve("Prguse.wix"), new byte[]{3, 4});
+        Mir2ResourceCatalog.Catalog catalog =
+                new Mir2ResourceCatalog(new Mir2ResourcePaths(root.toFile())).scan();
+        assertEquals(1, catalog.pairs(Mir2ResourceCatalog.Format.WIL_WIX).size());
+        assertEquals(Mir2ResourceCatalog.Format.WIL_WIX, catalog.pairs.get(0).format);
+        assertTrue(catalog.isComplete());
     }
 
     @Test public void reportsMissingAndOrphanIndexes() throws Exception {
