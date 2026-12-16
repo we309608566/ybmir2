@@ -120,6 +120,15 @@ public final class Mir2MockLoginSession {
         return false;
     }
 
+    /** The external MAP collision grid supplies a safe spawn for the local mock RunGate. */
+    public synchronized boolean enterWorld(Mir2ResourcePaths paths) throws java.io.IOException {
+        requireStage(Stage.CHARACTER_SELECT);
+        if (selectedCharacterId == null) return false;
+        int[] spawn = Mir2WorldScene.findWalkableSpawn(paths, "Biqi");
+        protocolServer.setSpawn(spawn[0], spawn[1]);
+        return enterWorld();
+    }
+
     public synchronized boolean enterWorld() {
         requireStage(Stage.CHARACTER_SELECT);
         if (selectedCharacterId == null) return false;
