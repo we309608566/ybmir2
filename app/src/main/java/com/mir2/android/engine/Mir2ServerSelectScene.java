@@ -62,7 +62,7 @@ public final class Mir2ServerSelectScene {
     }
 
     private WzlWzxLibrary.Frame required(int index, String label) throws IOException {
-        WzlWzxLibrary.Frame frame = frames.readFrame(Mir2OriginalUiManifest.UI_LIBRARY, index);
+        WzlWzxLibrary.Frame frame = frames.readFrame(Mir2OriginalUiManifest.SERVER_UI_LIBRARY, index);
         if (frame == null) throw new IOException("original " + label + " frame is missing: " + index);
         return frame;
     }
