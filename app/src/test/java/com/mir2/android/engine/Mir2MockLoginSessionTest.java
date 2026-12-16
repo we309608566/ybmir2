@@ -13,18 +13,24 @@ public class Mir2MockLoginSessionTest {
         assertEquals("本地模拟区", session.servers().get(0).name);
         assertTrue(session.selectServer(0));
         assertEquals(Mir2MockLoginSession.Stage.CHARACTER_SELECT, session.stage());
+        assertEquals("Hero", session.characters().get(0).name);
     }
 
     @Test public void supportsCreateDeleteSelectAndEnterWorld() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertTrue(session.submitLogin("111111", "111111"));
         assertTrue(session.selectServer(0));
+        assertEquals(1, session.characters().size());
         Mir2MockLoginSession.CharacterInfo created = session.createCharacter(
                 "测试角色", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
-        assertEquals(1, session.characters().size());
+        assertEquals(2, session.characters().size());
         assertTrue(session.selectCharacter(created.id));
         assertTrue(session.enterWorld());
         assertEquals(Mir2MockLoginSession.Stage.WORLD, session.stage());
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2001")));
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_100")));
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_103")));
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("RAW_RUN_LOGIN")));
     }
 
     @Test public void rejectsBadCredentialsAndUnknownCharacterActions() {
@@ -42,8 +48,7 @@ public class Mir2MockLoginSessionTest {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         session.submitLogin("111111", "111111");
         session.selectServer(0);
-        Mir2MockLoginSession.CharacterInfo character = session.createCharacter(
-                "Hero", Mir2MockLoginSession.Job.MAGE, Mir2MockLoginSession.Gender.FEMALE);
+        Mir2MockLoginSession.CharacterInfo character = session.characters().get(0);
         session.selectCharacter(character.id);
         assertTrue(session.deleteCharacter(character.id));
         assertNull(session.selectedCharacterId());
