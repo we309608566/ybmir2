@@ -6,9 +6,15 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
 
+import com.mir2.android.engine.Mir2ResourcePaths;
+
+import java.io.File;
+import java.io.IOException;
+
 public final class MainActivity extends Activity {
     private boolean returningFromStorageSettings;
     private Mir2LoginCanvasView loginView;
+    private Mir2AudioEngine audioEngine;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -24,6 +30,8 @@ public final class MainActivity extends Activity {
         if (!Mir2StorageAccess.hasAccess(this)) {
             returningFromStorageSettings = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
             Mir2StorageAccess.request(this);
+        } else {
+            initializeAudioEngine();
         }
     }
 
@@ -31,6 +39,7 @@ public final class MainActivity extends Activity {
         // Do not resume a held joystick gesture after a phone call, app switch,
         // permission dialog, or screen lock. The next touch must start movement.
         if (loginView != null) loginView.pauseInput();
+        if (audioEngine != null) audioEngine.pause();
         super.onPause();
     }
 
@@ -40,18 +49,52 @@ public final class MainActivity extends Activity {
             returningFromStorageSettings = false;
             if (Mir2StorageAccess.hasAccess(this)) {
                 loginView.reloadResources();
+                initializeAudioEngine();
             } else {
                 Toast.makeText(this, "需要允许访问所有文件，才能读取 /storage/emulated/0/mir2 原始资源。",
                         Toast.LENGTH_LONG).show();
             }
+        } else if (audioEngine != null) {
+            audioEngine.resume();
         }
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == Mir2StorageAccess.REQUEST_READ_STORAGE) {
-            if (Mir2StorageAccess.hasAccess(this)) loginView.reloadResources();
-            else Toast.makeText(this, "需要存储读取权限，才能加载 mir2 原始资源。", Toast.LENGTH_LONG).show();
+            if (Mir2StorageAccess.hasAccess(this)) {
+                loginView.reloadResources();
+                initializeAudioEngine();
+            } else {
+                Toast.makeText(this, "需要存储读取权限，才能加载 mir2 原始资源。", Toast.LENGTH_LONG).show();
+            }
         }
+    }
+
+    private void initializeAudioEngine() {
+        if (audioEngine != null) return;
+        Mir2ResourcePaths paths = Mir2ResourcePaths.defaultLocation();
+        File wavDirectory = paths.wav();
+        if (!wavDirectory.isDirectory()) return;
+        Mir2AudioEngine created = null;
+        try {
+            created = new Mir2AudioEngine(this, wavDirectory);
+            File soundList = new File(wavDirectory, "sound.lst");
+            if (soundList.isFile()) created.loadSoundList(soundList);
+            audioEngine = created;
+            loginView.setAudioEngine(created);
+        } catch (IOException | RuntimeException unavailableAudio) {
+            if (created != null) created.close();
+            // The original client also treats unavailable audio hardware/assets as non-fatal.
+        }
+    }
+
+    @Override protected void onDestroy() {
+        if (loginView != null) loginView.setAudioEngine(null);
+        if (audioEngine != null) {
+            audioEngine.close();
+            audioEngine = null;
+        }
+        super.onDestroy();
     }
 }
