@@ -905,9 +905,18 @@ public final class Mir2LoginCanvasView extends View {
             int year = Integer.parseInt(parts[0]);
             int month = Integer.parseInt(parts[1]);
             int day = Integer.parseInt(parts[2]);
-            return year > 1890 && year <= 2101 && month >= 1 && month <= 12
-                    && day >= 1 && day <= 31;
-        } catch (NumberFormatException invalidDate) {
+            if (year <= 1890 || year > 2101 || month < 1 || month > 12 || day < 1 || day > 31) {
+                return false;
+            }
+            // Validate the actual calendar date (including leap years and month lengths).
+            // Range checks alone incorrectly accepted dates such as 2026/02/31.
+            java.util.GregorianCalendar calendar = new java.util.GregorianCalendar();
+            calendar.setLenient(false);
+            calendar.clear();
+            calendar.set(year, month - 1, day, 0, 0, 0);
+            calendar.getTime();
+            return true;
+        } catch (NumberFormatException | IllegalArgumentException invalidDate) {
             return false;
         }
     }
