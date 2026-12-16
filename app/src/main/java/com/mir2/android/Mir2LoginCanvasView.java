@@ -654,6 +654,11 @@ public final class Mir2LoginCanvasView extends View {
                     return true;
                 }
                 Mir2LoginScene scene = new Mir2LoginScene(assets::readFrame);
+                if (Mir2OriginalUiManifest.loginButtonHitZones().get(1).contains(point.x, point.y)
+                        || Mir2OriginalUiManifest.loginButtonHitZones().get(2).contains(point.x, point.y)
+                        || scene.hitSubmit(point.x, point.y)) {
+                    playOriginalSound(SOUND_NORMAL_BUTTON);
+                }
                 if (Mir2OriginalUiManifest.loginButtonHitZones().get(1).contains(point.x, point.y)) {
                     accountDialogMode = Mir2AccountDialogScene.Mode.CHANGE_PASSWORD;
                     pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
