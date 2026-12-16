@@ -9,13 +9,19 @@ import static org.junit.Assert.*;
 
 public class Mir2OriginalMapFrameResolverTest {
     private static Mir2MapFile.MapCell cell(int back, int middle, int front, int area) throws Exception {
+        return cell(back, middle, front, area, 0, 0, 0, 0);
+    }
+
+    private static Mir2MapFile.MapCell cell(int back, int middle, int front, int area,
+                                             int doorIndex, int doorOffset,
+                                             int animationFrame, int animationTick) throws Exception {
         Path root = Files.createTempDirectory("map-frame-route");
         ByteBuffer data = ByteBuffer.allocate(52 + 12).order(ByteOrder.LITTLE_ENDIAN);
         data.putShort((short) 1).putShort((short) 1);
         data.position(52);
         data.putShort((short) back).putShort((short) middle).putShort((short) front);
-        data.put((byte) 0).put((byte) 0).put((byte) 0).put((byte) 0)
-                .put((byte) area).put((byte) 0);
+        data.put((byte) doorIndex).put((byte) doorOffset).put((byte) animationFrame)
+                .put((byte) animationTick).put((byte) area).put((byte) 0);
         Path file = root.resolve("route.map");
         Files.write(file, data.array());
         try (Mir2MapFile map = Mir2MapFile.open(file.toFile())) {
@@ -40,6 +46,25 @@ public class Mir2OriginalMapFrameResolverTest {
                 resolver.resolve(Mir2MapScene.Layer.FRONT_OBJECT, cell(1, 1, 1, 1)).libraryPath);
         assertEquals("Objects15.wzl",
                 resolver.resolve(Mir2MapScene.Layer.FRONT_OBJECT, cell(1, 1, 1, 14)).libraryPath);
+    }
+
+    @Test public void advancesAnimatedFrontFramesUsingOriginalTickRule() throws Exception {
+        Mir2OriginalMapFrameResolver resolver = new Mir2OriginalMapFrameResolver();
+        Mir2MapFile.MapCell animated = cell(0, 0, 10, 0, 0, 0, 0x82, 1);
+        resolver.beginFrame();
+        assertEquals(9, resolver.resolve(Mir2MapScene.Layer.FRONT_OBJECT, animated).frameIndex);
+        resolver.beginFrame();
+        assertEquals(10, resolver.resolve(Mir2MapScene.Layer.FRONT_OBJECT, animated).frameIndex);
+        resolver.beginFrame();
+        assertEquals(10, resolver.resolve(Mir2MapScene.Layer.FRONT_OBJECT, animated).frameIndex);
+        resolver.beginFrame();
+        assertEquals(9, resolver.resolve(Mir2MapScene.Layer.FRONT_OBJECT, animated).frameIndex);
+    }
+
+    @Test public void appliesOpenDoorFrameOffset() throws Exception {
+        Mir2OriginalMapFrameResolver resolver = new Mir2OriginalMapFrameResolver();
+        Mir2MapFile.MapCell openDoor = cell(0, 0, 10, 0, 0x81, 0x83, 0, 0);
+        assertEquals(12, resolver.resolve(Mir2MapScene.Layer.FRONT_OBJECT, openDoor).frameIndex);
     }
 
     @Test(expected = IllegalArgumentException.class)
