@@ -180,15 +180,12 @@ public final class Mir2AudioEngine implements Closeable {
             String line = raw.trim();
             if (line.isEmpty() || line.startsWith(";") || line.startsWith("//")) continue;
 
-            int colon = line.indexOf(':');
-            int equals = line.indexOf('=');
-            int separator = colon < 0 ? equals : equals < 0 ? colon : Math.min(colon, equals);
-            if (separator < 0) {
-                for (int i = 0; i < line.length(); i++) {
-                    if (Character.isWhitespace(line.charAt(i))) {
-                        separator = i;
-                        break;
-                    }
+            int separator = -1;
+            for (int i = 0; i < line.length(); i++) {
+                char current = line.charAt(i);
+                if (current == ':' || current == '=' || Character.isWhitespace(current)) {
+                    separator = i;
+                    break;
                 }
             }
             if (separator <= 0) continue;
@@ -202,6 +199,9 @@ public final class Mir2AudioEngine implements Closeable {
             if (index <= lastIndex || index < 0 || index >= MAX_SOUND_LIST_ENTRIES) continue;
 
             String filename = line.substring(separator + 1).trim();
+            if (filename.startsWith(":") || filename.startsWith("=")) {
+                filename = filename.substring(1).trim();
+            }
             while (entries.size() <= index) entries.add("");
             if (!filename.isEmpty()) {
                 try {
