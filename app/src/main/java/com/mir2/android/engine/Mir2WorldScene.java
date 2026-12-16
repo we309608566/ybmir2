@@ -27,15 +27,24 @@ public final class Mir2WorldScene implements Closeable {
 
     public static Mir2WorldScene openBiqi(Mir2ResourcePaths paths, Mir2MockLoginSession.CharacterInfo character,
                                           int maxOpenLibraries, int maxCachedFrames) throws IOException {
+        return openBiqi(paths, character, maxOpenLibraries, maxCachedFrames, -1, -1, 4);
+    }
+
+    public static Mir2WorldScene openBiqi(Mir2ResourcePaths paths, Mir2MockLoginSession.CharacterInfo character,
+                                          int maxOpenLibraries, int maxCachedFrames,
+                                          int serverSpawnX, int serverSpawnY, int serverDirection) throws IOException {
         if (paths == null || character == null) throw new IllegalArgumentException("paths and character are required");
+        if (serverDirection < 0 || serverDirection > 7) throw new IllegalArgumentException("server direction must be 0..7");
         Mir2MapCatalog.Entry biqi = new Mir2MapCatalog(paths).findBiqi();
         Mir2WorldMapRuntime runtime = Mir2WorldMapRuntime.open(paths, biqi.file,
                 new Mir2OriginalMapFrameResolver(), maxOpenLibraries, maxCachedFrames);
         Mir2MapFile collisionFile = null;
         try {
             collisionFile = Mir2MapFile.open(biqi.file);
-            int spawnX = Math.min(Math.max(1, biqi.width / 2), biqi.width - 1);
-            int spawnY = Math.min(Math.max(1, biqi.height / 2), biqi.height - 1);
+            int spawnX = serverSpawnX >= 0 && serverSpawnX < biqi.width
+                    ? serverSpawnX : Math.min(Math.max(1, biqi.width / 2), biqi.width - 1);
+            int spawnY = serverSpawnY >= 0 && serverSpawnY < biqi.height
+                    ? serverSpawnY : Math.min(Math.max(1, biqi.height / 2), biqi.height - 1);
             Mir2MapCollision collision = new Mir2MapCollision(collisionFile);
             if (!collision.canWalkAt(spawnX * 48f + 24f, spawnY * 32f + 16f)) {
                 int[] safe = findWalkable(collision, biqi.width, biqi.height);
@@ -45,7 +54,7 @@ public final class Mir2WorldScene implements Closeable {
             }
             int sex = character.gender == Mir2MockLoginSession.Gender.FEMALE ? 1 : 0;
             Mir2PlayerController player = new Mir2PlayerController(
-                    spawnX, spawnY, 4, 0, 0, 0, sex);
+                    spawnX, spawnY, serverDirection, 0, 0, 0, sex);
             return new Mir2WorldScene(runtime, collisionFile, player);
         } catch (Throwable error) {
             if (collisionFile != null) {
