@@ -101,7 +101,9 @@ public final class Mir2CharacterSelectScene {
         final float panelX = (createSlot == 0 ? 87f : 469f) * scale;
         final float panelY = 63f * scale;
         WzlWzxLibrary.Frame panel = required(Mir2OriginalUiManifest.UI_LIBRARY, CREATE_PANEL_FRAME);
-        commands.add(command(surface -> surface.drawFrameScaled(panel, panelX, panelY, scale, scale)));
+        // panelX/panelY are the intended visible top-left for all child controls.
+        commands.add(command(surface -> surface.drawFrameScaled(panel,
+                panelX - panel.offsetX * scale, panelY - panel.offsetY * scale, scale, scale)));
 
         int jobIndex = createJob.ordinal();
         WzlWzxLibrary.Frame jobHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY, 55 + jobIndex);
