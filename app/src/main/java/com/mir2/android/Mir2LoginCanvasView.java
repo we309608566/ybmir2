@@ -41,6 +41,8 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2WorldScene worldScene;
     private boolean joystickActive;
+    private int joystickDirection = -1;
+    private long lastMovementTick;
     private long lastWorldFrameTime;
     private Mir2ServerSelectScene serverScene;
 
@@ -114,6 +116,13 @@ public final class Mir2LoginCanvasView extends View {
                     worldScene.advanceAnimation(Math.min(100, Math.max(0, now - lastWorldFrameTime)));
                 }
                 lastWorldFrameTime = now;
+                if (joystickActive && joystickDirection >= 0) {
+                    long movementInterval = worldScene.isRunMode() ? 280L : 420L;
+                    if (now - lastMovementTick >= movementInterval) {
+                        worldScene.move(joystickDirection, session);
+                        lastMovementTick = now;
+                    }
+                }
                 renderer.render(worldScene.buildCommands(), worldScene.camera(),
                         new AndroidCanvasRenderTarget(canvas, frameCache));
                 postInvalidateOnAnimation();
@@ -316,12 +325,14 @@ public final class Mir2LoginCanvasView extends View {
                 float dy = logicalY - 390f;
                 if (dx * dx + dy * dy <= 60f * 60f) {
                     joystickActive = true;
+                    lastMovementTick = 0;
                     moveFromJoystick(dx, dy);
                 }
             } else if (action == MotionEvent.ACTION_MOVE && joystickActive) {
                 moveFromJoystick(logicalX - 78f, logicalY - 390f);
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 joystickActive = false;
+                joystickDirection = -1;
                 worldScene.stop();
             }
             invalidate();
@@ -332,11 +343,14 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private void moveFromJoystick(float dx, float dy) throws IOException {
-        if (dx * dx + dy * dy < 100f) return;
+        if (dx * dx + dy * dy < 100f) {
+            joystickDirection = -1;
+            worldScene.stop();
+            return;
+        }
         double angle = Math.atan2(dx, -dy);
         if (angle < 0) angle += Math.PI * 2;
-        int direction = ((int) Math.floor(angle / (Math.PI / 4.0) + 0.5)) & 7;
-        worldScene.move(direction, session);
+        joystickDirection = ((int) Math.floor(angle / (Math.PI / 4.0) + 0.5)) & 7;
     }
 
     private synchronized void closeWorldScene() {
