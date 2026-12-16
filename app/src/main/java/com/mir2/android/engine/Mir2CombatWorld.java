@@ -195,7 +195,7 @@ public final class Mir2CombatWorld {
                 damageMonster(target, damage);
             }
         }
-        cooldownUntil.put(skillId, nowMs + cooldown);
+        cooldownUntil.put(skillId, nowMs > Long.MAX_VALUE - cooldown ? Long.MAX_VALUE : nowMs + cooldown);
         eventLog.add("skill:" + skillId);
         return true;
     }
@@ -233,7 +233,7 @@ public final class Mir2CombatWorld {
     private void damageMonster(Monster target, int damage) {
         target.hp = Math.max(0, target.hp - damage);
         if (target.hp == 0) {
-            experience = Math.min(Integer.MAX_VALUE, experience + target.experience);
+            experience = (int) Math.min(Integer.MAX_VALUE, (long) experience + target.experience);
             while (level < 99 && experience >= level * 100) level++;
             eventLog.add("kill:" + target.id);
         } else {
