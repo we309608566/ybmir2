@@ -38,6 +38,7 @@ public final class Mir2LocalSessionBackend implements Mir2SessionBackend {
                                                Mir2MapCollision collision) throws IOException {
         return adapt(server.move(direction, run, collision));
     }
+    @Override public boolean supportsRegistrationProfile() { return true; }
     @Override public void storeRegistrationProfile(String account, String[] fields) {
         server.storeRegistrationProfile(account, fields);
     }
