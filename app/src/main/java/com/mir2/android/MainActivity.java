@@ -27,6 +27,13 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onPause() {
+        // Do not resume a held joystick gesture after a phone call, app switch,
+        // permission dialog, or screen lock. The next touch must start movement.
+        if (loginView != null) loginView.pauseInput();
+        super.onPause();
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (returningFromStorageSettings) {
