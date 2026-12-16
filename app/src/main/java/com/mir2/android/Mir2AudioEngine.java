@@ -2,6 +2,7 @@ package com.mir2.android;
 
 import android.content.Context;
 import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.media.SoundPool;
 
 import java.io.BufferedReader;
@@ -47,6 +48,9 @@ public final class Mir2AudioEngine implements Closeable {
     private final LinkedHashMap<String, Sample> samples =
             new LinkedHashMap<>(16, 0.75f, true);
     private List<String> soundList = Collections.emptyList();
+    private MediaPlayer bgmPlayer;
+    private boolean bgmPrepared;
+    private boolean activityPaused;
     private boolean closed;
 
     public Mir2AudioEngine(Context context, File wavDirectory) throws IOException {
@@ -215,14 +219,103 @@ public final class Mir2AudioEngine implements Closeable {
         return Collections.unmodifiableList(entries);
     }
 
+    /** Starts an external WAV background track on the separate music channel. */
+    public synchronized void playBgm(String filename, float volume) throws IOException {
+        ensureOpen();
+        if (Float.isNaN(volume) || Float.isInfinite(volume) || volume < 0f || volume > 1f) {
+            throw new IllegalArgumentException("volume must be between 0 and 1");
+        }
+        String key = normalizeName(filename);
+        File file = resolve(key);
+        if (!file.isFile()) throw new IOException("BGM WAV file not found: " + filename);
+
+        stopBgmLocked();
+        MediaPlayer player = new MediaPlayer();
+        bgmPlayer = player;
+        try {
+            AudioAttributes attributes = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build();
+            player.setAudioAttributes(attributes);
+            player.setDataSource(file.getAbsolutePath());
+            player.setLooping(true);
+            player.setVolume(volume, volume);
+            player.setOnPreparedListener(prepared -> {
+                synchronized (Mir2AudioEngine.this) {
+                    if (closed || bgmPlayer != prepared) {
+                        safeRelease(prepared);
+                        return;
+                    }
+                    bgmPrepared = true;
+                    if (!activityPaused) startBgmLocked(prepared);
+                }
+            });
+            player.setOnErrorListener((failed, what, extra) -> {
+                synchronized (Mir2AudioEngine.this) {
+                    if (bgmPlayer == failed) {
+                        bgmPlayer = null;
+                        bgmPrepared = false;
+                    }
+                    safeRelease(failed);
+                }
+                return true;
+            });
+            player.prepareAsync();
+        } catch (IOException error) {
+            stopBgmLocked();
+            throw error;
+        } catch (RuntimeException error) {
+            stopBgmLocked();
+            throw new IOException("Unable to prepare BGM WAV: " + filename, error);
+        }
+    }
+
+    /** Stops only the looping BGM channel; one-shot SoundPool effects remain independent. */
+    public synchronized void stopBgm() {
+        stopBgmLocked();
+    }
+
+    private void startBgmLocked(MediaPlayer player) {
+        try {
+            if (bgmPlayer == player && bgmPrepared && !player.isPlaying()) player.start();
+        } catch (IllegalStateException error) {
+            if (bgmPlayer == player) {
+                bgmPlayer = null;
+                bgmPrepared = false;
+            }
+            safeRelease(player);
+        }
+    }
+
+    private void stopBgmLocked() {
+        MediaPlayer previous = bgmPlayer;
+        bgmPlayer = null;
+        bgmPrepared = false;
+        if (previous != null) safeRelease(previous);
+    }
+
+    private static void safeRelease(MediaPlayer player) {
+        try { player.release(); } catch (RuntimeException ignored) { }
+    }
+
     /** Pause all active game effects while the Activity is backgrounded. */
     public synchronized void pause() {
-        if (!closed) soundPool.autoPause();
+        if (closed) return;
+        activityPaused = true;
+        soundPool.autoPause();
+        if (bgmPlayer != null && bgmPrepared) {
+            try { if (bgmPlayer.isPlaying()) bgmPlayer.pause(); }
+            catch (IllegalStateException ignored) { }
+        }
     }
 
     /** Resume effects after the Activity returns to the foreground. */
     public synchronized void resume() {
-        if (!closed) soundPool.autoResume();
+        if (closed) return;
+        activityPaused = false;
+        soundPool.autoResume();
+        if (bgmPlayer != null && bgmPrepared) startBgmLocked(bgmPlayer);
     }
 
     public synchronized int cachedSampleCount() {
@@ -285,6 +378,7 @@ public final class Mir2AudioEngine implements Closeable {
         if (closed) return;
         closed = true;
         samples.clear();
+        stopBgmLocked();
         soundPool.release();
     }
 }
