@@ -68,6 +68,101 @@ public class Mir2TcpSessionBackendTest {
         }
     }
 
+    @Test public void routesLoginThroughSelGateAndRunGateUsingServerEndpoints() throws Exception {
+        try (ServerSocket loginGate = new ServerSocket(0);
+             ServerSocket selGate = new ServerSocket(0);
+             ServerSocket runGate = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try {
+                    try (Socket peer = loginGate.accept()) {
+                        InputStream in = peer.getInputStream();
+                        assertEquals(Mir2LocalProtocolServer.CM_PROTOCOL,
+                                requestHeader(readClientFrame(in))[1]);
+                        assertEquals(Mir2LocalProtocolServer.CM_ID_PASSWORD,
+                                requestHeader(readClientFrame(in))[1]);
+                        writeResponse(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER, 0, "zones");
+                        byte[] select = readClientFrame(in);
+                        assertEquals(Mir2LocalProtocolServer.CM_SELECT_SERVER, requestHeader(select)[1]);
+                        assertEquals("ZoneA", requestBody(select));
+                        writeResponse(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_SELECT_SERVER_OK, 0,
+                                "127.0.0.1/" + selGate.getLocalPort() + "/24680");
+                    }
+                    try (Socket peer = selGate.accept()) {
+                        InputStream in = peer.getInputStream();
+                        byte[] query = readClientFrame(in);
+                        assertEquals(Mir2LocalProtocolServer.CM_QUERY_CHR, requestHeader(query)[1]);
+                        assertEquals("tester/24680", requestBody(query));
+                        writeResponse(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_QUERY_CHR, 0, "*Hero/0/0/1/0");
+                        byte[] selectCharacter = readClientFrame(in);
+                        assertEquals(Mir2LocalProtocolServer.CM_SEL_CHR, requestHeader(selectCharacter)[1]);
+                        assertEquals("tester/Hero", requestBody(selectCharacter));
+                        writeResponse(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_START_PLAY, 0,
+                                "127.0.0.1/" + runGate.getLocalPort());
+                    }
+                    try (Socket peer = runGate.accept()) {
+                        byte[] raw = readClientFrame(peer.getInputStream());
+                        assertEquals('1', raw[1]);
+                        assertEquals("**tester/Hero/24680/120040918/9",
+                                Mir2ProtocolCodec.decodeString(Mir2ProtocolCodec.framePayload(raw, true)));
+                        writeResponse(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_SEND_NOTICE, 0, "welcome");
+                    }
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpSessionBackend backend = new Mir2TcpSessionBackend(
+                    "127.0.0.1", loginGate.getLocalPort(), 2000, 2000);
+            try {
+                backend.exchange(Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
+                assertEquals(Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER,
+                        backend.exchange(Mir2LocalProtocolServer.CM_ID_PASSWORD, "tester/secret").ident);
+                assertEquals(Mir2LocalProtocolServer.SM_SELECT_SERVER_OK,
+                        backend.exchange(Mir2LocalProtocolServer.CM_SELECT_SERVER, "ZoneA").ident);
+                backend.reconnectAfterServerSelect();
+                assertEquals(Mir2LocalProtocolServer.SM_QUERY_CHR,
+                        backend.exchange(Mir2LocalProtocolServer.CM_QUERY_CHR, "tester/24680").ident);
+                assertEquals(Mir2LocalProtocolServer.SM_START_PLAY,
+                        backend.exchange(Mir2LocalProtocolServer.CM_SEL_CHR, "tester/Hero").ident);
+                assertEquals(24680, backend.certification());
+                assertEquals(Mir2LocalProtocolServer.SM_SEND_NOTICE,
+                        backend.runLogin("**tester/Hero/24680/120040918/9").ident);
+            } finally {
+                backend.close();
+                server.join(3000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
+    private static int[] requestHeader(byte[] frame) {
+        return Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(
+                Mir2ProtocolCodec.framePayload(frame, true), 0, 16));
+    }
+
+    private static String requestBody(byte[] frame) {
+        byte[] payload = Mir2ProtocolCodec.framePayload(frame, true);
+        return Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(payload, 16, payload.length));
+    }
+
+    private static void writeResponse(OutputStream out, int ident, int recog, String body)
+            throws Exception {
+        byte[] header = Mir2ProtocolCodec.encodeMessage(ident, recog, 0, 0, 0);
+        byte[] encodedBody = body == null || body.isEmpty()
+                ? new byte[0] : Mir2ProtocolCodec.encodeString(body);
+        byte[] payload = new byte[header.length + encodedBody.length];
+        System.arraycopy(header, 0, payload, 0, header.length);
+        System.arraycopy(encodedBody, 0, payload, header.length, encodedBody.length);
+        out.write(Mir2ProtocolCodec.serverFrame(payload));
+        out.flush();
+    }
+
     private static byte[] readClientFrame(InputStream in) throws Exception {
         ByteArrayOutputStream frame = new ByteArrayOutputStream();
         int value;
