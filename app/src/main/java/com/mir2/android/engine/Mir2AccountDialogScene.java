@@ -30,13 +30,13 @@ public final class Mir2AccountDialogScene {
             16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16
     };
     private static final int[] REGISTER_MAX_LENGTH = {
-            16, 32, 32, 20, 14, 10, 20, 12, 20, 12, 14, 13, 40
+            10, 10, 10, 20, 14, 10, 20, 12, 20, 12, 14, 13, 40
     };
     private static final int[] CHANGE_FIELD_X = {429, 429, 429, 429};
     private static final int[] CHANGE_FIELD_Y = {268, 300, 327, 358};
     private static final int[] CHANGE_FIELD_W = {137, 137, 137, 137};
     private static final int[] CHANGE_FIELD_H = {16, 16, 16, 16};
-    private static final int[] CHANGE_MAX_LENGTH = {16, 32, 32, 32};
+    private static final int[] CHANGE_MAX_LENGTH = {10, 10, 10, 10};
 
     private final Mir2MapScene.FrameProvider frames;
     private final Mode mode;
