@@ -64,6 +64,17 @@ public class Mir2PlayerControllerTest {
         assertEquals(16, player.bodyFrameIndex());
     }
 
+    @Test public void hugeAnimationDeltaDoesNotOverflowAndKeepsFrameCycleBounded() throws Exception {
+        Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 0, 0, 0, 0);
+        assertTrue(player.move(2, false, collision(20, 20, -1, -1)));
+        player.advanceAnimation(Long.MAX_VALUE);
+        assertEquals(Mir2PlayerController.Motion.WALK, player.motion());
+        int frame = player.bodyFrameIndex();
+        assertTrue(frame >= 80 && frame <= 85);
+        player.advanceAnimation(1);
+        assertTrue(player.bodyFrameIndex() >= 80 && player.bodyFrameIndex() <= 85);
+    }
+
     @Test public void repeatedServerAcknowledgementsPreserveMovementAnimationProgress() {
         Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 0, 0, 0, 0);
         player.applyServerPosition(6, 5, 2, true);
