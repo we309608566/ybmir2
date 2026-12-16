@@ -50,20 +50,44 @@ public final class Mir2LocalProtocolServer {
         registrationProfiles.put(normalizeAccount(account), Arrays.copyOf(fields, fields.length));
     }
 
-    /** Processes the exact binary CM_ADDNEWUSER profile buffers used by the 10th-anniversary client. */
+    /** Sends the exact binary CM_ADDNEWUSER request through the local protocol connection. */
     public synchronized Response registerAccountProfile(String[] fields) {
-        require(State.CONNECTED);
-        if (!protocolNegotiated) return new Response(SM_REGISTER_FAIL, 0, "");
         if (fields == null || fields.length != 13 || fields[1] == null
                 || fields[2] == null || !fields[1].equals(fields[2])) {
             return new Response(SM_REGISTER_FAIL, 0, "");
         }
-        final String[] decoded;
         try {
-            decoded = Mir2RegistrationCodec.decode(Mir2RegistrationCodec.encode(fields));
+            return exchangeEncoded(CM_REGISTER_ACCOUNT, Mir2RegistrationCodec.encode(fields));
         } catch (IllegalArgumentException failure) {
             return new Response(SM_REGISTER_FAIL, 0, "");
         }
+    }
+
+    private Response exchangeEncoded(int cmId, byte[] encodedBody) {
+        byte[] frame = controlConnection.encodeRequest(cmId, 0, 0, 0, 0, encodedBody);
+        byte[] payload = Mir2ProtocolCodec.framePayload(frame, true);
+        if (payload.length < 16) throw new IllegalArgumentException("truncated binary CM request");
+        int[] header = Mir2ProtocolCodec.decodeMessage(Arrays.copyOfRange(payload, 0, 16));
+        if (header[1] != cmId) throw new IllegalStateException("binary CM frame identifier mismatch");
+        byte[] requestBody = Arrays.copyOfRange(payload, 16, payload.length);
+        String[] decoded = Mir2RegistrationCodec.decode(requestBody);
+        Response response = handleRegistrationProfile(decoded);
+        int sequence = frame[1] - '0';
+        trace.add("#" + sequence + " CM_" + cmId + " binary-profile bytes="
+                + requestBody.length + " -> SM_" + response.ident);
+        byte[] responseHeader = Mir2ProtocolCodec.encodeMessage(response.ident,
+                response.recog, response.param, response.tag, response.series);
+        List<Mir2ProtocolPacket> packets = controlConnection.receive(
+                Mir2ProtocolCodec.serverFrame(responseHeader));
+        if (packets.size() != 1) throw new IllegalStateException("local binary response framing failed");
+        Mir2ProtocolPacket packet = packets.get(0);
+        return new Response(packet.ident, packet.recog, packet.param,
+                packet.tag, packet.series, packet.bodyUtf8());
+    }
+
+    private Response handleRegistrationProfile(String[] decoded) {
+        require(State.CONNECTED);
+        if (!protocolNegotiated) return new Response(SM_REGISTER_FAIL, 0, "");
         String registeredAccount = normalizeAccount(decoded[0]);
         if (!validAccount(registeredAccount) || !validPassword(decoded[1])
                 || accounts.containsKey(registeredAccount)) {
@@ -78,8 +102,6 @@ public final class Mir2LocalProtocolServer {
         stored[0] = registeredAccount;
         accounts.put(registeredAccount, decoded[1]);
         storeRegistrationProfile(registeredAccount, stored);
-        trace.add("MOCK_CM_2002_BINARY bytes=" + Mir2RegistrationCodec.ENCODED_BODY_SIZE
-                + " -> SM_" + SM_REGISTER_OK);
         return new Response(SM_REGISTER_OK, 0, "");
     }
 
