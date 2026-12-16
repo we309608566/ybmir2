@@ -1,0 +1,72 @@
+package com.mir2.android.engine;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.Test;
+
+public class Mir2TcpProtocolTransportTest {
+    @Test public void loopbackGateSendsRequestAndReceivesFragmentedResponse() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    InputStream in = peer.getInputStream();
+                    ByteArrayOutputStream request = new ByteArrayOutputStream();
+                    int value;
+                    while ((value = in.read()) != -1) {
+                        request.write(value);
+                        if (value == '!') break;
+                    }
+                    byte[] received = request.toByteArray();
+                    assertTrue(received.length > 20);
+                    assertEquals('#', received[0]);
+                    assertEquals('1', received[1]);
+
+                    byte[] header = Mir2ProtocolCodec.encodeMessage(3001, 0x12345678, 0, 0, 0);
+                    byte[] body = Mir2ProtocolCodec.encodeString("OK");
+                    byte[] payload = new byte[header.length + body.length];
+                    System.arraycopy(header, 0, payload, 0, header.length);
+                    System.arraycopy(body, 0, payload, header.length, body.length);
+                    byte[] response = Mir2ProtocolCodec.serverFrame(payload);
+                    OutputStream out = peer.getOutputStream();
+                    out.write(response, 0, 4);
+                    out.flush();
+                    out.write(response, 4, response.length - 4);
+                    out.flush();
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+
+            Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+            try {
+                transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 2000);
+                assertTrue(transport.isConnected());
+                transport.sendRequest(2001, 0x12345678, 0, 0, 0, new byte[0]);
+                List<Mir2ProtocolPacket> packets = transport.readPackets();
+                long deadline = System.currentTimeMillis() + 2000;
+                while (packets.isEmpty() && System.currentTimeMillis() < deadline) {
+                    packets = transport.readPackets();
+                }
+                assertEquals(1, packets.size());
+                assertEquals(3001, packets.get(0).ident);
+                assertEquals("OK", packets.get(0).bodyUtf8());
+            } finally {
+                transport.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+            assertFalse(transport.isConnected());
+        }
+    }
+}
