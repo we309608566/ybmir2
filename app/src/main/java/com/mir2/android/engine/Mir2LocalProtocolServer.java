@@ -82,8 +82,12 @@ public final class Mir2LocalProtocolServer {
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
         if (decoded[1] != CM_LOGIN_NOTICE_OK) throw new IllegalStateException("invalid notice acknowledgement");
         trace.add("CM_" + decoded[1] + " -> SM_NEWMAP + SM_LOGON");
-        return new Response[]{serverResponse(SM_NEW_MAP, 2, 2, 0, 0, "Biqi"),
-                serverResponse(SM_LOGON, 1, 2, 2, 4, "")};
+        Response map = serverResponse(SM_NEW_MAP, 2, 2, 0, 0, "Biqi");
+        Response logon = serverResponse(SM_LOGON, 1, 2, 2, 4, "");
+        trace.add("SM_NEWMAP map=" + map.body + " x=" + map.recog + " y=" + map.param);
+        trace.add("SM_LOGON actor=" + logon.recog + " x=" + logon.param
+                + " y=" + logon.tag + " direction=" + logon.series);
+        return new Response[]{map, logon};
     }
 
     private static Response serverResponse(int ident, int recog, String body) {
