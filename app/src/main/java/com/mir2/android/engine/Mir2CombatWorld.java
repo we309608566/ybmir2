@@ -264,6 +264,40 @@ public final class Mir2CombatWorld {
         return Math.max(Math.abs(x-playerX), Math.abs(y-playerY)) <= range;
     }
 
+    /** Returns the closest living mock monster within Chebyshev tile range, or -1. */
+    public synchronized int nearestMonsterId(int range) {
+        if (range < 0) throw new IllegalArgumentException("range cannot be negative");
+        int selected = -1, bestDistance = Integer.MAX_VALUE;
+        for (Monster monster : monsters.values()) {
+            if (monster.hp <= 0) continue;
+            int distance = Math.max(Math.abs(monster.x - playerX), Math.abs(monster.y - playerY));
+            if (distance <= range && distance < bestDistance) { selected = monster.id; bestDistance = distance; }
+        }
+        return selected;
+    }
+
+    /** Returns the closest ground item within the requested range, or -1. */
+    public synchronized int nearestItemId(int range) {
+        if (range < 0) throw new IllegalArgumentException("range cannot be negative");
+        int selected = -1, bestDistance = Integer.MAX_VALUE;
+        for (Item item : items.values()) {
+            int distance = Math.max(Math.abs(item.x - playerX), Math.abs(item.y - playerY));
+            if (distance <= range && distance < bestDistance) { selected = item.id; bestDistance = distance; }
+        }
+        return selected;
+    }
+
+    /** Returns the closest NPC within the requested interaction range, or -1. */
+    public synchronized int nearestNpcId(int range) {
+        if (range < 0) throw new IllegalArgumentException("range cannot be negative");
+        int selected = -1, bestDistance = Integer.MAX_VALUE;
+        for (Npc npc : npcs.values()) {
+            int distance = Math.max(Math.abs(npc.tileX - playerX), Math.abs(npc.tileY - playerY));
+            if (distance <= range && distance < bestDistance) { selected = npc.id; bestDistance = distance; }
+        }
+        return selected;
+    }
+
     public synchronized PlayerState player() {
         return new PlayerState(playerX, playerY, hp, maxHp, mp, maxMp, level, experience);
     }
