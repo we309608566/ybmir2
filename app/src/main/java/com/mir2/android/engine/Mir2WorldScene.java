@@ -229,6 +229,17 @@ public final class Mir2WorldScene implements Closeable {
             return false;
         }
         if (response.ident != expected) throw new IOException("unexpected movement response: " + response.ident);
+        // Never let a malformed gate packet move the actor/camera beyond the
+        // loaded MAP bounds. The server remains authoritative for valid tiles;
+        // this is a protocol-integrity guard, not client-side path prediction.
+        float acknowledgedX = response.param * (float) Mir2MapScene.CELL_WIDTH
+                + Mir2MapScene.CELL_WIDTH / 2f;
+        float acknowledgedY = response.tag * (float) Mir2MapScene.CELL_HEIGHT
+                + Mir2MapScene.CELL_HEIGHT / 2f;
+        if (collision.cellAt(acknowledgedX, acknowledgedY) == null) {
+            throw new IOException("movement response is outside the loaded MAP bounds: "
+                    + response.param + "," + response.tag);
+        }
         player.applyServerPosition(response.param, response.tag, response.series, runMode);
         camera.setCenter(player.worldX(), player.worldY());
         return true;
