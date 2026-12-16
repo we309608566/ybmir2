@@ -1,0 +1,227 @@
+package com.mir2.android.engine;
+
+import java.io.Closeable;
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.util.zip.DataFormatException;
+import java.util.zip.Inflater;
+
+/**
+ * Bounded reader for the WZL frame container paired with its WZX offset index.
+ * Pixel decoding is platform-neutral; Android Bitmap creation belongs in the render adapter.
+ */
+public final class WzlWzxLibrary implements Closeable {
+    public static final int WZL_HEADER_BYTES = 64;
+    public static final int FRAME_HEADER_BYTES = 16;
+    public static final int MAX_DIMENSION = 8192;
+    public static final long MAX_PIXELS = 16L * 1024L * 1024L;
+
+    private final RandomAccessFile imageFile;
+    private final WilWixIndexReader.Index index;
+    private final long imageLength;
+    private boolean closed;
+
+    private WzlWzxLibrary(RandomAccessFile imageFile, WilWixIndexReader.Index index, long imageLength) {
+        this.imageFile = imageFile;
+        this.index = index;
+        this.imageLength = imageLength;
+    }
+
+    public static WzlWzxLibrary open(File wzlFile, File wzxFile) throws IOException {
+        if (wzlFile == null || wzxFile == null) throw new IllegalArgumentException("WZL and WZX files are required");
+        if (!wzlFile.isFile() || !wzxFile.isFile()) throw new IOException("WZL/WZX file pair is missing");
+        long length = wzlFile.length();
+        if (length < WZL_HEADER_BYTES) throw new IOException("WZL header is truncated");
+
+        byte[] indexBytes = Files.readAllBytes(wzxFile.toPath());
+        final WilWixIndexReader.Index parsedIndex;
+        try {
+            parsedIndex = WilWixIndexReader.parse(indexBytes, length);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid WZX index: " + e.getMessage(), e);
+        }
+
+        RandomAccessFile image = new RandomAccessFile(wzlFile, "r");
+        try {
+            byte[] header = new byte[WZL_HEADER_BYTES];
+            image.readFully(header);
+            int imageCount = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getInt(44);
+            if (imageCount < 0 || imageCount != parsedIndex.size()) {
+                throw new IOException("WZL image count does not match WZX index count");
+            }
+            return new WzlWzxLibrary(image, parsedIndex, length);
+        } catch (Throwable error) {
+            try { image.close(); } catch (IOException ignored) { }
+            if (error instanceof IOException) throw (IOException) error;
+            if (error instanceof RuntimeException) throw (RuntimeException) error;
+            throw new IOException("Unable to open WZL/WZX library", error);
+        }
+    }
+
+    public int frameCount() { return index.size(); }
+
+    /** Returns null for a zero-offset (empty) frame. */
+    public synchronized Frame readFrame(int frameIndex) throws IOException {
+        ensureOpen();
+        if (frameIndex < 0 || frameIndex >= index.size()) throw new IndexOutOfBoundsException("frame " + frameIndex);
+        long offset = index.position(frameIndex);
+        if (offset == 0) return null;
+        if (offset < WZL_HEADER_BYTES || offset > imageLength - FRAME_HEADER_BYTES) {
+            throw new IOException("WZL frame header is outside file bounds: " + frameIndex);
+        }
+
+        byte[] header = new byte[FRAME_HEADER_BYTES];
+        imageFile.seek(offset);
+        imageFile.readFully(header);
+        ByteBuffer fields = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
+        int bitDepth = fields.get() & 0xff;
+        int compressed = fields.get() & 0xff;
+        fields.getShort(); // reserved
+        int width = fields.getShort();
+        int height = fields.getShort();
+        int offsetX = fields.getShort();
+        int offsetY = fields.getShort();
+        int dataSize = fields.getInt();
+
+        if (compressed != 0 && compressed != 1) throw new IOException("Unsupported WZL compression flag: " + compressed);
+        if (width <= 0 || height <= 0 || width > MAX_DIMENSION || height > MAX_DIMENSION
+                || (long) width * height > MAX_PIXELS) {
+            throw new IOException("Invalid WZL frame dimensions at index " + frameIndex);
+        }
+        int bytesPerPixel = bytesPerPixel(bitDepth);
+        long expectedLong = (long) width * height * bytesPerPixel;
+        if (expectedLong > Integer.MAX_VALUE) throw new IOException("WZL frame is too large");
+        int expectedBytes = (int) expectedLong;
+
+        long payloadOffset = offset + FRAME_HEADER_BYTES;
+        if (dataSize < 0 || (dataSize > 0 && payloadOffset + dataSize > imageLength)) {
+            throw new IOException("WZL frame payload is outside file bounds: " + frameIndex);
+        }
+
+        byte[] pixels;
+        if (compressed == 1) {
+            if (dataSize == 0) throw new IOException("Compressed WZL frame has no payload");
+            byte[] packed = new byte[dataSize];
+            imageFile.seek(payloadOffset);
+            imageFile.readFully(packed);
+            pixels = inflateExact(packed, expectedBytes);
+        } else {
+            if (dataSize != 0 && dataSize != expectedBytes) {
+                throw new IOException("Uncompressed WZL frame size does not match dimensions");
+            }
+            if (payloadOffset + expectedBytes > imageLength) {
+                throw new IOException("Uncompressed WZL frame payload is truncated");
+            }
+            pixels = new byte[expectedBytes];
+            imageFile.seek(payloadOffset);
+            imageFile.readFully(pixels);
+        }
+
+        return new Frame(frameIndex, width, height, offsetX, offsetY, decodePixels(bitDepth, pixels));
+    }
+
+    private static int bytesPerPixel(int bitDepth) throws IOException {
+        switch (bitDepth) {
+            case 5: return 2; // RGB565
+            case 6: return 3; // BGR888
+            case 7: return 4; // BGRA8888
+            default: throw new IOException("Unsupported WZL pixel depth: " + bitDepth);
+        }
+    }
+
+    private static int[] decodePixels(int bitDepth, byte[] source) {
+        int bytesPerPixel = bitDepth == 5 ? 2 : bitDepth == 6 ? 3 : 4;
+        int pixelCount = source.length / bytesPerPixel;
+        int[] argb = new int[pixelCount];
+        int cursor = 0;
+        for (int row = 0; row < pixelCount; row++) {
+            int b;
+            int g;
+            int r;
+            int a = 255;
+            if (bitDepth == 5) {
+                int value = (source[cursor++] & 0xff) | ((source[cursor++] & 0xff) << 8);
+                r = ((value >>> 11) & 0x1f) * 255 / 31;
+                g = ((value >>> 5) & 0x3f) * 255 / 63;
+                b = (value & 0x1f) * 255 / 31;
+            } else {
+                b = source[cursor++] & 0xff;
+                g = source[cursor++] & 0xff;
+                r = source[cursor++] & 0xff;
+                if (bitDepth == 7) a = source[cursor++] & 0xff;
+            }
+            argb[row] = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+        return argb;
+    }
+
+    private static byte[] inflateExact(byte[] packed, int expectedBytes) throws IOException {
+        Inflater inflater = new Inflater();
+        byte[] output = new byte[expectedBytes];
+        byte[] overflowProbe = new byte[1];
+        try {
+            inflater.setInput(packed);
+            int written = 0;
+            while (!inflater.finished() && written < expectedBytes) {
+                int count = inflater.inflate(output, written, expectedBytes - written);
+                written += count;
+                if (count == 0) {
+                    if (inflater.needsDictionary()) throw new IOException("WZL zlib stream requires a dictionary");
+                    if (inflater.needsInput()) break;
+                }
+            }
+            if (!inflater.finished()) {
+                int extra = inflater.inflate(overflowProbe);
+                if (extra > 0) throw new IOException("WZL decompressed data exceeds declared dimensions");
+            }
+            if (!inflater.finished() || written != expectedBytes || inflater.getRemaining() != 0) {
+                throw new IOException("WZL decompressed data length is invalid");
+            }
+            return output;
+        } catch (DataFormatException e) {
+            throw new IOException("Invalid WZL zlib payload", e);
+        } finally {
+            inflater.end();
+        }
+    }
+
+    private void ensureOpen() throws IOException {
+        if (closed) throw new IOException("WZL/WZX library is closed");
+    }
+
+    @Override public synchronized void close() throws IOException {
+        if (!closed) {
+            closed = true;
+            imageFile.close();
+        }
+    }
+
+    public static final class Frame {
+        public final int index;
+        public final int width;
+        public final int height;
+        public final int offsetX;
+        public final int offsetY;
+        private final int[] argb;
+
+        private Frame(int index, int width, int height, int offsetX, int offsetY, int[] argb) {
+            this.index = index;
+            this.width = width;
+            this.height = height;
+            this.offsetX = offsetX;
+            this.offsetY = offsetY;
+            this.argb = argb;
+        }
+
+        public int pixel(int x, int y) {
+            if (x < 0 || x >= width || y < 0 || y >= height) throw new IndexOutOfBoundsException();
+            return argb[y * width + x];
+        }
+
+        public int[] pixels() { return argb.clone(); }
+    }
+}
