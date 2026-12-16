@@ -625,9 +625,20 @@ public final class Mir2LoginCanvasView extends View {
         // Account identifiers and passwords are case-sensitive protocol fields;
         // do not let the IME silently capitalize or suggest replacements.
         outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        if (editingAccountDialog && accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
+            if (focusedAccountField == 5) {
+                outAttrs.inputType = InputType.TYPE_CLASS_DATETIME
+                        | InputType.TYPE_DATETIME_VARIATION_DATE;
+            } else if (focusedAccountField == 10 || focusedAccountField == 11) {
+                outAttrs.inputType = InputType.TYPE_CLASS_PHONE;
+            } else if (focusedAccountField == 12) {
+                outAttrs.inputType = InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS;
+            }
+        }
         if ((!creatingCharacter && !editingAccountDialog && focusedLoginField == 1)
                 || (editingAccountDialog && accountDialogFieldIsPassword())) {
-            outAttrs.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD;
+            outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
         }
         outAttrs.imeOptions = EditorInfo.IME_ACTION_DONE;
         return new BaseInputConnection(this, false) {
