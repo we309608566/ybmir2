@@ -27,7 +27,8 @@ public final class Mir2WorldScene implements Closeable {
         this.collisionMapFile = collisionMapFile;
         this.collision = new Mir2MapCollision(collisionMapFile);
         this.player = player;
-        this.combatWorld = new Mir2CombatWorld(player.tileX(), player.tileY(), 100, 50);
+        this.combatWorld = new Mir2CombatWorld(player.tileX(), player.tileY(), 100, 50,
+                mapRuntime.mapWidth(), mapRuntime.mapHeight());
         this.camera = new CameraSystem(player.worldX(), player.worldY());
     }
 
