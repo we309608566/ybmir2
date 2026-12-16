@@ -267,7 +267,9 @@ public final class Mir2LocalProtocolServer {
                 String[] descriptor = characterDescriptors.getOrDefault(selectedCharacter, "0/0/1/0").split("/");
                 selectedJob = descriptor.length > 0 ? Math.max(0, Math.min(2, parseNonNegative(descriptor[0], 0))) : 0;
                 selectedHair = descriptor.length > 1 ? parseNonNegative(descriptor[1], 0) : 0;
-                selectedWeapon = descriptor.length > 2 ? parseNonNegative(descriptor[2], 0) : 0;
+                // The third CM_QUERYCHR descriptor field is the character level,
+                // not an equipped weapon index. No weapon is equipped in the mock seed.
+                selectedWeapon = 0;
                 selectedGender = descriptor.length > 3 ? Math.max(0, Math.min(1, parseNonNegative(descriptor[3], 0))) : 0;
                 state = State.CHARACTER_SELECTED;
                 clientSequence = 1; // New RunGate TCP connection starts its own sequence at 1.
