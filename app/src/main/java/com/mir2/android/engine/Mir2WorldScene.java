@@ -222,6 +222,40 @@ public final class Mir2WorldScene implements Closeable {
         return applyMovementResponse(session.move(direction, runMode, collision), direction);
     }
 
+    /** Sends a basic attack CM and starts the matching original human animation on acceptance. */
+    public synchronized boolean attack(int messageId, int direction, Mir2MockLoginSession session) throws IOException {
+        ensureOpen();
+        if (session == null) throw new IllegalArgumentException("mock session is required");
+        return applyAttackResponse(session.attack(messageId, direction), messageId, direction);
+    }
+
+    /** Backend-oriented attack entry point for local or future RunGate implementations. */
+    public synchronized boolean attack(int messageId, int direction, Mir2SessionBackend backend) throws IOException {
+        ensureOpen();
+        if (backend == null) throw new IllegalArgumentException("session backend is required");
+        return applyAttackResponse(backend.attack(messageId, direction), messageId, direction);
+    }
+
+    private boolean applyAttackResponse(Mir2SessionResponse response, int messageId, int direction)
+            throws IOException {
+        if (direction < 0 || direction > 7) throw new IllegalArgumentException("direction must be 0..7");
+        if (player.motion() != Mir2PlayerController.Motion.STAND) return false;
+        int expected;
+        if (messageId == Mir2LocalProtocolServer.CM_HIT) {
+            expected = Mir2LocalProtocolServer.SM_HIT;
+        } else if (messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT) {
+            expected = Mir2LocalProtocolServer.SM_HEAVY_HIT;
+        } else {
+            throw new IllegalArgumentException("unsupported attack message: " + messageId);
+        }
+        if (response == null) return false;
+        if (response.ident != expected || response.series != direction) {
+            throw new IOException("attack acknowledgement does not match requested action");
+        }
+        player.beginAttack(messageId, direction);
+        return true;
+    }
+
     private boolean applyMovementResponse(Mir2SessionResponse response, int requestedDirection) throws IOException {
         if (response == null) throw new IOException("movement backend returned no response");
         int expected = runMode ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
