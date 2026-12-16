@@ -25,6 +25,14 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2002")));
     }
 
+    @Test public void accountIdentifiersAreCaseNormalizedAcrossRegisterLoginAndPasswordChange() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.registerAccount("MixedCase01", "secret1", "secret1"));
+        assertTrue(session.changePassword("MIXEDCASE01", "secret1", "newpass", "newpass"));
+        assertTrue(session.submitLogin("MixedCase01", "newpass"));
+        assertEquals("mixedcase01", session.account());
+    }
+
     @Test public void registrationProtocolEnforcesOriginalTenCharacterAccountAndPasswordLimits() {
         Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
