@@ -190,22 +190,22 @@ public class Mir2TcpProtocolTransportTest {
         }
     }
 
-    @Test public void exchangeTimeoutKeepsConnectionUsableForRetry() throws Exception {
+    @Test public void exchangeTimeoutRetiresStreamBeforeRetry() throws Exception {
         try (ServerSocket listener = new ServerSocket(0)) {
             AtomicReference<Throwable> serverFailure = new AtomicReference<>();
             Thread server = new Thread(() -> {
-                try (Socket peer = listener.accept()) {
-                    InputStream in = peer.getInputStream();
-                    int requests = 0;
-                    while (requests < 2) {
-                        if (in.read() == '!') requests++;
+                try {
+                    try (Socket first = listener.accept()) {
+                        readClientFrame(first.getInputStream());
+                        Thread.sleep(250);
                     }
-                    byte[] header = Mir2ProtocolCodec.encodeMessage(3003, 0x12345678, 0, 0, 0);
-                    byte[] payload = new byte[header.length];
-                    System.arraycopy(header, 0, payload, 0, header.length);
-                    OutputStream out = peer.getOutputStream();
-                    out.write(Mir2ProtocolCodec.serverFrame(payload));
-                    out.flush();
+                    try (Socket second = listener.accept()) {
+                        readClientFrame(second.getInputStream());
+                        byte[] header = Mir2ProtocolCodec.encodeMessage(3003, 0x12345678, 0, 0, 0);
+                        OutputStream out = second.getOutputStream();
+                        out.write(Mir2ProtocolCodec.serverFrame(header));
+                        out.flush();
+                    }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
                 }
@@ -222,8 +222,9 @@ public class Mir2TcpProtocolTransportTest {
                     timedOut = true;
                 }
                 assertTrue("request exchange should time out", timedOut);
-                assertTrue("timeout must not discard the connection", transport.isConnected());
+                assertTrue("ambiguous timed-out stream must be retired", !transport.isConnected());
                 assertEquals(1200, transport.getReadTimeoutMs());
+                transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 1200);
                 List<Mir2ProtocolPacket> reply = transport.exchangeRequest(
                         2004, 0x12345678, 0, 0, 0, new byte[0], 1000);
                 assertEquals(1, reply.size());

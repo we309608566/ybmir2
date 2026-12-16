@@ -122,6 +122,11 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                     List<Mir2ProtocolPacket> packets = readPackets();
                     if (!packets.isEmpty()) return packets;
                 }
+            } catch (IOException failure) {
+                synchronized (this) {
+                    if (socket == active) closeAfterFailure();
+                }
+                throw failure;
             } finally {
                 synchronized (this) {
                     if (socket == active && isConnected()) active.setSoTimeout(previousTimeout);
@@ -180,6 +185,13 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                     collected.addAll(readPackets());
                 }
                 return collected;
+            } catch (IOException failure) {
+                // A request may have reached the gate even if its reply timed out.
+                // Retire this stream so a late reply cannot be mistaken for the next request.
+                synchronized (this) {
+                    if (socket == active) closeAfterFailure();
+                }
+                throw failure;
             } finally {
                 synchronized (this) {
                     if (socket == active && isConnected()) active.setSoTimeout(previousTimeout);
