@@ -232,6 +232,8 @@ public final class Mir2CharacterSelectScene {
     public int selectedIndex() { return selected; }
     public boolean isCreateMode() { return createMode; }
     public String createName() { return createName; }
+    public Mir2MockLoginSession.Job createJob() { return createJob; }
+    public Mir2MockLoginSession.Gender createGender() { return createGender; }
     public boolean hitCreateNameField(float logicalX, float logicalY) {
         if (!createMode) return false;
         float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
