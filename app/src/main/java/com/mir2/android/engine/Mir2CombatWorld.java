@@ -201,7 +201,7 @@ public final class Mir2CombatWorld {
             }
         }
         cooldownUntil.put(skillId, nowMs > Long.MAX_VALUE - cooldown ? Long.MAX_VALUE : nowMs + cooldown);
-        eventLog.add("skill:" + skillId);
+        logEvent("skill:" + skillId);
         return true;
     }
 
@@ -249,10 +249,15 @@ public final class Mir2CombatWorld {
         if (target.hp == 0) {
             experience = (int) Math.min(Integer.MAX_VALUE, (long) experience + target.experience);
             while (level < 99 && experience >= level * 100) level++;
-            eventLog.add("kill:" + target.id);
+            logEvent("kill:" + target.id);
         } else {
-            eventLog.add("damage:" + target.id + ":" + damage);
+            logEvent("damage:" + target.id + ":" + damage);
         }
+    }
+
+    private void logEvent(String event) {
+        if (eventLog.size() == MAX_EVENT_LOG) eventLog.remove(0);
+        eventLog.add(event);
     }
 
     private boolean inRange(int x, int y, int range) {
