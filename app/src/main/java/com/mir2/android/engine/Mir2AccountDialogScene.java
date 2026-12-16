@@ -84,13 +84,16 @@ public final class Mir2AccountDialogScene {
         if (px < left || py < top || px >= left + width || py >= top + height) return Action.CANCEL;
         float relativeY = (py - top) / height;
         if (relativeY > 0.88f) return Action.SUBMIT;
-        if (relativeY < 0.40f) return Action.ACCOUNT;
         if (mode == Mode.REGISTER) {
+            if (relativeY < 0.40f) return Action.ACCOUNT;
             if (relativeY < 0.61f) return Action.PASSWORD;
             return Action.CONFIRM;
         }
-        if (relativeY < 0.55f) return Action.OLD_PASSWORD;
-        if (relativeY < 0.72f) return Action.NEW_PASSWORD;
+        // The change-password artwork has four evenly spaced input rows.
+        // Keep hit testing aligned with the row centers exercised by the UI test.
+        if (relativeY < 0.52f) return Action.ACCOUNT;
+        if (relativeY < 0.64f) return Action.OLD_PASSWORD;
+        if (relativeY < 0.76f) return Action.NEW_PASSWORD;
         return Action.CONFIRM;
     }
 
