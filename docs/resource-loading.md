@@ -41,6 +41,10 @@ Format research references:
 
 `WilWixIndexReader` supports the 44-byte-title index layout and validates each nonzero image offset against the companion image file length. Full legacy WIL frame decoding is not yet implemented.
 
+## Renderer integration
+
+`SceneRenderer.DrawSurface.drawFrame` now accepts decoded WZL frames without exposing Android Canvas to game commands. The Android adapter converts immutable ARGB pixels into cached bitmaps and draws at `anchor + (offsetX, offsetY)`. The asset store has bounded LRUs for open WZL libraries and decoded frames; the Android bitmap cache is separately bounded by bytes.
+
 ## Decoder acceptance requirements
 
 Before the login UI is connected, the parser still needs fixture validation against actual files from the target ten-anniversary `data` directory. Acceptance must include:
@@ -55,6 +59,6 @@ Do not infer unsupported format variants from an unrelated implementation. The t
 
 ## Current implementation boundary
 
-Implemented: fixed external directory resolution, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, WIL/WIX index parsing, and synthetic-fixture unit tests.
+Implemented: fixed external directory resolution, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, WIL/WIX index parsing, decoded-frame and Android bitmap caches, and synthetic-fixture unit tests.
 
-Not yet implemented: verification against the user's actual ten-anniversary asset files, full WIL/WIX frame decoding, Android all-files access flow, image cache, login resource manifest, and original login UI rendering.
+Not yet implemented: verification against the user's actual ten-anniversary asset files, full WIL/WIX frame decoding, Android all-files access flow, original login resource manifest, and original login UI rendering.
