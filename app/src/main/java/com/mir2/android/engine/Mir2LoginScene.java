@@ -10,7 +10,7 @@ public final class Mir2LoginScene {
     public static final String DEFAULT_ACCOUNT = "111111";
     public static final String DEFAULT_PASSWORD = "111111";
     private static final float ORIGINAL_UI_SCALE = CanvasViewport.LOGICAL_WIDTH
-            / Mir2OriginalUiManifest.REFERENCE_WIDTH;
+            / (float) Mir2OriginalUiManifest.REFERENCE_WIDTH;
 
     private final Mir2MapScene.FrameProvider frames;
 
