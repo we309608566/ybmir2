@@ -49,7 +49,6 @@ public class Mir2MockLoginSessionTest {
         session.submitLogin("111111", "111111");
         session.selectServer(0);
         Mir2MockLoginSession.CharacterInfo character = session.characters().get(0);
-        session.selectCharacter(character.id);
         assertTrue(session.deleteCharacter(character.id));
         assertNull(session.selectedCharacterId());
         assertFalse(session.enterWorld());
