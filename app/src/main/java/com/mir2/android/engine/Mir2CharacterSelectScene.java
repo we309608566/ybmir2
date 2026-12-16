@@ -24,6 +24,8 @@ public final class Mir2CharacterSelectScene {
     private final long[] transitionElapsedMs = new long[MAX_CHARACTERS];
     private int selectedAnimationFrame;
     private long selectedAnimationElapsedMs;
+    private int selectedEffectFrame;
+    private long selectedEffectElapsedMs;
     private int createPreviewFrame;
     private long createPreviewElapsedMs;
     private boolean createMode;
@@ -119,6 +121,15 @@ public final class Mir2CharacterSelectScene {
             WzlWzxLibrary.Frame sprite = required(Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY, frameIndex);
             commands.add(command(surface -> surface.drawFrameScaled(
                     sprite, position[0] * scale, position[1] * scale, scale, scale)));
+            if (unfreezing[slot] && slot == selected) {
+                WzlWzxLibrary.Frame effect = required(Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY,
+                        4 + selectedEffectFrame);
+                float effectX = (slot == 0 ? 90f : 430f) * scale;
+                float effectY = (slot == 0 ? 58f : 60f) * scale;
+                commands.add(command(surface -> surface.drawFrameAdditiveScaled(effect,
+                        effectX - effect.offsetX * scale, effectY - effect.offsetY * scale,
+                        scale, scale)));
+            }
             float[] name = slot == 0 ? new float[]{136, 476} : new float[]{586, 476};
             commands.add(command(surface -> surface.text(character.name,
                     name[0] * scale, name[1] * scale, 13f * scale, 0xffffffff)));
@@ -398,6 +409,8 @@ public final class Mir2CharacterSelectScene {
         }
         selectedAnimationFrame = 0;
         selectedAnimationElapsedMs = 0;
+        selectedEffectFrame = 0;
+        selectedEffectElapsedMs = 0;
         return true;
     }
 
@@ -409,6 +422,13 @@ public final class Mir2CharacterSelectScene {
             while (createPreviewElapsedMs >= 300L) {
                 createPreviewElapsedMs -= 300L;
                 createPreviewFrame = (createPreviewFrame + 1) % 16;
+            }
+        }
+        if (selected >= 0 && selected < characters.size()) {
+            selectedEffectElapsedMs += elapsedMs;
+            while (selectedEffectElapsedMs >= 50L) {
+                selectedEffectElapsedMs -= 50L;
+                selectedEffectFrame = (selectedEffectFrame + 1) % 14;
             }
         }
         if (deleteConfirm) return;
