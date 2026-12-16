@@ -178,9 +178,13 @@ public final class Mir2LoginCanvasView extends View {
                         loginCommands = characterScene.buildCommands();
                         break;
                     case CREATE_OK:
-                        Mir2MockLoginSession.CharacterInfo created = characterScene.confirmCreate();
-                        Mir2MockLoginSession.CharacterInfo serverCharacter =
-                                session.createCharacter(created.name, created.job, created.gender);
+                        // Submit to the mock server first; only rebuild the visible slots after CM_NEWCHR
+                        // and the authoritative CM_QUERYCHR refresh have both succeeded.
+                        String requestedName = characterScene.createName().trim();
+                        Mir2MockLoginSession.Job requestedJob = characterScene.createJob();
+                        Mir2MockLoginSession.Gender requestedGender = characterScene.createGender();
+                        session.createCharacter(requestedName, requestedJob, requestedGender);
+                        characterScene.cancelCreate();
                         characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                                 session.selectedServer(), session.characters());
                         characterScene.select(session.characters().size() - 1);
