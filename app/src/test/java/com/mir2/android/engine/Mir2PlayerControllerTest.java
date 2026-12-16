@@ -37,6 +37,17 @@ public class Mir2PlayerControllerTest {
         assertEquals(144, player.bodyFrameIndex());
     }
 
+    @Test public void humanSpriteIndicesUseServerDressHairWeaponGenderAndDirection() {
+        Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 3, 4, 5, 1);
+        assertEquals(1816, player.bodyFrameIndex());
+        assertEquals(6616, player.hairFrameIndex());
+        assertEquals(2416, player.weaponFrameIndex());
+        player.applyServerPosition(6, 7, 5, false);
+        assertEquals(1856, player.bodyFrameIndex());
+        assertEquals(6656, player.hairFrameIndex());
+        assertEquals(2456, player.weaponFrameIndex());
+    }
+
     @Test public void walkAndRunActionsReturnToStandAfterOneOriginalCycle() throws Exception {
         Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 0, 0, 0, 0);
         Mir2MapCollision map = collision(20, 20, -1, -1);
