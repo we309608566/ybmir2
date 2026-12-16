@@ -64,6 +64,19 @@ public final class Mir2PlayerController {
         return true;
     }
 
+    /** Applies the coordinates acknowledged by SM_WALK/SM_RUN, not a client prediction. */
+    public synchronized void applyServerPosition(int x, int y, int newDirection, boolean run) {
+        if (x < 0 || y < 0 || newDirection < 0 || newDirection > 7) {
+            throw new IllegalArgumentException("invalid server movement response");
+        }
+        tileX = x;
+        tileY = y;
+        direction = newDirection;
+        motion = run ? Motion.RUN : Motion.WALK;
+        animationFrame = 0;
+        animationElapsedMs = 0;
+    }
+
     public synchronized void stop() {
         motion = Motion.STAND;
         animationFrame = 0;
