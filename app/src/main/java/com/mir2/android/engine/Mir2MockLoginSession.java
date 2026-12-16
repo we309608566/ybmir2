@@ -92,7 +92,7 @@ public final class Mir2MockLoginSession {
         return response.ident == Mir2LocalProtocolServer.SM_REGISTER_OK;
     }
 
-    /** Registers the original 13-field account form; profile data remains in the mock server session. */
+    /** Sends the original 13-field registration form using the Delphi fixed-buffer wire format. */
     public synchronized boolean registerAccount(String account, String password,
                                                 String confirmation, String[] profileFields) {
         if (profileFields == null || profileFields.length != 13
