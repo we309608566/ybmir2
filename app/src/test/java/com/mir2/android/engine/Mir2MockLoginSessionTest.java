@@ -221,6 +221,53 @@ public class Mir2MockLoginSessionTest {
         } catch (IllegalArgumentException expected) { }
     }
 
+    @Test public void malformedRunGateLogonDoesNotAdvanceSessionIntoWorld() {
+        Mir2SessionBackend backend = new Mir2SessionBackend() {
+            @Override public Mir2SessionResponse exchange(int id, String body) {
+                if (id == Mir2LocalProtocolServer.CM_ID_PASSWORD)
+                    return response(Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER, "");
+                if (id == Mir2LocalProtocolServer.CM_SELECT_SERVER)
+                    return response(Mir2LocalProtocolServer.SM_SELECT_SERVER_OK, "127.0.0.1/7000/1");
+                if (id == Mir2LocalProtocolServer.CM_QUERY_CHR)
+                    return response(Mir2LocalProtocolServer.SM_QUERY_CHR, "*Hero/0/0/1/0");
+                if (id == Mir2LocalProtocolServer.CM_SEL_CHR)
+                    return response(Mir2LocalProtocolServer.SM_START_PLAY, "127.0.0.1/7200");
+                return response(0, "");
+            }
+            @Override public Mir2SessionResponse exchange(int id, int recog, String body) {
+                return response(0, "");
+            }
+            @Override public void reconnectAfterServerSelect() { }
+            @Override public int certification() { return 1; }
+            @Override public void setSpawn(int x, int y) { }
+            @Override public Mir2SessionResponse runLogin(String raw) {
+                return response(Mir2LocalProtocolServer.SM_SEND_NOTICE, "");
+            }
+            @Override public Mir2SessionResponse[] acknowledgeLoginNotice() {
+                return new Mir2SessionResponse[]{
+                        response(Mir2LocalProtocolServer.SM_NEW_MAP, "Biqi"),
+                        new Mir2SessionResponse(Mir2LocalProtocolServer.SM_LOGON, 0, 2, 2, 4, "short")
+                };
+            }
+            @Override public Mir2SessionResponse move(int direction, boolean run, Mir2MapCollision collision) {
+                return response(Mir2LocalProtocolServer.SM_MOVE_FAIL, "");
+            }
+            @Override public void storeRegistrationProfile(String account, String[] fields) { }
+            @Override public String[] registrationProfile(String account) { return null; }
+            @Override public java.util.List<String> trace() { return java.util.Collections.emptyList(); }
+            private Mir2SessionResponse response(int ident, String body) {
+                return new Mir2SessionResponse(ident, 0, 0, 0, 0, body);
+            }
+        };
+        Mir2MockLoginSession session = new Mir2MockLoginSession(backend);
+        assertTrue(session.submitLogin("account", "password"));
+        assertTrue(session.selectServer(0));
+        assertTrue(session.selectCharacter(session.characters().get(0).id));
+        assertFalse(session.enterWorld());
+        assertEquals(Mir2MockLoginSession.Stage.CHARACTER_SELECT, session.stage());
+        assertNull(session.worldMapName());
+    }
+
     private static Mir2LocalProtocolServer connectedCharacterGate() {
         Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
