@@ -15,6 +15,9 @@ public final class SceneRenderer {
         void strokeRect(float left, float top, float right, float bottom, int color, float width);
         void line(float x1, float y1, float x2, float y2, int color, float width);
         void text(String value, float x, float y, float size, int color);
+        default float measureText(String value, float size) {
+            return value == null ? 0f : value.length() * size * 0.6f;
+        }
         void circle(float centerX, float centerY, float radius, int color, float strokeWidth);
         void drawFrame(WzlWzxLibrary.Frame frame, float anchorX, float anchorY);
         void drawFrameScaled(WzlWzxLibrary.Frame frame, float anchorX, float anchorY,
