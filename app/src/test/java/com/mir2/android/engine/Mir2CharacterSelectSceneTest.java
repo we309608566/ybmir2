@@ -84,9 +84,9 @@ public class Mir2CharacterSelectSceneTest {
         scene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
         scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
         scene.buildCommands();
-        assertTrue(requested.contains(73));
-        assertTrue(requested.contains(75));
-        assertTrue(requested.contains(78));
+        assertTrue(requested.contains(Mir2CharacterSelectScene.CREATE_PANEL_FRAME));
+        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_MAGE_FRAME));
+        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_FEMALE_FRAME));
     }
 
     @Test public void deleteRequiresOriginalYesNoConfirmationBeforeRemovingCharacter() throws Exception {
