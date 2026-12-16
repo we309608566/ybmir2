@@ -63,6 +63,7 @@ public final class Mir2LoginCanvasView extends View {
     private String newPassword = "";
     private String newPasswordConfirmation = "";
     private int focusedAccountField = -1;
+    private Mir2AccountDialogScene.Action pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
 
     public Mir2LoginCanvasView(Context context) {
         super(context);
@@ -151,6 +152,7 @@ public final class Mir2LoginCanvasView extends View {
         focusedLoginField = -1;
         accountDialogMode = null;
         focusedAccountField = -1;
+        pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
         registerFields = new String[13];
         changeAccount = oldPassword = newPassword = newPasswordConfirmation = "";
         showingServerSelect = false;
@@ -527,6 +529,7 @@ public final class Mir2LoginCanvasView extends View {
                     } else if (action == Mir2AccountDialogScene.Action.CANCEL) {
                         accountDialogMode = null;
                         focusedAccountField = -1;
+                        pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
                         hideLoginKeyboard();
                         refreshLoginCommands();
                     } else {
@@ -539,12 +542,14 @@ public final class Mir2LoginCanvasView extends View {
                 Mir2LoginScene scene = new Mir2LoginScene(assets::readFrame);
                 if (Mir2OriginalUiManifest.loginButtonHitZones().get(1).contains(point.x, point.y)) {
                     accountDialogMode = Mir2AccountDialogScene.Mode.CHANGE_PASSWORD;
+                    pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
                     changeAccount = loginAccount; oldPassword = newPassword = newPasswordConfirmation = "";
                     focusedLoginField = -1; focusedAccountField = 0; refreshLoginCommands();
                     return true;
                 }
                 if (Mir2OriginalUiManifest.loginButtonHitZones().get(2).contains(point.x, point.y)) {
                     accountDialogMode = Mir2AccountDialogScene.Mode.REGISTER;
+                    pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
                     registerFields = new String[13];
                     registerFields[0] = loginAccount;
                     focusedLoginField = -1; focusedAccountField = 0; refreshLoginCommands();
@@ -691,11 +696,15 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private Mir2AccountDialogScene buildAccountDialog() {
+        Mir2AccountDialogScene dialog;
         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
-            return new Mir2AccountDialogScene(assets::readFrame, accountDialogMode, registerFields);
+            dialog = new Mir2AccountDialogScene(assets::readFrame, accountDialogMode, registerFields);
+        } else {
+            dialog = new Mir2AccountDialogScene(assets::readFrame, accountDialogMode,
+                    new String[]{changeAccount, oldPassword, newPassword, newPasswordConfirmation});
         }
-        return new Mir2AccountDialogScene(assets::readFrame, accountDialogMode,
-                new String[]{changeAccount, oldPassword, newPassword, newPasswordConfirmation});
+        dialog.setPressedAction(pressedAccountDialogAction);
+        return dialog;
     }
 
     private int accountFieldIndex(Mir2AccountDialogScene.Action action) {
@@ -733,6 +742,7 @@ public final class Mir2LoginCanvasView extends View {
     private String accountDialogFieldValue() {
         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
             return focusedAccountField >= 0 && focusedAccountField < registerFields.length
+                    && registerFields[focusedAccountField] != null
                     ? registerFields[focusedAccountField] : "";
         }
         return focusedAccountField == 0 ? changeAccount : focusedAccountField == 1 ? oldPassword
