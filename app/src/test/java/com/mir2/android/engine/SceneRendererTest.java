@@ -101,4 +101,24 @@ public class SceneRendererTest {
             assertTrue(target.frameEnded);
         }
     }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsDrawCommandWithoutPass() {
+        SceneRenderer.DrawCommand invalid = new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return null; }
+            @Override public float worldY() { return 0; }
+            @Override public void draw(SceneRenderer.RenderContext context) { }
+        };
+        new SceneRenderer().render(Arrays.asList(invalid), new CameraSystem(0, 0), new FakeTarget());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsNonFiniteObjectSortCoordinate() {
+        SceneRenderer.DrawCommand invalid = new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+            @Override public float worldY() { return Float.NaN; }
+            @Override public void draw(SceneRenderer.RenderContext context) { }
+        };
+        new SceneRenderer().render(Arrays.asList(invalid), new CameraSystem(0, 0), new FakeTarget());
+    }
 }
