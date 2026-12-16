@@ -597,7 +597,8 @@ public final class Mir2LoginCanvasView extends View {
                 focusedLoginField = -1;
                 if (scene.hitSubmit(point.x, point.y)) {
                     hideLoginKeyboard();
-                    if (session.submitLogin(loginAccount.toLowerCase(java.util.Locale.ROOT), loginPassword)) {
+                    String protocolPassword = loginPassword.replace("~", "_").replace("'", "_");
+                    if (session.submitLogin(loginAccount.toLowerCase(java.util.Locale.ROOT), protocolPassword)) {
                         loginCommands = serverScene.buildCommands();
                         showingServerSelect = true;
                         invalidate();
