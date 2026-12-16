@@ -304,15 +304,19 @@ public final class Mir2CharacterSelectScene {
         if (createName.trim().isEmpty()) throw new IllegalArgumentException("请输入角色名");
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "select-" + (characters.size() + 1), createName.trim(), createJob, createGender);
+        int newSlot = characters.size();
         characters.add(character);
-        selected = characters.size() - 1;
-        freezeState[selected] = false;
-        unfreezing[selected] = false;
-        freezing[selected] = false;
-        transitionFrame[selected] = 0;
-        transitionElapsedMs[selected] = 0;
-        selectedAnimationFrame = 0;
-        selectedAnimationElapsedMs = 0;
+        if (selected < 0) {
+            selected = newSlot;
+            freezeState[newSlot] = false;
+            unfreezing[newSlot] = false;
+            freezing[newSlot] = false;
+        } else {
+            freezeState[newSlot] = true;
+            select(newSlot);
+        }
+        transitionFrame[newSlot] = 0;
+        transitionElapsedMs[newSlot] = 0;
         createMode = false;
         return character;
     }
