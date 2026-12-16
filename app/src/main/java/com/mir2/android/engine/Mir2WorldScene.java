@@ -41,6 +41,15 @@ public final class Mir2WorldScene implements Closeable {
                                          Mir2MockLoginSession.CharacterInfo character,
                                          int maxOpenLibraries, int maxCachedFrames,
                                          int serverSpawnX, int serverSpawnY, int serverDirection) throws IOException {
+        return openMap(paths, serverMapName, character, maxOpenLibraries, maxCachedFrames,
+                serverSpawnX, serverSpawnY, serverDirection, 0, 0, 0, character.gender.ordinal());
+    }
+
+    public static Mir2WorldScene openMap(Mir2ResourcePaths paths, String serverMapName,
+                                         Mir2MockLoginSession.CharacterInfo character,
+                                         int maxOpenLibraries, int maxCachedFrames,
+                                         int serverSpawnX, int serverSpawnY, int serverDirection,
+                                         int serverDress, int serverHair, int serverWeapon, int serverGender) throws IOException {
         if (paths == null || character == null || serverMapName == null || serverMapName.trim().isEmpty()) {
             throw new IllegalArgumentException("paths, server map name and character are required");
         }
@@ -65,9 +74,12 @@ public final class Mir2WorldScene implements Closeable {
                 spawnX = safe[0];
                 spawnY = safe[1];
             }
-            int sex = character.gender == Mir2MockLoginSession.Gender.FEMALE ? 1 : 0;
+            if (serverDress < 0 || serverHair < 0 || serverWeapon < 0
+                    || serverGender < 0 || serverGender > 1) {
+                throw new IOException("invalid server character appearance");
+            }
             Mir2PlayerController player = new Mir2PlayerController(
-                    spawnX, spawnY, serverDirection, 0, 0, 0, sex);
+                    spawnX, spawnY, serverDirection, serverDress, serverWeapon, serverHair, serverGender);
             return new Mir2WorldScene(runtime, collisionFile, player);
         } catch (Throwable error) {
             if (collisionFile != null) {
