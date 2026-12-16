@@ -139,6 +139,12 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         }
     }
 
+    private static int readInt(RandomAccessFile file) throws IOException {
+        byte[] value = new byte[4];
+        file.readFully(value);
+        return ByteBuffer.wrap(value).order(ByteOrder.LITTLE_ENDIAN).getInt();
+    }
+
     private static long readUnsignedInt(RandomAccessFile file) throws IOException {
         byte[] value = new byte[4];
         file.readFully(value);
