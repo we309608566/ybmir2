@@ -627,8 +627,9 @@ public final class Mir2LoginCanvasView extends View {
         outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         if (editingAccountDialog && accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
             if (focusedAccountField == 5) {
-                outAttrs.inputType = InputType.TYPE_CLASS_DATETIME
-                        | InputType.TYPE_DATETIME_VARIATION_DATE;
+                // Original client expects the literal yyyy/MM/dd representation.
+                // Keep a text keyboard so IMEs do not silently localize/reorder it.
+                outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
             } else if (focusedAccountField == 10 || focusedAccountField == 11) {
                 outAttrs.inputType = InputType.TYPE_CLASS_PHONE;
             } else if (focusedAccountField == 12) {
@@ -646,7 +647,11 @@ public final class Mir2LoginCanvasView extends View {
                 String current = creatingCharacter ? characterScene.createName()
                         : (editingAccountDialog ? accountDialogFieldValue()
                         : (focusedLoginField == 0 ? loginAccount : loginPassword));
-                String next = current + (text == null ? "" : text);
+                String incoming = text == null ? "" : text.toString();
+                if (editingAccountDialog && accountDialogFieldRejectsCharacters()) {
+                    incoming = incoming.replace("~", "").replace("'", "").replace(" ", "");
+                }
+                String next = current + incoming;
                 if (creatingCharacter) {
                     if (next.length() <= 14) characterScene.setCreateName(next);
                     refreshCharacterCommands();
@@ -762,6 +767,13 @@ public final class Mir2LoginCanvasView extends View {
         }
     }
 
+    private boolean accountDialogFieldRejectsCharacters() {
+        if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
+            return focusedAccountField == 1 || focusedAccountField == 2;
+        }
+        return focusedAccountField == 2 || focusedAccountField == 3;
+    }
+
     private boolean accountDialogFieldIsPassword() {
         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
             return focusedAccountField == 1 || focusedAccountField == 2;
@@ -803,8 +815,8 @@ public final class Mir2LoginCanvasView extends View {
         String account = registerFields[0] == null ? "" : registerFields[0].trim();
         String password = registerFields[1] == null ? "" : registerFields[1];
         String confirmation = registerFields[2] == null ? "" : registerFields[2];
-        if (account.length() < 3 || account.length() > 16 || password.length() < 6
-                || password.length() > 32 || !password.equals(confirmation)) return false;
+        if (account.length() < 3 || account.length() > 10 || password.length() < 3
+                || password.length() > 10 || !password.equals(confirmation)) return false;
         if (blank(3) || blank(4) || blank(6) || blank(7) || blank(8) || blank(9)) return false;
         String[] birth = (registerFields[5] == null ? "" : registerFields[5]).split("/", -1);
         if (birth.length != 3) return false;
@@ -816,8 +828,8 @@ public final class Mir2LoginCanvasView extends View {
         } catch (NumberFormatException invalidBirth) {
             return false;
         }
-        registerFields[0] = account;
-        return session.registerAccount(account, password, confirmation, registerFields);
+        registerFields[0] = account.toLowerCase(java.util.Locale.ROOT);
+        return session.registerAccount(registerFields[0], password, confirmation, registerFields);
     }
 
     private boolean blank(int index) {
