@@ -432,7 +432,6 @@ public final class Mir2CharacterSelectScene {
                 selectedEffectFrame = (selectedEffectFrame + 1) % 14;
             }
         }
-        if (deleteConfirm) return;
         for (int slot = 0; slot < characters.size(); slot++) {
             if (unfreezing[slot] || freezing[slot]) {
                 transitionElapsedMs[slot] += elapsedMs;
