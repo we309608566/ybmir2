@@ -218,7 +218,8 @@ public final class Mir2LoginCanvasView extends View {
                                 // The local server's SM_NEWMAP + SM_LOGON response is authoritative.
                                 worldScene = Mir2WorldScene.openMap(Mir2ResourcePaths.defaultLocation(),
                                         session.worldMapName(), selectedCharacter, 4, 192,
-                                        session.worldSpawnX(), session.worldSpawnY(), session.worldDirection());
+                                        session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
+                                        session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
                                 lastWorldFrameTime = SystemClock.uptimeMillis();
                                 characterScene = null;
                             }
