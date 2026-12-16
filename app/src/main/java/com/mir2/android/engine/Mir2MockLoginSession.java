@@ -22,7 +22,18 @@ public final class Mir2MockLoginSession {
     private String worldMapName;
     private int worldSpawnX = -1, worldSpawnY = -1, worldDirection = 4;
     private int worldDress, worldHair, worldWeapon, worldJob, worldGender;
-    private final Mir2LocalProtocolServer protocolServer = new Mir2LocalProtocolServer();
+    private final Mir2SessionBackend protocolServer;
+
+    /** Uses the local protocol backend by default; alternate gate transports can be injected. */
+    public Mir2MockLoginSession() {
+        this(new Mir2LocalSessionBackend(new Mir2LocalProtocolServer()));
+    }
+
+    /** Package-visible injection keeps the UI default deterministic while allowing backend tests. */
+    Mir2MockLoginSession(Mir2SessionBackend protocolServer) {
+        if (protocolServer == null) throw new IllegalArgumentException("protocol backend is required");
+        this.protocolServer = protocolServer;
+    }
     // Protocol negotiation is connection-scoped. A rejected credential attempt
     // must not renegotiate on the same connection before the user retries login.
     private boolean protocolNegotiated;
