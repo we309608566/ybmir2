@@ -153,6 +153,26 @@ public final class Mir2LoginCanvasView extends View {
                         characterScene.cancelCreate();
                         loginCommands = characterScene.buildCommands();
                         break;
+                    case JOB_WARRIOR:
+                        characterScene.setCreateJob(Mir2MockLoginSession.Job.WARRIOR);
+                        loginCommands = characterScene.buildCommands();
+                        break;
+                    case JOB_MAGE:
+                        characterScene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
+                        loginCommands = characterScene.buildCommands();
+                        break;
+                    case JOB_TAOIST:
+                        characterScene.setCreateJob(Mir2MockLoginSession.Job.TAOIST);
+                        loginCommands = characterScene.buildCommands();
+                        break;
+                    case GENDER_MALE:
+                        characterScene.setCreateGender(Mir2MockLoginSession.Gender.MALE);
+                        loginCommands = characterScene.buildCommands();
+                        break;
+                    case GENDER_FEMALE:
+                        characterScene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
+                        loginCommands = characterScene.buildCommands();
+                        break;
                     case DELETE:
                         int selectedIndex = characterScene.selectedIndex();
                         if (selectedIndex >= 0 && selectedIndex < session.characters().size()) {
