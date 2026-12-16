@@ -296,6 +296,7 @@ public class Mir2MockLoginSessionTest {
         assertEquals(2, session.characters().size());
         assertEquals(Mir2MockLoginSession.Job.MAGE, session.characters().get(1).job);
         assertEquals(Mir2MockLoginSession.Gender.FEMALE, session.characters().get(1).gender);
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_101 测试角色/0/2/1 -> SM_521")));
         assertTrue(session.selectCharacter(created.id));
         assertTrue(session.enterWorld());
         assertEquals(Mir2MockLoginSession.Stage.WORLD, session.stage());
@@ -352,11 +353,11 @@ public class Mir2MockLoginSessionTest {
     @Test public void rejectsMalformedCharacterCreationFieldsInsteadOfSilentlyDefaulting() {
         Mir2LocalProtocolServer server = connectedCharacterGate();
         assertEquals(522, server.exchange(Mir2LocalProtocolServer.CM_NEW_CHR,
-                "111111/BadHair/not-a-number/0/0").ident);
+                "BadHair/not-a-number/0/0").ident);
         assertEquals(522, server.exchange(Mir2LocalProtocolServer.CM_NEW_CHR,
-                "111111/NegativeHair/-1/0/0").ident);
+                "NegativeHair/-1/0/0").ident);
         assertEquals(521, server.exchange(Mir2LocalProtocolServer.CM_NEW_CHR,
-                "111111/Valid/0/0/0").ident);
+                "Valid/0/0/0").ident);
     }
 
     @Test public void rejectsCharacterSelectionPacketsWithUnexpectedFields() {
