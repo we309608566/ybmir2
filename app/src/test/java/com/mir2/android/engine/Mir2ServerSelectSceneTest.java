@@ -32,7 +32,7 @@ public class Mir2ServerSelectSceneTest {
         idx.putInt(2).putInt(64).putInt(83);
         Files.write(root.resolve("Prguse.wzx"), idx.array());
         WzlWzxLibrary lib = WzlWzxLibrary.open(root.resolve("Prguse.wzl").toFile(), root.resolve("Prguse.wzx").toFile());
-        return (name, frame) -> lib.readFrame(frame);
+        return (name, frame) -> lib.readFrame(0);
     }
 
     @Test public void buildsOriginalPanelAndButtonCommands() throws Exception {
