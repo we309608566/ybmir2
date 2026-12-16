@@ -21,8 +21,18 @@ public class SceneRendererTest {
             @Override public SceneRenderer.Pass pass() { return pass; }
             @Override public float worldY() { return y; }
             @Override public void draw(SceneRenderer.RenderContext context) {
-                if (pass == SceneRenderer.Pass.OVERLAY) assertFalse(target.cameraActive);
-                else assertTrue(target.cameraActive);
+                if (pass == SceneRenderer.Pass.OVERLAY) {
+                    assertFalse(target.cameraActive);
+                    try {
+                        context.worldToLogical(10, 20);
+                        fail("Overlay must not access world camera transforms");
+                    } catch (IllegalStateException expected) {
+                        // UI coordinates stay in logical space and never pass through Camera.
+                    }
+                } else {
+                    assertTrue(target.cameraActive);
+                    assertNotNull(context.worldToLogical(10, 20));
+                }
                 drawn.add(name);
             }
         };
