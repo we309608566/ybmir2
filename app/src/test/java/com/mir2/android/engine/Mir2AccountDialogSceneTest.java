@@ -9,20 +9,20 @@ public class Mir2AccountDialogSceneTest {
     @Test public void registerDialogRoutesItsFieldsAndActions() {
         Mir2AccountDialogScene scene = new Mir2AccountDialogScene(NO_FRAMES,
                 Mir2AccountDialogScene.Mode.REGISTER, "newuser", "secret1", "secret1", "");
-        assertEquals(Mir2AccountDialogScene.Action.CANCEL, scene.hit(10, 10));
-        assertEquals(Mir2AccountDialogScene.Action.ACCOUNT, scene.hit(320, 200));
-        assertEquals(Mir2AccountDialogScene.Action.PASSWORD, scene.hit(320, 250));
-        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hit(320, 310));
-        assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hit(320, 370));
+        assertEquals(Mir2AccountDialogScene.Action.CANCEL, scene.hitForGeometry(10, 10, 160, 96, 320, 288, 280, 350, 80, 32));
+        assertEquals(Mir2AccountDialogScene.Action.ACCOUNT, scene.hitForGeometry(320, 200, 160, 96, 320, 288, 280, 350, 80, 32));
+        assertEquals(Mir2AccountDialogScene.Action.PASSWORD, scene.hitForGeometry(320, 250, 160, 96, 320, 288, 280, 350, 80, 32));
+        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hitForGeometry(320, 310, 160, 96, 320, 288, 280, 350, 80, 32));
+        assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hitForGeometry(320, 370, 160, 96, 320, 288, 280, 350, 80, 32));
     }
 
     @Test public void changePasswordDialogExposesAllFourInputRows() {
         Mir2AccountDialogScene scene = new Mir2AccountDialogScene(NO_FRAMES,
                 Mir2AccountDialogScene.Mode.CHANGE_PASSWORD, "111111", "oldpass", "newpass", "newpass");
-        assertEquals(Mir2AccountDialogScene.Action.ACCOUNT, scene.hit(320, 220));
-        assertEquals(Mir2AccountDialogScene.Action.OLD_PASSWORD, scene.hit(320, 260));
-        assertEquals(Mir2AccountDialogScene.Action.NEW_PASSWORD, scene.hit(320, 300));
-        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hit(320, 340));
-        assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hit(320, 390));
+        assertEquals(Mir2AccountDialogScene.Action.ACCOUNT, scene.hitForGeometry(320, 194, 160, 96, 320, 288, 280, 380, 80, 32));
+        assertEquals(Mir2AccountDialogScene.Action.OLD_PASSWORD, scene.hitForGeometry(320, 238, 160, 96, 320, 288, 280, 380, 80, 32));
+        assertEquals(Mir2AccountDialogScene.Action.NEW_PASSWORD, scene.hitForGeometry(320, 282, 160, 96, 320, 288, 280, 380, 80, 32));
+        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hitForGeometry(320, 326, 160, 96, 320, 288, 280, 380, 80, 32));
+        assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hitForGeometry(320, 390, 160, 96, 320, 288, 280, 380, 80, 32));
     }
 }
