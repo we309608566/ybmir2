@@ -79,9 +79,15 @@ public final class Mir2WorldScene implements Closeable {
         Mir2MapFile collisionFile = null;
         try {
             collisionFile = Mir2MapFile.open(biqi.file);
-            int spawnX = serverSpawnX >= 0 && serverSpawnX < biqi.width
+            if (serverSpawnX >= 0
+                    && (serverSpawnX >= biqi.width || serverSpawnY >= biqi.height)) {
+                throw new IOException("server-provided spawn tile is outside map bounds: "
+                        + serverSpawnX + "," + serverSpawnY + " ("
+                        + biqi.width + "x" + biqi.height + ")");
+            }
+            int spawnX = serverSpawnX >= 0
                     ? serverSpawnX : Math.min(Math.max(1, biqi.width / 2), biqi.width - 1);
-            int spawnY = serverSpawnY >= 0 && serverSpawnY < biqi.height
+            int spawnY = serverSpawnY >= 0
                     ? serverSpawnY : Math.min(Math.max(1, biqi.height / 2), biqi.height - 1);
             Mir2MapCollision collision = new Mir2MapCollision(collisionFile);
             if (!collision.canWalkAt(spawnX * 48f + 24f, spawnY * 32f + 16f)) {
