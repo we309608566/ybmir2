@@ -4,6 +4,28 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class Mir2MockLoginSessionTest {
+
+    @Test public void registersAccountAndLogsInThroughMockProtocol() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.registerAccount("player01", "secret1", "secret1"));
+        assertFalse(session.registerAccount("player01", "secret1", "different"));
+        assertFalse(session.registerAccount("player01", "secret1", "secret1"));
+        assertFalse(session.submitLogin("player01", "wrongpass"));
+        assertTrue(session.submitLogin("player01", "secret1"));
+        assertEquals(Mir2MockLoginSession.Stage.SERVER_SELECT, session.stage());
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2002")));
+    }
+
+    @Test public void changesPasswordAndRejectsOldCredentialAfterward() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertFalse(session.changePassword("111111", "wrong", "newpass1", "newpass1"));
+        assertFalse(session.changePassword("111111", "111111", "newpass1", "mismatch"));
+        assertTrue(session.changePassword("111111", "111111", "newpass1", "newpass1"));
+        assertFalse(session.submitLogin("111111", "111111"));
+        assertTrue(session.submitLogin("111111", "newpass1"));
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2003")));
+    }
+
     @Test public void defaultCredentialsAdvanceThroughServerSelection() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertEquals(Mir2MockLoginSession.Stage.LOGIN, session.stage());
