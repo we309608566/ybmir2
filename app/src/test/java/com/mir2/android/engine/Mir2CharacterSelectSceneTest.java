@@ -71,6 +71,20 @@ public class Mir2CharacterSelectSceneTest {
         assertEquals(-1, scene.selectedIndex());
     }
 
+    @Test public void pressedCharacterSelectButtonRequestsItsOriginalDownFrame() throws Exception {
+        Mir2MapScene.FrameProvider base = frames();
+        List<Integer> requested = new ArrayList<>();
+        Mir2MapScene.FrameProvider recording = (library, index) -> {
+            if (Mir2OriginalUiManifest.UI_LIBRARY.equals(library)) requested.add(index);
+            return base.readFrame(library, index);
+        };
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording,
+                "一区", Collections.emptyList());
+        scene.setPressedAction(Mir2CharacterSelectScene.Action.START);
+        scene.buildCommands();
+        assertTrue(requested.contains(Mir2OriginalUiManifest.SELECT_START_FRAME));
+    }
+
     @Test public void createPanelRequestsOriginalJobAndGenderFrames() throws Exception {
         Mir2MapScene.FrameProvider base = frames();
         List<Integer> requested = new ArrayList<>();
