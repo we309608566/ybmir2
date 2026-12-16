@@ -64,26 +64,41 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
     }
 
     /** Reads one socket chunk; the protocol decoder retains partial frames for the next call. */
-    public synchronized List<Mir2ProtocolPacket> readPackets() throws IOException {
-        ensureConnected();
+    public List<Mir2ProtocolPacket> readPackets() throws IOException {
+        final InputStream stream;
+        final Socket activeSocket;
+        synchronized (this) {
+            ensureConnected();
+            stream = input;
+            activeSocket = socket;
+        }
         byte[] buffer = new byte[8192];
         final int count;
         try {
-            count = input.read(buffer);
+            // Do not hold this transport's monitor during a blocking read: close()
+            // must remain able to close the socket and unblock this operation.
+            count = stream.read(buffer);
         } catch (SocketTimeoutException timeout) {
             throw timeout;
         } catch (IOException failure) {
-            closeAfterFailure();
+            synchronized (this) {
+                if (socket == activeSocket) closeAfterFailure();
+            }
             throw failure;
         }
         if (count < 0) {
-            closeAfterFailure();
+            synchronized (this) {
+                if (socket == activeSocket) closeAfterFailure();
+            }
             throw new IOException("MIR2 gate closed the connection");
         }
         if (count == 0) return Collections.emptyList();
         byte[] chunk = new byte[count];
         System.arraycopy(buffer, 0, chunk, 0, count);
-        return protocol.receive(chunk);
+        synchronized (this) {
+            if (socket != activeSocket) throw new IOException("MIR2 gate connection was replaced during read");
+            return protocol.receive(chunk);
+        }
     }
 
     public synchronized int getReadTimeoutMs() {
