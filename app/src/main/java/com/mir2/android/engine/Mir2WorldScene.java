@@ -212,23 +212,27 @@ public final class Mir2WorldScene implements Closeable {
         ensureOpen();
         if (backend == null) throw new IllegalArgumentException("session backend is required");
         Mir2SessionResponse response = backend.move(direction, runMode, collision);
-        return applyMovementResponse(response);
+        return applyMovementResponse(response, direction);
     }
 
     /** Compatibility entry point for the default local mock session. */
     public synchronized boolean move(int direction, Mir2MockLoginSession session) throws IOException {
         ensureOpen();
         if (session == null) throw new IllegalArgumentException("mock session is required");
-        return applyMovementResponse(session.move(direction, runMode, collision));
+        return applyMovementResponse(session.move(direction, runMode, collision), direction);
     }
 
-    private boolean applyMovementResponse(Mir2SessionResponse response) throws IOException {
+    private boolean applyMovementResponse(Mir2SessionResponse response, int requestedDirection) throws IOException {
         int expected = runMode ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
         if (response.ident == Mir2LocalProtocolServer.SM_MOVE_FAIL) {
             player.stop();
             return false;
         }
         if (response.ident != expected) throw new IOException("unexpected movement response: " + response.ident);
+        if (requestedDirection < 0 || requestedDirection > 7 || response.series != requestedDirection) {
+            throw new IOException("movement response direction does not match request: requested="
+                    + requestedDirection + " acknowledged=" + response.series);
+        }
         // Reject malformed acknowledgements and blocked intermediate run cells
         // before changing either the player or the camera.
         if (!player.isValidServerPosition(response.param, response.tag, response.series,
