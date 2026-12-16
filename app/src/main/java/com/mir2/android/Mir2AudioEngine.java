@@ -4,11 +4,18 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
 
+import java.io.BufferedReader;
 import java.io.Closeable;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -21,6 +28,7 @@ import java.util.Map;
  */
 public final class Mir2AudioEngine implements Closeable {
     public static final int DEFAULT_MAX_SAMPLES = 32;
+    public static final int MAX_SOUND_LIST_ENTRIES = 4096;
 
     private static final class Sample {
         final int soundId;
@@ -36,6 +44,7 @@ public final class Mir2AudioEngine implements Closeable {
     private final int maxSamples;
     private final LinkedHashMap<String, Sample> samples =
             new LinkedHashMap<>(16, 0.75f, true);
+    private List<String> soundList = Collections.emptyList();
     private boolean closed;
 
     public Mir2AudioEngine(Context context, File wavDirectory) throws IOException {
@@ -110,6 +119,82 @@ public final class Mir2AudioEngine implements Closeable {
         }
         if (!sample.loaded) return false;
         return soundPool.play(sample.soundId, volume, volume, 1, 0, 1f) != 0;
+    }
+
+    /**
+     * Loads the original client's index-to-file table from wav/sound.lst.
+     * The file must remain inside the external WAV directory.
+     */
+    public synchronized void loadSoundList(File listFile) throws IOException {
+        ensureOpen();
+        if (listFile == null) throw new IllegalArgumentException("sound list file is required");
+        File canonical = listFile.getCanonicalFile();
+        String root = wavRoot.getPath();
+        if (!canonical.getPath().startsWith(root + File.separator) || !canonical.isFile()) {
+            throw new IOException("sound.lst must be a file inside the external WAV directory");
+        }
+        List<String> lines = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(canonical), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) lines.add(line);
+        }
+        soundList = parseSoundList(lines);
+    }
+
+    /** Plays the WAV mapped by its original sound.lst index. */
+    public synchronized boolean playSound(int index, float volume) throws IOException {
+        ensureOpen();
+        if (index < 0 || index >= soundList.size()) return false;
+        String filename = soundList.get(index);
+        if (filename.isEmpty()) return false;
+        return play(filename, volume);
+    }
+
+    /**
+     * Parses Delphi's sound.lst format: index:path, index path, sparse slots,
+     * semicolon comments, and strictly increasing indices.
+     */
+    static List<String> parseSoundList(List<String> lines) {
+        if (lines == null) throw new IllegalArgumentException("sound list lines are required");
+        List<String> entries = new ArrayList<>();
+        int lastIndex = -1;
+        for (String raw : lines) {
+            if (raw == null) continue;
+            String line = raw.trim();
+            if (line.isEmpty() || line.startsWith(";")) continue;
+
+            int separator = line.indexOf(':');
+            if (separator < 0) {
+                for (int i = 0; i < line.length(); i++) {
+                    if (Character.isWhitespace(line.charAt(i))) {
+                        separator = i;
+                        break;
+                    }
+                }
+            }
+            if (separator <= 0) continue;
+
+            final int index;
+            try {
+                index = Integer.parseInt(line.substring(0, separator).trim());
+            } catch (NumberFormatException invalidIndex) {
+                continue;
+            }
+            if (index <= lastIndex || index < 0 || index >= MAX_SOUND_LIST_ENTRIES) continue;
+
+            String filename = line.substring(separator + 1).trim();
+            while (entries.size() <= index) entries.add("");
+            if (!filename.isEmpty()) {
+                try {
+                    entries.set(index, normalizeName(filename));
+                } catch (IllegalArgumentException invalidPath) {
+                    // Preserve the sparse index but leave unsafe entries unavailable.
+                }
+            }
+            lastIndex = index;
+        }
+        return Collections.unmodifiableList(entries);
     }
 
     /** Pause all active game effects while the Activity is backgrounded. */
