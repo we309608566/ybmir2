@@ -449,23 +449,23 @@ public final class Mir2WorldScene implements Closeable {
     }
 
     /** Applies a local mock basic attack to a nearby monster without inventing a wire packet ID. */
-    public synchronized boolean attackMonster(int monsterId, int attackType) {
+    public synchronized boolean attackMonster(int monsterId, int attackType) throws IOException {
         ensureOpen();
         return combatWorld.attack(monsterId, attackType);
     }
 
     /** Casts a local mock skill; IDs, costs and cooldowns remain explicitly mock-only. */
-    public synchronized boolean castMockSkill(int skillId, int monsterId, long nowMs) {
+    public synchronized boolean castMockSkill(int skillId, int monsterId, long nowMs) throws IOException {
         ensureOpen();
         return combatWorld.castSkill(skillId, monsterId, nowMs);
     }
 
-    public synchronized boolean pickupGroundItem(int itemId) {
+    public synchronized boolean pickupGroundItem(int itemId) throws IOException {
         ensureOpen();
         return combatWorld.pickup(itemId);
     }
 
-    public synchronized Mir2CombatWorld.Npc talkToNpc(int npcId) {
+    public synchronized Mir2CombatWorld.Npc talkToNpc(int npcId) throws IOException {
         ensureOpen();
         return combatWorld.talk(npcId);
     }
