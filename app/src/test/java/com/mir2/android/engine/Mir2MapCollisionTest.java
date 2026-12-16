@@ -28,7 +28,7 @@ public class Mir2MapCollisionTest {
     }
 
     @Test public void convertsWorldPixelsTo48By32MapCells() throws Exception {
-        Path file = mapFile(2, 2, new short[]{0, 0, (short) 0x8000, 0},
+        Path file = mapFile(2, 2, new short[]{0, (short) 0x8000, (short) 0x8000, 0},
                 new short[]{0, 0, 0, 0}, new int[4]);
         try (Mir2MapFile map = Mir2MapFile.open(file.toFile())) {
             Mir2MapCollision collision = new Mir2MapCollision(map);
