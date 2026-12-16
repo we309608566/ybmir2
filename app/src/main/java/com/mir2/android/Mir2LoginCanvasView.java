@@ -568,6 +568,7 @@ public final class Mir2LoginCanvasView extends View {
                     pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
                     changeAccount = loginAccount; oldPassword = newPassword = newPasswordConfirmation = "";
                     focusedLoginField = -1; focusedAccountField = 0; refreshLoginCommands();
+                    requestLoginKeyboard();
                     return true;
                 }
                 if (Mir2OriginalUiManifest.loginButtonHitZones().get(2).contains(point.x, point.y)) {
@@ -576,6 +577,7 @@ public final class Mir2LoginCanvasView extends View {
                     registerFields = new String[13];
                     registerFields[0] = loginAccount;
                     focusedLoginField = -1; focusedAccountField = 0; refreshLoginCommands();
+                    requestLoginKeyboard();
                     return true;
                 }
                 if (Mir2OriginalUiManifest.loginButtonHitZones().get(3).contains(point.x, point.y)) {
