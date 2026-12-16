@@ -64,10 +64,19 @@ public final class Mir2WorldMapRuntime implements Closeable {
     public synchronized List<SceneRenderer.DrawCommand> visibleCommands(CameraSystem camera) throws IOException {
         ensureOpen();
         if (camera == null) throw new IllegalArgumentException("camera is required");
-        int startX = (int) Math.floor((camera.centerWorldX() - CanvasViewport.LOGICAL_WIDTH / 2f)
-                / (float) Mir2MapScene.CELL_WIDTH) - 1;
-        int startY = (int) Math.floor((camera.centerWorldY() - CanvasViewport.LOGICAL_HEIGHT / 2f)
-                / (float) Mir2MapScene.CELL_HEIGHT) - 1;
+        // Avoid int overflow when a finite but far-away camera center is supplied.
+        // Return no world commands when the logical viewport cannot intersect this map.
+        double leftWorld = (double) camera.centerWorldX() - CanvasViewport.LOGICAL_WIDTH / 2.0;
+        double rightWorld = (double) camera.centerWorldX() + CanvasViewport.LOGICAL_WIDTH / 2.0;
+        double topWorld = (double) camera.centerWorldY() - CanvasViewport.LOGICAL_HEIGHT / 2.0;
+        double bottomWorld = (double) camera.centerWorldY() + CanvasViewport.LOGICAL_HEIGHT / 2.0;
+        double mapRight = (double) map.width() * Mir2MapScene.CELL_WIDTH;
+        double mapBottom = (double) map.height() * Mir2MapScene.CELL_HEIGHT;
+        if (rightWorld <= 0 || bottomWorld <= 0 || leftWorld >= mapRight || topWorld >= mapBottom) {
+            return java.util.Collections.emptyList();
+        }
+        int startX = (int) Math.floor(leftWorld / Mir2MapScene.CELL_WIDTH) - 1;
+        int startY = (int) Math.floor(topWorld / Mir2MapScene.CELL_HEIGHT) - 1;
         int columns = (int) Math.ceil(CanvasViewport.LOGICAL_WIDTH / (double) Mir2MapScene.CELL_WIDTH) + 3;
         int rows = (int) Math.ceil(CanvasViewport.LOGICAL_HEIGHT / (double) Mir2MapScene.CELL_HEIGHT) + 3;
         Mir2MapFile.MapBlock block = map.readBlock(startX, startY, columns, rows);
