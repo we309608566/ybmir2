@@ -28,14 +28,19 @@ public final class SceneRenderer {
     public static final class RenderContext {
         public final RenderTarget target;
         public final CameraSystem camera;
+        public final Pass pass;
 
-        private RenderContext(RenderTarget target, CameraSystem camera) {
+        private RenderContext(RenderTarget target, CameraSystem camera, Pass pass) {
             this.target = target;
             this.camera = camera;
+            this.pass = pass;
         }
 
-        /** World coordinates are transformed only when a world pass is active. */
+        /** Overlay coordinates are already logical UI coordinates and cannot use the world camera. */
         public CameraSystem.Point worldToLogical(float x, float y) {
+            if (pass == Pass.OVERLAY) {
+                throw new IllegalStateException("Camera transform is forbidden in the UI overlay pass");
+            }
             return camera.worldToLogical(x, y);
         }
     }
@@ -64,7 +69,7 @@ public final class SceneRenderer {
             if (pass == Pass.OBJECT) {
                 Collections.sort(selected, Comparator.comparingDouble(DrawCommand::worldY));
             }
-            RenderContext context = new RenderContext(target, camera);
+            RenderContext context = new RenderContext(target, camera, pass);
             for (DrawCommand command : selected) command.draw(context);
         }
         target.clearCamera();
