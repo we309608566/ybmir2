@@ -1018,7 +1018,7 @@ public final class Mir2LoginCanvasView extends View {
                 }
                 float dx = logicalX - 78f;
                 float dy = logicalY - 390f;
-                if (dx * dx + dy * dy <= 60f * 60f) {
+                if (Math.hypot((double) dx, (double) dy) <= 60.0) {
                     joystickActive = true;
                     activeJoystickPointerId = pointerId;
                     lastMovementTick = 0;
@@ -1052,7 +1052,7 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private void moveFromJoystick(float dx, float dy) throws IOException {
-        if (dx * dx + dy * dy < 100f) {
+        if (Math.hypot((double) dx, (double) dy) < 10.0) {
             joystickDirection = -1;
             worldScene.setJoystickVector(0f, 0f);
             worldScene.stop();
