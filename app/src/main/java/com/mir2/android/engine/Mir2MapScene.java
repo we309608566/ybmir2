@@ -21,6 +21,7 @@ public final class Mir2MapScene {
 
     public interface FrameResolver {
         FrameRef resolve(Layer layer, Mir2MapFile.MapCell cell);
+        default void beginFrame() { }
     }
 
     public static final class FrameRef {
@@ -49,6 +50,7 @@ public final class Mir2MapScene {
     /** Creates commands for a MAP block. Coordinates are map-cell coordinates, not screen pixels. */
     public List<SceneRenderer.DrawCommand> buildCommands(Mir2MapFile.MapBlock block) throws IOException {
         if (block == null) throw new IllegalArgumentException("map block is required");
+        resolver.beginFrame();
         List<SceneRenderer.DrawCommand> commands = new ArrayList<>();
         for (int y = 0; y < block.height; y++) {
             for (int x = 0; x < block.width; x++) {
