@@ -31,10 +31,14 @@ public class Mir2MockLoginSessionTest {
         assertEquals(2, session.worldSpawnX());
         assertEquals(2, session.worldSpawnY());
         assertEquals(4, session.worldDirection());
-        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2001")));
-        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_100")));
-        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_103")));
-        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("RAW_RUN_LOGIN")));
+        assertTrace(session, "CM_2000", "SM_500");
+        assertTrace(session, "CM_2001", "SM_529");
+        assertTrace(session, "CM_104", "SM_530");
+        assertTrace(session, "CM_100", "SM_520");
+        assertTrace(session, "CM_103", "SM_525");
+        assertTrace(session, "RAW_RUN_LOGIN", "SM_SENDNOTICE");
+        assertTrace(session, "CM_1018", "SM_NEWMAP + SM_LOGON");
+        assertTrace(session, "SM_NEWMAP map=Biqi x=2 y=2", "SM_LOGON actor=1 x=2 y=2 direction=4");
     }
 
     @Test public void rejectsBadCredentialsAndUnknownCharacterActions() {
@@ -46,6 +50,13 @@ public class Mir2MockLoginSessionTest {
         assertFalse(session.selectCharacter("missing"));
         assertFalse(session.deleteCharacter("missing"));
         assertFalse(session.enterWorld());
+    }
+
+    private static void assertTrace(Mir2MockLoginSession session, String first, String second) {
+        assertTrue("Missing protocol trace: " + first,
+                session.protocolTrace().stream().anyMatch(line -> line.contains(first)));
+        assertTrue("Missing protocol trace: " + second,
+                session.protocolTrace().stream().anyMatch(line -> line.contains(second)));
     }
 
     @Test public void deletingSelectedCharacterClearsSelection() {
