@@ -323,6 +323,38 @@ public final class Mir2LoginCanvasView extends View {
                 return true;
             }
         }
+        if (showingCharacterSelect && characterScene != null) {
+            if (motionAction == MotionEvent.ACTION_DOWN || motionAction == MotionEvent.ACTION_MOVE) {
+                try {
+                    characterScene.setPressedAction(characterScene.hitAction(point.x, point.y));
+                    loginCommands = characterScene.buildCommands();
+                } catch (IOException error) {
+                    loadError = "角色按钮按下素材加载失败：" + error.getMessage();
+                }
+                invalidate();
+                return true;
+            }
+            if (motionAction == MotionEvent.ACTION_CANCEL) {
+                try {
+                    characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
+                    loginCommands = characterScene.buildCommands();
+                } catch (IOException error) {
+                    loadError = "角色按钮恢复素材加载失败：" + error.getMessage();
+                }
+                invalidate();
+                return true;
+            }
+            if (motionAction == MotionEvent.ACTION_UP) {
+                try {
+                    characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
+                    loginCommands = characterScene.buildCommands();
+                } catch (IOException error) {
+                    loadError = "角色按钮释放素材加载失败：" + error.getMessage();
+                    invalidate();
+                    return true;
+                }
+            }
+        }
         if (event.getActionMasked() != MotionEvent.ACTION_UP || loginCommands.isEmpty()) return true;
         try {
             if (showingCharacterSelect) {
