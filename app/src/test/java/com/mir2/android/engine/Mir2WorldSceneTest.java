@@ -205,6 +205,28 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void mapTapSelectsNearbyMockMonsterAndAttackDamagesIt() throws Exception {
+        Mir2ResourcePaths paths = resources();
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.submitLogin("111111", "111111"));
+        assertTrue(session.selectServer(0));
+        Mir2MockLoginSession.CharacterInfo hero = session.characters().get(0);
+        assertTrue(session.selectCharacter(hero.id));
+        assertTrue(session.enterWorld(paths));
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(paths, hero, 4, 128,
+                session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
+            int monsterId = world.combatWorld().spawnMonster("稻草人", 28, 3, 2, 25);
+            int selected = world.selectMonsterAtWorld(3 * 48f + 24f, 2 * 32f + 16f, 1);
+            assertEquals(monsterId, selected);
+            assertEquals(monsterId, world.combatWorld().selectedMonsterId());
+            assertTrue(world.attack(Mir2LocalProtocolServer.CM_HIT, 4, session));
+            assertEquals(18, world.combatWorld().monster(monsterId).hp);
+            assertNotNull(world.combatWorld().selectedMonster());
+            assertTrue(world.buildCommands().stream().anyMatch(command ->
+                    command.pass() == SceneRenderer.Pass.OVERLAY));
+        }
+    }
+
     @Test public void worldMovementCanUseAnInjectedSessionBackend() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
