@@ -19,8 +19,15 @@ public final class SceneRenderer {
                                  int outlineColor, float outlineWidth) {
             text(value, x, y, size, color);
         }
+        default void textBoldOutline(String value, float x, float y, float size, int color,
+                                     int outlineColor, float outlineWidth) {
+            textOutline(value, x, y, size, color, outlineColor, outlineWidth);
+        }
         default float measureText(String value, float size) {
             return value == null ? 0f : value.length() * size * 0.6f;
+        }
+        default float measureBoldText(String value, float size) {
+            return measureText(value, size);
         }
         void circle(float centerX, float centerY, float radius, int color, float strokeWidth);
         void drawFrame(WzlWzxLibrary.Frame frame, float anchorX, float anchorY);
