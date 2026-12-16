@@ -203,15 +203,13 @@ public final class Mir2LoginCanvasView extends View {
                         int startIndex = characterScene.selectedIndex();
                         if (startIndex >= 0 && startIndex < session.characters().size()) {
                             Mir2MockLoginSession.CharacterInfo selectedCharacter = session.characters().get(startIndex);
-                            if (session.selectCharacter(selectedCharacter.id)) {
+                            if (session.selectCharacter(selectedCharacter.id) && session.enterWorld()) {
+                                // The local server's SM_NEWMAP + SM_LOGON response is authoritative.
                                 worldScene = Mir2WorldScene.openBiqi(Mir2ResourcePaths.defaultLocation(),
-                                        selectedCharacter, 4, 192);
-                                if (session.enterWorld()) {
-                                    lastWorldFrameTime = SystemClock.uptimeMillis();
-                                    characterScene = null;
-                                } else {
-                                    closeWorldScene();
-                                }
+                                        selectedCharacter, 4, 192,
+                                        session.worldSpawnX(), session.worldSpawnY(), session.worldDirection());
+                                lastWorldFrameTime = SystemClock.uptimeMillis();
+                                characterScene = null;
                             }
                         }
                         break;
