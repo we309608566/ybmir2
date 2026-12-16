@@ -21,6 +21,9 @@ public final class Mir2LocalProtocolServer {
     public static final int CM_LOGIN_NOTICE_OK = 1018;
     public static final int SM_LOGON = 50, SM_NEW_MAP = 51, SM_WALK = 11, SM_RUN = 13, SM_MOVE_FAIL = 28;
     public static final int SM_CERTIFICATION_SUCCESS = 500, SM_PASSWORD_FAIL = 503, SM_SEND_NOTICE = 658;
+    // Original LegendOfMir2 Protocol.h response identifiers.
+    public static final int SM_REGISTER_OK = 504, SM_REGISTER_FAIL = 505;
+    public static final int SM_CHANGE_PASSWORD_OK = 506, SM_CHANGE_PASSWORD_FAIL = 507;
     public static final int SM_QUERY_CHR = 520, SM_START_PLAY = 525;
     public static final int SM_PASS_OK_SELECT_SERVER = 529, SM_SELECT_SERVER_OK = 530;
 
@@ -253,22 +256,22 @@ public final class Mir2LocalProtocolServer {
                 String registeredAccount = registration.length == 2 ? normalizeAccount(registration[0]) : "";
                 if (registration.length != 2 || !validAccount(registration[0]) || !validPassword(registration[1])
                         || accounts.containsKey(registeredAccount)) {
-                    return new Response(506, 0, ""); // SM_REGISTER_FAIL
+                    return new Response(SM_REGISTER_FAIL, 0, ""); // SM_NEWID_FAIL
                 }
                 accounts.put(registeredAccount, registration[1]);
                 trace.add("MOCK_ACCOUNT_REGISTERED " + registeredAccount);
-                return new Response(505, 0, ""); // SM_REGISTER_OK
+                return new Response(SM_REGISTER_OK, 0, ""); // SM_NEWID_SUCCESS
             case CM_CHANGE_PASSWORD:
                 require(State.CONNECTED);
                 String[] change = body.split("/", -1);
                 String changedAccount = change.length == 3 ? normalizeAccount(change[0]) : "";
                 if (change.length != 3 || !accounts.containsKey(changedAccount)
                         || !accounts.get(changedAccount).equals(change[1]) || !validPassword(change[2])) {
-                    return new Response(508, 0, ""); // SM_CHANGE_PASSWORD_FAIL
+                    return new Response(SM_CHANGE_PASSWORD_FAIL, 0, ""); // SM_CHGPASSWD_FAIL
                 }
                 accounts.put(changedAccount, change[2]);
                 trace.add("MOCK_PASSWORD_CHANGED " + changedAccount);
-                return new Response(507, 0, ""); // SM_CHANGE_PASSWORD_OK
+                return new Response(SM_CHANGE_PASSWORD_OK, 0, ""); // SM_CHGPASSWD_SUCCESS
             case CM_SELECT_SERVER:
                 require(State.AUTHENTICATED);
                 if (!"本地模拟区".equals(body)) throw new IllegalArgumentException("unknown mock server");
