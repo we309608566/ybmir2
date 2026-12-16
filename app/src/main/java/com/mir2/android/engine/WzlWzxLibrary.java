@@ -2,11 +2,11 @@ package com.mir2.android.engine;
 
 import java.io.Closeable;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.Files;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
@@ -19,6 +19,7 @@ public final class WzlWzxLibrary implements Closeable {
     public static final int FRAME_HEADER_BYTES = 16;
     public static final int MAX_DIMENSION = 8192;
     public static final long MAX_PIXELS = 16L * 1024L * 1024L;
+    private static final long MAX_INDEX_BYTES = 64L * 1024L * 1024L;
 
     private final RandomAccessFile imageFile;
     private final WilWixIndexReader.Index index;
@@ -36,8 +37,12 @@ public final class WzlWzxLibrary implements Closeable {
         if (!wzlFile.isFile() || !wzxFile.isFile()) throw new IOException("WZL/WZX file pair is missing");
         long length = wzlFile.length();
         if (length < WZL_HEADER_BYTES) throw new IOException("WZL header is truncated");
+        if (wzxFile.length() < WilWixIndexReader.HEADER_BYTES
+                || wzxFile.length() > MAX_INDEX_BYTES) {
+            throw new IOException("WZX index size is outside supported bounds");
+        }
 
-        byte[] indexBytes = Files.readAllBytes(wzxFile.toPath());
+        byte[] indexBytes = readBoundedFile(wzxFile);
         final WilWixIndexReader.Index parsedIndex;
         try {
             parsedIndex = WilWixIndexReader.parse(indexBytes, length);
@@ -62,6 +67,21 @@ public final class WzlWzxLibrary implements Closeable {
         }
     }
 
+    private static byte[] readBoundedFile(File file) throws IOException {
+        int length = (int) file.length();
+        byte[] data = new byte[length];
+        try (FileInputStream input = new FileInputStream(file)) {
+            int offset = 0;
+            while (offset < data.length) {
+                int count = input.read(data, offset, data.length - offset);
+                if (count < 0) throw new IOException("WZX index was truncated while reading");
+                if (count == 0) continue;
+                offset += count;
+            }
+        }
+        return data;
+    }
+
     public int frameCount() { return index.size(); }
 
     /** Returns null for a zero-offset (empty) frame. */
@@ -80,7 +100,7 @@ public final class WzlWzxLibrary implements Closeable {
         ByteBuffer fields = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
         int bitDepth = fields.get() & 0xff;
         int compressed = fields.get() & 0xff;
-        fields.getShort(); // reserved
+        fields.getShort();
         int width = fields.getShort();
         int height = fields.getShort();
         int offsetX = fields.getShort();
@@ -121,40 +141,44 @@ public final class WzlWzxLibrary implements Closeable {
             imageFile.readFully(pixels);
         }
 
-        return new Frame(frameIndex, width, height, offsetX, offsetY, decodePixels(bitDepth, pixels));
+        return new Frame(frameIndex, width, height, offsetX, offsetY,
+                decodePixels(bitDepth, width, height, pixels));
     }
 
     private static int bytesPerPixel(int bitDepth) throws IOException {
         switch (bitDepth) {
-            case 5: return 2; // RGB565
-            case 6: return 3; // BGR888
-            case 7: return 4; // BGRA8888
+            case 5: return 2;
+            case 6: return 3;
+            case 7: return 4;
             default: throw new IOException("Unsupported WZL pixel depth: " + bitDepth);
         }
     }
 
-    private static int[] decodePixels(int bitDepth, byte[] source) {
+    /** WZL stores scanlines bottom-up; expose pixels in normal top-down row order. */
+    private static int[] decodePixels(int bitDepth, int width, int height, byte[] source) {
         int bytesPerPixel = bitDepth == 5 ? 2 : bitDepth == 6 ? 3 : 4;
-        int pixelCount = source.length / bytesPerPixel;
-        int[] argb = new int[pixelCount];
+        int[] argb = new int[width * height];
         int cursor = 0;
-        for (int row = 0; row < pixelCount; row++) {
-            int b;
-            int g;
-            int r;
-            int a = 255;
-            if (bitDepth == 5) {
-                int value = (source[cursor++] & 0xff) | ((source[cursor++] & 0xff) << 8);
-                r = ((value >>> 11) & 0x1f) * 255 / 31;
-                g = ((value >>> 5) & 0x3f) * 255 / 63;
-                b = (value & 0x1f) * 255 / 31;
-            } else {
-                b = source[cursor++] & 0xff;
-                g = source[cursor++] & 0xff;
-                r = source[cursor++] & 0xff;
-                if (bitDepth == 7) a = source[cursor++] & 0xff;
+        for (int sourceRow = 0; sourceRow < height; sourceRow++) {
+            int targetRow = height - 1 - sourceRow;
+            for (int x = 0; x < width; x++) {
+                int b;
+                int g;
+                int r;
+                int a = 255;
+                if (bitDepth == 5) {
+                    int value = (source[cursor++] & 0xff) | ((source[cursor++] & 0xff) << 8);
+                    r = ((value >>> 11) & 0x1f) * 255 / 31;
+                    g = ((value >>> 5) & 0x3f) * 255 / 63;
+                    b = (value & 0x1f) * 255 / 31;
+                } else {
+                    b = source[cursor++] & 0xff;
+                    g = source[cursor++] & 0xff;
+                    r = source[cursor++] & 0xff;
+                    if (bitDepth == 7) a = source[cursor++] & 0xff;
+                }
+                argb[targetRow * width + x] = (a << 24) | (r << 16) | (g << 8) | b;
             }
-            argb[row] = (a << 24) | (r << 16) | (g << 8) | b;
         }
         return argb;
     }
