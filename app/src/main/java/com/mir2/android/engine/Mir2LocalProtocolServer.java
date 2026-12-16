@@ -10,7 +10,8 @@ import java.util.List;
  * the corresponding SM_* messages over the original 6-bit #...! framing.
  */
 public final class Mir2LocalProtocolServer {
-    public static final int CM_QUERY_CHR = 100, CM_SEL_CHR = 103, CM_SELECT_SERVER = 104;
+    public static final int CM_QUERY_CHR = 100, CM_NEW_CHR = 101, CM_DEL_CHR = 102,
+            CM_SEL_CHR = 103, CM_SELECT_SERVER = 104;
     public static final int CM_PROTOCOL = 2000, CM_ID_PASSWORD = 2001;
     public static final int CM_LOGIN_NOTICE_OK = 1018;
     public static final int SM_LOGON = 50, SM_NEW_MAP = 51;
@@ -24,6 +25,7 @@ public final class Mir2LocalProtocolServer {
     private int certification = 1357911;
     private String account = "";
     private String selectedCharacter = "";
+    private final List<String> characters = new ArrayList<>(Collections.singletonList("Hero"));
     private final List<String> trace = new ArrayList<>();
 
     public synchronized Response exchange(int cmId, String body) {
@@ -61,12 +63,14 @@ public final class Mir2LocalProtocolServer {
         if (state != State.CHARACTER_SELECTED || raw == null || !raw.startsWith("**")) {
             throw new IllegalStateException("RunLogin must follow successful character selection");
         }
-        String expected = "**" + account + "/" + selectedCharacter + "/" + certification + "/1/9";
+        String expected = "**" + account + "/" + selectedCharacter + "/" + certification + "/120040918/9";
         if (!expected.equals(raw)) throw new IllegalArgumentException("RunLogin certification mismatch");
         state = State.IN_WORLD;
         trace.add("RAW_RUN_LOGIN " + raw + " -> SM_NEWMAP + SM_LOGON");
         return new Response(SM_NEW_MAP, 0, "3");
     }
+
+    public synchronized int certification() { return certification; }
 
     public synchronized boolean acknowledgeLoginNotice() {
         if (state != State.IN_WORLD) return false;
@@ -95,11 +99,29 @@ public final class Mir2LocalProtocolServer {
             case CM_QUERY_CHR:
                 require(State.SERVER_SELECTED);
                 if (!body.startsWith(account + "/")) throw new IllegalArgumentException("CM_QUERYCHR account mismatch");
-                return new Response(SM_QUERY_CHR, 0, "*Hero/0/0/1/0");
+                StringBuilder list = new StringBuilder("*");
+                for (int i = 0; i < characters.size(); i++) {
+                    if (i > 0) list.append("/");
+                    list.append(characters.get(i)).append("/0/0/1/0");
+                }
+                return new Response(SM_QUERY_CHR, 0, list.toString());
+            case CM_NEW_CHR:
+                require(State.SERVER_SELECTED);
+                String[] created = body.split("/", -1);
+                if (created.length < 5 || !account.equals(created[0]) || created[1].trim().isEmpty()
+                        || characters.size() >= 2 || characters.contains(created[1].trim())) {
+                    return new Response(522, 0, "");
+                }
+                characters.add(created[1].trim());
+                return new Response(521, 0, "");
+            case CM_DEL_CHR:
+                require(State.SERVER_SELECTED);
+                if (!characters.remove(body)) return new Response(524, 0, "");
+                return new Response(523, 0, "");
             case CM_SEL_CHR:
                 require(State.SERVER_SELECTED);
                 String[] selection = body.split("/", -1);
-                if (selection.length < 2 || !account.equals(selection[0]) || !"Hero".equals(selection[1])) {
+                if (selection.length < 2 || !account.equals(selection[0]) || !characters.contains(selection[1])) {
                     throw new IllegalArgumentException("mock character not found");
                 }
                 selectedCharacter = selection[1];
