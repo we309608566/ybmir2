@@ -45,6 +45,7 @@ public final class Mir2LoginCanvasView extends View {
     private int joystickDirection = -1;
     private long lastMovementTick;
     private long lastWorldFrameTime;
+    private long lastCharacterFrameTime;
     private Mir2ServerSelectScene serverScene;
     private String loginAccount = Mir2LoginScene.DEFAULT_ACCOUNT;
     private String loginPassword = Mir2LoginScene.DEFAULT_PASSWORD;
