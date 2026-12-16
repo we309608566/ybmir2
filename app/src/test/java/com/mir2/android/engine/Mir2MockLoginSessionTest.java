@@ -28,6 +28,16 @@ public class Mir2MockLoginSessionTest {
                 "abcdefghij/pass1234").ident);
     }
 
+    @Test public void changePasswordProtocolUsesOriginalTenCharacterMaximum() {
+        Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
+        assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
+                120040918, "").ident);
+        assertEquals(508, server.exchange(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
+                "111111/111111/abcdefghijk").ident);
+        assertEquals(507, server.exchange(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
+                "111111/111111/abc").ident);
+    }
+
     @Test public void fullRegistrationProfileIsStoredAlongsideAccountCredentials() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         String[] profile = {
