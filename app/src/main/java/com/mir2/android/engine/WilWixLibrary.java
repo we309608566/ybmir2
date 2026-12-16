@@ -109,6 +109,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
             try { image.close(); } catch (IOException ignored) { }
             if (error instanceof IOException) throw (IOException) error;
             if (error instanceof RuntimeException) throw (RuntimeException) error;
+            if (error instanceof Error) throw (Error) error;
             throw new IOException("Unable to open WIL/WIX library", error);
         }
     }
