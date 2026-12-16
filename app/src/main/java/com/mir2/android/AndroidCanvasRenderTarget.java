@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RectF;
 
 import com.mir2.android.engine.CameraSystem;
 import com.mir2.android.engine.SceneRenderer;
@@ -90,12 +91,22 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
 
     /** Draws a frame using its original origin offset relative to the supplied logical anchor. */
     @Override public void drawFrame(WzlWzxLibrary.Frame frame, float anchorX, float anchorY) {
+        drawFrameScaled(frame, anchorX, anchorY, 1f, 1f);
+    }
+
+    @Override public void drawFrameScaled(WzlWzxLibrary.Frame frame, float anchorX, float anchorY,
+                                          float scaleX, float scaleY) {
         if (frame == null) return;
+        if (!(scaleX > 0f) || !(scaleY > 0f)) throw new IllegalArgumentException("frame scales must be positive");
         Bitmap bitmap = frameCache.bitmapFor(frame);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Color.WHITE);
         paint.setAlpha(255);
         paint.setFilterBitmap(false);
-        canvas.drawBitmap(bitmap, anchorX + frame.offsetX, anchorY + frame.offsetY, paint);
+        float left = anchorX + frame.offsetX * scaleX;
+        float top = anchorY + frame.offsetY * scaleY;
+        RectF destination = new RectF(left, top,
+                left + frame.width * scaleX, top + frame.height * scaleY);
+        canvas.drawBitmap(bitmap, null, destination, paint);
     }
 }
