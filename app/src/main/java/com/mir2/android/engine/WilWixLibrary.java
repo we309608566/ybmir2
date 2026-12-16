@@ -77,7 +77,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
                 int versionFlag = readInt(image);
                 if (versionFlag == 0) {
                     bitVersion = 1;
-                    image.seek(-4L, java.io.RandomAccessFile.SEEK_CUR);
+                    image.seek(image.getFilePointer() - 4L);
                 } else {
                     bitVersion = 0;
                 }
@@ -127,7 +127,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
             int count = readInt(index);
             if (!iIndx) {
                 readInt(index); // Version slot is also the first offset for bitVersion 1.
-                if (bitVersion == 1) index.seek(-4L, java.io.RandomAccessFile.SEEK_CUR);
+                if (bitVersion == 1) index.seek(index.getFilePointer() - 4L);
             }
             if (count != expectedCount || count <= 0 || count > MAX_FRAMES
                     || index.getFilePointer() + (long) count * 4L > wixFile.length()) {
@@ -217,6 +217,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
     private long nextFrameOffset(int offset) {
         int position = Arrays.binarySearch(occupiedOffsets, offset);
         int next = position + 1;
+        while (next < occupiedOffsets.length && occupiedOffsets[next] <= offset) next++;
         return next < occupiedOffsets.length ? occupiedOffsets[next] : imageLength;
     }
 
