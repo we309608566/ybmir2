@@ -40,7 +40,11 @@ public final class Mir2LoginScene {
                 background, 0, 0, ORIGINAL_UI_SCALE, ORIGINAL_UI_SCALE)));
         commands.add(command(context -> {
             SceneRenderer.DrawSurface draw = context.surface();
-            draw.drawFrameScaled(panel, panelRect.x, panelRect.y,
+            // panelRect describes the intended visible rectangle; compensate
+            // for the frame origin so its artwork remains centered there.
+            draw.drawFrameScaled(panel,
+                    panelRect.x - panel.offsetX * ORIGINAL_UI_SCALE,
+                    panelRect.y - panel.offsetY * ORIGINAL_UI_SCALE,
                     ORIGINAL_UI_SCALE, ORIGINAL_UI_SCALE);
             draw.text(shownAccount, accountRect.x, accountRect.y + accountRect.height - 2,
                     11, 0xffffffff);
