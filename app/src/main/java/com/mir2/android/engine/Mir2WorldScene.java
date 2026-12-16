@@ -57,6 +57,9 @@ public final class Mir2WorldScene implements Closeable {
                     ? serverSpawnY : Math.min(Math.max(1, biqi.height / 2), biqi.height - 1);
             Mir2MapCollision collision = new Mir2MapCollision(collisionFile);
             if (!collision.canWalkAt(spawnX * 48f + 24f, spawnY * 32f + 16f)) {
+                if (serverSpawnX >= 0 && serverSpawnY >= 0) {
+                    throw new IOException("server-provided spawn tile is blocked: " + spawnX + "," + spawnY);
+                }
                 int[] safe = findWalkable(collision, biqi.width, biqi.height);
                 if (safe == null) throw new IOException("BiQi map has no walkable spawn tile");
                 spawnX = safe[0];
