@@ -128,7 +128,7 @@ public final class Mir2AccountDialogScene {
             if (inside(x, y, 370, 402, 70, 26)) return Action.SUBMIT;
             if (inside(x, y, 465, 401, 70, 26)) return Action.CANCEL;
         }
-        return Action.CANCEL;
+        return Action.NONE;
     }
 
     public void setPressedAction(Action action) {
