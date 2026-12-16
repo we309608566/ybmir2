@@ -58,6 +58,10 @@ public final class SceneRenderer {
         }
     }
 
+    private static boolean isFinite(float value) {
+        return !Float.isNaN(value) && !Float.isInfinite(value);
+    }
+
     private static final Pass[] ORDER = {
             Pass.GROUND, Pass.DECOR, Pass.OBJECT, Pass.OVERLAY
     };
@@ -65,6 +69,14 @@ public final class SceneRenderer {
     public void render(List<DrawCommand> commands, CameraSystem camera, RenderTarget target) {
         if (commands == null || camera == null || target == null) {
             throw new IllegalArgumentException("commands, camera and target are required");
+        }
+        for (DrawCommand command : commands) {
+            if (command == null) throw new IllegalArgumentException("null draw command");
+            Pass commandPass = command.pass();
+            if (commandPass == null) throw new IllegalArgumentException("draw command pass is required");
+            if (commandPass == Pass.OBJECT && !isFinite(command.worldY())) {
+                throw new IllegalArgumentException("object draw command worldY must be finite");
+            }
         }
         DrawSurface surface = target.drawSurface();
         if (surface == null) throw new IllegalArgumentException("render target must provide a draw surface");
@@ -76,7 +88,6 @@ public final class SceneRenderer {
 
                 List<DrawCommand> selected = new ArrayList<>();
                 for (DrawCommand command : commands) {
-                    if (command == null) throw new IllegalArgumentException("null draw command");
                     if (command.pass() == pass) selected.add(command);
                 }
                 if (pass == Pass.OBJECT) {
