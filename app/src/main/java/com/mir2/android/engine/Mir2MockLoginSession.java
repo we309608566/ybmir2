@@ -205,6 +205,7 @@ public final class Mir2MockLoginSession {
         List<CharacterInfo> previous = new ArrayList<>(characters);
         List<CharacterInfo> parsed = new ArrayList<>();
         java.util.HashSet<String> names = new java.util.HashSet<>();
+        int candidateNextCharacterId = nextCharacterId;
         for (int offset = 0; offset < fields.length; offset += 5) {
             String name = fields[offset];
             int job = parseIntStrict(fields[offset + 1], "job");
@@ -220,12 +221,13 @@ public final class Mir2MockLoginSession {
             for (CharacterInfo old : previous) {
                 if (old.name.equals(name)) { id = old.id; break; }
             }
-            if (id == null) id = "mock-" + nextCharacterId++;
+            if (id == null) id = "mock-" + candidateNextCharacterId++;
             parsed.add(new CharacterInfo(id, name, Job.values()[job],
                     gender == 1 ? Gender.FEMALE : Gender.MALE));
         }
         characters.clear();
         characters.addAll(parsed);
+        nextCharacterId = candidateNextCharacterId;
         if (selectedCharacterId != null) {
             boolean selectedStillExists = false;
             for (CharacterInfo character : characters) {
