@@ -1,0 +1,12 @@
+package com.mir2.android.engine;
+
+/** Logical-canvas hit zones for mobile-only world controls. */
+public final class Mir2TouchZones {
+    private Mir2TouchZones() { }
+
+    public static boolean isRunToggle(float logicalX, float logicalY) {
+        return Float.isFinite(logicalX) && Float.isFinite(logicalY)
+                && logicalX >= 538f && logicalX <= 630f
+                && logicalY >= 400f && logicalY <= 462f;
+    }
+}
