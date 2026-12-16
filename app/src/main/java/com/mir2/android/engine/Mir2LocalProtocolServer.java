@@ -65,7 +65,7 @@ public final class Mir2LocalProtocolServer {
         if (request[1] != cmId) throw new IllegalStateException("CM frame identifier mismatch");
         Response response = handle(request[1], request[0], requestBody);
         if (response == null) {
-            trace.add("CM_" + cmId + " " + requestBody + " -> no response (protocol negotiation)");
+            trace.add("#" + sequence + " CM_" + cmId + " " + requestBody + " -> no response (protocol negotiation)");
             return new Response(0, 0, "");
         }
         byte[] responseHeader = Mir2ProtocolCodec.encodeMessage(response.ident, response.recog, 0, 0, 0);
