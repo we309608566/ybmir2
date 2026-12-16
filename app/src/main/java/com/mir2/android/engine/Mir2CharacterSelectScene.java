@@ -412,8 +412,6 @@ public final class Mir2CharacterSelectScene {
         }
         selectedAnimationFrame = 0;
         selectedAnimationElapsedMs = 0;
-        selectedEffectFrame = 0;
-        selectedEffectElapsedMs = 0;
         return true;
     }
 
