@@ -64,8 +64,11 @@ public final class Mir2CharacterSelectScene {
         commands.add(command(surface -> surface.drawFrameScaled(background, 0, 0, scale, scale)));
         addPressedButtonCommand(commands, scale);
         addCharacterCommands(commands, scale);
-        commands.add(command(surface -> surface.text(serverName,
-                400f * scale - serverName.length() * 4f * scale, 8f * scale, 12f * scale, 0xffffffff)));
+        commands.add(command(surface -> {
+            float size = 12f * scale;
+            float textX = (CanvasViewport.LOGICAL_WIDTH - surface.measureText(serverName, size)) / 2f;
+            surface.text(serverName, textX, 8f * scale, size, 0xffffffff);
+        }));
         if (createMode) addCreateCommands(commands, scale);
         if (deleteConfirm) addDeleteCommands(commands, scale);
         return Collections.unmodifiableList(commands);
