@@ -5,6 +5,13 @@ import static org.junit.Assert.*;
 
 public class Mir2MockLoginSessionTest {
 
+    @Test public void accountResponseIdentifiersMatchOriginalProtocolHeader() {
+        assertEquals(504, Mir2LocalProtocolServer.SM_REGISTER_OK);
+        assertEquals(505, Mir2LocalProtocolServer.SM_REGISTER_FAIL);
+        assertEquals(506, Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK);
+        assertEquals(507, Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_FAIL);
+    }
+
     @Test public void sessionAcceptsAnInjectedLocalProtocolBackend() {
         Mir2LocalSessionBackend backend = new Mir2LocalSessionBackend(new Mir2LocalProtocolServer());
         Mir2MockLoginSession session = new Mir2MockLoginSession(backend);
