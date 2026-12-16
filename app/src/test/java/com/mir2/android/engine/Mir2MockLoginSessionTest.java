@@ -60,6 +60,26 @@ public class Mir2MockLoginSessionTest {
         remote.close();
     }
 
+    @Test public void fullRegistrationProfileMustMatchSubmittedCredentialsAndRequiredFields() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        String[] profile = {
+                "profile01", "secret1", "secret1", "Test User", "ID123456",
+                "1990/01/01", "First question", "First answer",
+                "Second question", "Second answer", "", "", "user@example.test"
+        };
+        String[] mismatchedAccount = profile.clone();
+        mismatchedAccount[0] = "otheruser";
+        assertFalse(session.registerAccount("profile01", "secret1", "secret1", mismatchedAccount));
+        String[] mismatchedPassword = profile.clone();
+        mismatchedPassword[1] = "otherpass";
+        assertFalse(session.registerAccount("profile01", "secret1", "secret1", mismatchedPassword));
+        String[] missingRequiredField = profile.clone();
+        missingRequiredField[8] = " ";
+        assertFalse(session.registerAccount("profile01", "secret1", "secret1", missingRequiredField));
+        assertTrue(session.protocolTrace().isEmpty());
+        assertTrue(session.registerAccount("profile01", "secret1", "secret1", profile));
+    }
+
     @Test public void fullRegistrationProfileIsStoredAlongsideAccountCredentials() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         String[] profile = {
