@@ -178,15 +178,15 @@ public final class Mir2LoginCanvasView extends View {
         if (showingServerSelect && serverScene != null) {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                int hit = serverScene.hitServer(point.x, point.y);
-                if (hit != pressedServerIndex) {
-                    pressedServerIndex = hit;
-                    try {
+                try {
+                    int hit = serverScene.hitServer(point.x, point.y);
+                    if (hit != pressedServerIndex) {
+                        pressedServerIndex = hit;
                         loginCommands = serverScene.buildCommands(pressedServerIndex);
-                    } catch (IOException error) {
-                        loadError = "区服按钮状态素材加载失败：" + error.getMessage();
+                        invalidate();
                     }
-                    invalidate();
+                } catch (IOException error) {
+                    loadError = "区服按钮状态素材加载失败：" + error.getMessage();
                 }
                 return true;
             }
