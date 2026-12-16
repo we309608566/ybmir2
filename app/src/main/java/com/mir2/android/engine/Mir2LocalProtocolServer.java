@@ -97,6 +97,14 @@ public final class Mir2LocalProtocolServer {
 
     public synchronized int certification() { return certification; }
 
+    /** Sets the mock RunGate spawn after checking the external map's collision grid. */
+    public synchronized void setSpawn(int x, int y) {
+        require(State.CHARACTER_SELECTED);
+        if (x < 0 || y < 0) throw new IllegalArgumentException("spawn coordinates must be non-negative");
+        worldX = x;
+        worldY = y;
+    }
+
     /** Models the gate reconnect after SM_SELECTSERVEROK before re-authentication. */
     public synchronized void reconnectAfterServerSelect() {
         require(State.RECONNECT_REQUIRED);
@@ -113,9 +121,6 @@ public final class Mir2LocalProtocolServer {
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
         if (decoded[1] != CM_LOGIN_NOTICE_OK) throw new IllegalStateException("invalid notice acknowledgement");
         trace.add("#" + sequence + " CM_" + decoded[1] + " -> SM_NEWMAP + SM_LOGON");
-        worldX = 2;
-        worldY = 2;
-        worldDirection = 4;
         // Delphi/Go TDefaultMessage: SM_NEWMAP Recog=X, Param=Y, Tag=day brightness.
         Response map = serverResponse(SM_NEW_MAP, worldX, worldY, 0, 0, "Biqi");
         Response logon = serverResponse(SM_LOGON, 1, worldX, worldY, worldDirection, "");
