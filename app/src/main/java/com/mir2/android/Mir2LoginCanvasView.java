@@ -10,6 +10,7 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.text.InputType;
 import android.view.View;
+import android.os.SystemClock;
 
 import com.mir2.android.engine.CanvasViewport;
 import com.mir2.android.engine.Mir2AssetStore;
@@ -18,6 +19,7 @@ import com.mir2.android.engine.Mir2LoginScene;
 import com.mir2.android.engine.Mir2MockLoginSession;
 import com.mir2.android.engine.Mir2ResourcePaths;
 import com.mir2.android.engine.Mir2ServerSelectScene;
+import com.mir2.android.engine.Mir2WorldScene;
 import com.mir2.android.engine.SceneRenderer;
 
 import java.io.IOException;
@@ -36,7 +38,10 @@ public final class Mir2LoginCanvasView extends View {
     private boolean showingCharacterSelect;
     private Mir2CharacterSelectScene characterScene;
     private String selectedServerName;
-    private final Mir2MockLoginSession session = new Mir2MockLoginSession();
+    private Mir2MockLoginSession session = new Mir2MockLoginSession();
+    private Mir2WorldScene worldScene;
+    private boolean joystickActive;
+    private long lastWorldFrameTime;
     private Mir2ServerSelectScene serverScene;
 
     public Mir2LoginCanvasView(Context context) {
@@ -44,6 +49,7 @@ public final class Mir2LoginCanvasView extends View {
         viewport = new CanvasViewport(1, 1, getResources().getDisplayMetrics().density);
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         setFocusable(true);
+        setFocusableInTouchMode(true);
         reloadResources();
     }
 
@@ -60,6 +66,8 @@ public final class Mir2LoginCanvasView extends View {
             frameCache = new AndroidFrameCache(48L * 1024L * 1024L);
         }
         closeAssets();
+        closeWorldScene();
+        session = new Mir2MockLoginSession();
         loginCommands = Collections.emptyList();
         showingServerSelect = false;
         showingCharacterSelect = false;
@@ -116,9 +124,13 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() != MotionEvent.ACTION_UP) return true;
-        if (loadError != null || loginCommands.isEmpty()) return true;
+        if (loadError != null) return true;
         CanvasViewport.Point point = viewport.physicalToLogical(event.getX(), event.getY());
+        if (worldScene != null) {
+            handleWorldTouch(point.x, point.y, event.getActionMasked());
+            return true;
+        }
+        if (event.getActionMasked() != MotionEvent.ACTION_UP || loginCommands.isEmpty()) return true;
         try {
             if (showingCharacterSelect) {
                 if (characterScene.hitCreateNameField(point.x, point.y)) {
@@ -144,7 +156,9 @@ public final class Mir2LoginCanvasView extends View {
                         break;
                     case CREATE_OK:
                         Mir2MockLoginSession.CharacterInfo created = characterScene.confirmCreate();
-                        session.createCharacter(created.name, created.job, created.gender);
+                        Mir2MockLoginSession.CharacterInfo serverCharacter =
+                                session.createCharacter(created.name, created.job, created.gender);
+                        session.selectCharacter(serverCharacter.id);
                         characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                                 session.selectedServer(), session.characters());
                         loginCommands = characterScene.buildCommands();
@@ -172,6 +186,22 @@ public final class Mir2LoginCanvasView extends View {
                     case GENDER_FEMALE:
                         characterScene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
                         loginCommands = characterScene.buildCommands();
+                        break;
+                    case START:
+                        int startIndex = characterScene.selectedIndex();
+                        if (startIndex >= 0 && startIndex < session.characters().size()) {
+                            Mir2MockLoginSession.CharacterInfo selectedCharacter = session.characters().get(startIndex);
+                            if (session.selectCharacter(selectedCharacter.id)) {
+                                worldScene = Mir2WorldScene.openBiqi(Mir2ResourcePaths.defaultLocation(),
+                                        selectedCharacter, 4, 192);
+                                if (session.enterWorld()) {
+                                    lastWorldFrameTime = SystemClock.uptimeMillis();
+                                    characterScene = null;
+                                } else {
+                                    closeWorldScene();
+                                }
+                            }
+                        }
                         break;
                     case DELETE:
                         int selectedIndex = characterScene.selectedIndex();
@@ -256,6 +286,47 @@ public final class Mir2LoginCanvasView extends View {
         invalidate();
     }
 
+    private void handleWorldTouch(float logicalX, float logicalY, int action) {
+        try {
+            if (action == MotionEvent.ACTION_DOWN) {
+                if (logicalX >= 538 && logicalX <= 630 && logicalY >= 400 && logicalY <= 462) {
+                    worldScene.toggleRunMode();
+                    invalidate();
+                    return;
+                }
+                float dx = logicalX - 78f;
+                float dy = logicalY - 390f;
+                if (dx * dx + dy * dy <= 60f * 60f) {
+                    joystickActive = true;
+                    moveFromJoystick(dx, dy);
+                }
+            } else if (action == MotionEvent.ACTION_MOVE && joystickActive) {
+                moveFromJoystick(logicalX - 78f, logicalY - 390f);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                joystickActive = false;
+            }
+            invalidate();
+        } catch (IOException | RuntimeException error) {
+            loadError = "人物移动失败：" + error.getMessage();
+            invalidate();
+        }
+    }
+
+    private void moveFromJoystick(float dx, float dy) throws IOException {
+        if (dx * dx + dy * dy < 100f) return;
+        double angle = Math.atan2(dx, -dy);
+        if (angle < 0) angle += Math.PI * 2;
+        int direction = ((int) Math.floor(angle / (Math.PI / 4.0) + 0.5)) & 7;
+        worldScene.move(direction);
+    }
+
+    private synchronized void closeWorldScene() {
+        if (worldScene != null) {
+            try { worldScene.close(); } catch (IOException ignored) { }
+            worldScene = null;
+        }
+    }
+
     private synchronized void closeAssets() {
         if (assets != null) {
             try { assets.close(); } catch (IOException ignored) { }
@@ -264,6 +335,7 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     @Override protected void onDetachedFromWindow() {
+        closeWorldScene();
         closeAssets();
         if (frameCache != null) frameCache.close();
         super.onDetachedFromWindow();
