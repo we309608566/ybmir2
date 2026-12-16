@@ -12,6 +12,41 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
 public class Mir2TcpSessionBackendTest {
+    @Test public void negotiatesBeforePreLoginPasswordChangeAndUsesTabSeparators() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    byte[] protocol = readClientFrame(peer.getInputStream());
+                    assertEquals(Mir2LocalProtocolServer.CM_PROTOCOL, requestHeader(protocol)[1]);
+                    assertEquals(120040918, requestHeader(protocol)[0]);
+                    byte[] change = readClientFrame(peer.getInputStream());
+                    assertEquals(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD, requestHeader(change)[1]);
+                    assertEquals("tester" + String.valueOf((char) 9) + "oldpass"
+                                    + String.valueOf((char) 9) + "newpass",
+                            requestBody(change));
+                    writeResponse(peer.getOutputStream(), Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK, 0, "");
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpSessionBackend backend = new Mir2TcpSessionBackend(
+                    "127.0.0.1", listener.getLocalPort(), 2000, 1500);
+            try {
+                Mir2SessionResponse response = backend.exchange(
+                        Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
+                        "tester" + String.valueOf((char) 9) + "oldpass"
+                                + String.valueOf((char) 9) + "newpass");
+                assertEquals(Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK, response.ident);
+            } finally {
+                backend.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
     @Test public void sendsOriginalBinaryRegistrationBuffersToLoginGate() throws Exception {
         String[] fields = {
                 "profile01", "secret1", "secret1", "Test User", "ID123456",
