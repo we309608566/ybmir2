@@ -1,0 +1,161 @@
+package com.mir2.android.engine;
+
+import java.io.Closeable;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** BiQi world scene joining the original MAP renderer, human sprites and local movement. */
+public final class Mir2WorldScene implements Closeable {
+    private final Mir2WorldMapRuntime mapRuntime;
+    private final Mir2MapFile collisionMapFile;
+    private final Mir2MapCollision collision;
+    private final Mir2PlayerController player;
+    private final CameraSystem camera;
+    private boolean runMode;
+    private boolean closed;
+
+    private Mir2WorldScene(Mir2WorldMapRuntime mapRuntime, Mir2MapFile collisionMapFile,
+                           Mir2PlayerController player) {
+        this.mapRuntime = mapRuntime;
+        this.collisionMapFile = collisionMapFile;
+        this.collision = new Mir2MapCollision(collisionMapFile);
+        this.player = player;
+        this.camera = new CameraSystem(player.worldX(), player.worldY());
+    }
+
+    public static Mir2WorldScene openBiqi(Mir2ResourcePaths paths, Mir2MockLoginSession.CharacterInfo character,
+                                          int maxOpenLibraries, int maxCachedFrames) throws IOException {
+        if (paths == null || character == null) throw new IllegalArgumentException("paths and character are required");
+        Mir2MapCatalog.Entry biqi = new Mir2MapCatalog(paths).findBiqi();
+        Mir2WorldMapRuntime runtime = Mir2WorldMapRuntime.open(paths, biqi.file,
+                new Mir2OriginalMapFrameResolver(), maxOpenLibraries, maxCachedFrames);
+        Mir2MapFile collisionFile = null;
+        try {
+            collisionFile = Mir2MapFile.open(biqi.file);
+            int spawnX = Math.min(Math.max(1, biqi.width / 2), biqi.width - 1);
+            int spawnY = Math.min(Math.max(1, biqi.height / 2), biqi.height - 1);
+            Mir2MapCollision collision = new Mir2MapCollision(collisionFile);
+            if (!collision.canWalkAt(spawnX * 48f + 24f, spawnY * 32f + 16f)) {
+                int[] safe = findWalkable(collision, biqi.width, biqi.height);
+                if (safe == null) throw new IOException("BiQi map has no walkable spawn tile");
+                spawnX = safe[0];
+                spawnY = safe[1];
+            }
+            int sex = character.gender == Mir2MockLoginSession.Gender.FEMALE ? 1 : 0;
+            Mir2PlayerController player = new Mir2PlayerController(
+                    spawnX, spawnY, 4, 0, 0, 0, sex);
+            return new Mir2WorldScene(runtime, collisionFile, player);
+        } catch (Throwable error) {
+            if (collisionFile != null) {
+                try { collisionFile.close(); } catch (IOException ignored) { }
+            }
+            try { runtime.close(); } catch (IOException ignored) { }
+            if (error instanceof IOException) throw (IOException) error;
+            if (error instanceof RuntimeException) throw (RuntimeException) error;
+            throw new IOException("Unable to initialize BiQi world scene", error);
+        }
+    }
+
+    private static int[] findWalkable(Mir2MapCollision collision, int width, int height) throws IOException {
+        int centerX = width / 2;
+        int centerY = height / 2;
+        int maxRadius = Math.max(width, height);
+        for (int radius = 0; radius < maxRadius; radius++) {
+            for (int x = Math.max(0, centerX - radius); x <= Math.min(width - 1, centerX + radius); x++) {
+                for (int y = Math.max(0, centerY - radius); y <= Math.min(height - 1, centerY + radius); y++) {
+                    if (Math.max(Math.abs(x - centerX), Math.abs(y - centerY)) != radius) continue;
+                    if (collision.canWalkAt(x * 48f + 24f, y * 32f + 16f)) return new int[]{x, y};
+                }
+            }
+        }
+        return null;
+    }
+
+    public synchronized List<SceneRenderer.DrawCommand> buildCommands() throws IOException {
+        ensureOpen();
+        List<SceneRenderer.DrawCommand> commands = new ArrayList<>(mapRuntime.visibleCommands(camera));
+        final float playerX = player.worldX();
+        final float playerY = player.worldY();
+        final float sortY = playerY + Mir2MapScene.CELL_HEIGHT;
+        WzlWzxLibrary.Frame body = mapRuntime.readFrame("Hum.wzl", player.bodyFrameIndex());
+        commands.add(frameCommand(body, playerX, playerY, sortY));
+
+        int hairIndex = player.hairFrameIndex();
+        if (hairIndex >= 0) {
+            try {
+                WzlWzxLibrary.Frame hair = mapRuntime.readFrame("Hair.wzl", hairIndex);
+                if (hair != null) commands.add(frameCommand(hair, playerX, playerY, sortY));
+            } catch (IOException optionalHairMissing) {
+                // Hair is an optional visual layer; body frame remains authoritative.
+            }
+        }
+        int weaponIndex = player.weaponFrameIndex();
+        if (weaponIndex >= 0) {
+            try {
+                WzlWzxLibrary.Frame weapon = mapRuntime.readFrame("Weapon.wzl", weaponIndex);
+                if (weapon != null) commands.add(frameCommand(weapon, playerX, playerY, sortY));
+            } catch (IOException optionalWeaponMissing) {
+                // Weapon is optional for the default mock character.
+            }
+        }
+        commands.add(new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OVERLAY; }
+            @Override public float worldY() { return 0; }
+            @Override public void draw(SceneRenderer.RenderContext context) {
+                SceneRenderer.DrawSurface surface = context.surface();
+                surface.fillRect(8, 8, 240, 34, 0xaa101820);
+                surface.text("比奇主城  " + (runMode ? "跑步" : "行走"), 16, 27, 13, 0xffffffff);
+            }
+        });
+        return commands;
+    }
+
+    private static SceneRenderer.DrawCommand frameCommand(WzlWzxLibrary.Frame frame,
+                                                           float x, float y, float sortY) {
+        if (frame == null) throw new IllegalArgumentException("player frame is missing");
+        return new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+            @Override public float worldY() { return sortY; }
+            @Override public void draw(SceneRenderer.RenderContext context) {
+                context.surface().drawFrame(frame, x, y);
+            }
+        };
+    }
+
+    public synchronized boolean move(int direction) throws IOException {
+        ensureOpen();
+        boolean moved = player.move(direction, runMode, collision);
+        if (moved) camera.setCenter(player.worldX(), player.worldY());
+        return moved;
+    }
+
+    public synchronized void advanceAnimation(long elapsedMs) {
+        if (!closed) player.advanceAnimation(elapsedMs);
+    }
+
+    public synchronized void toggleRunMode() { runMode = !runMode; }
+    public synchronized boolean isRunMode() { return runMode; }
+    public synchronized int playerTileX() { return player.tileX(); }
+    public synchronized int playerTileY() { return player.tileY(); }
+    public synchronized CameraSystem camera() { return camera; }
+    public int mapWidth() { return mapRuntime.mapWidth(); }
+    public int mapHeight() { return mapRuntime.mapHeight(); }
+
+    private void ensureOpen() throws IOException {
+        if (closed) throw new IOException("world scene is closed");
+    }
+
+    @Override public synchronized void close() throws IOException {
+        if (closed) return;
+        closed = true;
+        IOException failure = null;
+        try { collisionMapFile.close(); } catch (IOException e) { failure = e; }
+        try { mapRuntime.close(); } catch (IOException e) {
+            if (failure == null) failure = e;
+            else failure.addSuppressed(e);
+        }
+        if (failure != null) throw failure;
+    }
+}
