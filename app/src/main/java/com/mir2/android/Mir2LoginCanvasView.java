@@ -99,6 +99,20 @@ public final class Mir2LoginCanvasView extends View {
         }
     }
 
+    private void playOriginalBgm(String filename) {
+        Mir2AudioEngine engine = audioEngine;
+        if (engine == null) return;
+        try { engine.playBgm(filename, 0.8f); }
+        catch (IOException | RuntimeException ignored) {
+            // Background music is optional and must never block the game flow.
+        }
+    }
+
+    private void stopOriginalBgm() {
+        Mir2AudioEngine engine = audioEngine;
+        if (engine != null) engine.stopBgm();
+    }
+
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (frameCache == null || frameCache.isClosed()) {
@@ -152,12 +166,14 @@ public final class Mir2LoginCanvasView extends View {
                         session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                         session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
                 lastWorldFrameTime = SystemClock.uptimeMillis();
+                stopOriginalBgm();
             } else if (accountDialogMode != null) {
                 // Preserve an in-progress register/change-password panel when Android
                 // temporarily detaches and reattaches this View (e.g. window recreation).
                 refreshLoginCommands();
             }
             loadError = null;
+            if (worldScene == null) playOriginalBgm("log-in-long2.wav");
         } catch (IOException | RuntimeException error) {
             closeWorldScene();
             closeAssets();
@@ -546,6 +562,7 @@ public final class Mir2LoginCanvasView extends View {
                                         session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                                         session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
                                 lastWorldFrameTime = SystemClock.uptimeMillis();
+                                stopOriginalBgm();
                                 characterScene = null;
                             }
                         }
@@ -604,6 +621,7 @@ public final class Mir2LoginCanvasView extends View {
                     loginCommands = characterScene.buildCommands();
                     showingServerSelect = false;
                     showingCharacterSelect = true;
+                    playOriginalBgm("sellect-loop2.wav");
                     invalidate();
                 } else if (hadPressedServer) {
                     // Restore the normal button frame when a press is released
