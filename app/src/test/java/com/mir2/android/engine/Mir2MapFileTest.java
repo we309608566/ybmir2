@@ -19,7 +19,7 @@ public class Mir2MapFileTest {
         for (int x = 0; x < 3; x++) {
             for (int y = 0; y < 2; y++) {
                 data.putShort((short) (100 + x * 10 + y));
-                data.putShort((short) (200 + x * 10 + y));
+                data.putShort((short) (0x8000 | (200 + x * 10 + y)));
                 data.putShort((short) (300 + x * 10 + y));
                 data.put((byte) 0).put((byte) 0).put((byte) 1).put((byte) 2).put((byte) 3).put((byte) 4);
             }
