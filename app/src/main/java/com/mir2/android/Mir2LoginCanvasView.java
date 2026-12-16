@@ -189,6 +189,22 @@ public final class Mir2LoginCanvasView extends View {
             invalidate();
             return true;
         }
+        // The joystick finger remains captured while a second finger may tap
+        // the run/walk control. Android reports that tap as POINTER_DOWN, so
+        // inspect the action pointer independently instead of routing it as
+        // joystick movement or replacing the active joystick pointer.
+        if (worldScene != null && joystickActive
+                && motionAction == MotionEvent.ACTION_POINTER_DOWN) {
+            int actionIndex = event.getActionIndex();
+            CanvasViewport.Point secondary = viewport.physicalToLogical(
+                    event.getX(actionIndex), event.getY(actionIndex));
+            if (secondary.x >= 538 && secondary.x <= 630
+                    && secondary.y >= 400 && secondary.y <= 462) {
+                worldScene.toggleRunMode();
+                invalidate();
+            }
+            return true;
+        }
         int pointerIndex = 0;
         if (worldScene != null && joystickActive) {
             pointerIndex = event.findPointerIndex(activeJoystickPointerId);
