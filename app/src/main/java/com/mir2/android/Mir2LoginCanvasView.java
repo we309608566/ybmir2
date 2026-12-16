@@ -552,11 +552,15 @@ public final class Mir2LoginCanvasView extends View {
                     if (next.length() <= 14) characterScene.setCreateName(next);
                     refreshCharacterCommands();
                 } else if (editingAccountDialog) {
-                    if (next.length() <= 32) setAccountDialogFieldValue(next);
+                    int maxLength = focusedAccountField == 0 ? 16 : 32;
+                    if (next.length() <= maxLength) setAccountDialogFieldValue(next);
                     refreshLoginCommands();
-                } else if (next.length() <= 32) {
-                    if (focusedLoginField == 0) loginAccount = next;
-                    else loginPassword = next;
+                } else {
+                    int maxLength = focusedLoginField == 0 ? 16 : 32;
+                    if (next.length() <= maxLength) {
+                        if (focusedLoginField == 0) loginAccount = next;
+                        else loginPassword = next;
+                    }
                     refreshLoginCommands();
                 }
                 return true;
