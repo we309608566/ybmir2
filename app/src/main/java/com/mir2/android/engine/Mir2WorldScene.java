@@ -143,6 +143,7 @@ public final class Mir2WorldScene implements Closeable {
         if (!closed) player.advanceAnimation(elapsedMs);
     }
 
+    public synchronized void stop() { if (!closed) player.stop(); }
     public synchronized void toggleRunMode() { runMode = !runMode; }
     public synchronized boolean isRunMode() { return runMode; }
     public synchronized int playerTileX() { return player.tileX(); }
