@@ -5,8 +5,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Discovers MAP files and identifies BiQi by recorded title or filename, never by a guessed ID. */
 public final class Mir2MapCatalog {
@@ -21,7 +23,7 @@ public final class Mir2MapCatalog {
         File root = paths.map().getCanonicalFile();
         if (!root.isDirectory()) throw new IOException("map directory is missing: " + root);
         List<File> files = new ArrayList<>();
-        collect(root, root, files);
+        collect(root, root.getCanonicalPath(), new HashSet<>(), files);
         Collections.sort(files, Comparator.comparing(File::getPath, String.CASE_INSENSITIVE_ORDER));
         List<Entry> entries = new ArrayList<>();
         for (File file : files) {
@@ -60,15 +62,25 @@ public final class Mir2MapCatalog {
         return findByServerMapName("Biqi");
     }
 
-    private static void collect(File directory, File root, List<File> output) throws IOException {
+    private static void collect(File directory, String canonicalRoot,
+                                Set<String> visitedDirectories, List<File> output) throws IOException {
+        String canonicalDirectory = directory.getCanonicalPath();
+        if (!canonicalDirectory.equals(canonicalRoot)
+                && !canonicalDirectory.startsWith(canonicalRoot + File.separator)) return;
+        // A directory symlink may point to one of its ancestors. Track canonical
+        // directories so nested resource trees cannot recurse forever or scan twice.
+        if (!visitedDirectories.add(canonicalDirectory)) return;
+
         File[] children = directory.listFiles();
         if (children == null) return;
         for (File child : children) {
             String canonical = child.getCanonicalPath();
-            if (!canonical.startsWith(root.getCanonicalPath() + File.separator)) continue;
-            if (child.isDirectory()) collect(child, root, output);
-            else if (child.isFile() && child.getName().toLowerCase(Locale.ROOT).endsWith(".map")) {
-                output.add(child);
+            if (!canonical.equals(canonicalRoot)
+                    && !canonical.startsWith(canonicalRoot + File.separator)) continue;
+            if (child.isDirectory()) {
+                collect(child, canonicalRoot, visitedDirectories, output);
+            } else if (child.isFile() && child.getName().toLowerCase(Locale.ROOT).endsWith(".map")) {
+                output.add(new File(canonical));
             }
         }
     }
