@@ -83,7 +83,7 @@ public final class Mir2AccountDialogScene {
         float height = CanvasViewport.LOGICAL_HEIGHT * 0.60f;
         if (px < left || py < top || px >= left + width || py >= top + height) return Action.CANCEL;
         float relativeY = (py - top) / height;
-        if (relativeY > 0.78f) return Action.SUBMIT;
+        if (relativeY > 0.88f) return Action.SUBMIT;
         if (relativeY < 0.40f) return Action.ACCOUNT;
         if (mode == Mode.REGISTER) {
             if (relativeY < 0.61f) return Action.PASSWORD;
