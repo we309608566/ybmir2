@@ -225,6 +225,15 @@ public final class Mir2CombatWorld {
         playerX=tileX; playerY=tileY;
     }
 
+    /** Applies server-authoritative player vitals; values are clamped to the configured maxima. */
+    public synchronized void applyServerVitals(int currentHp, int currentMp) {
+        if (currentHp < 0 || currentMp < 0 || currentHp > maxHp || currentMp > maxMp) {
+            throw new IllegalArgumentException("server vitals are outside configured bounds");
+        }
+        hp = currentHp;
+        mp = currentMp;
+    }
+
     public synchronized void restoreMana(int amount) {
         if (amount < 0) throw new IllegalArgumentException("mana restore cannot be negative");
         mp = (int) Math.min(maxMp, (long) mp + amount);
