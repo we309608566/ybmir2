@@ -110,6 +110,9 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
     @Override public synchronized void reconnectAfterServerSelect() {
         try {
             transport.close();
+            // CM_PROTOCOL negotiates the protocol on each gate connection, not
+            // just once per account session. SelGate is a new TCP stream.
+            protocolVersionSent = false;
             if (gateHost == null || gatePort < 1) {
                 throw new IOException("SelGate endpoint was not supplied by SM_SELECTSERVEROK");
             }

@@ -225,6 +225,9 @@ public class Mir2TcpSessionBackendTest {
                     }
                     try (Socket peer = selGate.accept()) {
                         InputStream in = peer.getInputStream();
+                        // A fresh SelGate stream must negotiate protocol version again.
+                        assertEquals(Mir2LocalProtocolServer.CM_PROTOCOL,
+                                requestHeader(readClientFrame(in))[1]);
                         byte[] query = readClientFrame(in);
                         assertEquals(Mir2LocalProtocolServer.CM_QUERY_CHR, requestHeader(query)[1]);
                         assertEquals("tester/24680", requestBody(query));
