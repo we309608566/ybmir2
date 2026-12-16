@@ -78,9 +78,10 @@ public class Mir2ServerSelectSceneTest {
         Mir2MapScene.FrameProvider frames = fixture();
         Mir2ServerSelectScene scene = new Mir2ServerSelectScene(frames,
                 Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
-        // Panel offset (+5,-4) centers its visible bitmap; the normal button's
-        // own offset (+2,-1) determines the actual touchable pixel rectangle.
-        assertEquals(0, scene.hitServer(317.6f, 405.6f));
+        // The panel and normal button each have nonzero WZL offsets. The
+        // button is centered within the visible panel, and hit testing follows
+        // the final rectangle after the frame offset is applied.
+        assertEquals(0, scene.hitServer(320f, 403.2f));
         assertEquals(-1, scene.hitServer(320f, 404f));
         assertEquals(-1, scene.hitServer(20, 20));
     }
