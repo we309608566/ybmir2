@@ -180,6 +180,15 @@ public final class Mir2LoginCanvasView extends View {
                 && !viewport.isInsideCanvas(event.getX(), event.getY())) {
             return false;
         }
+        // CANCEL may be delivered with zero pointers (for example when the
+        // window loses the gesture). Never query coordinates in that case:
+        // release the joystick immediately and leave the world scene idle.
+        if (worldScene != null
+                && (motionAction == MotionEvent.ACTION_CANCEL || event.getPointerCount() == 0)) {
+            stopJoystick();
+            invalidate();
+            return true;
+        }
         int pointerIndex = 0;
         if (worldScene != null && joystickActive) {
             pointerIndex = event.findPointerIndex(activeJoystickPointerId);
@@ -189,7 +198,9 @@ public final class Mir2LoginCanvasView extends View {
                 invalidate();
                 return true;
             }
-            if (motionAction == MotionEvent.ACTION_MOVE && pointerIndex < 0) {
+            if ((motionAction == MotionEvent.ACTION_MOVE
+                    || motionAction == MotionEvent.ACTION_POINTER_DOWN
+                    || motionAction == MotionEvent.ACTION_POINTER_UP) && pointerIndex < 0) {
                 stopJoystick();
                 invalidate();
                 return true;
