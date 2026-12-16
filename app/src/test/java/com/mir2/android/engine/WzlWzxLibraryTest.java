@@ -73,6 +73,38 @@ public class WzlWzxLibraryTest {
         }
     }
 
+
+    @Test public void rejectsCompressedPayloadThatExpandsBeyondFrameDimensions() throws Exception {
+        Path root = Files.createTempDirectory("wzl-inflate-overflow");
+        byte[] oversized = zlib(new byte[]{1, 2, 3, 4, 5, 6});
+        writeLibrary(root, 6, 1, 1, 0, 0, oversized, true);
+        try (WzlWzxLibrary library = WzlWzxLibrary.open(root.resolve("test.wzl").toFile(),
+                root.resolve("test.wzx").toFile())) {
+            try {
+                library.readFrame(0);
+                fail("decompressed payload must match the declared frame dimensions");
+            } catch (java.io.IOException expected) {
+                assertTrue(expected.getMessage().contains("exceeds"));
+            }
+        }
+    }
+
+    @Test public void rejectsTruncatedCompressedPayload() throws Exception {
+        Path root = Files.createTempDirectory("wzl-inflate-truncated");
+        byte[] packed = zlib(new byte[]{1, 2, 3});
+        packed = java.util.Arrays.copyOf(packed, packed.length - 2);
+        writeLibrary(root, 6, 1, 1, 0, 0, packed, true);
+        try (WzlWzxLibrary library = WzlWzxLibrary.open(root.resolve("test.wzl").toFile(),
+                root.resolve("test.wzx").toFile())) {
+            try {
+                library.readFrame(0);
+                fail("truncated zlib payload must be rejected");
+            } catch (java.io.IOException expected) {
+                assertTrue(expected.getMessage().contains("invalid"));
+            }
+        }
+    }
+
     @Test public void decodesCompressedRgb565AndPreservesFrameOrigin() throws Exception {
         Path root = Files.createTempDirectory("wzl565");
         byte[] raw = new byte[]{0x00, (byte) 0xf8, (byte) 0xe0, 0x07};
