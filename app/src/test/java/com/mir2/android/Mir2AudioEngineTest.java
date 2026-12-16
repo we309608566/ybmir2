@@ -37,14 +37,16 @@ public class Mir2AudioEngineTest {
                 "3: ../outside.wav",
                 "4 effects" + (char) 92 + "run.wav",
                 "5=effects/swing.wav",
+                "6 effects/file=name.wav",
                 "bad: not-a-sound.wav"));
-        assertEquals(6, sounds.size());
+        assertEquals(7, sounds.size());
         assertEquals("Login.wav", sounds.get(0));
         assertEquals("", sounds.get(1));
         assertEquals("effects/hit.wav", sounds.get(2));
         assertEquals("", sounds.get(3));
         assertEquals("effects/run.wav", sounds.get(4));
         assertEquals("effects/swing.wav", sounds.get(5));
+        assertEquals("effects/file=name.wav", sounds.get(6));
     }
 
     @Test public void rejectsOutOfRangeSoundListIndices() {
