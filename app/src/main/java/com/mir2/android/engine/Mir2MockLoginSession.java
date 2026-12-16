@@ -77,6 +77,11 @@ public final class Mir2MockLoginSession {
         if (name == null || name.trim().isEmpty() || name.length() > 14 || job == null || gender == null) {
             throw new IllegalArgumentException("character name, job and gender are required");
         }
+        int sex = gender == Gender.FEMALE ? 1 : 0;
+        Mir2LocalProtocolServer.Response response = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_NEW_CHR,
+                account + "/" + name.trim() + "/0/" + job.ordinal() + "/" + sex);
+        if (response.ident != 521) throw new IllegalStateException("CM_NEWCHR rejected by local server: " + response.ident);
         CharacterInfo character = new CharacterInfo("mock-" + nextCharacterId++, name.trim(), job, gender);
         characters.add(character);
         return character;
@@ -86,6 +91,9 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.CHARACTER_SELECT);
         for (int i = 0; i < characters.size(); i++) {
             if (characters.get(i).id.equals(id)) {
+                Mir2LocalProtocolServer.Response response = protocolServer.exchange(
+                        Mir2LocalProtocolServer.CM_DEL_CHR, characters.get(i).name);
+                if (response.ident != 523) return false;
                 characters.remove(i);
                 if (id.equals(selectedCharacterId)) selectedCharacterId = null;
                 return true;
@@ -115,7 +123,7 @@ public final class Mir2MockLoginSession {
         for (CharacterInfo candidate : characters) if (candidate.id.equals(selectedCharacterId)) character = candidate;
         if (character == null) return false;
         Mir2LocalProtocolServer.Response world = protocolServer.runLogin(
-                "**" + account + "/" + character.name + "/" + protocolServer.certification() + "/1/9");
+                "**" + account + "/" + character.name + "/" + protocolServer.certification() + "/120040918/9");
         if (world.ident != Mir2LocalProtocolServer.SM_NEW_MAP || !"3".equals(world.body)) return false;
         if (!protocolServer.acknowledgeLoginNotice()) return false;
         stage = Stage.WORLD;
