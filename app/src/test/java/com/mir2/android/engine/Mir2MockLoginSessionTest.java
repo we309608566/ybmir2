@@ -60,6 +60,15 @@ public class Mir2MockLoginSessionTest {
         assertEquals("mixcase01", session.account());
     }
 
+    @Test public void mockServerUsesLowercaseAccountKeys() {
+        Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
+        assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "").ident);
+        assertEquals(505, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, "MixCase01/pass123").ident);
+        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, "mixcase01/pass123").ident);
+        assertEquals(Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER,
+                server.exchange(Mir2LocalProtocolServer.CM_ID_PASSWORD, "MIXCASE01/pass123").ident);
+    }
+
     @Test public void registrationProtocolEnforcesOriginalTenCharacterAccountAndPasswordLimits() {
         Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
