@@ -17,6 +17,11 @@ public final class Mir2CharacterSelectScene {
     private final List<Mir2MockLoginSession.CharacterInfo> characters = new ArrayList<>();
     private final String serverName;
     private int selected = -1;
+    private final boolean[] freezeState = new boolean[MAX_CHARACTERS];
+    private final boolean[] unfreezing = new boolean[MAX_CHARACTERS];
+    private final boolean[] freezing = new boolean[MAX_CHARACTERS];
+    private final int[] transitionFrame = new int[MAX_CHARACTERS];
+    private final long[] transitionElapsedMs = new long[MAX_CHARACTERS];
     private int selectedAnimationFrame;
     private long selectedAnimationElapsedMs;
     private int createPreviewFrame;
@@ -43,7 +48,11 @@ public final class Mir2CharacterSelectScene {
         this.frames = frames;
         this.serverName = serverName;
         this.characters.addAll(initialCharacters);
-        if (!characters.isEmpty()) selected = 0;
+        for (int i = 0; i < characters.size(); i++) freezeState[i] = true;
+        if (!characters.isEmpty()) {
+            selected = 0;
+            freezeState[0] = false;
+        }
     }
 
     public List<SceneRenderer.DrawCommand> buildCommands() throws IOException {
@@ -91,9 +100,23 @@ public final class Mir2CharacterSelectScene {
             Mir2MockLoginSession.CharacterInfo character = characters.get(i);
             int job = character.job.ordinal();
             int gender = character.gender.ordinal();
-            int frameIndex = (slot == selected ? 40 + selectedAnimationFrame : 60) + job * 40 + gender * 120;
+            int frame;
+            float[] position;
+            if (unfreezing[slot]) {
+                frame = 60 + transitionFrame[slot];
+                position = slotPosition(job, gender, slot);
+            } else if (freezing[slot]) {
+                frame = 60 + Math.max(0, 12 - transitionFrame[slot]);
+                position = slotPosition(job, gender, slot);
+            } else if (freezeState[slot] || slot != selected) {
+                frame = 60;
+                position = slotPosition(job, gender, slot);
+            } else {
+                frame = 40 + selectedAnimationFrame;
+                position = standingPosition(job, gender, slot);
+            }
+            int frameIndex = frame + job * 40 + gender * 120;
             WzlWzxLibrary.Frame sprite = required(Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY, frameIndex);
-            float[] position = standingPosition(job, gender, slot);
             commands.add(command(surface -> surface.drawFrameScaled(
                     sprite, position[0] * scale, position[1] * scale, scale, scale)));
             float[] name = slot == 0 ? new float[]{136, 476} : new float[]{586, 476};
@@ -283,6 +306,13 @@ public final class Mir2CharacterSelectScene {
                 "select-" + (characters.size() + 1), createName.trim(), createJob, createGender);
         characters.add(character);
         selected = characters.size() - 1;
+        freezeState[selected] = false;
+        unfreezing[selected] = false;
+        freezing[selected] = false;
+        transitionFrame[selected] = 0;
+        transitionElapsedMs[selected] = 0;
+        selectedAnimationFrame = 0;
+        selectedAnimationElapsedMs = 0;
         createMode = false;
         return character;
     }
@@ -320,17 +350,50 @@ public final class Mir2CharacterSelectScene {
     public void cancelDelete() { deleteConfirm = false; }
     public boolean deleteSelected() {
         if (selected < 0 || selected >= characters.size()) return false;
-        characters.remove(selected);
-        selected = characters.isEmpty() ? -1 : Math.min(selected, characters.size() - 1);
+        int removed = selected;
+        characters.remove(removed);
+        for (int i = removed; i < characters.size(); i++) {
+            freezeState[i] = freezeState[i + 1];
+            unfreezing[i] = unfreezing[i + 1];
+            freezing[i] = freezing[i + 1];
+            transitionFrame[i] = transitionFrame[i + 1];
+            transitionElapsedMs[i] = transitionElapsedMs[i + 1];
+        }
+        int last = characters.size();
+        freezeState[last] = false;
+        unfreezing[last] = false;
+        freezing[last] = false;
+        transitionFrame[last] = 0;
+        transitionElapsedMs[last] = 0;
+        selected = characters.isEmpty() ? -1 : 0;
+        selectedAnimationFrame = 0;
+        selectedAnimationElapsedMs = 0;
+        if (selected >= 0 && freezeState[selected]) {
+            unfreezing[selected] = true;
+            freezing[selected] = false;
+            transitionFrame[selected] = 0;
+            transitionElapsedMs[selected] = 0;
+        }
         return true;
     }
     public boolean select(int slot) {
         if (slot < 0 || slot >= characters.size()) return false;
-        if (selected != slot) {
-            selected = slot;
-            selectedAnimationFrame = 0;
-            selectedAnimationElapsedMs = 0;
+        if (selected == slot) return true;
+        if (selected >= 0 && selected < characters.size() && !freezeState[selected]) {
+            freezing[selected] = true;
+            unfreezing[selected] = false;
+            transitionFrame[selected] = 0;
+            transitionElapsedMs[selected] = 0;
         }
+        selected = slot;
+        if (freezeState[slot]) {
+            unfreezing[slot] = true;
+            freezing[slot] = false;
+            transitionFrame[slot] = 0;
+            transitionElapsedMs[slot] = 0;
+        }
+        selectedAnimationFrame = 0;
+        selectedAnimationElapsedMs = 0;
         return true;
     }
 
@@ -343,13 +406,34 @@ public final class Mir2CharacterSelectScene {
                 createPreviewElapsedMs -= 300L;
                 createPreviewFrame = (createPreviewFrame + 1) % 16;
             }
-            return;
         }
-        if (selected < 0 || deleteConfirm) return;
-        selectedAnimationElapsedMs += elapsedMs;
-        while (selectedAnimationElapsedMs >= 300L) {
-            selectedAnimationElapsedMs -= 300L;
-            selectedAnimationFrame = (selectedAnimationFrame + 1) % 16;
+        if (deleteConfirm) return;
+        for (int slot = 0; slot < characters.size(); slot++) {
+            if (unfreezing[slot] || freezing[slot]) {
+                transitionElapsedMs[slot] += elapsedMs;
+                while (transitionElapsedMs[slot] >= 50L) {
+                    transitionElapsedMs[slot] -= 50L;
+                    transitionFrame[slot]++;
+                    if (transitionFrame[slot] >= 13) {
+                        if (unfreezing[slot]) {
+                            unfreezing[slot] = false;
+                            freezeState[slot] = false;
+                        } else {
+                            freezing[slot] = false;
+                            freezeState[slot] = true;
+                        }
+                        transitionFrame[slot] = 0;
+                        transitionElapsedMs[slot] = 0;
+                        break;
+                    }
+                }
+            } else if (slot == selected && !freezeState[slot]) {
+                selectedAnimationElapsedMs += elapsedMs;
+                while (selectedAnimationElapsedMs >= 300L) {
+                    selectedAnimationElapsedMs -= 300L;
+                    selectedAnimationFrame = (selectedAnimationFrame + 1) % 16;
+                }
+            }
         }
     }
 
@@ -391,7 +475,7 @@ public final class Mir2CharacterSelectScene {
         return frame;
     }
 
-    private static float[] standingPosition(int job, int gender, int slot) {
+    private static float[] slotPosition(int job, int gender, int slot) {
         float[][][] positions = {
                 {{71, 52}, {65, 55}},
                 {{77, 46}, {171, 97}},
@@ -400,9 +484,14 @@ public final class Mir2CharacterSelectScene {
         float x = positions[job][gender][0];
         float y = positions[job][gender][1];
         if (slot == 1) { x += 340; y += 2; }
-        if (job == 1 && gender == 1) { x -= 30; y -= 14; }
-        if (job == 2 && gender == 1) { x -= 23; y -= 20; }
         return new float[]{x, y};
+    }
+
+    private static float[] standingPosition(int job, int gender, int slot) {
+        float[] position = slotPosition(job, gender, slot);
+        if (job == 1 && gender == 1) { position[0] -= 30; position[1] -= 14; }
+        if (job == 2 && gender == 1) { position[0] -= 23; position[1] -= 20; }
+        return position;
     }
 
     private static boolean inside(float x, float y, float left, float top, float width, float height) {
