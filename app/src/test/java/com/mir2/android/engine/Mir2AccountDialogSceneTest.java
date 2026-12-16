@@ -6,14 +6,17 @@ import static org.junit.Assert.*;
 public class Mir2AccountDialogSceneTest {
     private static final Mir2MapScene.FrameProvider NO_FRAMES = (library, frame) -> null;
 
-    @Test public void registerDialogRoutesItsFieldsAndActions() {
+    @Test public void registerDialogRoutesOriginalFieldAndButtonCoordinates() throws Exception {
         Mir2AccountDialogScene scene = new Mir2AccountDialogScene(NO_FRAMES,
-                Mir2AccountDialogScene.Mode.REGISTER, "newuser", "secret1", "secret1", "");
-        assertEquals(Mir2AccountDialogScene.Action.CANCEL, scene.hitForGeometry(10, 10, 160, 96, 320, 288, 280, 350, 80, 32));
-        assertEquals(Mir2AccountDialogScene.Action.ACCOUNT, scene.hitForGeometry(320, 200, 160, 96, 320, 288, 280, 350, 80, 32));
-        assertEquals(Mir2AccountDialogScene.Action.PASSWORD, scene.hitForGeometry(320, 250, 160, 96, 320, 288, 280, 350, 80, 32));
-        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hitForGeometry(320, 310, 160, 96, 320, 288, 280, 350, 80, 32));
-        assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hitForGeometry(320, 370, 160, 96, 320, 288, 280, 350, 80, 32));
+                Mir2AccountDialogScene.Mode.REGISTER, new String[13]);
+        assertEquals(Mir2AccountDialogScene.Action.ACCOUNT, scene.hit(242f * 0.8f, 181f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.PASSWORD, scene.hit(242f * 0.8f, 202f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hit(242f * 0.8f, 223f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.NAME, scene.hit(242f * 0.8f, 252f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hit(238f * 0.8f, 480f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.CANCEL, scene.hit(526f * 0.8f, 483f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.CLOSE, scene.hit(668f * 0.8f, 98f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.NONE, scene.hit(10f, 10f));
     }
 
     @Test public void registrationDialogExposesAllThirteenOriginalFields() {
@@ -29,13 +32,14 @@ public class Mir2AccountDialogSceneTest {
         assertEquals("Test User", scene.fieldValue(3));
     }
 
-    @Test public void changePasswordDialogExposesAllFourInputRows() {
+    @Test public void changePasswordDialogExposesAllFourOriginalInputRows() throws Exception {
         Mir2AccountDialogScene scene = new Mir2AccountDialogScene(NO_FRAMES,
                 Mir2AccountDialogScene.Mode.CHANGE_PASSWORD, "111111", "oldpass", "newpass", "newpass");
-        assertEquals(Mir2AccountDialogScene.Action.ACCOUNT, scene.hitForGeometry(320, 194, 160, 96, 320, 288, 280, 380, 80, 32));
-        assertEquals(Mir2AccountDialogScene.Action.OLD_PASSWORD, scene.hitForGeometry(320, 238, 160, 96, 320, 288, 280, 380, 80, 32));
-        assertEquals(Mir2AccountDialogScene.Action.NEW_PASSWORD, scene.hitForGeometry(320, 282, 160, 96, 320, 288, 280, 380, 80, 32));
-        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hitForGeometry(320, 326, 160, 96, 320, 288, 280, 380, 80, 32));
-        assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hitForGeometry(320, 390, 160, 96, 320, 288, 280, 380, 80, 32));
+        assertEquals(Mir2AccountDialogScene.Action.ACCOUNT, scene.hit(430f * 0.8f, 269f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.OLD_PASSWORD, scene.hit(430f * 0.8f, 301f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.NEW_PASSWORD, scene.hit(430f * 0.8f, 328f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hit(430f * 0.8f, 359f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hit(371f * 0.8f, 403f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.CANCEL, scene.hit(466f * 0.8f, 402f * 0.8f));
     }
 }
