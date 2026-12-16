@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** Discovers external WZL/WZX resource pairs without guessing their binary format. */
+/** Discovers external image/index pairs without guessing their binary format. */
 public final class Mir2ResourceCatalog {
     private final Mir2ResourcePaths paths;
 
@@ -22,51 +22,69 @@ public final class Mir2ResourceCatalog {
     public Catalog scan() throws IOException {
         File data = paths.data();
         if (!data.isDirectory()) throw new IOException("resource data directory is missing: " + data);
-        List<File> wzlFiles = new ArrayList<>();
-        List<File> wzxFiles = new ArrayList<>();
-        collect(data, data.getCanonicalFile(), new HashSet<String>(), wzlFiles, wzxFiles);
+        File canonicalRoot = data.getCanonicalFile();
+        List<File> images = new ArrayList<>();
+        List<File> indexes = new ArrayList<>();
+        collect(data, canonicalRoot, new HashSet<String>(), images, indexes);
         Comparator<File> byPath = Comparator.comparing(File::getPath, String.CASE_INSENSITIVE_ORDER);
-        Collections.sort(wzlFiles, byPath);
-        Collections.sort(wzxFiles, byPath);
+        Collections.sort(images, byPath);
+        Collections.sort(indexes, byPath);
 
         List<Pair> pairs = new ArrayList<>();
         List<File> missingIndexes = new ArrayList<>();
         Set<String> matchedIndexes = new HashSet<>();
-        for (File wzl : wzlFiles) {
-            File index = siblingWithExtension(wzl, "wzx");
-            if (index != null && index.isFile() && index.length() > 0) {
-                pairs.add(new Pair(wzl, index));
+        for (File image : images) {
+            Format format = formatForImage(image);
+            File index = siblingWithExtension(image, format.indexExtension);
+            if (index != null && isInside(canonicalRoot, index) && index.isFile() && index.length() > 0) {
+                pairs.add(new Pair(image, index, format));
                 matchedIndexes.add(index.getCanonicalPath().toLowerCase(Locale.ROOT));
             } else {
-                missingIndexes.add(wzl);
+                missingIndexes.add(image);
             }
         }
         List<File> orphanIndexes = new ArrayList<>();
-        for (File wzx : wzxFiles) {
-            if (!matchedIndexes.contains(wzx.getCanonicalPath().toLowerCase(Locale.ROOT))) {
-                orphanIndexes.add(wzx);
+        for (File index : indexes) {
+            if (!matchedIndexes.contains(index.getCanonicalPath().toLowerCase(Locale.ROOT))) {
+                orphanIndexes.add(index);
             }
         }
         return new Catalog(pairs, missingIndexes, orphanIndexes);
     }
 
     private static void collect(File directory, File canonicalRoot, Set<String> visited,
-                                List<File> wzlFiles, List<File> wzxFiles) throws IOException {
+                                List<File> images, List<File> indexes) throws IOException {
         String canonical = directory.getCanonicalPath();
-        String root = canonicalRoot.getPath();
-        if (!canonical.equals(root) && !canonical.startsWith(root + File.separator)) return;
+        if (!isInsideOrRoot(canonicalRoot, canonical)) return;
         if (!visited.add(canonical.toLowerCase(Locale.ROOT))) return;
         File[] children = directory.listFiles();
         if (children == null) return;
         for (File child : children) {
+            if (!isInside(canonicalRoot, child)) continue;
             if (child.isDirectory()) {
-                collect(child, canonicalRoot, visited, wzlFiles, wzxFiles);
+                collect(child, canonicalRoot, visited, images, indexes);
             } else if (child.isFile()) {
                 String name = child.getName().toLowerCase(Locale.ROOT);
-                if (name.endsWith(".wzl")) wzlFiles.add(child);
-                else if (name.endsWith(".wzx")) wzxFiles.add(child);
+                if (name.endsWith(".wzl") || name.endsWith(".wil")) images.add(child);
+                else if (name.endsWith(".wzx") || name.endsWith(".wix")) indexes.add(child);
             }
         }
+    }
+
+    private static boolean isInside(File root, File candidate) throws IOException {
+        return isInsideOrRoot(root, candidate.getCanonicalPath())
+                && !root.getCanonicalPath().equals(candidate.getCanonicalPath());
+    }
+
+    private static boolean isInsideOrRoot(File root, String candidateCanonicalPath) throws IOException {
+        String rootPath = root.getCanonicalPath();
+        return candidateCanonicalPath.equals(rootPath)
+                || candidateCanonicalPath.startsWith(rootPath + File.separator);
+    }
+
+    private static Format formatForImage(File image) {
+        return image.getName().toLowerCase(Locale.ROOT).endsWith(".wzl")
+                ? Format.WZL_WZX : Format.WIL_WIX;
     }
 
     private static File siblingWithExtension(File source, String extension) {
@@ -83,10 +101,22 @@ public final class Mir2ResourceCatalog {
         return null;
     }
 
+    public enum Format {
+        WZL_WZX("wzx"),
+        WIL_WIX("wix");
+        public final String indexExtension;
+        Format(String indexExtension) { this.indexExtension = indexExtension; }
+    }
+
     public static final class Pair {
         public final File image;
         public final File index;
-        private Pair(File image, File index) { this.image = image; this.index = index; }
+        public final Format format;
+        private Pair(File image, File index, Format format) {
+            this.image = image;
+            this.index = index;
+            this.format = format;
+        }
     }
 
     public static final class Catalog {
@@ -99,5 +129,10 @@ public final class Mir2ResourceCatalog {
             this.orphanIndexes = Collections.unmodifiableList(new ArrayList<>(orphanIndexes));
         }
         public boolean isComplete() { return missingIndexes.isEmpty() && orphanIndexes.isEmpty(); }
+        public List<Pair> pairs(Format format) {
+            List<Pair> selected = new ArrayList<>();
+            for (Pair pair : pairs) if (pair.format == format) selected.add(pair);
+            return Collections.unmodifiableList(selected);
+        }
     }
 }
