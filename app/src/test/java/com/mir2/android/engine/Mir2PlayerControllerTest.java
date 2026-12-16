@@ -62,5 +62,4 @@ public class Mir2PlayerControllerTest {
         assertTrue(player.move(7, false, collision(20, 20, -1, -1)));
         assertEquals(1200 + 64 + 7 * 8, player.bodyFrameIndex());
     }
-
-
+}
