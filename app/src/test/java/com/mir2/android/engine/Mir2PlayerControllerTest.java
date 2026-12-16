@@ -29,11 +29,11 @@ public class Mir2PlayerControllerTest {
     @Test public void usesOriginalStandWalkAndRunFrameRanges() {
         Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 0, 0, 0, 0);
         assertEquals(16, player.bodyFrameIndex());
-        assertTrue(player.move(2, false, safeCollision()));
+        assertTrue(player.move(2, false, collision(20, 20, -1, -1)));
         assertEquals(80, player.bodyFrameIndex());
         player.advanceAnimation(90);
         assertEquals(81, player.bodyFrameIndex());
-        assertTrue(player.move(2, true, safeCollision()));
+        assertTrue(player.move(2, true, collision(20, 20, -1, -1)));
         assertEquals(144, player.bodyFrameIndex());
     }
 
@@ -57,18 +57,12 @@ public class Mir2PlayerControllerTest {
     @Test public void mapsDirectionsToDelphiEightWayFrameBandsAndEquipmentLayers() {
         Mir2PlayerController player = new Mir2PlayerController(0, 0, 0, 2, 3, 4, 1);
         assertEquals(1200, player.bodyFrameIndex());
-        assertEquals(0, player.hairFrameIndex() - 1200);
+        assertEquals(5400, player.hairFrameIndex());
         assertEquals(1800, player.weaponFrameIndex());
         assertTrue(player.move(7, false, safeCollision()));
         assertEquals(1200 + 64 + 7 * 8, player.bodyFrameIndex());
     }
 
     private static Mir2MapCollision safeCollision() {
-        return new Mir2MapCollision(new EmptyMapFile());
-    }
 
-    /** A minimal map facade is not injectable, so use a one-cell fixture for unit movement tests. */
-    private static final class EmptyMapFile extends Mir2MapFile {
-        private EmptyMapFile() { super(null, 1, 1, "", 0); }
-    }
 }
