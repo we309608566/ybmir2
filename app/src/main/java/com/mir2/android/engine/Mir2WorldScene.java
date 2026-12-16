@@ -212,6 +212,23 @@ public final class Mir2WorldScene implements Closeable {
                 }
             });
         }
+        final Mir2CombatWorld.Actor selectedMonster = combatWorld.selectedMonster();
+        commands.add(new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OVERLAY; }
+            @Override public float worldY() { return 0; }
+            @Override public void draw(SceneRenderer.RenderContext context) {
+                if (selectedMonster == null) return;
+                SceneRenderer.DrawSurface surface = context.surface();
+                surface.fillRect(190, 12, 430, 52, 0xbb202020);
+                surface.strokeRect(190, 12, 430, 52, 0xffc6a15b, 1);
+                surface.text(selectedMonster.name + "  " + selectedMonster.hp + "/" + selectedMonster.maxHp,
+                        202, 34, 13, 0xffffffff);
+                surface.fillRect(202, 40, 418, 47, 0xff4b2525);
+                float ratio = selectedMonster.maxHp <= 0 ? 0f
+                        : Math.max(0f, Math.min(1f, selectedMonster.hp / (float) selectedMonster.maxHp));
+                surface.fillRect(202, 40, 202 + 216 * ratio, 47, 0xffb23b32);
+            }
+        });
         commands.add(new SceneRenderer.DrawCommand() {
             @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OVERLAY; }
             @Override public float worldY() { return 0; }
@@ -362,6 +379,27 @@ public final class Mir2WorldScene implements Closeable {
     public synchronized Mir2CombatWorld combatWorld() {
         ensureOpen();
         return combatWorld;
+    }
+
+    /** Selects a mock monster by world-pixel position after inverse camera conversion. */
+    public synchronized int selectMonsterAtWorld(float worldPixelX, float worldPixelY, int radiusTiles) {
+        ensureOpen();
+        if (!Float.isFinite(worldPixelX) || !Float.isFinite(worldPixelY)) {
+            throw new IllegalArgumentException("world target coordinates must be finite");
+        }
+        int tileX = (int) Math.floor(worldPixelX / Mir2MapScene.CELL_WIDTH);
+        int tileY = (int) Math.floor(worldPixelY / Mir2MapScene.CELL_HEIGHT);
+        return combatWorld.selectMonsterAt(tileX, tileY, radiusTiles);
+    }
+
+    /** Applies the accepted original attack animation to the currently selected local mock target. */
+    public synchronized boolean attackSelectedMonster(int messageId) {
+        ensureOpen();
+        int targetId = combatWorld.selectedMonsterId();
+        if (targetId == 0) return false;
+        int type = messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT
+                ? Mir2CombatWorld.ATTACK_HEAVY : Mir2CombatWorld.ATTACK_NORMAL;
+        return combatWorld.attack(targetId, type);
     }
 
     /** Applies a local mock basic attack to a nearby monster without inventing a wire packet ID. */
