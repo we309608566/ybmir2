@@ -89,6 +89,18 @@ public final class Mir2ServerSelectScene {
         return -1;
     }
 
+    /** The close X is baked into frame 256; the original client uses a transparent 24x24 hit zone. */
+    public boolean hitClose(float logicalX, float logicalY) throws IOException {
+        WzlWzxLibrary.Frame panel = required(PANEL_FRAME, "server selection panel");
+        float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
+        float panelLeft = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
+        float panelTop = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
+        float left = panelLeft + 244f * scale;
+        float top = panelTop + 26f * scale;
+        return logicalX >= left && logicalX < left + 24f * scale
+                && logicalY >= top && logicalY < top + 24f * scale;
+    }
+
     private WzlWzxLibrary.Frame required(int index, String label) throws IOException {
         WzlWzxLibrary.Frame frame = frames.readFrame(Mir2OriginalUiManifest.SERVER_UI_LIBRARY, index);
         if (frame == null) throw new IOException("original " + label + " frame is missing: " + index);
