@@ -39,4 +39,24 @@ public class CameraSystemTest {
     public void rejectsNonFiniteCameraPosition() {
         new CameraSystem(Float.NaN, 0f);
     }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsNanWorldCoordinate() {
+        new CameraSystem(0f, 0f).worldToLogical(Float.NaN, 0f);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsInfiniteLogicalCoordinate() {
+        new CameraSystem(0f, 0f).logicalToWorld(0f, Float.POSITIVE_INFINITY);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsWorldTransformOverflow() {
+        new CameraSystem(-Float.MAX_VALUE, 0f).worldToLogical(Float.MAX_VALUE, 0f);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsInverseTransformOverflow() {
+        new CameraSystem(Float.MAX_VALUE, 0f).logicalToWorld(Float.MAX_VALUE, 240f);
+    }
 }
