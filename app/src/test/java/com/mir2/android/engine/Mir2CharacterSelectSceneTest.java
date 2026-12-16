@@ -17,7 +17,7 @@ public class Mir2CharacterSelectSceneTest {
         image.position(64);
         image.put((byte) 6).put((byte) 0).putShort((short) 0);
         image.putShort((short) 1).putShort((short) 1);
-        image.putShort((short) 0).putShort((short) 0);
+        image.putShort((short) 4).putShort((short) -3);
         image.putInt(3).put(new byte[]{3, 2, 1});
         Files.write(root.resolve("one.wzl"), wzl);
         ByteBuffer index = ByteBuffer.allocate(52).order(ByteOrder.LITTLE_ENDIAN);
@@ -76,8 +76,11 @@ public class Mir2CharacterSelectSceneTest {
                 Collections.singletonList(hero));
         assertTrue(scene.requestDelete());
         assertEquals(10, scene.buildCommands().size());
+        // WZL button artwork is rendered at anchor + (offsetX, offsetY).
+        assertEquals(Mir2CharacterSelectScene.Action.NONE,
+                scene.hitAction(504f * 0.8f, 426f * 0.8f));
         assertEquals(Mir2CharacterSelectScene.Action.DELETE_CONFIRM,
-                scene.hitAction((504f) * 0.8f, (426f) * 0.8f));
+                scene.hitAction(508f * 0.8f, 423f * 0.8f));
         assertTrue(scene.confirmDelete());
         assertTrue(scene.characters().isEmpty());
     }
