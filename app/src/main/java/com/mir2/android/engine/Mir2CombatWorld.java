@@ -200,10 +200,10 @@ public final class Mir2CombatWorld {
         long bestDistance = Long.MAX_VALUE;
         for (Monster monster : monsters.values()) {
             if (monster.hp <= 0) continue;
-            int dx = monster.x - tileX;
-            int dy = monster.y - tileY;
+            long dx = (long) monster.x - tileX;
+            long dy = (long) monster.y - tileY;
             if (Math.max(Math.abs(dx), Math.abs(dy)) > radius) continue;
-            long distance = (long) dx * dx + (long) dy * dy;
+            long distance = dx * dx + dy * dy;
             if (distance < bestDistance || (distance == bestDistance && (best == null || monster.id < best.id))) {
                 best = monster;
                 bestDistance = distance;
@@ -344,7 +344,8 @@ public final class Mir2CombatWorld {
     /** Returns the closest ground item within the requested range, or -1. */
     public synchronized int nearestItemId(int range) {
         if (range < 0) throw new IllegalArgumentException("range cannot be negative");
-        int selected = -1, bestDistance = Integer.MAX_VALUE;
+        int selected = -1;
+        long bestDistance = Long.MAX_VALUE;
         for (Item item : items.values()) {
             long distance = distanceToPlayer(item.x, item.y);
             if (distance <= range && distance < bestDistance) { selected = item.id; bestDistance = distance; }
