@@ -71,16 +71,18 @@ public final class Mir2ServerSelectScene {
         float panelLeft = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
         float panelTop = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
         WzlWzxLibrary.Frame button = required(BUTTON_NORMAL_FRAME, "server button");
-        float buttonX = panelLeft + (panel.width - button.width) * scale / 2f;
-        float buttonYBase = panelTop;
+        float buttonAnchorX = panelLeft + (panel.width - button.width) * scale / 2f
+                - button.offsetX * scale;
         float buttonWidth = button.width * scale;
         float buttonHeight = button.height * scale;
         for (int i = 0; i < servers.size(); i++) {
-            float buttonY = buttonYBase + buttonTop(i, servers.size()) * scale;
-            if (logicalX >= buttonX + button.offsetX * scale
-                    && logicalX < buttonX + (button.offsetX + button.width) * scale
-                    && logicalY >= buttonY + button.offsetY * scale
-                    && logicalY < buttonY + (button.offsetY + button.height) * scale) return i;
+            float buttonAnchorY = panelTop + buttonTop(i, servers.size()) * scale
+                    - button.offsetY * scale;
+            // drawFrameScaled adds the frame offset; test the resulting visible rectangle.
+            float visibleLeft = buttonAnchorX + button.offsetX * scale;
+            float visibleTop = buttonAnchorY + button.offsetY * scale;
+            if (logicalX >= visibleLeft && logicalX < visibleLeft + buttonWidth
+                    && logicalY >= visibleTop && logicalY < visibleTop + buttonHeight) return i;
         }
         return -1;
     }
