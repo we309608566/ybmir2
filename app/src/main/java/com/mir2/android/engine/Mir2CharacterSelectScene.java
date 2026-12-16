@@ -137,7 +137,7 @@ public final class Mir2CharacterSelectScene {
         float panelTop = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
         float panelAnchorX = panelLeft - panel.offsetX * scale;
         float panelAnchorY = panelTop - panel.offsetY * scale;
-        commands.add(command(surface -> surface.fillRect(0, 0, 640, 480, 0x88000000)));
+        commands.add(command(surface -> surface.fillRect(0, 0, 640, 480, 0x80000000)));
         commands.add(command(surface -> surface.drawFrameScaled(
                 panel, panelAnchorX, panelAnchorY, scale, scale)));
         WzlWzxLibrary.Frame[] buttons = {yes, no, cancel};
