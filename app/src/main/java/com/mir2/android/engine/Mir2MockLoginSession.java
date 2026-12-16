@@ -78,13 +78,15 @@ public final class Mir2MockLoginSession {
 
     public synchronized CharacterInfo createCharacter(String name, Job job, Gender gender) {
         requireStage(Stage.CHARACTER_SELECT);
-        if (name == null || name.trim().isEmpty() || name.length() > 14 || job == null || gender == null) {
-            throw new IllegalArgumentException("character name, job and gender are required");
+        String normalizedName = name == null ? "" : name.trim();
+        if (normalizedName.isEmpty() || normalizedName.length() > 14 || normalizedName.indexOf('/') >= 0
+                || job == null || gender == null) {
+            throw new IllegalArgumentException("character name must be 1..14 characters without protocol separators");
         }
         int sex = gender == Gender.FEMALE ? 1 : 0;
         Mir2LocalProtocolServer.Response response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_NEW_CHR,
-                account + "/" + name.trim() + "/0/" + job.ordinal() + "/" + sex);
+                account + "/" + normalizedName + "/0/" + job.ordinal() + "/" + sex);
         if (response.ident != 521) throw new IllegalStateException("CM_NEWCHR rejected by local server: " + response.ident);
         Mir2LocalProtocolServer.Response query = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
@@ -92,7 +94,7 @@ public final class Mir2MockLoginSession {
             throw new IllegalStateException("CM_QUERYCHR failed after create: " + query.ident);
         }
         refreshCharacterList(query.body);
-        for (CharacterInfo character : characters) if (character.name.equals(name.trim())) return character;
+        for (CharacterInfo character : characters) if (character.name.equals(normalizedName)) return character;
         throw new IllegalStateException("created character missing from refreshed server list");
     }
 
