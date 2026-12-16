@@ -169,6 +169,7 @@ public final class Mir2LoginCanvasView extends View {
                 worldScene = Mir2WorldScene.openMap(paths, session.worldMapName(), selected, 4, 192,
                         session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                         session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
+                worldScene.seedLocalMockScenario();
                 lastWorldFrameTime = SystemClock.uptimeMillis();
                 stopOriginalBgm();
             } else if (accountDialogMode != null) {
@@ -568,6 +569,7 @@ public final class Mir2LoginCanvasView extends View {
                                         session.worldMapName(), selectedCharacter, 4, 192,
                                         session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                                         session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
+                                worldScene.seedLocalMockScenario();
                                 lastWorldFrameTime = SystemClock.uptimeMillis();
                                 stopOriginalBgm();
                                 characterScene = null;
