@@ -1143,14 +1143,20 @@ public final class Mir2LoginCanvasView extends View {
         try {
             // The original client only starts the next attack from an idle action state.
             stopJoystick();
-            if (worldScene != null && worldScene.attack(
-                    com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
-                    worldScene.playerDirection(), session)) {
-                int target = worldScene.combatWorld().nearestMonsterId(1);
-                if (target >= 0) {
-                    worldScene.attackMonster(target, com.mir2.android.engine.Mir2CombatWorld.ATTACK_NORMAL);
+            if (worldScene != null) {
+                int selectedTarget = worldScene.combatWorld().selectedMonsterId();
+                if (worldScene.attack(com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
+                        worldScene.playerDirection(), session)) {
+                    // The scene applies damage to an explicitly selected target during
+                    // acknowledgement; only use nearest-target fallback when none was selected.
+                    if (selectedTarget == 0) {
+                        int target = worldScene.combatWorld().nearestMonsterId(1);
+                        if (target >= 0) {
+                            worldScene.attackMonster(target, com.mir2.android.engine.Mir2CombatWorld.ATTACK_NORMAL);
+                        }
+                    }
+                    playOriginalSound(50); // Delphi SoundUtil: sHitShort.
                 }
-                playOriginalSound(50); // Delphi SoundUtil: sHitShort.
             }
         } catch (IOException | RuntimeException error) {
             loadError = "攻击动作失败：" + error.getMessage();
@@ -1168,7 +1174,7 @@ public final class Mir2LoginCanvasView extends View {
                     : worldScene.castMockSkill(com.mir2.android.engine.Mir2CombatWorld.SKILL_HEAL,
                             0, SystemClock.uptimeMillis());
             if (!cast) Toast.makeText(getContext(), "技能暂不可用：检查魔法值、目标距离或冷却", Toast.LENGTH_SHORT).show();
-        } catch (RuntimeException error) {
+        } catch (IOException | RuntimeException error) {
             loadError = "技能释放失败：" + error.getMessage();
         }
         invalidate();
@@ -1187,7 +1193,7 @@ public final class Mir2LoginCanvasView extends View {
                 Toast.makeText(getContext(), npc == null ? "附近没有可交互目标" : npc.greeting,
                         Toast.LENGTH_SHORT).show();
             }
-        } catch (RuntimeException error) {
+        } catch (IOException | RuntimeException error) {
             loadError = "交互失败：" + error.getMessage();
         }
         invalidate();
