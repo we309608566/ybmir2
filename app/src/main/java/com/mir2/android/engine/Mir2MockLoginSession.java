@@ -72,7 +72,7 @@ public final class Mir2MockLoginSession {
     /** Registers an account through the local CM/SM protocol adapter. */
     public synchronized boolean registerAccount(String account, String password, String confirmation) {
         requireStage(Stage.LOGIN);
-        String normalizedAccount = account == null ? "" : account.trim();
+        String normalizedAccount = account == null ? "" : account.trim().toLowerCase(java.util.Locale.ROOT);
         if (normalizedAccount.isEmpty() || normalizedAccount.indexOf('/') >= 0
                 || password == null || password.isEmpty() || password.indexOf('/') >= 0
                 || confirmation == null || !password.equals(confirmation)) return false;
@@ -87,7 +87,7 @@ public final class Mir2MockLoginSession {
         if (profileFields == null || profileFields.length != 13
                 || !protocolServer.supportsRegistrationProfile()
                 || account == null || password == null || confirmation == null
-                || !account.trim().equals(profileFields[0] == null ? "" : profileFields[0].trim())
+                || !account.trim().equalsIgnoreCase(profileFields[0] == null ? "" : profileFields[0].trim())
                 || !password.equals(profileFields[1]) || !confirmation.equals(profileFields[2])) {
             return false;
         }
@@ -95,7 +95,9 @@ public final class Mir2MockLoginSession {
             if (profileFields[required] == null || profileFields[required].trim().isEmpty()) return false;
         }
         if (!registerAccount(account, password, confirmation)) return false;
-        protocolServer.storeRegistrationProfile(account, profileFields);
+        String[] normalizedProfile = java.util.Arrays.copyOf(profileFields, profileFields.length);
+        normalizedProfile[0] = account.trim().toLowerCase(java.util.Locale.ROOT);
+        protocolServer.storeRegistrationProfile(normalizedProfile[0], normalizedProfile);
         return true;
     }
 
@@ -106,7 +108,7 @@ public final class Mir2MockLoginSession {
     /** Changes a local account password before authentication. */
     public synchronized boolean changePassword(String account, String oldPassword, String newPassword, String confirmation) {
         requireStage(Stage.LOGIN);
-        String normalizedAccount = account == null ? "" : account.trim();
+        String normalizedAccount = account == null ? "" : account.trim().toLowerCase(java.util.Locale.ROOT);
         if (normalizedAccount.isEmpty() || normalizedAccount.indexOf('/') >= 0
                 || oldPassword == null || oldPassword.isEmpty() || oldPassword.indexOf('/') >= 0
                 || newPassword == null || newPassword.isEmpty() || newPassword.indexOf('/') >= 0
@@ -120,7 +122,7 @@ public final class Mir2MockLoginSession {
     /** The local test endpoint accepts the seeded account and accounts registered in this session. */
     public synchronized boolean submitLogin(String account, String password) {
         requireStage(Stage.LOGIN);
-        String normalizedAccount = account == null ? "" : account.trim();
+        String normalizedAccount = account == null ? "" : account.trim().toLowerCase(java.util.Locale.ROOT);
         if (normalizedAccount.isEmpty() || normalizedAccount.indexOf('/') >= 0
                 || password == null || password.isEmpty() || password.indexOf('/') >= 0) return false;
         if (!protocolNegotiated) {
