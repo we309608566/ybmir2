@@ -189,6 +189,10 @@ public class Mir2CharacterSelectSceneTest {
                 scene.hitAction(504f * 0.8f, 426f * 0.8f));
         assertEquals(Mir2CharacterSelectScene.Action.DELETE_CONFIRM,
                 scene.hitAction(508f * 0.8f, 423f * 0.8f));
+        assertEquals(Mir2CharacterSelectScene.Action.DELETE_NO,
+                scene.hitAction(618f * 0.8f, 423f * 0.8f));
+        assertEquals(Mir2CharacterSelectScene.Action.DELETE_CANCEL,
+                scene.hitAction(728f * 0.8f, 423f * 0.8f));
         scene.setPressedAction(Mir2CharacterSelectScene.Action.DELETE_CONFIRM);
         scene.buildCommands();
         assertTrue(pressedFrames.contains(364));
