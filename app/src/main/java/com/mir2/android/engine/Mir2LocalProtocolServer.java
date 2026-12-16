@@ -13,8 +13,9 @@ public final class Mir2LocalProtocolServer {
     public static final int CM_QUERY_CHR = 100, CM_NEW_CHR = 101, CM_DEL_CHR = 102,
             CM_SEL_CHR = 103, CM_SELECT_SERVER = 104;
     public static final int CM_PROTOCOL = 2000, CM_ID_PASSWORD = 2001;
+    public static final int CM_WALK = 3011, CM_RUN = 3013;
     public static final int CM_LOGIN_NOTICE_OK = 1018;
-    public static final int SM_LOGON = 50, SM_NEW_MAP = 51;
+    public static final int SM_LOGON = 50, SM_NEW_MAP = 51, SM_WALK = 11, SM_RUN = 13, SM_MOVE_FAIL = 28;
     public static final int SM_CERTIFICATION_SUCCESS = 500, SM_PASSWORD_FAIL = 503, SM_SEND_NOTICE = 658;
     public static final int SM_QUERY_CHR = 520, SM_START_PLAY = 525;
     public static final int SM_PASS_OK_SELECT_SERVER = 529, SM_SELECT_SERVER_OK = 530;
@@ -23,6 +24,9 @@ public final class Mir2LocalProtocolServer {
     private State state = State.CONNECTED;
     private int clientSequence = 1;
     private int certification = 1357911;
+    private int worldX = 2, worldY = 2, worldDirection = 4;
+    private static final int[] DX = {0, 1, 1, 1, 0, -1, -1, -1};
+    private static final int[] DY = {-1, -1, 0, 1, 1, 1, 0, -1};
     private String account = "";
     private String selectedCharacter = "";
     private final List<String> characters = new ArrayList<>(Collections.singletonList("Hero"));
@@ -97,8 +101,11 @@ public final class Mir2LocalProtocolServer {
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
         if (decoded[1] != CM_LOGIN_NOTICE_OK) throw new IllegalStateException("invalid notice acknowledgement");
         trace.add("CM_" + decoded[1] + " -> SM_NEWMAP + SM_LOGON");
-        Response map = serverResponse(SM_NEW_MAP, 2, 2, 0, 0, "Biqi");
-        Response logon = serverResponse(SM_LOGON, 1, 2, 2, 4, "");
+        worldX = 2;
+        worldY = 2;
+        worldDirection = 4;
+        Response map = serverResponse(SM_NEW_MAP, 2, worldX, 0, 0, "Biqi");
+        Response logon = serverResponse(SM_LOGON, 1, worldX, worldY, worldDirection, "");
         trace.add("SM_NEWMAP map=" + map.body + " x=" + map.recog + " y=" + map.param);
         trace.add("SM_LOGON actor=" + logon.recog + " x=" + logon.param
                 + " y=" + logon.tag + " direction=" + logon.series);
@@ -121,6 +128,38 @@ public final class Mir2LocalProtocolServer {
         String decodedBody = decoded.length > 16
                 ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(decoded, 16, decoded.length)) : "";
         return new Response(fields[1], fields[0], fields[2], fields[3], fields[4], decodedBody);
+    }
+
+    /** Sends a real CM_WALK/CM_RUN message and returns the simulated authoritative SM movement. */
+    public synchronized Response move(int direction, boolean run, Mir2MapCollision collision) throws java.io.IOException {
+        require(State.IN_WORLD);
+        if (direction < 0 || direction > 7 || collision == null) {
+            throw new IllegalArgumentException("valid direction and collision map are required");
+        }
+        int cm = run ? CM_RUN : CM_WALK;
+        int sm = run ? SM_RUN : SM_WALK;
+        byte[] request = Mir2ProtocolCodec.encodeMessage(cm, 0, direction, 0, 0);
+        byte[] framed = Mir2ProtocolCodec.clientFrame(request, clientSequence++);
+        int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
+        if (decoded[1] != cm || decoded[2] != direction) throw new IllegalStateException("invalid movement request frame");
+        int steps = run ? 2 : 1;
+        int targetX = worldX, targetY = worldY;
+        for (int i = 0; i < steps; i++) {
+            targetX += DX[direction];
+            targetY += DY[direction];
+            if (!collision.canWalkAt(targetX * 48f + 24f, targetY * 32f + 16f)) {
+                Response failed = serverResponse(SM_MOVE_FAIL, 1, worldX, worldY, worldDirection, "");
+                trace.add("CM_" + cm + " dir=" + direction + " -> SM_MOVEFAIL at " + worldX + "," + worldY);
+                return failed;
+            }
+        }
+        worldX = targetX;
+        worldY = targetY;
+        worldDirection = direction;
+        Response accepted = serverResponse(sm, 1, worldX, worldY, worldDirection, "");
+        trace.add("CM_" + cm + " dir=" + direction + " -> SM_" + sm
+                + " x=" + accepted.param + " y=" + accepted.tag + " dir=" + accepted.series);
+        return accepted;
     }
 
     private Response handle(int ident, int recog, String body) {
