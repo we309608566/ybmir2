@@ -57,9 +57,7 @@ public final class Mir2LoginCanvasView extends View {
     private String loginPassword = Mir2LoginScene.DEFAULT_PASSWORD;
     private int focusedLoginField = -1; // 0 account, 1 password
     private Mir2AccountDialogScene.Mode accountDialogMode;
-    private String registerAccount = "";
-    private String registerPassword = "";
-    private String registerConfirmation = "";
+    private String[] registerFields = new String[13];
     private String changeAccount = "";
     private String oldPassword = "";
     private String newPassword = "";
@@ -153,7 +151,7 @@ public final class Mir2LoginCanvasView extends View {
         focusedLoginField = -1;
         accountDialogMode = null;
         focusedAccountField = -1;
-        registerAccount = registerPassword = registerConfirmation = "";
+        registerFields = new String[13];
         changeAccount = oldPassword = newPassword = newPasswordConfirmation = "";
         showingServerSelect = false;
         showingCharacterSelect = false;
@@ -515,7 +513,7 @@ public final class Mir2LoginCanvasView extends View {
                     Mir2AccountDialogScene.Action action = dialog.hit(point.x, point.y);
                     if (action == Mir2AccountDialogScene.Action.SUBMIT) {
                         boolean success = accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER
-                                ? session.registerAccount(registerAccount, registerPassword, registerConfirmation)
+                                ? submitRegistration()
                                 : session.changePassword(changeAccount, oldPassword, newPassword, newPasswordConfirmation);
                         Toast.makeText(getContext(), success
                                 ? (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? "注册成功，请返回登录" : "密码修改成功")
@@ -547,7 +545,8 @@ public final class Mir2LoginCanvasView extends View {
                 }
                 if (Mir2OriginalUiManifest.loginButtonHitZones().get(2).contains(point.x, point.y)) {
                     accountDialogMode = Mir2AccountDialogScene.Mode.REGISTER;
-                    registerAccount = loginAccount; registerPassword = registerConfirmation = "";
+                    registerFields = new String[13];
+                    registerFields[0] = loginAccount;
                     focusedLoginField = -1; focusedAccountField = 0; refreshLoginCommands();
                     return true;
                 }
@@ -613,7 +612,7 @@ public final class Mir2LoginCanvasView extends View {
                     if (next.length() <= 14) characterScene.setCreateName(next);
                     refreshCharacterCommands();
                 } else if (editingAccountDialog) {
-                    int maxLength = focusedAccountField == 0 ? 16 : 32;
+                    int maxLength = accountDialogFieldMaxLength();
                     if (next.length() <= maxLength) setAccountDialogFieldValue(next);
                     refreshLoginCommands();
                 } else {
@@ -693,31 +692,48 @@ public final class Mir2LoginCanvasView extends View {
 
     private Mir2AccountDialogScene buildAccountDialog() {
         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
-            return new Mir2AccountDialogScene(assets::readFrame, accountDialogMode,
-                    registerAccount, registerPassword, registerConfirmation, "");
+            return new Mir2AccountDialogScene(assets::readFrame, accountDialogMode, registerFields);
         }
         return new Mir2AccountDialogScene(assets::readFrame, accountDialogMode,
-                changeAccount, oldPassword, newPassword, newPasswordConfirmation);
+                new String[]{changeAccount, oldPassword, newPassword, newPasswordConfirmation});
     }
 
     private int accountFieldIndex(Mir2AccountDialogScene.Action action) {
         switch (action) {
             case ACCOUNT: return 0;
-            case PASSWORD: return 1;
+            case PASSWORD:
             case OLD_PASSWORD: return 1;
-            case NEW_PASSWORD: return 2;
             case CONFIRM: return accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? 2 : 3;
+            case NEW_PASSWORD: return 2;
+            case NAME: return 3;
+            case ID_NUMBER: return 4;
+            case BIRTH: return 5;
+            case QUESTION1: return 6;
+            case ANSWER1: return 7;
+            case QUESTION2: return 8;
+            case ANSWER2: return 9;
+            case PHONE: return 10;
+            case MOBILE: return 11;
+            case EMAIL: return 12;
             default: return -1;
         }
     }
 
     private boolean accountDialogFieldIsPassword() {
-        return accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? focusedAccountField > 0 : focusedAccountField > 0;
+        if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
+            return focusedAccountField == 1 || focusedAccountField == 2;
+        }
+        return focusedAccountField == 1 || focusedAccountField == 2 || focusedAccountField == 3;
+    }
+
+    private int accountDialogFieldMaxLength() {
+        return buildAccountDialog().maxLength(focusedAccountField);
     }
 
     private String accountDialogFieldValue() {
         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
-            return focusedAccountField == 0 ? registerAccount : focusedAccountField == 1 ? registerPassword : registerConfirmation;
+            return focusedAccountField >= 0 && focusedAccountField < registerFields.length
+                    ? registerFields[focusedAccountField] : "";
         }
         return focusedAccountField == 0 ? changeAccount : focusedAccountField == 1 ? oldPassword
                 : focusedAccountField == 2 ? newPassword : newPasswordConfirmation;
@@ -725,15 +741,43 @@ public final class Mir2LoginCanvasView extends View {
 
     private void setAccountDialogFieldValue(String value) {
         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
-            if (focusedAccountField == 0) registerAccount = value;
-            else if (focusedAccountField == 1) registerPassword = value;
-            else if (focusedAccountField == 2) registerConfirmation = value;
+            if (focusedAccountField >= 0 && focusedAccountField < registerFields.length) {
+                int max = accountDialogFieldMaxLength();
+                registerFields[focusedAccountField] = value.length() <= max ? value : value.substring(0, max);
+            }
         } else {
-            if (focusedAccountField == 0) changeAccount = value;
-            else if (focusedAccountField == 1) oldPassword = value;
-            else if (focusedAccountField == 2) newPassword = value;
-            else if (focusedAccountField == 3) newPasswordConfirmation = value;
+            int max = accountDialogFieldMaxLength();
+            String bounded = value.length() <= max ? value : value.substring(0, max);
+            if (focusedAccountField == 0) changeAccount = bounded;
+            else if (focusedAccountField == 1) oldPassword = bounded;
+            else if (focusedAccountField == 2) newPassword = bounded;
+            else if (focusedAccountField == 3) newPasswordConfirmation = bounded;
         }
+    }
+
+    private boolean submitRegistration() {
+        String account = registerFields[0] == null ? "" : registerFields[0].trim();
+        String password = registerFields[1] == null ? "" : registerFields[1];
+        String confirmation = registerFields[2] == null ? "" : registerFields[2];
+        if (account.length() < 3 || account.length() > 16 || password.length() < 6
+                || password.length() > 32 || !password.equals(confirmation)) return false;
+        if (blank(3) || blank(4) || blank(6) || blank(7) || blank(8) || blank(9)) return false;
+        String[] birth = (registerFields[5] == null ? "" : registerFields[5]).split("/", -1);
+        if (birth.length != 3) return false;
+        try {
+            int year = Integer.parseInt(birth[0]);
+            int month = Integer.parseInt(birth[1]);
+            int day = Integer.parseInt(birth[2]);
+            if (year <= 1890 || year > 2101 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+        } catch (NumberFormatException invalidBirth) {
+            return false;
+        }
+        registerFields[0] = account;
+        return session.registerAccount(account, password, confirmation);
+    }
+
+    private boolean blank(int index) {
+        return registerFields[index] == null || registerFields[index].trim().isEmpty();
     }
 
     private void refreshLoginCommands() {
