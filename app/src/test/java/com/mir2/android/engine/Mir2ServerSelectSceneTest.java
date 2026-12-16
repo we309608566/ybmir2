@@ -13,9 +13,9 @@ import static org.junit.Assert.*;
 public class Mir2ServerSelectSceneTest {
     private static Mir2MapScene.FrameProvider fixture() throws Exception {
         Path root = Files.createTempDirectory("mir2-server-ui");
-        byte[] wzl = new byte[64 + 2 * (16 + 3)];
+        byte[] wzl = new byte[64 + 3 * (16 + 3)];
         ByteBuffer b = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
-        b.putInt(44, 287);
+        b.putInt(44, 288);
         b.position(64);
         b.put((byte) 6).put((byte) 0).putShort((short) 0);
         b.putShort((short) 1).putShort((short) 1);
@@ -26,18 +26,25 @@ public class Mir2ServerSelectSceneTest {
         b.putShort((short) 1).putShort((short) 1);
         b.putShort((short) 0).putShort((short) 0);
         b.putInt(3).put(new byte[]{3, 2, 1});
+        b.position(102);
+        b.put((byte) 6).put((byte) 0).putShort((short) 0);
+        b.putShort((short) 1).putShort((short) 1);
+        b.putShort((short) 0).putShort((short) 0);
+        b.putInt(3).put(new byte[]{3, 2, 1});
         Files.write(root.resolve("Prguse2.wzl"), wzl);
-        ByteBuffer idx = ByteBuffer.allocate(48 + 287 * 4).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer idx = ByteBuffer.allocate(48 + 288 * 4).order(ByteOrder.LITTLE_ENDIAN);
         idx.position(44);
-        idx.putInt(287);
+        idx.putInt(288);
         idx.putInt(48 + Mir2ServerSelectScene.PANEL_FRAME * 4, 64);
         idx.putInt(48 + Mir2ServerSelectScene.BUTTON_NORMAL_FRAME * 4, 83);
+        idx.putInt(48 + Mir2ServerSelectScene.BUTTON_PRESSED_FRAME * 4, 102);
         Files.write(root.resolve("Prguse2.wzx"), idx.array());
         WzlWzxLibrary lib = WzlWzxLibrary.open(root.resolve("Prguse2.wzl").toFile(), root.resolve("Prguse2.wzx").toFile());
         return (name, frame) -> {
             assertEquals(Mir2OriginalUiManifest.SERVER_UI_LIBRARY, name);
             assertTrue(frame == Mir2ServerSelectScene.PANEL_FRAME
-                    || frame == Mir2ServerSelectScene.BUTTON_NORMAL_FRAME);
+                    || frame == Mir2ServerSelectScene.BUTTON_NORMAL_FRAME
+                    || frame == Mir2ServerSelectScene.BUTTON_PRESSED_FRAME);
             return lib.readFrame(frame);
         };
     }
@@ -49,6 +56,13 @@ public class Mir2ServerSelectSceneTest {
         List<SceneRenderer.DrawCommand> commands = scene.buildCommands();
         assertEquals(2, commands.size());
         for (SceneRenderer.DrawCommand command : commands) assertEquals(SceneRenderer.Pass.OVERLAY, command.pass());
+    }
+
+    @Test public void pressedServerUsesTheOriginalPressedButtonFrame() throws Exception {
+        Mir2MapScene.FrameProvider frames = fixture();
+        Mir2ServerSelectScene scene = new Mir2ServerSelectScene(frames,
+                Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
+        assertEquals(2, scene.buildCommands(0).size());
     }
 
     @Test public void hitTestingUsesTheSameCenteredButtonGeometry() throws Exception {
