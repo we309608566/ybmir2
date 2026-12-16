@@ -743,7 +743,10 @@ public final class Mir2LoginCanvasView extends View {
         requestFocus();
         InputMethodManager input = (InputMethodManager) getContext()
                 .getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (input != null) input.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+        if (input != null) {
+            input.restartInput(this);
+            input.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+        }
     }
 
     private void hideLoginKeyboard() {
