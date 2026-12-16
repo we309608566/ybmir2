@@ -26,6 +26,12 @@ public final class Mir2OriginalUiManifest {
     public static final int CREATE_MALE_FRAME = 77;
     public static final int CREATE_FEMALE_FRAME = 78;
     public static final int CREATE_AGREE_FRAME = 81;
+    public static final int SELECT_FIRST_FRAME = 66;
+    public static final int SELECT_SECOND_FRAME = 67;
+    public static final int SELECT_START_FRAME = 68;
+    public static final int SELECT_CREATE_FRAME = 69;
+    public static final int SELECT_DELETE_FRAME = 70;
+    public static final int SELECT_EXIT_FRAME = 72;
 
     public static final int REFERENCE_WIDTH = 800;
     public static final int REFERENCE_HEIGHT = 600;
