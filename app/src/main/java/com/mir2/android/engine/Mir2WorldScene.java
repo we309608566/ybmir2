@@ -80,6 +80,19 @@ public final class Mir2WorldScene implements Closeable {
         }
     }
 
+    /** Chooses the local mock server's spawn from the actual external MAP collision data. */
+    public static int[] findWalkableSpawn(Mir2ResourcePaths paths, String serverMapName) throws IOException {
+        if (paths == null || serverMapName == null || serverMapName.trim().isEmpty()) {
+            throw new IllegalArgumentException("resource paths and server map name are required");
+        }
+        Mir2MapCatalog.Entry entry = new Mir2MapCatalog(paths).findByServerMapName(serverMapName);
+        try (Mir2MapFile map = Mir2MapFile.open(entry.file)) {
+            int[] spawn = findWalkable(new Mir2MapCollision(map), entry.width, entry.height);
+            if (spawn == null) throw new IOException("server cannot find a walkable spawn in map " + serverMapName);
+            return spawn;
+        }
+    }
+
     private static int[] findWalkable(Mir2MapCollision collision, int width, int height) throws IOException {
         int centerX = width / 2;
         int centerY = height / 2;
