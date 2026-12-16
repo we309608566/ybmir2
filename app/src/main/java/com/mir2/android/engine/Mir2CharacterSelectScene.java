@@ -126,6 +126,13 @@ public final class Mir2CharacterSelectScene {
                     panelX + 62f * scale, panelY + 121f * scale, 12f * scale, 0xffffffff)));
         }
 
+        WzlWzxLibrary.Frame agree = required(Mir2OriginalUiManifest.UI_LIBRARY,
+                Mir2OriginalUiManifest.CREATE_AGREE_FRAME);
+        float agreeX = panelX + 95f * scale;
+        float agreeY = panelY + 359f * scale;
+        commands.add(command(surface -> surface.drawFrameScaled(agree,
+                agreeX - agree.offsetX * scale, agreeY - agree.offsetY * scale, scale, scale)));
+
         int previewIndex = 40 + jobIndex * 40 + genderIndex * 120;
         WzlWzxLibrary.Frame preview = required(Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY, previewIndex);
         float[] position = standingPosition(jobIndex, genderIndex, createSlot);
