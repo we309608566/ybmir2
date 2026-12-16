@@ -9,6 +9,7 @@ import com.mir2.android.engine.CanvasViewport;
 import com.mir2.android.engine.Mir2AssetStore;
 import com.mir2.android.engine.Mir2LoginScene;
 import com.mir2.android.engine.Mir2ResourcePaths;
+import com.mir2.android.engine.Mir2ServerSelectScene;
 import com.mir2.android.engine.SceneRenderer;
 
 import java.io.IOException;
@@ -24,6 +25,9 @@ public final class Mir2LoginCanvasView extends View {
     private List<SceneRenderer.DrawCommand> loginCommands = Collections.emptyList();
     private String loadError = "正在检查 /storage/emulated/0/mir2/data 原始素材…";
     private boolean submitted;
+    private boolean showingServerSelect;
+    private String selectedServerName;
+    private Mir2ServerSelectScene serverScene;
 
     public Mir2LoginCanvasView(Context context) {
         super(context);
@@ -48,6 +52,9 @@ public final class Mir2LoginCanvasView extends View {
         closeAssets();
         loginCommands = Collections.emptyList();
         submitted = false;
+        showingServerSelect = false;
+        selectedServerName = null;
+        serverScene = null;
         Mir2ResourcePaths paths = Mir2ResourcePaths.defaultLocation();
         if (!paths.data().isDirectory()) {
             loadError = "缺少原始资源目录：/storage/emulated/0/mir2/data";
@@ -59,6 +66,9 @@ public final class Mir2LoginCanvasView extends View {
             Mir2LoginScene scene = new Mir2LoginScene(assets::readFrame);
             loginCommands = scene.buildCommands(
                     Mir2LoginScene.DEFAULT_ACCOUNT, Mir2LoginScene.DEFAULT_PASSWORD);
+            serverScene = new Mir2ServerSelectScene(assets::readFrame,
+                    java.util.Collections.singletonList(
+                            new Mir2ServerSelectScene.Server("本地模拟区", 1)));
             loadError = null;
         } catch (IOException | RuntimeException error) {
             closeAssets();
@@ -81,9 +91,9 @@ public final class Mir2LoginCanvasView extends View {
         if (loadError == null && !loginCommands.isEmpty()) {
             renderer.render(loginCommands, new com.mir2.android.engine.CameraSystem(0, 0),
                     new AndroidCanvasRenderTarget(canvas, frameCache));
-            if (submitted) {
+            if (selectedServerName != null) {
                 AndroidCanvasRenderTarget target = new AndroidCanvasRenderTarget(canvas, frameCache);
-                target.text("LOCAL LOGIN REQUEST SUBMITTED", 12, 466, 12, 0xffffffff);
+                target.text("已选择区服：" + selectedServerName, 12, 466, 12, 0xffffffff);
                 target.endFrame();
             }
         } else {
@@ -102,11 +112,24 @@ public final class Mir2LoginCanvasView extends View {
         if (event.getActionMasked() != MotionEvent.ACTION_UP) return true;
         if (loadError != null || loginCommands.isEmpty()) return true;
         CanvasViewport.Point point = viewport.physicalToLogical(event.getX(), event.getY());
-        com.mir2.android.engine.Mir2LoginScene scene =
-                new com.mir2.android.engine.Mir2LoginScene(assets::readFrame);
-        if (scene.hitSubmit(point.x, point.y)) {
-            // The submit hit-zone is wired; the next server-selection scene is not yet integrated.
-            submitted = true;
+        try {
+            if (showingServerSelect) {
+                int selected = serverScene.hitServer(point.x, point.y);
+                if (selected >= 0) {
+                    selectedServerName = "本地模拟区";
+                    invalidate();
+                }
+            } else {
+                Mir2LoginScene scene = new Mir2LoginScene(assets::readFrame);
+                if (scene.hitSubmit(point.x, point.y)) {
+                    loginCommands = serverScene.buildCommands();
+                    showingServerSelect = true;
+                    selectedServerName = null;
+                    invalidate();
+                }
+            }
+        } catch (IOException | RuntimeException error) {
+            loadError = "原版区服素材加载失败：" + error.getMessage();
             invalidate();
         }
         return true;
