@@ -129,6 +129,10 @@ public final class Mir2LoginCanvasView extends View {
                         session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                         session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
                 lastWorldFrameTime = SystemClock.uptimeMillis();
+            } else if (accountDialogMode != null) {
+                // Preserve an in-progress register/change-password panel when Android
+                // temporarily detaches and reattaches this View (e.g. window recreation).
+                refreshLoginCommands();
             }
             loadError = null;
         } catch (IOException | RuntimeException error) {
