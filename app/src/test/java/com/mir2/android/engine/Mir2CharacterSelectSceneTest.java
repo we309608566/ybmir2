@@ -87,6 +87,9 @@ public class Mir2CharacterSelectSceneTest {
         assertEquals(1, scene.createPreviewFrame());
         scene.buildCommands();
         assertTrue(previewFrames.contains(41));
+        scene.cancelCreate();
+        scene.beginCreate();
+        assertEquals(0, scene.createPreviewFrame());
     }
 
     @Test public void pressedCharacterSelectButtonRequestsItsOriginalDownFrame() throws Exception {
