@@ -103,6 +103,27 @@ public class Mir2CharacterSelectSceneTest {
         assertEquals(-1, scene.selectedIndex());
     }
 
+    @Test public void confirmingSecondCharacterFreezesOldSlotAndUnfreezesNewSlot() throws Exception {
+        Mir2MapScene.FrameProvider base = frames();
+        List<Integer> requested = new ArrayList<>();
+        Mir2MapScene.FrameProvider recording = (library, index) -> {
+            if (Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY.equals(library)) requested.add(index);
+            return base.readFrame(library, index);
+        };
+        Mir2MockLoginSession.CharacterInfo hero = new Mir2MockLoginSession.CharacterInfo(
+                "c1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording, "一区",
+                Collections.singletonList(hero));
+        scene.beginCreate();
+        scene.setCreateName("Second");
+        scene.confirmCreate();
+        assertEquals(1, scene.selectedIndex());
+        scene.advanceAnimation(50);
+        scene.buildCommands();
+        assertTrue(requested.contains(71));
+        assertTrue(requested.contains(61));
+    }
+
     @Test public void createCharacterPreviewAdvancesEveryThreeHundredMilliseconds() throws Exception {
         Mir2MapScene.FrameProvider base = frames();
         List<Integer> previewFrames = new ArrayList<>();
