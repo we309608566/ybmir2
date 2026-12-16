@@ -7,7 +7,8 @@ import java.util.List;
 /** Deterministic in-process server adapter for exercising the original pre-game state flow. */
 public final class Mir2MockLoginSession {
     public enum Stage { LOGIN, SERVER_SELECT, CHARACTER_SELECT, WORLD }
-    public enum Job { WARRIOR, MAGE, TAOIST }
+    /** Original protocol class IDs: warrior=0, taoist=1, sorcerer/mage=2. */
+    public enum Job { WARRIOR, TAOIST, MAGE }
     public enum Gender { MALE, FEMALE }
 
     public static final String DEFAULT_ACCOUNT = "111111";
