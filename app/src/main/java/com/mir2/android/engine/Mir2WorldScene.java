@@ -150,7 +150,9 @@ public final class Mir2WorldScene implements Closeable {
         List<SceneRenderer.DrawCommand> commands = new ArrayList<>(mapRuntime.visibleCommands(camera));
         final float playerX = player.worldX();
         final float playerY = player.worldY();
-        final float sortY = playerY + Mir2MapScene.CELL_HEIGHT;
+        // Match the bottom edge of the player's map cell. playerY is the cell center,
+        // while map-object commands sort at cellTop + CELL_HEIGHT.
+        final float sortY = playerY + Mir2MapScene.CELL_HEIGHT / 2f;
         WzlWzxLibrary.Frame body = mapRuntime.readFrame("Hum.wzl", player.bodyFrameIndex());
         commands.add(frameCommand(body, playerX, playerY, sortY));
 
