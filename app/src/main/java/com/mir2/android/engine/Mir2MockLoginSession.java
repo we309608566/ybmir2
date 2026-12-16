@@ -78,7 +78,7 @@ public final class Mir2MockLoginSession {
                 || confirmation == null || !password.equals(confirmation)) return false;
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, normalizedAccount + "/" + password);
-        return response.ident == 505;
+        return response.ident == Mir2LocalProtocolServer.SM_REGISTER_OK;
     }
 
     /** Registers the original 13-field account form; profile data remains in the mock server session. */
@@ -117,7 +117,7 @@ public final class Mir2MockLoginSession {
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
                 normalizedAccount + "/" + oldPassword + "/" + newPassword);
-        return response.ident == 507;
+        return response.ident == Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK;
     }
 
     /** The local test endpoint accepts the seeded account and accounts registered in this session. */
