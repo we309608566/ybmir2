@@ -59,8 +59,11 @@ public final class Mir2ServerSelectScene {
                 SceneRenderer.DrawSurface surface = context.surface();
                 surface.drawFrameScaled(button, buttonX, buttonY, scale, scale);
                 String label = servers.get(index).name + statusText(servers.get(index).status);
-                surface.text(label, visibleButtonX + 8f * scale, visibleButtonY + 23f * scale,
-                        11f * scale, statusColor(servers.get(index).status));
+                float textSize = 11f * scale;
+                float textWidth = surface.measureText(label, textSize);
+                float textX = visibleButtonX + (button.width * scale - textWidth) / 2f;
+                surface.text(label, textX, visibleButtonY + 23f * scale,
+                        textSize, statusColor(servers.get(index).status));
             }));
         }
         return Collections.unmodifiableList(commands);
