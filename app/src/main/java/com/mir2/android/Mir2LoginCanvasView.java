@@ -44,6 +44,7 @@ public final class Mir2LoginCanvasView extends View {
     private boolean pressedServerClose;
     private boolean showingCharacterSelect;
     private Mir2CharacterSelectScene characterScene;
+    private Mir2CharacterSelectScene.Action pressedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
     private String selectedServerName;
     private Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2WorldScene worldScene;
@@ -358,10 +359,12 @@ public final class Mir2LoginCanvasView extends View {
                 return true;
             }
         }
+        Mir2CharacterSelectScene.Action releasedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
         if (showingCharacterSelect && characterScene != null) {
             if (motionAction == MotionEvent.ACTION_DOWN || motionAction == MotionEvent.ACTION_MOVE) {
                 try {
-                    characterScene.setPressedAction(characterScene.hitAction(point.x, point.y));
+                    pressedCharacterAction = characterScene.hitAction(point.x, point.y);
+                    characterScene.setPressedAction(pressedCharacterAction);
                     loginCommands = characterScene.buildCommands();
                 } catch (IOException error) {
                     loadError = "角色按钮按下素材加载失败：" + error.getMessage();
@@ -370,6 +373,7 @@ public final class Mir2LoginCanvasView extends View {
                 return true;
             }
             if (motionAction == MotionEvent.ACTION_CANCEL) {
+                pressedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                 try {
                     characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
                     loginCommands = characterScene.buildCommands();
@@ -380,6 +384,8 @@ public final class Mir2LoginCanvasView extends View {
                 return true;
             }
             if (motionAction == MotionEvent.ACTION_UP) {
+                releasedCharacterAction = pressedCharacterAction;
+                pressedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                 try {
                     characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
                     loginCommands = characterScene.buildCommands();
@@ -401,6 +407,10 @@ public final class Mir2LoginCanvasView extends View {
                     return true;
                 }
                 Mir2CharacterSelectScene.Action action = characterScene.hitAction(point.x, point.y);
+                // A button activates only when the pointer is released on the same
+                // hit target where the press began. Tapping/dragging across controls
+                // must not accidentally activate the release target.
+                if (action != releasedCharacterAction) action = Mir2CharacterSelectScene.Action.NONE;
                 switch (action) {
                     case SELECT_FIRST:
                     case SELECT_SECOND:
@@ -518,8 +528,10 @@ public final class Mir2LoginCanvasView extends View {
             } else if (showingServerSelect) {
                 boolean closeRequested = pressedServerClose;
                 boolean closeReleased = serverScene.hitClose(point.x, point.y);
-                int selected = serverScene.hitServer(point.x, point.y);
-                boolean hadPressedServer = pressedServerIndex >= 0;
+                int pressedIndex = pressedServerIndex;
+                int releasedIndex = serverScene.hitServer(point.x, point.y);
+                boolean hadPressedServer = pressedIndex >= 0;
+                int selected = hadPressedServer && releasedIndex == pressedIndex ? releasedIndex : -1;
                 pressedServerIndex = -1;
                 pressedServerClose = false;
                 if (closeRequested && closeReleased) {
