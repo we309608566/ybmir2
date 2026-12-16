@@ -65,6 +65,11 @@ public class Mir2MockLoginSessionTest {
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "").ident);
         assertEquals(505, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, "MixCase01/pass123").ident);
         assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, "mixcase01/pass123").ident);
+        String[] profile = new String[13];
+        profile[0] = "MixCase01";
+        server.storeRegistrationProfile("MixCase01", profile);
+        assertArrayEquals(profile, server.registrationProfile("MIXCASE01"));
+        assertArrayEquals(profile, server.registrationProfile(" mixcase01 "));
         assertEquals(Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER,
                 server.exchange(Mir2LocalProtocolServer.CM_ID_PASSWORD, "MIXCASE01/pass123").ident);
     }
