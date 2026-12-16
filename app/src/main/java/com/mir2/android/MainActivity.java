@@ -1,10 +1,14 @@
 package com.mir2.android;
 
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.Toast;
 
 public final class MainActivity extends Activity {
+    private boolean returningFromStorageSettings;
+
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().getDecorView().setSystemUiVisibility(
@@ -15,5 +19,28 @@ public final class MainActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         setContentView(new SceneCanvasView(this));
+        if (!Mir2StorageAccess.hasAccess(this)) {
+            returningFromStorageSettings = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+            Mir2StorageAccess.request(this);
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (returningFromStorageSettings) {
+            returningFromStorageSettings = false;
+            if (!Mir2StorageAccess.hasAccess(this)) {
+                Toast.makeText(this, "需要允许访问所有文件，才能读取 /storage/emulated/0/mir2 原始资源。",
+                        Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == Mir2StorageAccess.REQUEST_READ_STORAGE
+                && !Mir2StorageAccess.hasAccess(this)) {
+            Toast.makeText(this, "需要存储读取权限，才能加载 mir2 原始资源。", Toast.LENGTH_LONG).show();
+        }
     }
 }
