@@ -328,6 +328,8 @@ public final class Mir2LoginCanvasView extends View {
             if (Mir2TouchZones.isRunToggle(secondary.x, secondary.y)) {
                 worldScene.toggleRunMode();
                 invalidate();
+            } else if (Mir2TouchZones.isAttackButton(secondary.x, secondary.y)) {
+                performWorldAttack();
             }
             return true;
         }
@@ -1066,6 +1068,10 @@ public final class Mir2LoginCanvasView extends View {
                     invalidate();
                     return;
                 }
+                if (Mir2TouchZones.isAttackButton(logicalX, logicalY)) {
+                    performWorldAttack();
+                    return;
+                }
                 float dx = logicalX - 78f;
                 float dy = logicalY - 390f;
                 if (Math.hypot((double) dx, (double) dy) <= 60.0) {
@@ -1089,6 +1095,21 @@ public final class Mir2LoginCanvasView extends View {
             stopJoystick();
             invalidate();
         }
+    }
+
+    private void performWorldAttack() {
+        try {
+            // The original client only starts the next attack from an idle action state.
+            stopJoystick();
+            if (worldScene != null && worldScene.attack(
+                    com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
+                    worldScene.playerDirection(), session)) {
+                playOriginalSound(50); // Delphi SoundUtil: sHitShort.
+            }
+        } catch (IOException | RuntimeException error) {
+            loadError = "攻击动作失败：" + error.getMessage();
+        }
+        invalidate();
     }
 
     /** Called by the host Activity when Android backgrounds or pauses the game. */
