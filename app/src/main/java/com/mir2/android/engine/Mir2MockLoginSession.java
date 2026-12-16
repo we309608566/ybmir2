@@ -73,7 +73,7 @@ public final class Mir2MockLoginSession {
     public synchronized boolean registerAccount(String account, String password, String confirmation) {
         requireStage(Stage.LOGIN);
         if (account == null || password == null || confirmation == null || !password.equals(confirmation)) return false;
-        Mir2LocalProtocolServer.Response response = protocolServer.exchange(
+        Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, account.trim() + "/" + password);
         return response.ident == 505;
     }
@@ -96,7 +96,7 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.LOGIN);
         if (account == null || oldPassword == null || newPassword == null || confirmation == null
                 || !newPassword.equals(confirmation)) return false;
-        Mir2LocalProtocolServer.Response response = protocolServer.exchange(
+        Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
                 account.trim() + "/" + oldPassword + "/" + newPassword);
         return response.ident == 507;
@@ -108,12 +108,12 @@ public final class Mir2MockLoginSession {
         if (account == null || account.trim().isEmpty() || password == null || password.isEmpty()) return false;
         if (account.trim().isEmpty()) return false;
         if (!protocolNegotiated) {
-            Mir2LocalProtocolServer.Response negotiation = protocolServer.exchange(
+            Mir2SessionResponse negotiation = protocolServer.exchange(
                     Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
             if (negotiation.ident != 0) return false;
             protocolNegotiated = true;
         }
-        Mir2LocalProtocolServer.Response auth = protocolServer.exchange(
+        Mir2SessionResponse auth = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_ID_PASSWORD, account + "/" + password);
         if (auth.ident != Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER) return false;
         this.account = account;
@@ -125,11 +125,11 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.SERVER_SELECT);
         if (index < 0 || index >= servers.size()) return false;
         selectedServer = servers.get(index).name;
-        Mir2LocalProtocolServer.Response select = protocolServer.exchange(
+        Mir2SessionResponse select = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_SELECT_SERVER, selectedServer);
         if (select.ident != Mir2LocalProtocolServer.SM_SELECT_SERVER_OK) return false;
         protocolServer.reconnectAfterServerSelect();
-        Mir2LocalProtocolServer.Response query = protocolServer.exchange(
+        Mir2SessionResponse query = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
         if (query.ident != Mir2LocalProtocolServer.SM_QUERY_CHR) return false;
         refreshCharacterList(query.body);
@@ -145,11 +145,11 @@ public final class Mir2MockLoginSession {
             throw new IllegalArgumentException("character name must be 1..14 characters without protocol separators");
         }
         int sex = gender == Gender.FEMALE ? 1 : 0;
-        Mir2LocalProtocolServer.Response response = protocolServer.exchange(
+        Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_NEW_CHR,
                 account + "/" + normalizedName + "/0/" + job.ordinal() + "/" + sex);
         if (response.ident != 521) throw new IllegalStateException("CM_NEWCHR rejected by local server: " + response.ident);
-        Mir2LocalProtocolServer.Response query = protocolServer.exchange(
+        Mir2SessionResponse query = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
         if (query.ident != Mir2LocalProtocolServer.SM_QUERY_CHR) {
             throw new IllegalStateException("CM_QUERYCHR failed after create: " + query.ident);
@@ -163,10 +163,10 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.CHARACTER_SELECT);
         for (int i = 0; i < characters.size(); i++) {
             if (characters.get(i).id.equals(id)) {
-                Mir2LocalProtocolServer.Response response = protocolServer.exchange(
+                Mir2SessionResponse response = protocolServer.exchange(
                         Mir2LocalProtocolServer.CM_DEL_CHR, characters.get(i).name);
                 if (response.ident != 523) return false;
-                Mir2LocalProtocolServer.Response query = protocolServer.exchange(
+                Mir2SessionResponse query = protocolServer.exchange(
                         Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
                 if (query.ident != Mir2LocalProtocolServer.SM_QUERY_CHR) return false;
                 // The gate's refreshed character list is authoritative; do not mutate local
@@ -183,7 +183,7 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.CHARACTER_SELECT);
         for (CharacterInfo character : characters) {
             if (character.id.equals(id)) {
-                Mir2LocalProtocolServer.Response selected = protocolServer.exchange(
+                Mir2SessionResponse selected = protocolServer.exchange(
                         Mir2LocalProtocolServer.CM_SEL_CHR, account + "/" + character.name);
                 if (selected.ident != Mir2LocalProtocolServer.SM_START_PLAY) return false;
                 selectedCharacterId = id;
@@ -208,10 +208,10 @@ public final class Mir2MockLoginSession {
         CharacterInfo character = null;
         for (CharacterInfo candidate : characters) if (candidate.id.equals(selectedCharacterId)) character = candidate;
         if (character == null) return false;
-        Mir2LocalProtocolServer.Response world = protocolServer.runLogin(
+        Mir2SessionResponse world = protocolServer.runLogin(
                 "**" + account + "/" + character.name + "/" + protocolServer.certification() + "/120040918/9");
         if (world.ident != Mir2LocalProtocolServer.SM_SEND_NOTICE) return false;
-        Mir2LocalProtocolServer.Response[] startMessages = protocolServer.acknowledgeLoginNotice();
+        Mir2SessionResponse[] startMessages = protocolServer.acknowledgeLoginNotice();
         if (startMessages.length != 2
                 || startMessages[0].ident != Mir2LocalProtocolServer.SM_NEW_MAP
                 || !"Biqi".equalsIgnoreCase(startMessages[0].body)
@@ -236,7 +236,7 @@ public final class Mir2MockLoginSession {
     }
 
     /** Sends movement through the same local CM/SM protocol adapter used by login. */
-    public synchronized Mir2LocalProtocolServer.Response move(
+    public synchronized Mir2SessionResponse move(
             int direction, boolean run, Mir2MapCollision collision) throws java.io.IOException {
         requireStage(Stage.WORLD);
         return protocolServer.move(direction, run, collision);
