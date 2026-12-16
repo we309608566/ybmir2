@@ -76,11 +76,11 @@ public class Mir2CharacterSelectSceneTest {
                 Collections.singletonList(hero));
         assertTrue(scene.requestDelete());
         assertEquals(10, scene.buildCommands().size());
-        // The dialog is visually centered after applying its WZL origin offset;
-        // the button hit target follows the button frame's own offset as well.
-        assertEquals(Mir2CharacterSelectScene.Action.DELETE_CONFIRM,
-                scene.hitAction(504f * 0.8f, 426f * 0.8f));
+        // The panel remains visually centered; the child button's own
+        // (+4,-3) WZL offset shifts both its visible pixels and hit rectangle.
         assertEquals(Mir2CharacterSelectScene.Action.NONE,
+                scene.hitAction(504f * 0.8f, 426f * 0.8f));
+        assertEquals(Mir2CharacterSelectScene.Action.DELETE_CONFIRM,
                 scene.hitAction(508f * 0.8f, 423f * 0.8f));
         assertTrue(scene.confirmDelete());
         assertTrue(scene.characters().isEmpty());
