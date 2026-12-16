@@ -69,6 +69,42 @@ public class Mir2TcpProtocolTransportTest {
             assertFalse(transport.isConnected());
         }
     }
+    @Test public void sendsHeaderlessRunLoginFrameWithoutAddingMessageHeader() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    InputStream in = peer.getInputStream();
+                    ByteArrayOutputStream request = new ByteArrayOutputStream();
+                    int value;
+                    while ((value = in.read()) != -1) {
+                        request.write(value);
+                        if (value == '!') break;
+                    }
+                    byte[] frame = request.toByteArray();
+                    assertEquals('#', frame[0]);
+                    assertEquals('1', frame[1]);
+                    assertEquals("**111111/Hero/1357911/120040918/9",
+                            Mir2ProtocolCodec.decodeString(
+                                    Mir2ProtocolCodec.framePayload(frame, true)));
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+            try {
+                transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 1000);
+                transport.sendRawRequest(Mir2ProtocolCodec.encodeString(
+                        "**111111/Hero/1357911/120040918/9"));
+            } finally {
+                transport.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
     @Test public void exchangeRequestWaitsForCompleteReplyAndRestoresSocketTimeout() throws Exception {
         try (ServerSocket listener = new ServerSocket(0)) {
             AtomicReference<Throwable> serverFailure = new AtomicReference<>();
