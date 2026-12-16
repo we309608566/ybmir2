@@ -14,6 +14,8 @@ public final class Mir2WorldScene implements Closeable {
     private final Mir2PlayerController player;
     private final CameraSystem camera;
     private boolean runMode;
+    private float joystickOffsetX;
+    private float joystickOffsetY;
     private boolean closed;
 
     private Mir2WorldScene(Mir2WorldMapRuntime mapRuntime, Mir2MapFile collisionMapFile,
@@ -181,9 +183,10 @@ public final class Mir2WorldScene implements Closeable {
                 SceneRenderer.DrawSurface surface = context.surface();
                 // Mobile-only input overlay; it does not replace any original game artwork.
                 surface.circle(78, 390, 54, 0x99505050, 3);
-                surface.circle(78, 390, 20, 0xccb0bec5, 0);
-                surface.line(78, 342, 78, 438, 0xffeceff1, 2);
-                surface.line(30, 390, 126, 390, 0xffeceff1, 2);
+                surface.line(78, 342, 78, 438, 0x99eceff1, 1);
+                surface.line(30, 390, 126, 390, 0x99eceff1, 1);
+                surface.circle(78 + joystickOffsetX, 390 + joystickOffsetY,
+                        18, 0xccb0bec5, 2);
                 surface.fillRect(538, 400, 630, 462, runMode ? 0xdd8d6e63 : 0xdd37474f);
                 surface.strokeRect(538, 400, 630, 462, 0xffeceff1, 2);
                 surface.text(runMode ? "跑步" : "行走", 565, 438, 16, 0xffffffff);
@@ -230,6 +233,19 @@ public final class Mir2WorldScene implements Closeable {
 
     public synchronized void advanceAnimation(long elapsedMs) {
         if (!closed) player.advanceAnimation(elapsedMs);
+    }
+
+    /** Updates the visible mobile joystick knob, clamped to its original touch radius. */
+    public synchronized void setJoystickVector(float dx, float dy) {
+        if (!Float.isFinite(dx) || !Float.isFinite(dy)) {
+            joystickOffsetX = joystickOffsetY = 0f;
+            return;
+        }
+        float length = (float) Math.sqrt(dx * dx + dy * dy);
+        float max = 40f;
+        float scale = length > max ? max / length : 1f;
+        joystickOffsetX = dx * scale;
+        joystickOffsetY = dy * scale;
     }
 
     public synchronized void stop() { if (!closed) player.stop(); }
