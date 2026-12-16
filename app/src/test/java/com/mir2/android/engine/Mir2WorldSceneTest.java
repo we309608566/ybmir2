@@ -268,7 +268,7 @@ public class Mir2WorldSceneTest {
                 world.move(2, backend);
                 fail("out-of-bounds gate coordinates must be rejected");
             } catch (java.io.IOException expected) {
-                assertTrue(expected.getMessage().contains("outside the loaded MAP bounds"));
+                assertTrue(expected.getMessage().contains("does not match a walkable gate path"));
             }
             assertEquals(2, world.playerTileX());
             assertEquals(2, world.playerTileY());
