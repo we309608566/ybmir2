@@ -25,8 +25,15 @@ public final class Mir2ServerSelectScene {
     }
 
     public List<SceneRenderer.DrawCommand> buildCommands() throws IOException {
+        return buildCommands(-1);
+    }
+
+    /** Builds the baked normal/pressed button artwork for the currently touched server row. */
+    public List<SceneRenderer.DrawCommand> buildCommands(int pressedServerIndex) throws IOException {
+        if (pressedServerIndex < -1 || pressedServerIndex >= servers.size()) {
+            throw new IllegalArgumentException("pressed server index is outside the server list");
+        }
         WzlWzxLibrary.Frame panel = required(PANEL_FRAME, "server selection panel");
-        WzlWzxLibrary.Frame button = required(BUTTON_NORMAL_FRAME, "server button");
         float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
         float panelX = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
         float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
@@ -34,6 +41,9 @@ public final class Mir2ServerSelectScene {
         commands.add(command(context -> context.surface().drawFrameScaled(panel, panelX, panelY, scale, scale)));
         for (int i = 0; i < servers.size(); i++) {
             final int index = i;
+            final WzlWzxLibrary.Frame button = required(
+                    index == pressedServerIndex ? BUTTON_PRESSED_FRAME : BUTTON_NORMAL_FRAME,
+                    index == pressedServerIndex ? "pressed server button" : "server button");
             float buttonX = panelX + (panel.width - BUTTON_WIDTH) * scale / 2f;
             float buttonY = panelY + buttonTop(i, servers.size()) * scale;
             commands.add(command(context -> {
