@@ -10,6 +10,8 @@ import java.util.Map;
 
 /** LRU of open external WZL libraries and immutable decoded frames. */
 public final class Mir2AssetStore implements Closeable {
+    /** Keep decoded ARGB frames below roughly 64 MiB, independent of frame count. */
+    public static final long DEFAULT_MAX_CACHED_PIXELS = 16L * 1024L * 1024L;
     private final Map<String, Mir2ResourceCatalog.Pair> imagePairs = new LinkedHashMap<>();
     private final LinkedHashMap<String, WzlWzxLibrary> openLibraries =
             new LinkedHashMap<>(8, 0.75f, true);
@@ -17,18 +19,27 @@ public final class Mir2AssetStore implements Closeable {
             new LinkedHashMap<>(64, 0.75f, true);
     private final int maxOpenLibraries;
     private final int maxCachedFrames;
+    private final long maxCachedPixels;
+    private long cachedPixels;
     private boolean closed;
 
     public Mir2AssetStore(Mir2ResourcePaths paths, int maxOpenLibraries) throws IOException {
-        this(paths, maxOpenLibraries, 256);
+        this(paths, maxOpenLibraries, 256, DEFAULT_MAX_CACHED_PIXELS);
     }
 
     public Mir2AssetStore(Mir2ResourcePaths paths, int maxOpenLibraries, int maxCachedFrames) throws IOException {
+        this(paths, maxOpenLibraries, maxCachedFrames, DEFAULT_MAX_CACHED_PIXELS);
+    }
+
+    public Mir2AssetStore(Mir2ResourcePaths paths, int maxOpenLibraries, int maxCachedFrames,
+                          long maxCachedPixels) throws IOException {
         if (paths == null) throw new IllegalArgumentException("resource paths are required");
         if (maxOpenLibraries < 1) throw new IllegalArgumentException("at least one open library is required");
         if (maxCachedFrames < 1) throw new IllegalArgumentException("at least one cached frame is required");
+        if (maxCachedPixels < 1) throw new IllegalArgumentException("cached pixel budget must be positive");
         this.maxOpenLibraries = maxOpenLibraries;
         this.maxCachedFrames = maxCachedFrames;
+        this.maxCachedPixels = maxCachedPixels;
         Mir2ResourceCatalog.Catalog catalog = new Mir2ResourceCatalog(paths).scan();
         String dataRoot = paths.data().getCanonicalPath();
         for (Mir2ResourceCatalog.Pair pair : catalog.pairs(Mir2ResourceCatalog.Format.WZL_WZX)) {
@@ -55,8 +66,9 @@ public final class Mir2AssetStore implements Closeable {
             evictIfNeeded();
         }
         WzlWzxLibrary.Frame frame = library.readFrame(frameIndex);
-        if (frame != null) {
+        if (frame != null && frame.pixelCount() <= maxCachedPixels) {
             frameCache.put(frameKey, frame);
+            cachedPixels += frame.pixelCount();
             evictFramesIfNeeded();
         }
         return frame;
@@ -77,7 +89,8 @@ public final class Mir2AssetStore implements Closeable {
     private void evictFramesIfNeeded() {
         while (frameCache.size() > maxCachedFrames) {
             Iterator<Map.Entry<String, WzlWzxLibrary.Frame>> iterator = frameCache.entrySet().iterator();
-            iterator.next();
+            Map.Entry<String, WzlWzxLibrary.Frame> eldest = iterator.next();
+            cachedPixels -= eldest.getValue().pixelCount();
             iterator.remove();
         }
     }
@@ -117,6 +130,7 @@ public final class Mir2AssetStore implements Closeable {
         }
         openLibraries.clear();
         frameCache.clear();
+        cachedPixels = 0;
         if (failure != null) throw failure;
     }
 }
