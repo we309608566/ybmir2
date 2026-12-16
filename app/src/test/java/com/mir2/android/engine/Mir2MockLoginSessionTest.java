@@ -117,6 +117,18 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.submitLogin("profile01", "secret1"));
     }
 
+    @Test public void mixedCaseRegistrationProfileIsStoredUnderNormalizedAccount() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        String[] profile = {
+                "MixCase01", "secret1", "secret1", "Test User", "ID123456",
+                "1990/01/01", "First question", "First answer",
+                "Second question", "Second answer", "", "", "user@example.test"
+        };
+        assertTrue(session.registerAccount("MixCase01", "secret1", "secret1", profile));
+        assertEquals("mixcase01", session.registrationProfile("MIXCASE01")[0]);
+        assertEquals("Test User", session.registrationProfile("mixcase01")[3]);
+    }
+
     @Test public void changesPasswordAndRejectsOldCredentialAfterward() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertFalse(session.changePassword("111111", "wrong", "newpass1", "newpass1"));
