@@ -159,7 +159,16 @@ public final class Mir2AccountDialogScene {
         if (px >= submitLeft && px < submitLeft + submitWidth
                 && py >= submitTop && py < submitTop + submitHeight) return Action.SUBMIT;
         if (px < left || px >= left + width || py < top || py >= top + height) return Action.CANCEL;
-        return Action.ACCOUNT;
+        float relativeY = (py - top) / height;
+        if (mode == Mode.REGISTER) {
+            if (relativeY < 0.40f) return Action.ACCOUNT;
+            if (relativeY < 0.61f) return Action.PASSWORD;
+            return Action.CONFIRM;
+        }
+        if (relativeY < 0.52f) return Action.ACCOUNT;
+        if (relativeY < 0.64f) return Action.OLD_PASSWORD;
+        if (relativeY < 0.76f) return Action.NEW_PASSWORD;
+        return Action.CONFIRM;
     }
 
     private int pressedButtonFrame(Action action) {
