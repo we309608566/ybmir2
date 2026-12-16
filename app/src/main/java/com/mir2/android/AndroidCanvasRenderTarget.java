@@ -1,21 +1,31 @@
 package com.mir2.android;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 
 import com.mir2.android.engine.CameraSystem;
 import com.mir2.android.engine.SceneRenderer;
+import com.mir2.android.engine.WzlWzxLibrary;
 
 /** Android Canvas adapter; game commands see only SceneRenderer.DrawSurface. */
 public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarget, SceneRenderer.DrawSurface {
     private final Canvas canvas;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final AndroidFrameCache frameCache;
     private int passSaveCount = -1;
     private int cameraSaveCount = -1;
 
     public AndroidCanvasRenderTarget(Canvas canvas) {
+        this(canvas, new AndroidFrameCache(24L * 1024L * 1024L));
+    }
+
+    public AndroidCanvasRenderTarget(Canvas canvas, AndroidFrameCache frameCache) {
         if (canvas == null) throw new IllegalArgumentException("canvas is required");
+        if (frameCache == null) throw new IllegalArgumentException("frame cache is required");
         this.canvas = canvas;
+        this.frameCache = frameCache;
     }
 
     @Override public SceneRenderer.DrawSurface drawSurface() { return this; }
@@ -76,5 +86,16 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
         paint.setTextSize(size);
         paint.setColor(color);
         canvas.drawText(value, x, y, paint);
+    }
+
+    /** Draws a frame using its original origin offset relative to the supplied logical anchor. */
+    @Override public void drawFrame(WzlWzxLibrary.Frame frame, float anchorX, float anchorY) {
+        if (frame == null) return;
+        Bitmap bitmap = frameCache.bitmapFor(frame);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.WHITE);
+        paint.setAlpha(255);
+        paint.setFilterBitmap(false);
+        canvas.drawBitmap(bitmap, anchorX + frame.offsetX, anchorY + frame.offsetY, paint);
     }
 }
