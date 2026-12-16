@@ -15,6 +15,7 @@
 | 确认选角 | 103 `CM_SELCHR` | 525 `SM_STARTPLAY` | `账号/角色名`；返回 RunGate 地址 |
 | RunGate 登录 | 原始 `**账号/角色名/认证码/120040918/9` | 658 `SM_SENDNOTICE` | 原始 RunLogin 通过 6Bit 编码后封帧 |
 | 公告确认 | 1018 `CM_LOGINNOTICEOK` | 51 `SM_NEWMAP` + 50 `SM_LOGON` | 地图名 `Biqi`；玩家坐标、方向放在消息头字段 |
+| 主城移动 | 3011 `CM_WALK` / 3013 `CM_RUN` | 11 `SM_WALK` / 13 `SM_RUN`；阻挡返回 28 `SM_MOVEFAIL` | 方向在请求 Param；服务器响应带权威 X/Y/方向；先校验 MAP 碰撞 |
 
 ## 编码与传输
 
@@ -32,5 +33,6 @@
 3. 点击“本地模拟区”后，收到默认角色 `Hero`。
 4. 点击“开始”后，完成 `CM_SELCHR → SM_STARTPLAY → RunLogin → SM_SENDNOTICE → CM_LOGINNOTICEOK → SM_NEWMAP + SM_LOGON`。
 5. 场景根据服务端返回的 `SM_NEWMAP` 与 `SM_LOGON` 加载外置比奇 MAP，并使用服务端返回的玩家格坐标和方向初始化人物。
+6. 摇杆发送 `CM_WALK` / `CM_RUN`；本地模拟服务端校验地图阻挡后返回 `SM_WALK` / `SM_RUN`，客户端仅应用服务端确认的坐标。
 
 模拟消息收发记录可通过 `Mir2MockLoginSession.protocolTrace()` 获取。此实现是进程内协议模拟器，不宣称等同于真实 TCP Gate/服务端部署。
