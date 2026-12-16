@@ -8,6 +8,7 @@ import android.view.View;
 import com.mir2.android.engine.CanvasViewport;
 import com.mir2.android.engine.Mir2AssetStore;
 import com.mir2.android.engine.Mir2LoginScene;
+import com.mir2.android.engine.Mir2MockLoginSession;
 import com.mir2.android.engine.Mir2ResourcePaths;
 import com.mir2.android.engine.Mir2ServerSelectScene;
 import com.mir2.android.engine.SceneRenderer;
@@ -24,9 +25,9 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2AssetStore assets;
     private List<SceneRenderer.DrawCommand> loginCommands = Collections.emptyList();
     private String loadError = "正在检查 /storage/emulated/0/mir2/data 原始素材…";
-    private boolean submitted;
     private boolean showingServerSelect;
     private String selectedServerName;
+    private final Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2ServerSelectScene serverScene;
 
     public Mir2LoginCanvasView(Context context) {
@@ -51,7 +52,6 @@ public final class Mir2LoginCanvasView extends View {
         }
         closeAssets();
         loginCommands = Collections.emptyList();
-        submitted = false;
         showingServerSelect = false;
         selectedServerName = null;
         serverScene = null;
@@ -116,12 +116,16 @@ public final class Mir2LoginCanvasView extends View {
             if (showingServerSelect) {
                 int selected = serverScene.hitServer(point.x, point.y);
                 if (selected >= 0) {
-                    selectedServerName = "本地模拟区";
-                    invalidate();
+                    if (session.selectServer(selected)) {
+                        selectedServerName = session.selectedServer();
+                        invalidate();
+                    }
                 }
             } else {
                 Mir2LoginScene scene = new Mir2LoginScene(assets::readFrame);
-                if (scene.hitSubmit(point.x, point.y)) {
+                if (scene.hitSubmit(point.x, point.y)
+                        && session.submitLogin(Mir2MockLoginSession.DEFAULT_ACCOUNT,
+                                Mir2MockLoginSession.DEFAULT_PASSWORD)) {
                     loginCommands = serverScene.buildCommands();
                     showingServerSelect = true;
                     selectedServerName = null;
