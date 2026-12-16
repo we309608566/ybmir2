@@ -322,11 +322,11 @@ public final class Mir2LocalProtocolServer {
     }
 
     private static boolean validAccount(String value) {
-        return value != null && value.matches("[A-Za-z0-9_]{3,16}");
+        return value != null && value.matches("[A-Za-z0-9_]{3,10}");
     }
 
     private static boolean validPassword(String value) {
-        return value != null && value.matches("[A-Za-z0-9_]{6,32}");
+        return value != null && value.matches("[A-Za-z0-9_]{3,10}");
     }
 
     private static int parseNonNegative(String value, int fallback) {
