@@ -167,7 +167,7 @@ public final class Mir2MockLoginSession {
         int sex = gender == Gender.FEMALE ? 1 : 0;
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_NEW_CHR,
-                normalizedName + "/0/" + job.ordinal() + "/" + sex);
+                account + "/" + normalizedName + "/0/" + job.ordinal() + "/" + sex);
         if (response.ident != 521) throw new IllegalStateException("CM_NEWCHR rejected by local server: " + response.ident);
         Mir2SessionResponse query = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
