@@ -121,14 +121,16 @@ public class Mir2MockLoginSessionTest {
                 "111111" + String.valueOf((char) 9) + "111111" + String.valueOf((char) 9) + "abc").ident);
     }
 
-    @Test public void remoteBackendDoesNotClaimUnsupportedRegistrationProfilePersistence() {
+    @Test public void remoteBackendSupportsOriginalBinaryRegistrationPayload() {
         Mir2TcpSessionBackend remote = new Mir2TcpSessionBackend("127.0.0.1", 7000);
-        assertFalse(remote.supportsRegistrationProfile());
-        Mir2MockLoginSession session = new Mir2MockLoginSession(remote);
-        String[] profile = new String[13];
-        assertFalse(session.registerAccount("profile01", "secret1", "secret1", profile));
-        assertEquals(Mir2MockLoginSession.Stage.LOGIN, session.stage());
-        assertTrue(remote.trace().isEmpty());
+        assertTrue(remote.supportsRegistrationProfile());
+        String[] profile = {
+                "profile01", "secret1", "secret1", "Test User", "ID123456",
+                "1990/01/01", "First question", "First answer",
+                "Second question", "Second answer", "1234567890", "123456789012345",
+                "user@example.test"
+        };
+        assertEquals(Mir2RegistrationCodec.ENCODED_BODY_SIZE, Mir2RegistrationCodec.encode(profile).length);
         assertTrue(new Mir2LocalSessionBackend(new Mir2LocalProtocolServer())
                 .supportsRegistrationProfile());
         remote.close();
