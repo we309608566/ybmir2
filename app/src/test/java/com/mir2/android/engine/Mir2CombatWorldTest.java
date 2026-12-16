@@ -41,9 +41,10 @@ public class Mir2CombatWorldTest {
         assertTrue(world.castSkill(Mir2CombatWorld.SKILL_POISON, monster, 1));
         assertTrue(world.monster(monster).poisoned);
         assertEquals(64, world.monster(monster).hp);
-        world.restoreMana(10);
-        // Player healing is available after taking damage in a server-authoritative integration.
-        assertFalse(world.castSkill(Mir2CombatWorld.SKILL_HEAL, 0, 1));
+        world.applyServerVitals(40, 50);
+        assertTrue(world.castSkill(Mir2CombatWorld.SKILL_HEAL, 0, 1));
+        assertEquals(75, world.player().hp);
+        assertEquals(40, world.player().mp);
     }
 
     @Test public void pickupRequiresProximityAndMergesInventoryStacks() {
