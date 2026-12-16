@@ -35,8 +35,11 @@ public final class Mir2ServerSelectScene {
         }
         WzlWzxLibrary.Frame panel = required(PANEL_FRAME, "server selection panel");
         float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
-        float panelX = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
-        float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
+        // Center the visible bitmap, not its un-offset Delphi origin.
+        float panelX = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f
+                - panel.offsetX * scale;
+        float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f
+                - panel.offsetY * scale;
         List<SceneRenderer.DrawCommand> commands = new ArrayList<>();
         commands.add(command(context -> context.surface().drawFrameScaled(panel, panelX, panelY, scale, scale)));
         for (int i = 0; i < servers.size(); i++) {
@@ -60,8 +63,11 @@ public final class Mir2ServerSelectScene {
     public int hitServer(float logicalX, float logicalY) throws IOException {
         WzlWzxLibrary.Frame panel = required(PANEL_FRAME, "server selection panel");
         float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
-        float panelX = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
-        float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
+        // Center the visible bitmap, not its un-offset Delphi origin.
+        float panelX = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f
+                - panel.offsetX * scale;
+        float panelY = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f
+                - panel.offsetY * scale;
         float buttonX = panelX + (panel.width - BUTTON_WIDTH) * scale / 2f;
         for (int i = 0; i < servers.size(); i++) {
             float buttonY = panelY + buttonTop(i, servers.size()) * scale;
