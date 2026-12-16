@@ -126,7 +126,7 @@ public final class Mir2AudioEngine implements Closeable {
         if (filename == null || filename.trim().isEmpty()) {
             throw new IllegalArgumentException("WAV filename is required");
         }
-        String value = filename.trim().replace('\\\\', '/');
+        String value = filename.trim().replace('\\', '/');
         if (value.startsWith("/") || value.matches("^[A-Za-z]:.*")) {
             throw new IllegalArgumentException("WAV filename must be relative");
         }
