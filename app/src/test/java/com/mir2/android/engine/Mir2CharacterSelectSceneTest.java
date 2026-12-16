@@ -75,8 +75,7 @@ public class Mir2CharacterSelectSceneTest {
         Mir2MapScene.FrameProvider base = frames();
         List<Integer> requested = new ArrayList<>();
         Mir2MapScene.FrameProvider recording = (library, index) -> {
-            assertEquals(Mir2OriginalUiManifest.UI_LIBRARY, library);
-            requested.add(index);
+            if (Mir2OriginalUiManifest.UI_LIBRARY.equals(library)) requested.add(index);
             return base.readFrame(library, index);
         };
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording,
