@@ -9,16 +9,26 @@ import static org.junit.Assert.*;
 
 public class Mir2AssetStoreTest {
     private static void createPair(Path data, String relative) throws Exception {
+        createPair(data, relative, 1, 1);
+    }
+
+    private static void createPair(Path data, String relative, int width, int height) throws Exception {
         Path image = data.resolve(relative);
         Files.createDirectories(image.getParent());
-        byte[] wzl = new byte[83];
+        byte[] pixels = new byte[width * height * 3];
+        for (int i = 0; i < pixels.length; i += 3) {
+            pixels[i] = 3;
+            pixels[i + 1] = 2;
+            pixels[i + 2] = 1;
+        }
+        byte[] wzl = new byte[64 + 16 + pixels.length];
         ByteBuffer frame = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
         frame.putInt(44, 1);
         frame.position(64);
         frame.put((byte) 6).put((byte) 0).putShort((short) 0);
-        frame.putShort((short) 1).putShort((short) 1);
+        frame.putShort((short) width).putShort((short) height);
         frame.putShort((short) -2).putShort((short) 4);
-        frame.putInt(3).put(new byte[]{3, 2, 1});
+        frame.putInt(pixels.length).put(pixels);
         Files.write(image, wzl);
 
         String indexName = relative.substring(0, relative.length() - 4) + ".wzx";
@@ -52,6 +62,19 @@ public class Mir2AssetStoreTest {
             WzlWzxLibrary.Frame second = store.readFrame("UI/CHRSEL.WZL", 0);
             assertSame(first, second);
             assertEquals(1, store.cachedFrameCount());
+        }
+    }
+
+    @Test public void doesNotCacheAFrameThatExceedsTheDecodedPixelBudget() throws Exception {
+        Path root = Files.createTempDirectory("mir2-store-pixel-budget");
+        Path data = Files.createDirectories(root.resolve("data"));
+        createPair(data, "large.wzl", 2, 1);
+        try (Mir2AssetStore store = new Mir2AssetStore(
+                new Mir2ResourcePaths(root.toFile()), 1, 8, 1)) {
+            WzlWzxLibrary.Frame frame = store.readFrame("large.wzl", 0);
+            assertNotNull(frame);
+            assertEquals(2L, frame.pixelCount());
+            assertEquals(0, store.cachedFrameCount());
         }
     }
 
