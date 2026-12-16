@@ -204,6 +204,32 @@ public class Mir2CharacterSelectSceneTest {
         assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_AGREE_FRAME));
     }
 
+    @Test public void createPreviewUsesOriginalClassIdButPanelKeepsVisualButtonOrder() throws Exception {
+        Mir2MapScene.FrameProvider base = frames();
+        List<Integer> spriteFrames = new ArrayList<>();
+        List<Integer> uiFrames = new ArrayList<>();
+        Mir2MapScene.FrameProvider recording = (library, index) -> {
+            if (Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY.equals(library)) spriteFrames.add(index);
+            if (Mir2OriginalUiManifest.UI_LIBRARY.equals(library)) uiFrames.add(index);
+            return base.readFrame(library, index);
+        };
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording,
+                "一区", Collections.emptyList());
+        scene.beginCreate();
+        scene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
+        scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
+        scene.buildCommands();
+        assertTrue(spriteFrames.contains(240)); // 40 + class(2)*40 + female(1)*120
+        assertTrue(uiFrames.contains(Mir2OriginalUiManifest.CREATE_MAGE_HIGHLIGHT_FRAME));
+
+        spriteFrames.clear();
+        uiFrames.clear();
+        scene.setCreateJob(Mir2MockLoginSession.Job.TAOIST);
+        scene.buildCommands();
+        assertTrue(spriteFrames.contains(200)); // 40 + class(1)*40 + female(1)*120
+        assertTrue(uiFrames.contains(Mir2OriginalUiManifest.CREATE_TAOIST_HIGHLIGHT_FRAME));
+    }
+
     @Test public void createJobAndGenderControlsUseTheirOriginalDownFrames() throws Exception {
         Mir2MapScene.FrameProvider base = frames();
         List<Integer> requested = new ArrayList<>();
