@@ -8,18 +8,27 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Small LRU of open external WZL libraries for scene/UI frame access. */
+/** LRU of open external WZL libraries and immutable decoded frames. */
 public final class Mir2AssetStore implements Closeable {
     private final Map<String, Mir2ResourceCatalog.Pair> imagePairs = new LinkedHashMap<>();
     private final LinkedHashMap<String, WzlWzxLibrary> openLibraries =
             new LinkedHashMap<>(8, 0.75f, true);
+    private final LinkedHashMap<String, WzlWzxLibrary.Frame> frameCache =
+            new LinkedHashMap<>(64, 0.75f, true);
     private final int maxOpenLibraries;
+    private final int maxCachedFrames;
     private boolean closed;
 
     public Mir2AssetStore(Mir2ResourcePaths paths, int maxOpenLibraries) throws IOException {
+        this(paths, maxOpenLibraries, 256);
+    }
+
+    public Mir2AssetStore(Mir2ResourcePaths paths, int maxOpenLibraries, int maxCachedFrames) throws IOException {
         if (paths == null) throw new IllegalArgumentException("resource paths are required");
         if (maxOpenLibraries < 1) throw new IllegalArgumentException("at least one open library is required");
+        if (maxCachedFrames < 1) throw new IllegalArgumentException("at least one cached frame is required");
         this.maxOpenLibraries = maxOpenLibraries;
+        this.maxCachedFrames = maxCachedFrames;
         Mir2ResourceCatalog.Catalog catalog = new Mir2ResourceCatalog(paths).scan();
         String dataRoot = paths.data().getCanonicalPath();
         for (Mir2ResourceCatalog.Pair pair : catalog.pairs(Mir2ResourceCatalog.Format.WZL_WZX)) {
@@ -33,6 +42,9 @@ public final class Mir2AssetStore implements Closeable {
     public synchronized WzlWzxLibrary.Frame readFrame(String relativeWzlPath, int frameIndex) throws IOException {
         ensureOpen();
         String key = normalize(relativeWzlPath);
+        String frameKey = key + "#" + frameIndex;
+        if (frameCache.containsKey(frameKey)) return frameCache.get(frameKey);
+
         Mir2ResourceCatalog.Pair pair = imagePairs.get(key);
         if (pair == null) throw new IOException("WZL/WZX pair not found in data directory: " + relativeWzlPath);
 
@@ -42,10 +54,16 @@ public final class Mir2AssetStore implements Closeable {
             openLibraries.put(key, library);
             evictIfNeeded();
         }
-        return library.readFrame(frameIndex);
+        WzlWzxLibrary.Frame frame = library.readFrame(frameIndex);
+        if (frame != null) {
+            frameCache.put(frameKey, frame);
+            evictFramesIfNeeded();
+        }
+        return frame;
     }
 
     public synchronized int cachedLibraryCount() { return openLibraries.size(); }
+    public synchronized int cachedFrameCount() { return frameCache.size(); }
 
     private void evictIfNeeded() throws IOException {
         while (openLibraries.size() > maxOpenLibraries) {
@@ -53,6 +71,14 @@ public final class Mir2AssetStore implements Closeable {
             Map.Entry<String, WzlWzxLibrary> eldest = iterator.next();
             iterator.remove();
             eldest.getValue().close();
+        }
+    }
+
+    private void evictFramesIfNeeded() {
+        while (frameCache.size() > maxCachedFrames) {
+            Iterator<Map.Entry<String, WzlWzxLibrary.Frame>> iterator = frameCache.entrySet().iterator();
+            iterator.next();
+            iterator.remove();
         }
     }
 
@@ -90,6 +116,7 @@ public final class Mir2AssetStore implements Closeable {
             }
         }
         openLibraries.clear();
+        frameCache.clear();
         if (failure != null) throw failure;
     }
 }
