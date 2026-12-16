@@ -33,7 +33,7 @@
 2. 点击登录后，收到模拟区服列表。
 3. 点击“本地模拟区”后，收到默认角色 `Hero`。
 4. 点击“开始”后，完成 `CM_SELCHR → SM_STARTPLAY → RunLogin → SM_SENDNOTICE → CM_LOGINNOTICEOK → SM_NEWMAP + SM_LOGON`。
-5. 场景根据服务端返回的 `SM_NEWMAP` 与 `SM_LOGON` 加载外置比奇 MAP，并使用服务端返回的玩家格坐标和方向初始化人物。
+5. 本地 RunGate 先从外置比奇 MAP 的真实碰撞数据选取可行走出生格，再将坐标写入 `SM_NEWMAP` 与 `SM_LOGON`；场景严格采用服务端返回的位置，不在客户端静默挪动人物。
 6. 摇杆发送 `CM_WALK` / `CM_RUN`；本地模拟服务端校验地图阻挡后返回 `SM_WALK` / `SM_RUN`，客户端仅应用服务端确认的坐标。
 
 模拟消息收发记录可通过 `Mir2MockLoginSession.protocolTrace()` 获取。此实现是进程内协议模拟器，不宣称等同于真实 TCP Gate/服务端部署。
