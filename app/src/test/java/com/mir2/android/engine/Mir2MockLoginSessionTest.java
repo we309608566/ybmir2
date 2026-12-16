@@ -16,6 +16,18 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2002")));
     }
 
+    @Test public void fullRegistrationProfileIsStoredAlongsideAccountCredentials() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        String[] profile = {
+                "profile01", "secret1", "secret1", "Test User", "ID123456",
+                "1990/01/01", "First question", "First answer",
+                "Second question", "Second answer", "", "", "user@example.test"
+        };
+        assertTrue(session.registerAccount("profile01", "secret1", "secret1", profile));
+        assertArrayEquals(profile, session.registrationProfile("profile01"));
+        assertTrue(session.submitLogin("profile01", "secret1"));
+    }
+
     @Test public void changesPasswordAndRejectsOldCredentialAfterward() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertFalse(session.changePassword("111111", "wrong", "newpass1", "newpass1"));
