@@ -1,0 +1,201 @@
+package com.mir2.android.engine;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** Original ten-anniversary character-selection and create-character scene. */
+public final class Mir2CharacterSelectScene {
+    public static final int BACKGROUND_FRAME = 65;
+    public static final int CREATE_PANEL_FRAME = 73;
+    public static final int MAX_CHARACTERS = 2;
+
+    public enum Action { NONE, SELECT_FIRST, SELECT_SECOND, START, CREATE, DELETE, EXIT, CREATE_OK, CREATE_CLOSE }
+
+    private final Mir2MapScene.FrameProvider frames;
+    private final List<Mir2MockLoginSession.CharacterInfo> characters = new ArrayList<>();
+    private final String serverName;
+    private int selected = -1;
+    private boolean createMode;
+    private int createSlot;
+    private Mir2MockLoginSession.Job createJob = Mir2MockLoginSession.Job.WARRIOR;
+    private Mir2MockLoginSession.Gender createGender = Mir2MockLoginSession.Gender.MALE;
+    private String createName = "";
+
+    public Mir2CharacterSelectScene(Mir2MapScene.FrameProvider frames, String serverName,
+                                    List<Mir2MockLoginSession.CharacterInfo> initialCharacters) {
+        if (frames == null || serverName == null || initialCharacters == null) {
+            throw new IllegalArgumentException("frames, server name and characters are required");
+        }
+        if (initialCharacters.size() > MAX_CHARACTERS) throw new IllegalArgumentException("at most two characters are supported");
+        this.frames = frames;
+        this.serverName = serverName;
+        this.characters.addAll(initialCharacters);
+        if (!characters.isEmpty()) selected = 0;
+    }
+
+    public List<SceneRenderer.DrawCommand> buildCommands() throws IOException {
+        final float scale = CanvasViewport.LOGICAL_WIDTH / 800f;
+        List<SceneRenderer.DrawCommand> commands = new ArrayList<>();
+        WzlWzxLibrary.Frame background = required(Mir2OriginalUiManifest.UI_LIBRARY, BACKGROUND_FRAME);
+        commands.add(command(surface -> surface.drawFrameScaled(background, 0, 0, scale, scale)));
+        addCharacterCommands(commands, scale);
+        commands.add(command(surface -> surface.text(serverName,
+                400f * scale - serverName.length() * 4f * scale, 8f * scale, 12f * scale, 0xffffffff)));
+        if (createMode) addCreateCommands(commands, scale);
+        return Collections.unmodifiableList(commands);
+    }
+
+    private void addCharacterCommands(List<SceneRenderer.DrawCommand> commands, float scale) throws IOException {
+        for (int i = 0; i < characters.size(); i++) {
+            final int slot = i;
+            Mir2MockLoginSession.CharacterInfo character = characters.get(i);
+            int job = character.job.ordinal();
+            int gender = character.gender.ordinal();
+            int frameIndex = (slot == selected ? 40 : 60) + job * 40 + gender * 120;
+            WzlWzxLibrary.Frame sprite = required(Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY, frameIndex);
+            float[] position = standingPosition(job, gender, slot);
+            commands.add(command(surface -> surface.drawFrameScaled(
+                    sprite, position[0] * scale, position[1] * scale, scale, scale)));
+            float[] name = slot == 0 ? new float[]{136, 476} : new float[]{586, 476};
+            commands.add(command(surface -> surface.text(character.name,
+                    name[0] * scale, name[1] * scale, 13f * scale, 0xffffffff)));
+        }
+    }
+
+    private void addCreateCommands(List<SceneRenderer.DrawCommand> commands, float scale) throws IOException {
+        final float panelX = (createSlot == 0 ? 87f : 469f) * scale;
+        final float panelY = 63f * scale;
+        WzlWzxLibrary.Frame panel = required(Mir2OriginalUiManifest.UI_LIBRARY, CREATE_PANEL_FRAME);
+        commands.add(command(surface -> surface.drawFrameScaled(panel, panelX, panelY, scale, scale)));
+
+        int jobIndex = createJob.ordinal();
+        WzlWzxLibrary.Frame jobHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY, 55 + jobIndex);
+        float[] jobX = {47, 92, 137};
+        commands.add(command(surface -> surface.drawFrameScaled(
+                jobHighlight, panelX + jobX[jobIndex] * scale, panelY + 156f * scale, scale, scale)));
+
+        int genderIndex = createGender.ordinal();
+        WzlWzxLibrary.Frame genderHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY,
+                genderIndex == 0 ? 58 : 59);
+        float genderX = genderIndex == 0 ? 92f : 137f;
+        commands.add(command(surface -> surface.drawFrameScaled(
+                genderHighlight, panelX + genderX * scale, panelY + 230f * scale, scale, scale)));
+        if (!createName.isEmpty()) {
+            commands.add(command(surface -> surface.text(createName,
+                    panelX + 62f * scale, panelY + 121f * scale, 12f * scale, 0xffffffff)));
+        }
+
+        int previewIndex = 40 + jobIndex * 40 + genderIndex * 120;
+        WzlWzxLibrary.Frame preview = required(Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY, previewIndex);
+        float[] position = standingPosition(jobIndex, genderIndex, createSlot);
+        commands.add(command(surface -> surface.drawFrameScaled(
+                preview, position[0] * scale, position[1] * scale, scale, scale)));
+    }
+
+    public Action hitAction(float logicalX, float logicalY) {
+        float x = logicalX / (CanvasViewport.LOGICAL_WIDTH / 800f);
+        float y = logicalY / (CanvasViewport.LOGICAL_HEIGHT / 600f);
+        if (createMode) {
+            float panelX = createSlot == 0 ? 87f : 469f;
+            if (inside(x, y, panelX + 246, 63 + 30, 18, 20)) return Action.CREATE_CLOSE;
+            if (inside(x, y, panelX + 95, 63 + 359, 90, 29)) return Action.CREATE_OK;
+            return Action.NONE;
+        }
+        if (inside(x, y, 134, 454, 76, 33)) return Action.SELECT_FIRST;
+        if (inside(x, y, 685, 454, 76, 33)) return Action.SELECT_SECOND;
+        if (inside(x, y, 385, 456, 44, 21)) return Action.START;
+        if (inside(x, y, 348, 486, 120, 21)) return Action.CREATE;
+        if (inside(x, y, 347, 506, 120, 21)) return Action.DELETE;
+        if (inside(x, y, 379, 547, 56, 20)) return Action.EXIT;
+        return Action.NONE;
+    }
+
+    public void beginCreate() {
+        if (characters.size() >= MAX_CHARACTERS) throw new IllegalStateException("最多创建2个角色");
+        createSlot = characters.size();
+        createMode = true;
+        createJob = Mir2MockLoginSession.Job.WARRIOR;
+        createGender = Mir2MockLoginSession.Gender.MALE;
+        createName = "";
+    }
+
+    public void setCreateName(String name) {
+        if (!createMode) throw new IllegalStateException("create panel is not open");
+        if (name == null || name.length() > 14) throw new IllegalArgumentException("character name length must be 1..14");
+        createName = name;
+    }
+
+    public void setCreateJob(Mir2MockLoginSession.Job job) {
+        if (!createMode || job == null) throw new IllegalStateException("create panel/job is invalid");
+        createJob = job;
+    }
+
+    public void setCreateGender(Mir2MockLoginSession.Gender gender) {
+        if (!createMode || gender == null) throw new IllegalStateException("create panel/gender is invalid");
+        createGender = gender;
+    }
+
+    public Mir2MockLoginSession.CharacterInfo confirmCreate() {
+        if (!createMode) throw new IllegalStateException("create panel is not open");
+        if (createName.trim().isEmpty()) throw new IllegalArgumentException("请输入角色名");
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "select-" + (characters.size() + 1), createName.trim(), createJob, createGender);
+        characters.add(character);
+        selected = characters.size() - 1;
+        createMode = false;
+        return character;
+    }
+
+    public void cancelCreate() { createMode = false; }
+    public boolean deleteSelected() {
+        if (selected < 0 || selected >= characters.size()) return false;
+        characters.remove(selected);
+        selected = characters.isEmpty() ? -1 : Math.min(selected, characters.size() - 1);
+        return true;
+    }
+    public boolean select(int slot) {
+        if (slot < 0 || slot >= characters.size()) return false;
+        selected = slot;
+        return true;
+    }
+    public int selectedIndex() { return selected; }
+    public boolean isCreateMode() { return createMode; }
+    public List<Mir2MockLoginSession.CharacterInfo> characters() {
+        return Collections.unmodifiableList(new ArrayList<>(characters));
+    }
+
+    private WzlWzxLibrary.Frame required(String library, int index) throws IOException {
+        WzlWzxLibrary.Frame frame = frames.readFrame(library, index);
+        if (frame == null) throw new IOException("original character-select frame missing: " + library + "#" + index);
+        return frame;
+    }
+
+    private static float[] standingPosition(int job, int gender, int slot) {
+        float[][][] positions = {
+                {{71, 52}, {65, 55}},
+                {{77, 46}, {171, 97}},
+                {{85, 63}, {164, 103}}
+        };
+        float x = positions[job][gender][0];
+        float y = positions[job][gender][1];
+        if (slot == 1) { x += 340; y += 2; }
+        if (job == 1 && gender == 1) { x -= 30; y -= 14; }
+        if (job == 2 && gender == 1) { x -= 23; y -= 20; }
+        return new float[]{x, y};
+    }
+
+    private static boolean inside(float x, float y, float left, float top, float width, float height) {
+        return x >= left && x < left + width && y >= top && y < top + height;
+    }
+
+    private interface DrawAction { void draw(SceneRenderer.DrawSurface surface); }
+    private static SceneRenderer.DrawCommand command(DrawAction action) {
+        return new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OVERLAY; }
+            @Override public float worldY() { return 0; }
+            @Override public void draw(SceneRenderer.RenderContext context) { action.draw(context.surface()); }
+        };
+    }
+}
