@@ -29,7 +29,7 @@ public class Mir2TransportStreamPacketTest {
         byte[] header = Mir2ProtocolCodec.encodeMessage(50, 1, 8, 9, 4);
         byte[] body = Mir2ProtocolCodec.encode6Bit(raw);
         byte[] frame = Mir2ProtocolCodec.serverFrame(join(header, body));
-        Mir2ProtocolPacket packet = new Mir2TransportStream().feedPackets(frame)[0];
+        Mir2ProtocolPacket packet = new Mir2TransportStream().feedPackets(frame).get(0);
         assertArrayEquals(raw, packet.bodyBytes());
         assertEquals(50, packet.ident);
     }
