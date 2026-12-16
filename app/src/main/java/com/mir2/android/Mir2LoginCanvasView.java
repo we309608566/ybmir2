@@ -316,6 +316,7 @@ public final class Mir2LoginCanvasView extends View {
                 moveFromJoystick(logicalX - 78f, logicalY - 390f);
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 joystickActive = false;
+                worldScene.stop();
             }
             invalidate();
         } catch (IOException | RuntimeException error) {
