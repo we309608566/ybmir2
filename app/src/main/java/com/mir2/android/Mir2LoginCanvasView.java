@@ -10,6 +10,7 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.text.InputType;
 import android.view.View;
+import android.widget.Toast;
 import android.os.SystemClock;
 
 import com.mir2.android.engine.CanvasViewport;
@@ -53,6 +54,15 @@ public final class Mir2LoginCanvasView extends View {
     private String loginAccount = Mir2LoginScene.DEFAULT_ACCOUNT;
     private String loginPassword = Mir2LoginScene.DEFAULT_PASSWORD;
     private int focusedLoginField = -1; // 0 account, 1 password
+    private Mir2AccountDialogScene.Mode accountDialogMode;
+    private String registerAccount = "";
+    private String registerPassword = "";
+    private String registerConfirmation = "";
+    private String changeAccount = "";
+    private String oldPassword = "";
+    private String newPassword = "";
+    private String newPasswordConfirmation = "";
+    private int focusedAccountField = -1;
 
     public Mir2LoginCanvasView(Context context) {
         super(context);
@@ -139,6 +149,10 @@ public final class Mir2LoginCanvasView extends View {
         loginAccount = Mir2LoginScene.DEFAULT_ACCOUNT;
         loginPassword = Mir2LoginScene.DEFAULT_PASSWORD;
         focusedLoginField = -1;
+        accountDialogMode = null;
+        focusedAccountField = -1;
+        registerAccount = registerPassword = registerConfirmation = "";
+        changeAccount = oldPassword = newPassword = newPasswordConfirmation = "";
         showingServerSelect = false;
         showingCharacterSelect = false;
         characterScene = null;
@@ -429,7 +443,43 @@ public final class Mir2LoginCanvasView extends View {
                     invalidate();
                 }
             } else {
+                if (accountDialogMode != null) {
+                    Mir2AccountDialogScene dialog = buildAccountDialog();
+                    Mir2AccountDialogScene.Action action = dialog.hit(point.x, point.y);
+                    if (action == Mir2AccountDialogScene.Action.SUBMIT) {
+                        boolean success = accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER
+                                ? session.registerAccount(registerAccount, registerPassword, registerConfirmation)
+                                : session.changePassword(changeAccount, oldPassword, newPassword, newPasswordConfirmation);
+                        Toast.makeText(getContext(), success
+                                ? (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? "注册成功，请返回登录" : "密码修改成功")
+                                : "提交失败，请检查输入或账号密码", Toast.LENGTH_SHORT).show();
+                        if (success) { accountDialogMode = null; focusedAccountField = -1; }
+                        refreshLoginCommands();
+                    } else if (action == Mir2AccountDialogScene.Action.CANCEL) {
+                        accountDialogMode = null; focusedAccountField = -1; refreshLoginCommands();
+                    } else {
+                        focusedAccountField = accountFieldIndex(action);
+                        requestLoginKeyboard();
+                    }
+                    invalidate();
+                    return true;
+                }
                 Mir2LoginScene scene = new Mir2LoginScene(assets::readFrame);
+                if (Mir2OriginalUiManifest.loginButtonHitZones().get(1).contains(point.x, point.y)) {
+                    accountDialogMode = Mir2AccountDialogScene.Mode.CHANGE_PASSWORD;
+                    changeAccount = loginAccount; oldPassword = newPassword = newPasswordConfirmation = "";
+                    focusedLoginField = -1; focusedAccountField = 0; refreshLoginCommands();
+                    return true;
+                }
+                if (Mir2OriginalUiManifest.loginButtonHitZones().get(2).contains(point.x, point.y)) {
+                    accountDialogMode = Mir2AccountDialogScene.Mode.REGISTER;
+                    registerAccount = loginAccount; registerPassword = registerConfirmation = "";
+                    focusedLoginField = -1; focusedAccountField = 0; refreshLoginCommands();
+                    return true;
+                }
+                if (Mir2OriginalUiManifest.loginButtonHitZones().get(3).contains(point.x, point.y)) {
+                    accountDialogMode = null; focusedAccountField = -1; refreshLoginCommands(); return true;
+                }
                 if (Mir2OriginalUiManifest.accountField().contains(point.x, point.y)) {
                     focusedLoginField = 0;
                     requestLoginKeyboard();
@@ -457,25 +507,32 @@ public final class Mir2LoginCanvasView extends View {
 
     @Override public boolean onCheckIsTextEditor() {
         return (showingCharacterSelect && characterScene != null && characterScene.isCreateMode())
-                || (!showingServerSelect && !showingCharacterSelect && worldScene == null && focusedLoginField >= 0);
+                || (accountDialogMode != null && focusedAccountField >= 0)
+                || (!showingServerSelect && !showingCharacterSelect && worldScene == null && accountDialogMode == null && focusedLoginField >= 0);
     }
 
     @Override public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
         if (!onCheckIsTextEditor()) return null;
         boolean creatingCharacter = showingCharacterSelect && characterScene != null && characterScene.isCreateMode();
+        boolean editingAccountDialog = accountDialogMode != null && focusedAccountField >= 0;
         outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
-        if (!creatingCharacter && focusedLoginField == 1) {
+        if ((!creatingCharacter && !editingAccountDialog && focusedLoginField == 1)
+                || (editingAccountDialog && accountDialogFieldIsPassword())) {
             outAttrs.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD;
         }
         outAttrs.imeOptions = EditorInfo.IME_ACTION_DONE;
         return new BaseInputConnection(this, false) {
             @Override public boolean commitText(CharSequence text, int newCursorPosition) {
                 String current = creatingCharacter ? characterScene.createName()
-                        : (focusedLoginField == 0 ? loginAccount : loginPassword);
+                        : (editingAccountDialog ? accountDialogFieldValue()
+                        : (focusedLoginField == 0 ? loginAccount : loginPassword));
                 String next = current + (text == null ? "" : text);
                 if (creatingCharacter) {
                     if (next.length() <= 14) characterScene.setCreateName(next);
                     refreshCharacterCommands();
+                } else if (editingAccountDialog) {
+                    if (next.length() <= 32) setAccountDialogFieldValue(next);
+                    refreshLoginCommands();
                 } else if (next.length() <= 32) {
                     if (focusedLoginField == 0) loginAccount = next;
                     else loginPassword = next;
@@ -485,12 +542,16 @@ public final class Mir2LoginCanvasView extends View {
             }
             @Override public boolean deleteSurroundingText(int beforeLength, int afterLength) {
                 String current = creatingCharacter ? characterScene.createName()
-                        : (focusedLoginField == 0 ? loginAccount : loginPassword);
+                        : (editingAccountDialog ? accountDialogFieldValue()
+                        : (focusedLoginField == 0 ? loginAccount : loginPassword));
                 int end = Math.max(0, current.length() - Math.max(1, beforeLength));
                 String next = current.substring(0, end);
                 if (creatingCharacter) {
                     characterScene.setCreateName(next);
                     refreshCharacterCommands();
+                } else if (editingAccountDialog) {
+                    setAccountDialogFieldValue(next);
+                    refreshLoginCommands();
                 } else {
                     if (focusedLoginField == 0) loginAccount = next;
                     else loginPassword = next;
@@ -503,13 +564,18 @@ public final class Mir2LoginCanvasView extends View {
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (onCheckIsTextEditor() && keyCode == KeyEvent.KEYCODE_DEL) {
+            boolean editingAccountDialog = accountDialogMode != null && focusedAccountField >= 0;
             String current = showingCharacterSelect ? characterScene.createName()
-                    : (focusedLoginField == 0 ? loginAccount : loginPassword);
+                    : (editingAccountDialog ? accountDialogFieldValue()
+                    : (focusedLoginField == 0 ? loginAccount : loginPassword));
             if (!current.isEmpty()) {
                 String next = current.substring(0, current.length() - 1);
                 if (showingCharacterSelect) {
                     characterScene.setCreateName(next);
                     refreshCharacterCommands();
+                } else if (editingAccountDialog) {
+                    setAccountDialogFieldValue(next);
+                    refreshLoginCommands();
                 } else {
                     if (focusedLoginField == 0) loginAccount = next;
                     else loginPassword = next;
@@ -528,9 +594,57 @@ public final class Mir2LoginCanvasView extends View {
         if (input != null) input.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
     }
 
+    private Mir2AccountDialogScene buildAccountDialog() {
+        if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
+            return new Mir2AccountDialogScene(assets::readFrame, accountDialogMode,
+                    registerAccount, registerPassword, registerConfirmation, "");
+        }
+        return new Mir2AccountDialogScene(assets::readFrame, accountDialogMode,
+                changeAccount, oldPassword, newPassword, newPasswordConfirmation);
+    }
+
+    private int accountFieldIndex(Mir2AccountDialogScene.Action action) {
+        switch (action) {
+            case ACCOUNT: return 0;
+            case PASSWORD: return 1;
+            case OLD_PASSWORD: return 1;
+            case NEW_PASSWORD: return 2;
+            case CONFIRM: return accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? 2 : 3;
+            default: return -1;
+        }
+    }
+
+    private boolean accountDialogFieldIsPassword() {
+        return accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? focusedAccountField > 0 : focusedAccountField > 0;
+    }
+
+    private String accountDialogFieldValue() {
+        if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
+            return focusedAccountField == 0 ? registerAccount : focusedAccountField == 1 ? registerPassword : registerConfirmation;
+        }
+        return focusedAccountField == 0 ? changeAccount : focusedAccountField == 1 ? oldPassword
+                : focusedAccountField == 2 ? newPassword : newPasswordConfirmation;
+    }
+
+    private void setAccountDialogFieldValue(String value) {
+        if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
+            if (focusedAccountField == 0) registerAccount = value;
+            else if (focusedAccountField == 1) registerPassword = value;
+            else if (focusedAccountField == 2) registerConfirmation = value;
+        } else {
+            if (focusedAccountField == 0) changeAccount = value;
+            else if (focusedAccountField == 1) oldPassword = value;
+            else if (focusedAccountField == 2) newPassword = value;
+            else if (focusedAccountField == 3) newPasswordConfirmation = value;
+        }
+    }
+
     private void refreshLoginCommands() {
         try {
-            loginCommands = new Mir2LoginScene(assets::readFrame).buildCommands(loginAccount, loginPassword);
+            List<SceneRenderer.DrawCommand> commands = new java.util.ArrayList<>(
+                    new Mir2LoginScene(assets::readFrame).buildCommands(loginAccount, loginPassword));
+            if (accountDialogMode != null) commands.addAll(buildAccountDialog().buildCommands());
+            loginCommands = Collections.unmodifiableList(commands);
             loadError = null;
         } catch (IOException error) {
             loadError = "登录素材加载失败：" + error.getMessage();
