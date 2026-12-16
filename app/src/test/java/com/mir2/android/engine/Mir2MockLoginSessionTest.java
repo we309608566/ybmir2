@@ -33,13 +33,13 @@ public class Mir2MockLoginSessionTest {
         assertEquals(2, session.worldSpawnX());
         assertEquals(2, session.worldSpawnY());
         assertEquals(4, session.worldDirection());
-        assertTrace(session, "CM_2001", "SM_529");
-        assertTrace(session, "CM_104", "SM_530");
+        assertTrace(session, "#1 CM_2001", "SM_529");
+        assertTrace(session, "#2 CM_104", "SM_530");
         assertTrace(session, "GATE_RECONNECT", "SelGate:7100");
-        assertTrace(session, "CM_100", "SM_520");
+        assertTrace(session, "#1 CM_100", "SM_520");
         assertTrace(session, "CM_103", "SM_525");
-        assertTrace(session, "RAW_RUN_LOGIN", "SM_SENDNOTICE");
-        assertTrace(session, "CM_1018", "SM_NEWMAP + SM_LOGON");
+        assertTrace(session, "#1 RAW_RUN_LOGIN", "SM_SENDNOTICE");
+        assertTrace(session, "#2 CM_1018", "SM_NEWMAP + SM_LOGON");
         assertTrace(session, "SM_NEWMAP map=Biqi x=2 y=2", "SM_LOGON actor=1 x=2 y=2 direction=4");
     }
 
