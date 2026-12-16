@@ -32,13 +32,20 @@ public class Mir2AccountDialogSceneTest {
         Mir2AccountDialogScene scene = new Mir2AccountDialogScene(NO_FRAMES,
                 Mir2AccountDialogScene.Mode.REGISTER, new String[13]);
         assertEquals(13, scene.fieldCount());
-        assertEquals(16, scene.maxLength(0));
+        assertEquals(10, scene.maxLength(0));
+        assertEquals(10, scene.maxLength(1));
         assertEquals(40, scene.maxLength(12));
         assertTrue(scene.isPasswordField(1));
         assertTrue(scene.isPasswordField(2));
         assertFalse(scene.isPasswordField(3));
         scene.setFieldValue(3, "Test User");
         assertEquals("Test User", scene.fieldValue(3));
+    }
+
+    @Test public void changePasswordFieldsUseOriginalTenCharacterLimits() {
+        Mir2AccountDialogScene scene = new Mir2AccountDialogScene(NO_FRAMES,
+                Mir2AccountDialogScene.Mode.CHANGE_PASSWORD, "111111", "oldpass", "newpass", "newpass");
+        for (int i = 0; i < 4; i++) assertEquals(10, scene.maxLength(i));
     }
 
     @Test public void changePasswordDialogExposesAllFourOriginalInputRows() throws Exception {
