@@ -117,6 +117,7 @@ public final class Mir2CombatWorld {
     private final int maxMp;
     private int level = 1;
     private int experience;
+    private int selectedMonsterId;
 
     public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp) {
         if (tileX < 0 || tileY < 0 || maxHp <= 0 || maxMp < 0) {
@@ -158,6 +159,37 @@ public final class Mir2CombatWorld {
             throw new IllegalStateException("mock NPC capacity reached");
         }
         npcs.put(id, new Npc(id, name.trim(), tileX, tileY, greeting, clean));
+    }
+
+    /** Selects the nearest living monster at the supplied map tile within the requested radius. */
+    public synchronized int selectMonsterAt(int tileX, int tileY, int radius) {
+        if (tileX < 0 || tileY < 0 || radius < 0) throw new IllegalArgumentException("invalid target selection point");
+        Monster best = null;
+        long bestDistance = Long.MAX_VALUE;
+        for (Monster monster : monsters.values()) {
+            if (monster.hp <= 0) continue;
+            int dx = monster.x - tileX;
+            int dy = monster.y - tileY;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) > radius) continue;
+            long distance = (long) dx * dx + (long) dy * dy;
+            if (distance < bestDistance || (distance == bestDistance && (best == null || monster.id < best.id))) {
+                best = monster;
+                bestDistance = distance;
+            }
+        }
+        selectedMonsterId = best == null ? 0 : best.id;
+        logEvent(selectedMonsterId == 0 ? "target:none" : "target:" + selectedMonsterId);
+        return selectedMonsterId;
+    }
+
+    public synchronized void clearSelectedMonster() {
+        selectedMonsterId = 0;
+    }
+
+    public synchronized int selectedMonsterId() { return selectedMonsterId; }
+
+    public synchronized Actor selectedMonster() {
+        return selectedMonsterId == 0 ? null : monster(selectedMonsterId);
     }
 
     public synchronized boolean attack(int monsterId, int attackType) {
