@@ -170,6 +170,13 @@ public final class Mir2LoginCanvasView extends View {
 
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (loadError != null) return true;
+        // Reject touches that begin in the letterbox before converting them to
+        // logical coordinates. Once a gesture starts inside the canvas, allow
+        // MOVE/UP outside it so joystick drags can still be released normally.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                && !viewport.isInsideCanvas(event.getX(), event.getY())) {
+            return false;
+        }
         CanvasViewport.Point point = viewport.physicalToLogical(event.getX(), event.getY());
         if (worldScene != null) {
             handleWorldTouch(point.x, point.y, event.getActionMasked());
