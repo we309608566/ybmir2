@@ -1098,6 +1098,14 @@ public final class Mir2LoginCanvasView extends View {
                     invalidate();
                     return;
                 }
+                if (Mir2TouchZones.isInteractButton(logicalX, logicalY)) {
+                    performWorldInteraction();
+                    return;
+                }
+                if (Mir2TouchZones.isSkillButton(logicalX, logicalY)) {
+                    performWorldSkill();
+                    return;
+                }
                 if (Mir2TouchZones.isAttackButton(logicalX, logicalY)) {
                     performWorldAttack();
                     return;
@@ -1138,10 +1146,49 @@ public final class Mir2LoginCanvasView extends View {
             if (worldScene != null && worldScene.attack(
                     com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
                     worldScene.playerDirection(), session)) {
+                int target = worldScene.combatWorld().nearestMonsterId(1);
+                if (target >= 0) {
+                    worldScene.attackMonster(target, com.mir2.android.engine.Mir2CombatWorld.ATTACK_NORMAL);
+                }
                 playOriginalSound(50); // Delphi SoundUtil: sHitShort.
             }
         } catch (IOException | RuntimeException error) {
             loadError = "攻击动作失败：" + error.getMessage();
+        }
+        invalidate();
+    }
+
+    private void performWorldSkill() {
+        if (worldScene == null) return;
+        try {
+            int target = worldScene.combatWorld().nearestMonsterId(5);
+            boolean cast = target >= 0
+                    ? worldScene.castMockSkill(com.mir2.android.engine.Mir2CombatWorld.SKILL_FIREBALL,
+                            target, SystemClock.uptimeMillis())
+                    : worldScene.castMockSkill(com.mir2.android.engine.Mir2CombatWorld.SKILL_HEAL,
+                            0, SystemClock.uptimeMillis());
+            if (!cast) Toast.makeText(getContext(), "技能暂不可用：检查魔法值、目标距离或冷却", Toast.LENGTH_SHORT).show();
+        } catch (RuntimeException error) {
+            loadError = "技能释放失败：" + error.getMessage();
+        }
+        invalidate();
+    }
+
+    private void performWorldInteraction() {
+        if (worldScene == null) return;
+        try {
+            int item = worldScene.combatWorld().nearestItemId(1);
+            if (item >= 0 && worldScene.pickupGroundItem(item)) {
+                Toast.makeText(getContext(), "已拾取物品", Toast.LENGTH_SHORT).show();
+            } else {
+                int npcId = worldScene.combatWorld().nearestNpcId(2);
+                com.mir2.android.engine.Mir2CombatWorld.Npc npc =
+                        npcId < 0 ? null : worldScene.talkToNpc(npcId);
+                Toast.makeText(getContext(), npc == null ? "附近没有可交互目标" : npc.greeting,
+                        Toast.LENGTH_SHORT).show();
+            }
+        } catch (RuntimeException error) {
+            loadError = "交互失败：" + error.getMessage();
         }
         invalidate();
     }
