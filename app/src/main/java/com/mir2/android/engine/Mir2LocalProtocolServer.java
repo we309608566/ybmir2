@@ -19,7 +19,7 @@ public final class Mir2LocalProtocolServer {
     public static final int SM_QUERY_CHR = 520, SM_START_PLAY = 525;
     public static final int SM_PASS_OK_SELECT_SERVER = 529, SM_SELECT_SERVER_OK = 530;
 
-    private enum State { CONNECTED, AUTHENTICATED, SERVER_SELECTED, CHARACTER_SELECTED, IN_WORLD }
+    private enum State { CONNECTED, AUTHENTICATED, RECONNECT_REQUIRED, CHARACTER_SELECTED, IN_WORLD }
     private State state = State.CONNECTED;
     private int clientSequence = 1;
     private int certification = 1357911;
@@ -29,7 +29,11 @@ public final class Mir2LocalProtocolServer {
     private final List<String> trace = new ArrayList<>();
 
     public synchronized Response exchange(int cmId, String body) {
-        byte[] payload = Mir2ProtocolCodec.encodeMessage(cmId, 0, 0, 0, 0);
+        return exchange(cmId, 0, body);
+    }
+
+    public synchronized Response exchange(int cmId, int recog, String body) {
+        byte[] payload = Mir2ProtocolCodec.encodeMessage(cmId, recog, 0, 0, 0);
         if (body != null && !body.isEmpty()) {
             byte[] encodedBody = Mir2ProtocolCodec.encodeString(body);
             byte[] combined = new byte[payload.length + encodedBody.length];
@@ -44,7 +48,11 @@ public final class Mir2LocalProtocolServer {
         String requestBody = requestPayload.length > 16
                 ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(requestPayload, 16, requestPayload.length)) : "";
         if (request[1] != cmId) throw new IllegalStateException("CM frame identifier mismatch");
-        Response response = handle(request[1], requestBody);
+        Response response = handle(request[1], request[0], requestBody);
+        if (response == null) {
+            trace.add("CM_" + cmId + " " + requestBody + " -> no response (protocol negotiation)");
+            return new Response(0, 0, "");
+        }
         byte[] responseHeader = Mir2ProtocolCodec.encodeMessage(response.ident, response.recog, 0, 0, 0);
         byte[] responseBody = response.body.isEmpty() ? new byte[0] : Mir2ProtocolCodec.encodeString(response.body);
         byte[] combined = new byte[responseHeader.length + responseBody.length];
@@ -74,6 +82,13 @@ public final class Mir2LocalProtocolServer {
     }
 
     public synchronized int certification() { return certification; }
+
+    /** Models the gate reconnect after SM_SELECTSERVEROK before re-authentication. */
+    public synchronized void reconnectAfterServerSelect() {
+        require(State.RECONNECT_REQUIRED);
+        state = State.CONNECTED;
+        trace.add("GATE_RECONNECT -> selected-server session");
+    }
 
     public synchronized Response[] acknowledgeLoginNotice() {
         if (state != State.IN_WORLD) throw new IllegalStateException("login notice is not active");
@@ -108,10 +123,12 @@ public final class Mir2LocalProtocolServer {
         return new Response(fields[1], fields[0], fields[2], fields[3], fields[4], decodedBody);
     }
 
-    private Response handle(int ident, String body) {
+    private Response handle(int ident, int recog, String body) {
         switch (ident) {
             case CM_PROTOCOL:
-                return new Response(SM_CERTIFICATION_SUCCESS, 0, "");
+                require(State.CONNECTED);
+                if (recog != 120040918) throw new IllegalArgumentException("unsupported client protocol version");
+                return null;
             case CM_ID_PASSWORD:
                 if (state != State.CONNECTED) throw new IllegalStateException("login already authenticated");
                 String[] credentials = body.split("/", -1);
@@ -124,10 +141,10 @@ public final class Mir2LocalProtocolServer {
             case CM_SELECT_SERVER:
                 require(State.AUTHENTICATED);
                 if (!"本地模拟区".equals(body)) throw new IllegalArgumentException("unknown mock server");
-                state = State.SERVER_SELECTED;
+                state = State.RECONNECT_REQUIRED;
                 return new Response(SM_SELECT_SERVER_OK, 0, "127.0.0.1/7000/" + certification);
             case CM_QUERY_CHR:
-                require(State.SERVER_SELECTED);
+                require(State.AUTHENTICATED);
                 if (!body.startsWith(account + "/")) throw new IllegalArgumentException("CM_QUERYCHR account mismatch");
                 StringBuilder list = new StringBuilder("*");
                 for (int i = 0; i < characters.size(); i++) {
@@ -136,7 +153,7 @@ public final class Mir2LocalProtocolServer {
                 }
                 return new Response(SM_QUERY_CHR, 0, list.toString());
             case CM_NEW_CHR:
-                require(State.SERVER_SELECTED);
+                require(State.AUTHENTICATED);
                 String[] created = body.split("/", -1);
                 if (created.length < 5 || !account.equals(created[0]) || created[1].trim().isEmpty()
                         || characters.size() >= 2 || characters.contains(created[1].trim())) {
@@ -145,11 +162,11 @@ public final class Mir2LocalProtocolServer {
                 characters.add(created[1].trim());
                 return new Response(521, 0, "");
             case CM_DEL_CHR:
-                require(State.SERVER_SELECTED);
+                require(State.AUTHENTICATED);
                 if (!characters.remove(body)) return new Response(524, 0, "");
                 return new Response(523, 0, "");
             case CM_SEL_CHR:
-                require(State.SERVER_SELECTED);
+                require(State.AUTHENTICATED);
                 String[] selection = body.split("/", -1);
                 if (selection.length < 2 || !account.equals(selection[0]) || !characters.contains(selection[1])) {
                     throw new IllegalArgumentException("mock character not found");
