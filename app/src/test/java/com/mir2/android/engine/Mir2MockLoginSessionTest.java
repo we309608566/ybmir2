@@ -16,6 +16,18 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2002")));
     }
 
+    @Test public void registrationProtocolEnforcesOriginalTenCharacterAccountAndPasswordLimits() {
+        Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
+        assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
+                120040918, "").ident);
+        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+                "abcdefghijk/pass123").ident);
+        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+                "abcdefghij/password123").ident);
+        assertEquals(505, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+                "abcdefghij/pass1234").ident);
+    }
+
     @Test public void fullRegistrationProfileIsStoredAlongsideAccountCredentials() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         String[] profile = {
