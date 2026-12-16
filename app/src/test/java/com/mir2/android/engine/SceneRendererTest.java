@@ -69,6 +69,7 @@ public class SceneRendererTest {
         new SceneRenderer().render(commands, new CameraSystem(0, 0), target);
         for (java.lang.reflect.Field field : captured[0].getClass().getFields()) {
             assertNotEquals("camera", field.getName());
+            assertNotEquals("target", field.getName());
         }
     }
 

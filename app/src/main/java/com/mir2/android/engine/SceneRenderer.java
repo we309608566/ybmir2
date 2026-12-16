@@ -23,13 +23,11 @@ public final class SceneRenderer {
     }
 
     public static final class RenderContext {
-        public final RenderTarget target;
         public final Pass pass;
 
         private final CameraSystem worldCamera;
 
         private RenderContext(RenderTarget target, CameraSystem camera, Pass pass) {
-            this.target = target;
             this.worldCamera = camera;
             this.pass = pass;
         }
