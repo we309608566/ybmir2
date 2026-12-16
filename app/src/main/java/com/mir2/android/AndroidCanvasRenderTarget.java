@@ -92,6 +92,12 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
         canvas.drawText(value, x, y, paint);
     }
 
+    @Override public float measureText(String value, float size) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTextSize(size);
+        return value == null ? 0f : paint.measureText(value);
+    }
+
     @Override public void circle(float centerX, float centerY, float radius, int color, float strokeWidth) {
         paint.setColor(color);
         paint.setStyle(strokeWidth > 0 ? Paint.Style.STROKE : Paint.Style.FILL);
