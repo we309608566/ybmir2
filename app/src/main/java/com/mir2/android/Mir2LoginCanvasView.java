@@ -72,8 +72,58 @@ public final class Mir2LoginCanvasView extends View {
         // detached and attached again without a new Activity instance, so do
         // not leave scene commands backed by a closed asset store after return.
         if (assets == null && Mir2ResourcePaths.defaultLocation().data().isDirectory()) {
-            reloadResources();
+            restoreResourcesAfterDetach();
         }
+    }
+
+    /**
+     * Reopen file-backed resources after a temporary View detach without resetting
+     * the mock protocol session or sending the user back to the login screen.
+     */
+    private synchronized void restoreResourcesAfterDetach() {
+        if (frameCache == null || frameCache.isClosed()) {
+            frameCache = new AndroidFrameCache(48L * 1024L * 1024L);
+        }
+        if (session == null) session = new Mir2MockLoginSession();
+        Mir2ResourcePaths paths = Mir2ResourcePaths.defaultLocation();
+        try {
+            assets = new Mir2AssetStore(paths, 4, 192);
+            Mir2LoginScene loginScene = new Mir2LoginScene(assets::readFrame);
+            loginCommands = loginScene.buildCommands(loginAccount, loginPassword);
+            serverScene = new Mir2ServerSelectScene(assets::readFrame,
+                    java.util.Collections.singletonList(
+                            new Mir2ServerSelectScene.Server("本地模拟区", 1)));
+            showingServerSelect = session.stage() == Mir2MockLoginSession.Stage.SERVER_SELECT;
+            showingCharacterSelect = session.stage() == Mir2MockLoginSession.Stage.CHARACTER_SELECT;
+            selectedServerName = session.selectedServer();
+            characterScene = null;
+            if (showingServerSelect) {
+                loginCommands = serverScene.buildCommands();
+            } else if (showingCharacterSelect) {
+                characterScene = new Mir2CharacterSelectScene(assets::readFrame,
+                        selectedServerName, session.characters());
+                loginCommands = characterScene.buildCommands();
+            } else if (session.stage() == Mir2MockLoginSession.Stage.WORLD) {
+                Mir2MockLoginSession.CharacterInfo selected = null;
+                for (Mir2MockLoginSession.CharacterInfo item : session.characters()) {
+                    if (item.id.equals(session.selectedCharacterId())) {
+                        selected = item;
+                        break;
+                    }
+                }
+                if (selected == null) throw new IOException("selected character is missing after resource restore");
+                worldScene = Mir2WorldScene.openMap(paths, session.worldMapName(), selected, 4, 192,
+                        session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
+                        session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
+                lastWorldFrameTime = SystemClock.uptimeMillis();
+            }
+            loadError = null;
+        } catch (IOException | RuntimeException error) {
+            closeWorldScene();
+            closeAssets();
+            loadError = "原版素材恢复失败：" + error.getMessage();
+        }
+        invalidate();
     }
 
     /** Re-run after the platform storage permission flow returns. */
