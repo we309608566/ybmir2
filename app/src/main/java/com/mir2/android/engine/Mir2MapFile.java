@@ -48,7 +48,7 @@ public final class Mir2MapFile implements Closeable {
             int height = fields.getShort() & 0xffff;
             int titleLength = header[4] & 0xff;
             if (titleLength > 16) titleLength = 16;
-            String title = new String(header, 5, titleLength, java.nio.charset.StandardCharsets.ISO_8859_1);
+            String title = new String(header, 5, titleLength, java.nio.charset.Charset.forName("GBK"));
             long cells = (long) width * height;
             long remaining = length - HEADER_BYTES;
             if (width <= 0 || height <= 0 || width > MAX_DIMENSION || height > MAX_DIMENSION
