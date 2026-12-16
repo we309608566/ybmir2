@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.util.List;
 
 /** Session-facing gate contract independent of the local server implementation. */
-interface Mir2SessionBackend {
+public interface Mir2SessionBackend {
     Mir2SessionResponse exchange(int messageId, String body);
     Mir2SessionResponse exchange(int messageId, int recog, String body);
     void reconnectAfterServerSelect();
