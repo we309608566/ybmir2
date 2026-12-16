@@ -267,6 +267,8 @@ public final class WzlWzxLibrary implements Closeable {
             return argb[y * width + x];
         }
 
+        public long pixelCount() { return (long) width * height; }
+
         public int[] pixels() { return argb.clone(); }
     }
 }
