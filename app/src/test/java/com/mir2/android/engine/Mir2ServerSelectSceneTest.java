@@ -86,6 +86,14 @@ public class Mir2ServerSelectSceneTest {
         assertEquals(-1, scene.hitServer(20, 20));
     }
 
+    @Test public void bakedCloseIconUsesOriginalTransparentHitZone() throws Exception {
+        Mir2ServerSelectScene scene = new Mir2ServerSelectScene(fixture(),
+                Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
+        assertTrue(scene.hitClose(520f, 266f));
+        assertFalse(scene.hitClose(540f, 266f));
+        assertFalse(scene.hitClose(520f, 290f));
+    }
+
     @Test(expected = IOException.class)
     public void missingOriginalServerPanelFailsInsteadOfSubstitutingArtwork() throws Exception {
         Mir2ServerSelectScene scene = new Mir2ServerSelectScene((name, index) -> null,
