@@ -113,8 +113,7 @@ public final class Mir2ServerSelectScene {
     private static float buttonTop(int index, int count) {
         if (count == 1) return 204f;
         if (count == 2) return index == 0 ? 190f : 235f;
-        float first = count == 3 ? 155f : 100f;
-        return first + index * 45f;
+        return 100f + index * 45f;
     }
 
     private static int statusColor(int status) {
