@@ -69,6 +69,16 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void usesServerReturnedSpawnTileAndDirection() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128, 1, 2, 6)) {
+            assertEquals(1, world.playerTileX());
+            assertEquals(2, world.playerTileY());
+            assertEquals(6, world.playerDirection());
+        }
+    }
+
     @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
