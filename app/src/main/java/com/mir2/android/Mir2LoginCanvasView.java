@@ -594,9 +594,17 @@ public final class Mir2LoginCanvasView extends View {
                     // must not submit or cancel a different action.
                     if (action != releasedAccountDialogAction) action = Mir2AccountDialogScene.Action.NONE;
                     if (action == Mir2AccountDialogScene.Action.SUBMIT) {
-                        boolean success = accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER
-                                ? submitRegistration()
-                                : session.changePassword(changeAccount, oldPassword, newPassword, newPasswordConfirmation);
+                        boolean success;
+                        if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
+                            success = submitRegistration();
+                        } else if (!validProtocolCredential(changeAccount.trim())
+                                || !validProtocolCredential(oldPassword)
+                                || !validProtocolCredential(newPassword)) {
+                            Toast.makeText(getContext(), "账号和密码仅支持3至10位英文字母、数字或下划线", Toast.LENGTH_SHORT).show();
+                            success = false;
+                        } else {
+                            success = session.changePassword(changeAccount, oldPassword, newPassword, newPasswordConfirmation);
+                        }
                         Toast.makeText(getContext(), success
                                 ? (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? "注册成功，请返回登录" : "密码修改成功")
                                 : "提交失败，请检查输入或账号密码", Toast.LENGTH_SHORT).show();
@@ -661,7 +669,10 @@ public final class Mir2LoginCanvasView extends View {
                     // Preserve the exact password entered by the player. Character
                     // substitution silently changed valid credentials and made registered
                     // accounts impossible to authenticate when they contained these chars.
-                    if (session.submitLogin(loginAccount.trim().toLowerCase(java.util.Locale.ROOT), loginPassword)) {
+                    if (!validProtocolCredential(loginAccount.trim())
+                            || !validProtocolCredential(loginPassword)) {
+                        Toast.makeText(getContext(), "账号和密码仅支持3至10位英文字母、数字或下划线", Toast.LENGTH_SHORT).show();
+                    } else if (session.submitLogin(loginAccount.trim().toLowerCase(java.util.Locale.ROOT), loginPassword)) {
                         loginCommands = serverScene.buildCommands();
                         showingServerSelect = true;
                         invalidate();
@@ -713,9 +724,8 @@ public final class Mir2LoginCanvasView extends View {
                         : (editingAccountDialog ? accountDialogFieldValue()
                         : (focusedLoginField == 0 ? loginAccount : loginPassword));
                 String incoming = text == null ? "" : text.toString();
-                if (editingAccountDialog && accountDialogFieldRejectsCharacters()) {
-                    incoming = incoming.replace("~", "").replace("'", "").replace(" ", "");
-                }
+                // Never silently rewrite typed credentials. Unsupported protocol characters
+                // are rejected at submit time with an explicit validation message.
                 String next = current + incoming;
                 if (creatingCharacter) {
                     if (next.length() <= 14) characterScene.setCreateName(next);
@@ -923,6 +933,10 @@ public final class Mir2LoginCanvasView extends View {
         }
     }
 
+    private static boolean validProtocolCredential(String value) {
+        return value != null && value.matches("[A-Za-z0-9_]{3,10}");
+    }
+
     private boolean accountDialogFieldRejectsCharacters() {
         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
             return focusedAccountField == 1 || focusedAccountField == 2;
@@ -971,11 +985,17 @@ public final class Mir2LoginCanvasView extends View {
         String account = registerFields[0] == null ? "" : registerFields[0].trim();
         String password = registerFields[1] == null ? "" : registerFields[1];
         String confirmation = registerFields[2] == null ? "" : registerFields[2];
-        if (account.length() < 3 || account.length() > 10) return focusRegistrationField(0);
+        if (!validProtocolCredential(account)) {
+            Toast.makeText(getContext(), "账号仅支持3至10位英文字母、数字或下划线", Toast.LENGTH_SHORT).show();
+            return focusRegistrationField(0);
+        }
         if (!validRegistrationBirth(registerFields[5] == null ? "" : registerFields[5])) {
             return focusRegistrationField(5);
         }
-        if (password.length() < 3 || password.length() > 10) return focusRegistrationField(1);
+        if (!validProtocolCredential(password)) {
+            Toast.makeText(getContext(), "密码仅支持3至10位英文字母、数字或下划线", Toast.LENGTH_SHORT).show();
+            return focusRegistrationField(1);
+        }
         if (!password.equals(confirmation)) return focusRegistrationField(2);
         for (int index : new int[]{6, 7, 8, 9, 3, 4}) {
             if (blank(index)) return focusRegistrationField(index);
