@@ -93,6 +93,37 @@ public class Mir2MockLoginSessionTest {
         assertFalse(session.enterWorld());
     }
 
+
+    @Test public void rejectsMalformedCharacterCreationFieldsInsteadOfSilentlyDefaulting() {
+        Mir2LocalProtocolServer server = connectedCharacterGate();
+        assertEquals(522, server.exchange(Mir2LocalProtocolServer.CM_NEW_CHR,
+                "111111/BadHair/not-a-number/0/0").ident);
+        assertEquals(522, server.exchange(Mir2LocalProtocolServer.CM_NEW_CHR,
+                "111111/NegativeHair/-1/0/0").ident);
+        assertEquals(521, server.exchange(Mir2LocalProtocolServer.CM_NEW_CHR,
+                "111111/Valid/0/0/0").ident);
+    }
+
+    @Test public void rejectsCharacterSelectionPacketsWithUnexpectedFields() {
+        Mir2LocalProtocolServer server = connectedCharacterGate();
+        try {
+            server.exchange(Mir2LocalProtocolServer.CM_SEL_CHR, "111111/Hero/extra");
+            fail("CM_SELCHR must contain exactly account and character name");
+        } catch (IllegalArgumentException expected) { }
+    }
+
+    private static Mir2LocalProtocolServer connectedCharacterGate() {
+        Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
+        assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
+                120040918, "").ident);
+        assertEquals(Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER,
+                server.exchange(Mir2LocalProtocolServer.CM_ID_PASSWORD, "111111/111111").ident);
+        assertEquals(Mir2LocalProtocolServer.SM_SELECT_SERVER_OK,
+                server.exchange(Mir2LocalProtocolServer.CM_SELECT_SERVER, "本地模拟区").ident);
+        server.reconnectAfterServerSelect();
+        return server;
+    }
+
     private static void assertTrace(Mir2MockLoginSession session, String first, String second) {
         assertTrue("Missing protocol trace: " + first,
                 session.protocolTrace().stream().anyMatch(line -> line.contains(first)));
