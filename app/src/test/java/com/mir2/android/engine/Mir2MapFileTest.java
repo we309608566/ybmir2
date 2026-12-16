@@ -82,6 +82,22 @@ public class Mir2MapFileTest {
         }
     }
 
+    @Test public void rejectsUnknownCellRecordStrideInsteadOfGuessing() throws Exception {
+        Path root = Files.createTempDirectory("mir2-map-unknown-stride");
+        Path map = root.resolve("unknown.map");
+        ByteBuffer data = ByteBuffer.allocate(52 + 2 * 13).order(ByteOrder.LITTLE_ENDIAN);
+        data.putShort((short) 2).putShort((short) 1);
+        data.position(52);
+        data.put(new byte[26]);
+        Files.write(map, data.array());
+        try {
+            Mir2MapFile.open(map.toFile());
+            fail("unknown MAP cell stride must be rejected");
+        } catch (java.io.IOException expected) {
+            assertTrue(expected.getMessage().contains("Unsupported MAP cell size: 13"));
+        }
+    }
+
     @Test public void movementUsesBackAndFrontBlockingBitsAndDoorState() throws Exception {
         Path root = Files.createTempDirectory("mir2-map-walk");
         Path map = root.resolve("walk.map");

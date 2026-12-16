@@ -16,7 +16,7 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
 
 - Native Android Canvas adapter and four-pass scene renderer (ground, decor, y-sorted objects, overlay).
 - WZL/WZX decoder for the currently implemented profile, frame-origin preservation, bounded library/frame/bitmap caches, and WIL/WIX index discovery.
-- MAP header/title parsing, 12/14/20-byte cell records, block reads, collision checks, map-layer routing, player animation, camera following, joystick, and walk/run toggle; active joystick input is cancelled when Android pauses the Activity.
+- MAP header/title parsing, strictly validated 12/14/20-byte cell records, block reads, collision checks, map-layer routing, player animation, camera following, joystick, and walk/run toggle; active joystick input is cancelled when Android pauses the Activity.
 - Local mock CM/SM protocol flow for account login, registration, password change, server selection, character query/create/delete/select, RunGate login, BiQi map entry, and movement responses.
 - Synthetic unit tests for protocol framing, registration buffers, resource parsing, scene transforms, map records, collision, and movement.
 

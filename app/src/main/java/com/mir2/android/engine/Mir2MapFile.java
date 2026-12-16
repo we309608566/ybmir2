@@ -56,9 +56,10 @@ public final class Mir2MapFile implements Closeable {
                 throw new IOException("MAP dimensions or cell data length are invalid");
             }
             long detectedCellSize = remaining / cells;
-            // The 10th-anniversary map family uses 12-, 14-, and 20-byte
-            // records; retain the upstream parser's compatible >=12-byte fallback.
-            if (detectedCellSize < CELL_BYTES || detectedCellSize > 64) {
+            // Supported 10th-anniversary layouts are exactly 12, 14, or 20 bytes.
+            // Guessing an unknown record stride silently desynchronizes every
+            // subsequent cell and can corrupt rendering and collision decisions.
+            if (detectedCellSize != 12 && detectedCellSize != 14 && detectedCellSize != 20) {
                 throw new IOException("Unsupported MAP cell size: " + detectedCellSize);
             }
             return new Mir2MapFile(input, width, height, title, length, (int) detectedCellSize);
