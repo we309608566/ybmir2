@@ -38,9 +38,13 @@ public class Mir2ProtocolPacketTest {
 
     @Test public void bodyIsReturnedAsIndependentDecodedCopy() {
         byte[] header = Mir2ProtocolCodec.encodeMessage(505, 0, 0, 0, 0);
-        Mir2ProtocolPacket packet = Mir2ProtocolPacket.decode(header);
+        byte[] encodedBody = Mir2ProtocolCodec.encodeString("x");
+        byte[] payload = new byte[header.length + encodedBody.length];
+        System.arraycopy(header, 0, payload, 0, header.length);
+        System.arraycopy(encodedBody, 0, payload, header.length, encodedBody.length);
+        Mir2ProtocolPacket packet = Mir2ProtocolPacket.decode(payload);
         byte[] body = packet.bodyBytes();
         body[0] = 42;
-        assertEquals(0, packet.bodyBytes().length);
+        assertEquals("x", packet.bodyUtf8());
     }
 }
