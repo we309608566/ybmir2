@@ -5,8 +5,8 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Strict reader for the legacy 44-byte-title WIX index layout.
- * This is deliberately separate from the primary WZL/WZX decoder.
+ * Strict reader for the 44-byte-title index layout used by legacy WIX and
+ * the compatible WZX index layout: title[44], count[4], offsets[count].
  */
 public final class WilWixIndexReader {
     public static final int TITLE_BYTES = 44;
@@ -16,11 +16,11 @@ public final class WilWixIndexReader {
 
     private WilWixIndexReader() { }
 
-    public static Index parse(byte[] bytes, long wilFileLength) {
-        if (bytes == null) throw new IllegalArgumentException("WIX bytes are required");
-        if (wilFileLength < 0) throw new IllegalArgumentException("WIL file length cannot be negative");
+    public static Index parse(byte[] bytes, long imageFileLength) {
+        if (bytes == null) throw new IllegalArgumentException("index bytes are required");
+        if (imageFileLength < 0) throw new IllegalArgumentException("image file length cannot be negative");
         if (bytes.length < HEADER_BYTES) {
-            throw new IllegalArgumentException("WIX header is truncated");
+            throw new IllegalArgumentException("index header is truncated");
         }
 
         int titleLength = 0;
@@ -29,17 +29,17 @@ public final class WilWixIndexReader {
 
         ByteBuffer input = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
         int count = input.getInt(COUNT_OFFSET);
-        if (count < 0) throw new IllegalArgumentException("WIX index count is negative");
+        if (count < 0) throw new IllegalArgumentException("index count is negative");
         long expectedLength = HEADER_BYTES + (long) count * POSITION_BYTES;
         if (expectedLength != bytes.length) {
-            throw new IllegalArgumentException("WIX position table length does not match index count");
+            throw new IllegalArgumentException("index position table length does not match count");
         }
 
         long[] positions = new long[count];
         for (int i = 0; i < count; i++) {
-            long position = Integer.toUnsignedLong(input.getInt(HEADER_BYTES + i * POSITION_BYTES));
-            if (position != 0 && position >= wilFileLength) {
-                throw new IllegalArgumentException("WIX position is outside the WIL file at index " + i);
+            long position = input.getInt(HEADER_BYTES + i * POSITION_BYTES) & 0xffffffffL;
+            if (position != 0 && position >= imageFileLength) {
+                throw new IllegalArgumentException("index position is outside image file at index " + i);
             }
             positions[i] = position;
         }
