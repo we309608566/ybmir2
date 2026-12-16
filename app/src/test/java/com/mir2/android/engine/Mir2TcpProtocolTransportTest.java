@@ -237,6 +237,52 @@ public class Mir2TcpProtocolTransportTest {
         }
     }
 
+
+    @Test public void rawExchangeTimeoutAlsoRetiresStreamBeforeRetry() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try {
+                    try (Socket first = listener.accept()) {
+                        readUntilTerminator(first.getInputStream());
+                        Thread.sleep(250L);
+                    }
+                    try (Socket second = listener.accept()) {
+                        readUntilTerminator(second.getInputStream());
+                        byte[] header = Mir2ProtocolCodec.encodeMessage(3004, 0, 0, 0, 0);
+                        OutputStream out = second.getOutputStream();
+                        out.write(Mir2ProtocolCodec.serverFrame(header));
+                        out.flush();
+                    }
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+            try {
+                transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 1200);
+                boolean timedOut = false;
+                try {
+                    transport.exchangeRawRequest(Mir2ProtocolCodec.encodeString("**raw-timeout"), 100);
+                } catch (java.net.SocketTimeoutException expected) {
+                    timedOut = true;
+                }
+                assertTrue("raw exchange should time out", timedOut);
+                assertTrue("ambiguous raw stream must be retired", !transport.isConnected());
+                transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 1200);
+                List<Mir2ProtocolPacket> reply = transport.exchangeRawRequest(
+                        Mir2ProtocolCodec.encodeString("**raw-retry"), 1000);
+                assertEquals(1, reply.size());
+                assertEquals(3004, reply.get(0).ident);
+            } finally {
+                transport.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
     @Test public void closeUnblocksAThreadWaitingForGateData() throws Exception {
         try (ServerSocket listener = new ServerSocket(0)) {
             Thread server = new Thread(() -> {
