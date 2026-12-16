@@ -27,6 +27,7 @@ public final class Mir2LocalProtocolServer {
     private enum State { CONNECTED, AUTHENTICATED, RECONNECT_REQUIRED, SEL_GATE_CONNECTED, CHARACTER_SELECTED, IN_WORLD }
     private State state = State.CONNECTED;
     private int clientSequence = 1;
+    private final Mir2ProtocolConnection controlConnection = new Mir2ProtocolConnection();
     private boolean protocolNegotiated;
     private int certification = 1357911;
     private int worldX = 2, worldY = 2, worldDirection = 4;
@@ -61,39 +62,33 @@ public final class Mir2LocalProtocolServer {
     }
 
     public synchronized Response exchange(int cmId, int recog, String body) {
-        byte[] payload = Mir2ProtocolCodec.encodeMessage(cmId, recog, 0, 0, 0);
-        if (body != null && !body.isEmpty()) {
-            byte[] encodedBody = Mir2ProtocolCodec.encodeString(body);
-            byte[] combined = new byte[payload.length + encodedBody.length];
-            System.arraycopy(payload, 0, combined, 0, payload.length);
-            System.arraycopy(encodedBody, 0, combined, payload.length, encodedBody.length);
-            payload = combined;
-        }
-        int sequence = nextClientSequence();
-        byte[] clientFrame = Mir2ProtocolCodec.clientFrame(payload, sequence);
+        byte[] encodedBody = body == null || body.isEmpty()
+                ? new byte[0] : Mir2ProtocolCodec.encodeString(body);
+        byte[] clientFrame = controlConnection.encodeRequest(cmId, recog, 0, 0, 0, encodedBody);
         byte[] requestPayload = Mir2ProtocolCodec.framePayload(clientFrame, true);
         if (requestPayload.length < 16) throw new IllegalArgumentException("truncated client request");
         int[] request = Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(requestPayload, 0, 16));
         String requestBody = requestPayload.length > 16
                 ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(requestPayload, 16, requestPayload.length)) : "";
         if (request[1] != cmId) throw new IllegalStateException("CM frame identifier mismatch");
+        int sequence = clientFrame[1] - '0';
         Response response = handle(request[1], request[0], requestBody);
         if (response == null) {
             trace.add("#" + sequence + " CM_" + cmId + " " + requestBody + " -> no response (protocol negotiation)");
             return new Response(0, 0, "");
         }
-        byte[] responseHeader = Mir2ProtocolCodec.encodeMessage(response.ident, response.recog, 0, 0, 0);
+        byte[] responseHeader = Mir2ProtocolCodec.encodeMessage(response.ident, response.recog,
+                response.param, response.tag, response.series);
         byte[] responseBody = response.body.isEmpty() ? new byte[0] : Mir2ProtocolCodec.encodeString(response.body);
         byte[] combined = new byte[responseHeader.length + responseBody.length];
         System.arraycopy(responseHeader, 0, combined, 0, responseHeader.length);
         System.arraycopy(responseBody, 0, combined, responseHeader.length, responseBody.length);
-        byte[] serverFrame = Mir2ProtocolCodec.serverFrame(combined);
-        byte[] decodedFrame = Mir2ProtocolCodec.framePayload(serverFrame, false);
-        int[] header = Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(decodedFrame, 0, 16));
-        String decodedBody = decodedFrame.length > 16
-                ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(decodedFrame, 16, decodedFrame.length)) : "";
-        trace.add("#" + sequence + " CM_" + cmId + " " + requestBody + " -> SM_" + header[1] + " " + decodedBody);
-        return new Response(header[1], header[0], decodedBody);
+        List<Mir2ProtocolPacket> packets = controlConnection.receive(Mir2ProtocolCodec.serverFrame(combined));
+        if (packets.size() != 1) throw new IllegalStateException("local transport did not yield exactly one response packet");
+        Mir2ProtocolPacket packet = packets.get(0);
+        String decodedBody = packet.bodyUtf8();
+        trace.add("#" + sequence + " CM_" + cmId + " " + requestBody + " -> SM_" + packet.ident + " " + decodedBody);
+        return new Response(packet.ident, packet.recog, packet.param, packet.tag, packet.series, decodedBody);
     }
 
     public synchronized Response runLogin(String raw) {
@@ -126,6 +121,7 @@ public final class Mir2LocalProtocolServer {
         require(State.RECONNECT_REQUIRED);
         state = State.SEL_GATE_CONNECTED;
         clientSequence = 1;
+        controlConnection.reset();
         trace.add("GATE_RECONNECT -> SelGate:7100 (sequence reset to 1)");
     }
 
