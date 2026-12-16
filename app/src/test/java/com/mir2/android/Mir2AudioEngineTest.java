@@ -34,7 +34,7 @@ public class Mir2AudioEngineTest {
                 "2: effects/hit.wav",
                 "1: ignored-out-of-order.wav",
                 "3: ../outside.wav",
-                "4 effects\\\\run.wav",
+                "4 effects" + (char) 92 + "run.wav",
                 "bad: not-a-sound.wav"));
         assertEquals(5, sounds.size());
         assertEquals("Login.wav", sounds.get(0));
