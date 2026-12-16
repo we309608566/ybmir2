@@ -32,7 +32,7 @@ public final class Mir2LocalProtocolServer {
     private static final int[] DY = {-1, -1, 0, 1, 1, 1, 0, -1};
     private String account = "";
     private String selectedCharacter = "";
-    private int selectedJob, selectedHair, selectedGender;
+    private int selectedJob, selectedDress, selectedHair, selectedWeapon, selectedGender;
     private final List<String> characters = new ArrayList<>(Collections.singletonList("Hero"));
     private final Map<String, String> characterDescriptors = new HashMap<>();
     private final List<String> trace = new ArrayList<>();
@@ -125,7 +125,8 @@ public final class Mir2LocalProtocolServer {
         // Delphi/Go TDefaultMessage: SM_NEWMAP Recog=X, Param=Y, Tag=day brightness.
         Response map = serverResponse(SM_NEW_MAP, worldX, worldY, 0, 0, "Biqi");
         // Delphi-compatible 16-byte logon body: Feature, FeatureEx, Job, reserved.
-        int feature = (selectedHair << 16);
+        int feature = ((selectedDress & 0xff) << 24) | ((selectedHair & 0xff) << 16)
+                | ((selectedWeapon & 0xff) << 8) | (selectedGender & 0xff);
         java.nio.ByteBuffer logonBody = java.nio.ByteBuffer.allocate(16)
                 .order(java.nio.ByteOrder.LITTLE_ENDIAN);
         logonBody.putInt(feature).putInt(0).putInt(selectedJob).putInt(0);
@@ -266,6 +267,7 @@ public final class Mir2LocalProtocolServer {
                 String[] descriptor = characterDescriptors.getOrDefault(selectedCharacter, "0/0/1/0").split("/");
                 selectedJob = descriptor.length > 0 ? Math.max(0, Math.min(2, parseNonNegative(descriptor[0], 0))) : 0;
                 selectedHair = descriptor.length > 1 ? parseNonNegative(descriptor[1], 0) : 0;
+                selectedWeapon = descriptor.length > 2 ? parseNonNegative(descriptor[2], 0) : 0;
                 selectedGender = descriptor.length > 3 ? Math.max(0, Math.min(1, parseNonNegative(descriptor[3], 0))) : 0;
                 state = State.CHARACTER_SELECTED;
                 clientSequence = 1; // New RunGate TCP connection starts its own sequence at 1.
