@@ -136,7 +136,7 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         try {
             List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
                     Mir2LocalProtocolServer.CM_LOGIN_NOTICE_OK, 0, 0, 0, 0,
-                    new byte[0], responseTimeoutMs);
+                    new byte[0], responseTimeoutMs, 2);
             if (packets.size() < 2) {
                 throw new IOException("RunGate notice acknowledgement returned fewer than two start packets");
             }
