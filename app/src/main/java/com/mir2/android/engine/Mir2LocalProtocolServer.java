@@ -253,6 +253,12 @@ public final class Mir2LocalProtocolServer {
         }
     }
 
+    private int nextClientSequence() {
+        int current = clientSequence;
+        clientSequence = current >= 9 ? 1 : current + 1;
+        return current;
+    }
+
     private void require(State expected) {
         if (state != expected) throw new IllegalStateException("protocol state " + state + ", expected " + expected);
     }
