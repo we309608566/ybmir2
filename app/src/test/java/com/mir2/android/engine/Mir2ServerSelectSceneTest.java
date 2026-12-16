@@ -86,6 +86,16 @@ public class Mir2ServerSelectSceneTest {
         assertEquals(-1, scene.hitServer(20, 20));
     }
 
+    @Test public void threeServerRowsUseOriginalOneHundredPixelFirstOffset() throws Exception {
+        Mir2ServerSelectScene scene = new Mir2ServerSelectScene(fixture(), Arrays.asList(
+                new Mir2ServerSelectScene.Server("一区", 1),
+                new Mir2ServerSelectScene.Server("二区", 2),
+                new Mir2ServerSelectScene.Server("三区", 3)));
+        assertEquals(0, scene.hitServer(320f, 320f));
+        assertEquals(1, scene.hitServer(320f, 356f));
+        assertEquals(2, scene.hitServer(320f, 392f));
+    }
+
     @Test public void bakedCloseIconUsesOriginalTransparentHitZone() throws Exception {
         Mir2ServerSelectScene scene = new Mir2ServerSelectScene(fixture(),
                 Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
