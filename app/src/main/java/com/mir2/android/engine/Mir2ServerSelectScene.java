@@ -62,8 +62,8 @@ public final class Mir2ServerSelectScene {
                 float textSize = 11f * scale;
                 float textWidth = surface.measureText(label, textSize);
                 float textX = visibleButtonX + (button.width * scale - textWidth) / 2f;
-                surface.text(label, textX, visibleButtonY + 23f * scale,
-                        textSize, statusColor(servers.get(index).status));
+                surface.textOutline(label, textX, visibleButtonY + 23f * scale,
+                        textSize, statusColor(servers.get(index).status), 0xff000000, 1.2f * scale);
             }));
         }
         return Collections.unmodifiableList(commands);
