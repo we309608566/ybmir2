@@ -72,9 +72,12 @@ public final class Mir2MockLoginSession {
     /** Registers an account through the local CM/SM protocol adapter. */
     public synchronized boolean registerAccount(String account, String password, String confirmation) {
         requireStage(Stage.LOGIN);
-        if (account == null || password == null || confirmation == null || !password.equals(confirmation)) return false;
+        String normalizedAccount = account == null ? "" : account.trim();
+        if (normalizedAccount.isEmpty() || normalizedAccount.indexOf('/') >= 0
+                || password == null || password.isEmpty() || password.indexOf('/') >= 0
+                || confirmation == null || !password.equals(confirmation)) return false;
         Mir2SessionResponse response = protocolServer.exchange(
-                Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, account.trim() + "/" + password);
+                Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, normalizedAccount + "/" + password);
         return response.ident == 505;
     }
 
@@ -95,11 +98,14 @@ public final class Mir2MockLoginSession {
     /** Changes a local account password before authentication. */
     public synchronized boolean changePassword(String account, String oldPassword, String newPassword, String confirmation) {
         requireStage(Stage.LOGIN);
-        if (account == null || oldPassword == null || newPassword == null || confirmation == null
-                || !newPassword.equals(confirmation)) return false;
+        String normalizedAccount = account == null ? "" : account.trim();
+        if (normalizedAccount.isEmpty() || normalizedAccount.indexOf('/') >= 0
+                || oldPassword == null || oldPassword.isEmpty() || oldPassword.indexOf('/') >= 0
+                || newPassword == null || newPassword.isEmpty() || newPassword.indexOf('/') >= 0
+                || confirmation == null || !newPassword.equals(confirmation)) return false;
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
-                account.trim() + "/" + oldPassword + "/" + newPassword);
+                normalizedAccount + "/" + oldPassword + "/" + newPassword);
         return response.ident == 507;
     }
 
