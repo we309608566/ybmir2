@@ -153,24 +153,6 @@ public final class Mir2AccountDialogScene {
     }
     public String[] fields() { return Arrays.copyOf(fields, fields.length); }
 
-    /** Package-visible geometry seam for deterministic unit tests. */
-    Action hitForGeometry(float px, float py, float left, float top, float width, float height,
-                          float submitLeft, float submitTop, float submitWidth, float submitHeight) {
-        if (px >= submitLeft && px < submitLeft + submitWidth
-                && py >= submitTop && py < submitTop + submitHeight) return Action.SUBMIT;
-        if (px < left || px >= left + width || py < top || py >= top + height) return Action.CANCEL;
-        float relativeY = (py - top) / height;
-        if (mode == Mode.REGISTER) {
-            if (relativeY < 0.40f) return Action.ACCOUNT;
-            if (relativeY < 0.61f) return Action.PASSWORD;
-            return Action.CONFIRM;
-        }
-        if (relativeY < 0.40f) return Action.ACCOUNT;
-        if (relativeY < 0.55f) return Action.OLD_PASSWORD;
-        if (relativeY < 0.70f) return Action.NEW_PASSWORD;
-        return Action.CONFIRM;
-    }
-
     private int pressedButtonFrame(Action action) {
         if (action == Action.SUBMIT) return mode == Mode.REGISTER ? 62 : 81;
         if (action == Action.CANCEL) return 52;
