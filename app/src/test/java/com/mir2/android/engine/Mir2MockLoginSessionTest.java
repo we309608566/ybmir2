@@ -65,6 +65,23 @@ public class Mir2MockLoginSessionTest {
         assertTrace(session, "SM_NEWMAP map=Biqi x=2 y=2", "SM_LOGON actor=1 x=2 y=2 direction=4");
     }
 
+    @Test public void rejectsCharacterNamesThatBreakTheSlashDelimitedProtocol() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.submitLogin("111111", "111111"));
+        assertTrue(session.selectServer(0));
+        try {
+            session.createCharacter("bad/name", Mir2MockLoginSession.Job.WARRIOR,
+                    Mir2MockLoginSession.Gender.MALE);
+            fail("slash-delimited protocol names must be rejected");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            session.createCharacter("123456789012345", Mir2MockLoginSession.Job.WARRIOR,
+                    Mir2MockLoginSession.Gender.MALE);
+            fail("names longer than fourteen characters must be rejected");
+        } catch (IllegalArgumentException expected) { }
+        assertEquals("only the seeded character remains", 1, session.characters().size());
+    }
+
     @Test public void rejectsBadCredentialsAndUnknownCharacterActions() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertFalse(session.submitLogin("111111", "wrong"));
