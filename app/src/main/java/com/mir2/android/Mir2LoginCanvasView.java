@@ -43,6 +43,7 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2WorldScene worldScene;
     private boolean joystickActive;
+    private int activeJoystickPointerId = MotionEvent.INVALID_POINTER_ID;
     private int joystickDirection = -1;
     private long lastMovementTick;
     private long lastWorldFrameTime;
@@ -170,16 +171,33 @@ public final class Mir2LoginCanvasView extends View {
 
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (loadError != null) return true;
+        int action = event.getActionMasked();
         // Reject touches that begin in the letterbox before converting them to
         // logical coordinates. Once a gesture starts inside the canvas, allow
         // MOVE/UP outside it so joystick drags can still be released normally.
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+        if (action == MotionEvent.ACTION_DOWN
                 && !viewport.isInsideCanvas(event.getX(), event.getY())) {
             return false;
         }
-        CanvasViewport.Point point = viewport.physicalToLogical(event.getX(), event.getY());
+        int pointerIndex = 0;
+        if (worldScene != null && joystickActive) {
+            pointerIndex = event.findPointerIndex(activeJoystickPointerId);
+            if (action == MotionEvent.ACTION_POINTER_UP
+                    && event.getPointerId(event.getActionIndex()) == activeJoystickPointerId) {
+                stopJoystick();
+                invalidate();
+                return true;
+            }
+            if (action == MotionEvent.ACTION_MOVE && pointerIndex < 0) {
+                stopJoystick();
+                invalidate();
+                return true;
+            }
+        }
+        if (pointerIndex < 0 || pointerIndex >= event.getPointerCount()) pointerIndex = 0;
+        CanvasViewport.Point point = viewport.physicalToLogical(event.getX(pointerIndex), event.getY(pointerIndex));
         if (worldScene != null) {
-            handleWorldTouch(point.x, point.y, event.getActionMasked());
+            handleWorldTouch(point.x, point.y, action, event.getPointerId(pointerIndex));
             return true;
         }
         if (showingServerSelect && serverScene != null) {
@@ -437,7 +455,7 @@ public final class Mir2LoginCanvasView extends View {
         invalidate();
     }
 
-    private void handleWorldTouch(float logicalX, float logicalY, int action) {
+    private void handleWorldTouch(float logicalX, float logicalY, int action, int pointerId) {
         try {
             if (action == MotionEvent.ACTION_DOWN) {
                 if (logicalX >= 538 && logicalX <= 630 && logicalY >= 400 && logicalY <= 462) {
@@ -449,21 +467,28 @@ public final class Mir2LoginCanvasView extends View {
                 float dy = logicalY - 390f;
                 if (dx * dx + dy * dy <= 60f * 60f) {
                     joystickActive = true;
+                    activeJoystickPointerId = pointerId;
                     lastMovementTick = 0;
                     moveFromJoystick(dx, dy);
                 }
             } else if (action == MotionEvent.ACTION_MOVE && joystickActive) {
                 moveFromJoystick(logicalX - 78f, logicalY - 390f);
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                joystickActive = false;
-                joystickDirection = -1;
-                worldScene.stop();
+                stopJoystick();
             }
             invalidate();
         } catch (IOException | RuntimeException error) {
             loadError = "人物移动失败：" + error.getMessage();
+            stopJoystick();
             invalidate();
         }
+    }
+
+    private void stopJoystick() {
+        joystickActive = false;
+        activeJoystickPointerId = MotionEvent.INVALID_POINTER_ID;
+        joystickDirection = -1;
+        if (worldScene != null) worldScene.stop();
     }
 
     private void moveFromJoystick(float dx, float dy) throws IOException {
