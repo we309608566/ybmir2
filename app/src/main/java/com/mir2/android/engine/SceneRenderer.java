@@ -9,6 +9,14 @@ import java.util.List;
 public final class SceneRenderer {
     public enum Pass { GROUND, DECOR, OBJECT, OVERLAY }
 
+    /** Rendering primitives exposed to commands without leaking Android Canvas or RenderTarget. */
+    public interface DrawSurface {
+        void fillRect(float left, float top, float right, float bottom, int color);
+        void strokeRect(float left, float top, float right, float bottom, int color, float width);
+        void line(float x1, float y1, float x2, float y2, int color, float width);
+        void text(String value, float x, float y, float size, int color);
+    }
+
     public interface DrawCommand {
         Pass pass();
         float worldY();
@@ -19,18 +27,23 @@ public final class SceneRenderer {
         void beginPass(Pass pass);
         void applyCamera(CameraSystem camera);
         void clearCamera();
+        DrawSurface drawSurface();
         void endFrame();
     }
 
     public static final class RenderContext {
         public final Pass pass;
-
         private final CameraSystem worldCamera;
+        private final DrawSurface surface;
 
-        private RenderContext(RenderTarget target, CameraSystem camera, Pass pass) {
+        private RenderContext(CameraSystem camera, Pass pass, DrawSurface surface) {
             this.worldCamera = camera;
             this.pass = pass;
+            this.surface = surface;
         }
+
+        /** Draw through the renderer-owned abstraction, never through a platform Canvas. */
+        public DrawSurface surface() { return surface; }
 
         /** World coordinates to logical coordinates; forbidden for UI commands. */
         public CameraSystem.Point worldToLogical(float x, float y) {
@@ -49,6 +62,8 @@ public final class SceneRenderer {
         if (commands == null || camera == null || target == null) {
             throw new IllegalArgumentException("commands, camera and target are required");
         }
+        DrawSurface surface = target.drawSurface();
+        if (surface == null) throw new IllegalArgumentException("render target must provide a draw surface");
         try {
             for (Pass pass : ORDER) {
                 target.beginPass(pass);
@@ -63,7 +78,7 @@ public final class SceneRenderer {
                 if (pass == Pass.OBJECT) {
                     Collections.sort(selected, Comparator.comparingDouble(DrawCommand::worldY));
                 }
-                RenderContext context = new RenderContext(target, camera, pass);
+                RenderContext context = new RenderContext(camera, pass, surface);
                 for (DrawCommand command : selected) command.draw(context);
             }
         } finally {
