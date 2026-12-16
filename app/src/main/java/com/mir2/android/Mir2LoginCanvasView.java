@@ -330,7 +330,9 @@ public final class Mir2LoginCanvasView extends View {
             invalidate();
             return true;
         }
+        Mir2AccountDialogScene.Action releasedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
         if (accountDialogMode != null && motionAction == MotionEvent.ACTION_UP) {
+            releasedAccountDialogAction = pressedAccountDialogAction;
             pressedAccountDialogAction = Mir2AccountDialogScene.Action.NONE;
             refreshLoginCommands();
         }
@@ -556,6 +558,10 @@ public final class Mir2LoginCanvasView extends View {
                 if (accountDialogMode != null) {
                     Mir2AccountDialogScene dialog = buildAccountDialog();
                     Mir2AccountDialogScene.Action action = dialog.hit(point.x, point.y);
+                    // Match release to the original pressed target, just like the
+                    // other original UI screens; dragging across dialog controls
+                    // must not submit or cancel a different action.
+                    if (action != releasedAccountDialogAction) action = Mir2AccountDialogScene.Action.NONE;
                     if (action == Mir2AccountDialogScene.Action.SUBMIT) {
                         boolean success = accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER
                                 ? submitRegistration()
