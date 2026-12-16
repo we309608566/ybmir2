@@ -96,6 +96,18 @@ public class WilWixLibraryTest {
         }
     }
 
+    @Test public void rejectsTruncatedFramePayloadInsteadOfReadingPastFileEnd() throws Exception {
+        PairFiles files = writePalettedPair(Files.createTempDirectory("wil-wix-truncated"), 1, false);
+        byte[] image = Files.readAllBytes(files.wil.toPath());
+        Files.write(files.wil.toPath(), java.util.Arrays.copyOf(image, image.length - 1));
+        try (WilWixLibrary library = WilWixLibrary.open(files.wil, files.wix)) {
+            library.readFrame(0);
+            fail("Expected truncated WIL frame payload");
+        } catch (java.io.IOException expected) {
+            // Expected: payload length is checked against the actual image file boundary.
+        }
+    }
+
     @Test public void assetStoreFallsBackFromManifestWzlNameToLegacyWilPair() throws Exception {
         Path root = Files.createTempDirectory("mir2-wil-fallback");
         Path data = Files.createDirectories(root.resolve("data"));
