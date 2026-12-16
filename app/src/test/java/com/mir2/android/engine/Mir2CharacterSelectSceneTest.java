@@ -70,21 +70,21 @@ public class Mir2CharacterSelectSceneTest {
                 java.util.Arrays.asList(warrior, mage));
         scene.buildCommands();
         assertTrue(requested.contains(40));
-        assertTrue(requested.contains(260));
+        assertTrue(requested.contains(220));
         requested.clear();
 
         assertTrue(scene.select(1));
         scene.advanceAnimation(50);
         scene.buildCommands();
         assertTrue("previous selected slot must play the freeze transition", requested.contains(71));
-        assertTrue("new selected slot must play the unfreeze transition", requested.contains(261));
+        assertTrue("new selected slot must play the unfreeze transition", requested.contains(221));
         assertTrue("selection must draw the original additive effect sequence", requested.contains(5));
         requested.clear();
 
         scene.advanceAnimation(600);
         scene.buildCommands();
         assertTrue("previous slot must settle on frozen frame 60", requested.contains(60));
-        assertTrue("new slot must settle on its standing frame", requested.contains(240));
+        assertTrue("new slot must settle on its standing frame", requested.contains(200));
     }
 
     @Test public void supportsCreateSelectAndDeleteCharacter() throws Exception {
@@ -219,14 +219,14 @@ public class Mir2CharacterSelectSceneTest {
         scene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
         scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
         scene.buildCommands();
-        assertTrue(spriteFrames.contains(240)); // 40 + class(2)*40 + female(1)*120
+        assertTrue(spriteFrames.contains(200)); // 40 + class(1)*40 + female(1)*120
         assertTrue(uiFrames.contains(Mir2OriginalUiManifest.CREATE_MAGE_HIGHLIGHT_FRAME));
 
         spriteFrames.clear();
         uiFrames.clear();
         scene.setCreateJob(Mir2MockLoginSession.Job.TAOIST);
         scene.buildCommands();
-        assertTrue(spriteFrames.contains(200)); // 40 + class(1)*40 + female(1)*120
+        assertTrue(spriteFrames.contains(240)); // 40 + class(2)*40 + female(1)*120
         assertTrue(uiFrames.contains(Mir2OriginalUiManifest.CREATE_TAOIST_HIGHLIGHT_FRAME));
     }
 
