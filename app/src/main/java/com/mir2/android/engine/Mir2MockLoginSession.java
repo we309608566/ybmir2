@@ -309,11 +309,17 @@ public final class Mir2MockLoginSession {
         public final String name;
         public final Job job;
         public final Gender gender;
+        public final int level;
         CharacterInfo(String id, String name, Job job, Gender gender) {
+            this(id, name, job, gender, 1);
+        }
+        CharacterInfo(String id, String name, Job job, Gender gender, int level) {
+            if (level < 1) throw new IllegalArgumentException("character level must be positive");
             this.id = id;
             this.name = name;
             this.job = job;
             this.gender = gender;
+            this.level = level;
         }
     }
 }
