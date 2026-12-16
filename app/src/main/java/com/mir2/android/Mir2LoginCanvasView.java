@@ -1108,6 +1108,10 @@ public final class Mir2LoginCanvasView extends View {
                     lastMovementTick = 0;
                     worldScene.setJoystickVector(dx, dy);
                     moveFromJoystick(dx, dy);
+                } else {
+                    com.mir2.android.engine.CameraSystem.Point worldPoint =
+                            worldScene.camera().logicalToWorld(logicalX, logicalY);
+                    worldScene.selectMonsterAtWorld(worldPoint.x, worldPoint.y, 1);
                 }
             } else if (action == MotionEvent.ACTION_MOVE && joystickActive) {
                 float dx = logicalX - 78f;
