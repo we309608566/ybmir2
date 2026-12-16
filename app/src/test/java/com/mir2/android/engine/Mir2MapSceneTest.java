@@ -68,6 +68,7 @@ public class Mir2MapSceneTest {
                 @Override public void strokeRect(float l,float t,float r,float b,int c,float w) { }
                 @Override public void line(float x1,float y1,float x2,float y2,int c,float w) { }
                 @Override public void text(String v,float x,float y,float s,int c) { }
+                @Override public void circle(float x,float y,float r,int c,float w) { }
                 @Override public void drawFrame(WzlWzxLibrary.Frame f,float ax,float ay) {
                     drawn.add(ax + "," + ay + ":" + f.offsetX + "," + f.offsetY);
                 }
