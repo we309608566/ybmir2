@@ -3,6 +3,9 @@ package com.mir2.android.engine;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Deterministic in-process server adapter for exercising the original pre-game state flow. */
 public final class Mir2MockLoginSession {
@@ -18,6 +21,7 @@ public final class Mir2MockLoginSession {
     private String selectedCharacterId;
     private final List<Server> servers = Collections.singletonList(new Server("本地模拟区", 1));
     private final List<CharacterInfo> characters = new ArrayList<>();
+    private final Map<String, String[]> registrationProfiles = new HashMap<>();
     private int nextCharacterId = 1;
     private String worldMapName;
     private int worldSpawnX = -1, worldSpawnY = -1, worldDirection = 4;
@@ -65,6 +69,20 @@ public final class Mir2MockLoginSession {
         Mir2LocalProtocolServer.Response response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, account.trim() + "/" + password);
         return response.ident == 505;
+    }
+
+    /** Registers the original 13-field account form; profile data remains in the mock server session. */
+    public synchronized boolean registerAccount(String account, String password,
+                                                String confirmation, String[] profileFields) {
+        if (profileFields == null || profileFields.length != 13) return false;
+        if (!registerAccount(account, password, confirmation)) return false;
+        registrationProfiles.put(account.trim(), Arrays.copyOf(profileFields, profileFields.length));
+        return true;
+    }
+
+    public synchronized String[] registrationProfile(String account) {
+        String[] profile = registrationProfiles.get(account == null ? "" : account.trim());
+        return profile == null ? null : Arrays.copyOf(profile, profile.length);
     }
 
     /** Changes a local account password before authentication. */
