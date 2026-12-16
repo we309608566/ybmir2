@@ -26,28 +26,32 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                 && !socket.isInputShutdown() && !socket.isOutputShutdown();
     }
 
-    public synchronized void connect(String host, int port, int connectTimeoutMs,
-                                      int readTimeoutMs) throws IOException {
+    public void connect(String host, int port, int connectTimeoutMs,
+                        int readTimeoutMs) throws IOException {
         if (host == null || host.trim().isEmpty()) throw new IllegalArgumentException("host is empty");
         if (port < 1 || port > 65535) throw new IllegalArgumentException("invalid port");
         if (connectTimeoutMs < 1 || readTimeoutMs < 0) throw new IllegalArgumentException("invalid timeout");
-        close();
-        Socket candidate = new Socket();
-        try {
-            candidate.setTcpNoDelay(true);
-            candidate.connect(new InetSocketAddress(host.trim(), port), connectTimeoutMs);
-            candidate.setSoTimeout(readTimeoutMs);
-            socket = candidate;
-            input = candidate.getInputStream();
-            output = candidate.getOutputStream();
-            this.readTimeoutMs = readTimeoutMs;
-            protocol.reset();
-        } catch (IOException | RuntimeException failure) {
-            try { candidate.close(); } catch (IOException ignored) { }
-            socket = null;
-            input = null;
-            output = null;
-            throw failure;
+        synchronized (exchangeLock) {
+            synchronized (this) {
+                close();
+                Socket candidate = new Socket();
+                try {
+                    candidate.setTcpNoDelay(true);
+                    candidate.connect(new InetSocketAddress(host.trim(), port), connectTimeoutMs);
+                    candidate.setSoTimeout(readTimeoutMs);
+                    socket = candidate;
+                    input = candidate.getInputStream();
+                    output = candidate.getOutputStream();
+                    this.readTimeoutMs = readTimeoutMs;
+                    protocol.reset();
+                } catch (IOException | RuntimeException failure) {
+                    try { candidate.close(); } catch (IOException ignored) { }
+                    socket = null;
+                    input = null;
+                    output = null;
+                    throw failure;
+                }
+            }
         }
     }
 
