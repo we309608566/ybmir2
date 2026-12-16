@@ -13,7 +13,7 @@ public class Mir2FrameDecoderTest {
     @Test public void assemblesAFrameSplitAcrossSocketReads() {
         Mir2FrameDecoder decoder = new Mir2FrameDecoder();
         assertTrue(decoder.feed(bytes("#0ABC")).isEmpty());
-        assertEquals(4, decoder.bufferedByteCount());
+        assertEquals(5, decoder.bufferedByteCount());
         List<byte[]> frames = decoder.feed(bytes("!"));
         assertEquals(1, frames.size());
         assertEquals("#0ABC!", new String(frames.get(0), StandardCharsets.US_ASCII));
