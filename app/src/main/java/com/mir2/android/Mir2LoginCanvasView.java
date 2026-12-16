@@ -3,10 +3,17 @@ package com.mir2.android;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.view.MotionEvent;
+import android.view.KeyEvent;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
+import android.text.InputType;
 import android.view.View;
 
 import com.mir2.android.engine.CanvasViewport;
 import com.mir2.android.engine.Mir2AssetStore;
+import com.mir2.android.engine.Mir2CharacterSelectScene;
 import com.mir2.android.engine.Mir2LoginScene;
 import com.mir2.android.engine.Mir2MockLoginSession;
 import com.mir2.android.engine.Mir2ResourcePaths;
@@ -26,6 +33,8 @@ public final class Mir2LoginCanvasView extends View {
     private List<SceneRenderer.DrawCommand> loginCommands = Collections.emptyList();
     private String loadError = "正在检查 /storage/emulated/0/mir2/data 原始素材…";
     private boolean showingServerSelect;
+    private boolean showingCharacterSelect;
+    private Mir2CharacterSelectScene characterScene;
     private String selectedServerName;
     private final Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2ServerSelectScene serverScene;
@@ -53,6 +62,8 @@ public final class Mir2LoginCanvasView extends View {
         closeAssets();
         loginCommands = Collections.emptyList();
         showingServerSelect = false;
+        showingCharacterSelect = false;
+        characterScene = null;
         selectedServerName = null;
         serverScene = null;
         Mir2ResourcePaths paths = Mir2ResourcePaths.defaultLocation();
@@ -91,11 +102,7 @@ public final class Mir2LoginCanvasView extends View {
         if (loadError == null && !loginCommands.isEmpty()) {
             renderer.render(loginCommands, new com.mir2.android.engine.CameraSystem(0, 0),
                     new AndroidCanvasRenderTarget(canvas, frameCache));
-            if (selectedServerName != null) {
-                AndroidCanvasRenderTarget target = new AndroidCanvasRenderTarget(canvas, frameCache);
-                target.text("已选择区服：" + selectedServerName, 12, 466, 12, 0xffffffff);
-                target.endFrame();
-            }
+
         } else {
             AndroidCanvasRenderTarget target = new AndroidCanvasRenderTarget(canvas, frameCache);
             target.text("MIR2 ORIGINAL CLIENT", 18, 34, 18, 0xffffffff);
@@ -113,13 +120,62 @@ public final class Mir2LoginCanvasView extends View {
         if (loadError != null || loginCommands.isEmpty()) return true;
         CanvasViewport.Point point = viewport.physicalToLogical(event.getX(), event.getY());
         try {
-            if (showingServerSelect) {
+            if (showingCharacterSelect) {
+                if (characterScene.hitCreateNameField(point.x, point.y)) {
+                    requestFocus();
+                    InputMethodManager input = (InputMethodManager) getContext()
+                            .getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (input != null) input.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+                    return true;
+                }
+                Mir2CharacterSelectScene.Action action = characterScene.hitAction(point.x, point.y);
+                switch (action) {
+                    case SELECT_FIRST:
+                    case SELECT_SECOND:
+                        int slot = action == Mir2CharacterSelectScene.Action.SELECT_FIRST ? 0 : 1;
+                        if (characterScene.select(slot)) {
+                            session.selectCharacter(session.characters().get(slot).id);
+                            loginCommands = characterScene.buildCommands();
+                        }
+                        break;
+                    case CREATE:
+                        characterScene.beginCreate();
+                        loginCommands = characterScene.buildCommands();
+                        break;
+                    case CREATE_OK:
+                        Mir2MockLoginSession.CharacterInfo created = characterScene.confirmCreate();
+                        session.createCharacter(created.name, created.job, created.gender);
+                        characterScene = new Mir2CharacterSelectScene(assets::readFrame,
+                                session.selectedServer(), session.characters());
+                        loginCommands = characterScene.buildCommands();
+                        break;
+                    case CREATE_CLOSE:
+                        characterScene.cancelCreate();
+                        loginCommands = characterScene.buildCommands();
+                        break;
+                    case DELETE:
+                        int selectedIndex = characterScene.selectedIndex();
+                        if (selectedIndex >= 0 && selectedIndex < session.characters().size()) {
+                            session.deleteCharacter(session.characters().get(selectedIndex).id);
+                            characterScene = new Mir2CharacterSelectScene(assets::readFrame,
+                                    session.selectedServer(), session.characters());
+                            loginCommands = characterScene.buildCommands();
+                        }
+                        break;
+                    default:
+                        break;
+                }
+                invalidate();
+            } else if (showingServerSelect) {
                 int selected = serverScene.hitServer(point.x, point.y);
-                if (selected >= 0) {
-                    if (session.selectServer(selected)) {
-                        selectedServerName = session.selectedServer();
-                        invalidate();
-                    }
+                if (selected >= 0 && session.selectServer(selected)) {
+                    selectedServerName = session.selectedServer();
+                    characterScene = new Mir2CharacterSelectScene(assets::readFrame,
+                            selectedServerName, session.characters());
+                    loginCommands = characterScene.buildCommands();
+                    showingServerSelect = false;
+                    showingCharacterSelect = true;
+                    invalidate();
                 }
             } else {
                 Mir2LoginScene scene = new Mir2LoginScene(assets::readFrame);
@@ -128,7 +184,6 @@ public final class Mir2LoginCanvasView extends View {
                                 Mir2MockLoginSession.DEFAULT_PASSWORD)) {
                     loginCommands = serverScene.buildCommands();
                     showingServerSelect = true;
-                    selectedServerName = null;
                     invalidate();
                 }
             }
@@ -137,6 +192,48 @@ public final class Mir2LoginCanvasView extends View {
             invalidate();
         }
         return true;
+    }
+
+    @Override public boolean onCheckIsTextEditor() {
+        return showingCharacterSelect && characterScene != null && characterScene.isCreateMode();
+    }
+
+    @Override public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+        if (!onCheckIsTextEditor()) return null;
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+        outAttrs.imeOptions = EditorInfo.IME_ACTION_DONE;
+        return new BaseInputConnection(this, false) {
+            @Override public boolean commitText(CharSequence text, int newCursorPosition) {
+                String current = characterScene.createName();
+                String next = current + (text == null ? "" : text);
+                if (next.length() <= 14) characterScene.setCreateName(next);
+                refreshCharacterCommands();
+                return true;
+            }
+            @Override public boolean deleteSurroundingText(int beforeLength, int afterLength) {
+                String current = characterScene.createName();
+                int end = Math.max(0, current.length() - Math.max(1, beforeLength));
+                characterScene.setCreateName(current.substring(0, end));
+                refreshCharacterCommands();
+                return true;
+            }
+        };
+    }
+
+    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (onCheckIsTextEditor() && keyCode == KeyEvent.KEYCODE_DEL) {
+            String current = characterScene.createName();
+            if (!current.isEmpty()) characterScene.setCreateName(current.substring(0, current.length() - 1));
+            refreshCharacterCommands();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    private void refreshCharacterCommands() {
+        try { loginCommands = characterScene.buildCommands(); }
+        catch (IOException error) { loadError = "创角素材加载失败：" + error.getMessage(); }
+        invalidate();
     }
 
     private synchronized void closeAssets() {
