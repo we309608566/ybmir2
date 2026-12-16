@@ -1,0 +1,57 @@
+package com.mir2.android.engine;
+
+import org.junit.Test;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import static org.junit.Assert.*;
+
+public class Mir2ServerSelectSceneTest {
+    private static WzlWzxLibrary.FrameProvider fixture() throws Exception {
+        Path root = Files.createTempDirectory("mir2-server-ui");
+        byte[] wzl = new byte[64 + 16 + 4];
+        ByteBuffer b = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
+        b.putInt(44, 2);
+        b.position(64);
+        for (int i = 0; i < 2; i++) {
+            b.put((byte) 6).put((byte) 0).putShort((short) 0);
+            b.putShort((short) 1).putShort((short) 1);
+            b.putShort((short) 0).putShort((short) 0);
+            b.putInt(3).put(new byte[]{3, 2, 1});
+        }
+        Files.write(root.resolve("Prguse.wzl"), wzl);
+        ByteBuffer idx = ByteBuffer.allocate(48).order(ByteOrder.LITTLE_ENDIAN);
+        idx.position(44);
+        idx.putInt(2).putInt(64);
+        Files.write(root.resolve("Prguse.wzx"), idx.array());
+        WzlWzxLibrary lib = WzlWzxLibrary.open(root.resolve("Prguse.wzl").toFile(), root.resolve("Prguse.wzx").toFile());
+        return (name, frame) -> lib.readFrame(frame);
+    }
+
+    @Test public void buildsOriginalPanelAndButtonCommands() throws Exception {
+        WzlWzxLibrary.FrameProvider frames = fixture();
+        Mir2ServerSelectScene scene = new Mir2ServerSelectScene(frames,
+                Arrays.asList(new Mir2ServerSelectScene.Server("本地模拟区", 1)));
+        List<SceneRenderer.DrawCommand> commands = scene.buildCommands();
+        assertEquals(2, commands.size());
+        for (SceneRenderer.DrawCommand command : commands) assertEquals(SceneRenderer.Pass.OVERLAY, command.pass());
+    }
+
+    @Test public void hitTestingUsesTheSameCenteredButtonGeometry() throws Exception {
+        WzlWzxLibrary.FrameProvider frames = fixture();
+        Mir2ServerSelectScene scene = new Mir2ServerSelectScene(frames,
+                Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
+        assertEquals(0, scene.hitServer(320, 240 + 204 * 0.8f + 1));
+        assertEquals(-1, scene.hitServer(20, 20));
+    }
+
+    @Test(expected = IOException.class)
+    public void missingOriginalServerPanelFailsInsteadOfSubstitutingArtwork() throws Exception {
+        Mir2ServerSelectScene scene = new Mir2ServerSelectScene((name, index) -> null,
+                Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
+        scene.buildCommands();
+    }
+}
