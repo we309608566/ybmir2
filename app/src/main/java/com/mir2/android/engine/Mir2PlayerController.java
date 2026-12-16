@@ -40,7 +40,10 @@ public final class Mir2PlayerController {
     public synchronized boolean move(int newDirection, boolean run, Mir2MapCollision collision) throws IOException {
         if (collision == null) throw new IllegalArgumentException("collision map is required");
         if (newDirection < 0 || newDirection > 7) throw new IllegalArgumentException("direction must be 0..7");
+        Motion nextMotion = run ? Motion.RUN : Motion.WALK;
+        boolean restartAction = motion != nextMotion || direction != newDirection;
         direction = newDirection;
+        if (restartAction) resetAnimation();
         int steps = run ? 2 : 1;
         int nextX = tileX;
         int nextY = tileY;
@@ -51,16 +54,13 @@ public final class Mir2PlayerController {
             float worldY = nextY * (float) Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
             if (!collision.canWalkAt(worldX, worldY)) {
                 motion = Motion.STAND;
-                animationFrame = 0;
-                animationElapsedMs = 0;
+                resetAnimation();
                 return false;
             }
         }
         tileX = nextX;
         tileY = nextY;
-        motion = run ? Motion.RUN : Motion.WALK;
-        animationFrame = 0;
-        animationElapsedMs = 0;
+        motion = nextMotion;
         return true;
     }
 
@@ -69,16 +69,20 @@ public final class Mir2PlayerController {
         if (x < 0 || y < 0 || newDirection < 0 || newDirection > 7) {
             throw new IllegalArgumentException("invalid server movement response");
         }
+        Motion nextMotion = run ? Motion.RUN : Motion.WALK;
+        if (motion != nextMotion || direction != newDirection) resetAnimation();
         tileX = x;
         tileY = y;
         direction = newDirection;
-        motion = run ? Motion.RUN : Motion.WALK;
-        animationFrame = 0;
-        animationElapsedMs = 0;
+        motion = nextMotion;
     }
 
     public synchronized void stop() {
         motion = Motion.STAND;
+        resetAnimation();
+    }
+
+    private void resetAnimation() {
         animationFrame = 0;
         animationElapsedMs = 0;
     }
@@ -91,14 +95,10 @@ public final class Mir2PlayerController {
         animationElapsedMs += elapsedMs;
         while (animationElapsedMs >= frameDuration && motion != Motion.STAND) {
             animationElapsedMs -= frameDuration;
-            if (animationFrame >= 5) {
-                // Delphi human HA actions are one-shot; the next idle tick returns to Stand.
-                motion = Motion.STAND;
-                animationFrame = 0;
-                animationElapsedMs = 0;
-            } else {
-                animationFrame++;
-            }
+            // Keep the six-frame movement cycle running until stop() or a new
+            // movement state arrives. Server position acknowledgements must not
+            // restart the animation on every walk/run packet.
+            animationFrame = (animationFrame + 1) % 6;
         }
     }
 
