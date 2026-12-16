@@ -45,6 +45,9 @@ public final class Mir2LoginCanvasView extends View {
     private long lastMovementTick;
     private long lastWorldFrameTime;
     private Mir2ServerSelectScene serverScene;
+    private String loginAccount = Mir2LoginScene.DEFAULT_ACCOUNT;
+    private String loginPassword = Mir2LoginScene.DEFAULT_PASSWORD;
+    private int focusedLoginField = -1; // 0 account, 1 password
 
     public Mir2LoginCanvasView(Context context) {
         super(context);
@@ -71,6 +74,9 @@ public final class Mir2LoginCanvasView extends View {
         closeWorldScene();
         session = new Mir2MockLoginSession();
         loginCommands = Collections.emptyList();
+        loginAccount = Mir2LoginScene.DEFAULT_ACCOUNT;
+        loginPassword = Mir2LoginScene.DEFAULT_PASSWORD;
+        focusedLoginField = -1;
         showingServerSelect = false;
         showingCharacterSelect = false;
         characterScene = null;
@@ -86,7 +92,7 @@ public final class Mir2LoginCanvasView extends View {
             assets = new Mir2AssetStore(paths, 4, 192);
             Mir2LoginScene scene = new Mir2LoginScene(assets::readFrame);
             loginCommands = scene.buildCommands(
-                    Mir2LoginScene.DEFAULT_ACCOUNT, Mir2LoginScene.DEFAULT_PASSWORD);
+                    loginAccount, loginPassword);
             serverScene = new Mir2ServerSelectScene(assets::readFrame,
                     java.util.Collections.singletonList(
                             new Mir2ServerSelectScene.Server("本地模拟区", 1)));
@@ -263,9 +269,19 @@ public final class Mir2LoginCanvasView extends View {
                 }
             } else {
                 Mir2LoginScene scene = new Mir2LoginScene(assets::readFrame);
+                if (Mir2OriginalUiManifest.accountField().contains(point.x, point.y)) {
+                    focusedLoginField = 0;
+                    requestLoginKeyboard();
+                    return true;
+                }
+                if (Mir2OriginalUiManifest.passwordField().contains(point.x, point.y)) {
+                    focusedLoginField = 1;
+                    requestLoginKeyboard();
+                    return true;
+                }
+                focusedLoginField = -1;
                 if (scene.hitSubmit(point.x, point.y)
-                        && session.submitLogin(Mir2MockLoginSession.DEFAULT_ACCOUNT,
-                                Mir2MockLoginSession.DEFAULT_PASSWORD)) {
+                        && session.submitLogin(loginAccount, loginPassword)) {
                     loginCommands = serverScene.buildCommands();
                     showingServerSelect = true;
                     invalidate();
@@ -279,26 +295,46 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     @Override public boolean onCheckIsTextEditor() {
-        return showingCharacterSelect && characterScene != null && characterScene.isCreateMode();
+        return (showingCharacterSelect && characterScene != null && characterScene.isCreateMode())
+                || (!showingServerSelect && !showingCharacterSelect && worldScene == null && focusedLoginField >= 0);
     }
 
     @Override public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
         if (!onCheckIsTextEditor()) return null;
+        boolean creatingCharacter = showingCharacterSelect && characterScene != null && characterScene.isCreateMode();
         outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+        if (!creatingCharacter && focusedLoginField == 1) {
+            outAttrs.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD;
+        }
         outAttrs.imeOptions = EditorInfo.IME_ACTION_DONE;
         return new BaseInputConnection(this, false) {
             @Override public boolean commitText(CharSequence text, int newCursorPosition) {
-                String current = characterScene.createName();
+                String current = creatingCharacter ? characterScene.createName()
+                        : (focusedLoginField == 0 ? loginAccount : loginPassword);
                 String next = current + (text == null ? "" : text);
-                if (next.length() <= 14) characterScene.setCreateName(next);
-                refreshCharacterCommands();
+                if (creatingCharacter) {
+                    if (next.length() <= 14) characterScene.setCreateName(next);
+                    refreshCharacterCommands();
+                } else if (next.length() <= 32) {
+                    if (focusedLoginField == 0) loginAccount = next;
+                    else loginPassword = next;
+                    refreshLoginCommands();
+                }
                 return true;
             }
             @Override public boolean deleteSurroundingText(int beforeLength, int afterLength) {
-                String current = characterScene.createName();
+                String current = creatingCharacter ? characterScene.createName()
+                        : (focusedLoginField == 0 ? loginAccount : loginPassword);
                 int end = Math.max(0, current.length() - Math.max(1, beforeLength));
-                characterScene.setCreateName(current.substring(0, end));
-                refreshCharacterCommands();
+                String next = current.substring(0, end);
+                if (creatingCharacter) {
+                    characterScene.setCreateName(next);
+                    refreshCharacterCommands();
+                } else {
+                    if (focusedLoginField == 0) loginAccount = next;
+                    else loginPassword = next;
+                    refreshLoginCommands();
+                }
                 return true;
             }
         };
@@ -306,12 +342,39 @@ public final class Mir2LoginCanvasView extends View {
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (onCheckIsTextEditor() && keyCode == KeyEvent.KEYCODE_DEL) {
-            String current = characterScene.createName();
-            if (!current.isEmpty()) characterScene.setCreateName(current.substring(0, current.length() - 1));
-            refreshCharacterCommands();
+            String current = showingCharacterSelect ? characterScene.createName()
+                    : (focusedLoginField == 0 ? loginAccount : loginPassword);
+            if (!current.isEmpty()) {
+                String next = current.substring(0, current.length() - 1);
+                if (showingCharacterSelect) {
+                    characterScene.setCreateName(next);
+                    refreshCharacterCommands();
+                } else {
+                    if (focusedLoginField == 0) loginAccount = next;
+                    else loginPassword = next;
+                    refreshLoginCommands();
+                }
+            }
             return true;
         }
         return super.onKeyDown(keyCode, event);
+    }
+
+    private void requestLoginKeyboard() {
+        requestFocus();
+        InputMethodManager input = (InputMethodManager) getContext()
+                .getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (input != null) input.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    private void refreshLoginCommands() {
+        try {
+            loginCommands = new Mir2LoginScene(assets::readFrame).buildCommands(loginAccount, loginPassword);
+            loadError = null;
+        } catch (IOException error) {
+            loadError = "登录素材加载失败：" + error.getMessage();
+        }
+        invalidate();
     }
 
     private void refreshCharacterCommands() {
