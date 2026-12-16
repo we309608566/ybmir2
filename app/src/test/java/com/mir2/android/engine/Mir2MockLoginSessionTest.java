@@ -47,6 +47,19 @@ public class Mir2MockLoginSessionTest {
                 "111111/111111/abc").ident);
     }
 
+    @Test public void remoteBackendDoesNotClaimUnsupportedRegistrationProfilePersistence() {
+        Mir2TcpSessionBackend remote = new Mir2TcpSessionBackend("127.0.0.1", 7000);
+        assertFalse(remote.supportsRegistrationProfile());
+        Mir2MockLoginSession session = new Mir2MockLoginSession(remote);
+        String[] profile = new String[13];
+        assertFalse(session.registerAccount("profile01", "secret1", "secret1", profile));
+        assertEquals(Mir2MockLoginSession.Stage.LOGIN, session.stage());
+        assertTrue(remote.trace().isEmpty());
+        assertTrue(new Mir2LocalSessionBackend(new Mir2LocalProtocolServer())
+                .supportsRegistrationProfile());
+        remote.close();
+    }
+
     @Test public void fullRegistrationProfileIsStoredAlongsideAccountCredentials() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         String[] profile = {
