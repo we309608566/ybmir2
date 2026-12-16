@@ -14,7 +14,7 @@ import java.util.Map;
 public final class Mir2LocalProtocolServer {
     public static final int CM_QUERY_CHR = 100, CM_NEW_CHR = 101, CM_DEL_CHR = 102,
             CM_SEL_CHR = 103, CM_SELECT_SERVER = 104;
-    public static final int CM_PROTOCOL = 2000, CM_ID_PASSWORD = 2001;
+    public static final int CM_PROTOCOL = 2000, CM_ID_PASSWORD = 2001, CM_REGISTER_ACCOUNT = 2002, CM_CHANGE_PASSWORD = 2003;
     public static final int CM_WALK = 3011, CM_RUN = 3013;
     public static final long DEFAULT_WALK_INTERVAL_MS = 600L, DEFAULT_RUN_INTERVAL_MS = 600L;
     public static final int CM_LOGIN_NOTICE_OK = 1018;
@@ -35,11 +35,13 @@ public final class Mir2LocalProtocolServer {
     private String selectedCharacter = "";
     private int selectedJob, selectedDress, selectedHair, selectedWeapon, selectedGender;
     private final List<String> characters = new ArrayList<>(Collections.singletonList("Hero"));
+    private final Map<String, String> accounts = new HashMap<>();
     private final Map<String, String> characterDescriptors = new HashMap<>();
     private final List<String> trace = new ArrayList<>();
 
     public Mir2LocalProtocolServer() {
         characterDescriptors.put("Hero", "0/0/1/0");
+        accounts.put("111111", "111111");
     }
 
     public synchronized Response exchange(int cmId, String body) {
@@ -219,12 +221,32 @@ public final class Mir2LocalProtocolServer {
                 if (state != State.CONNECTED) throw new IllegalStateException("login already authenticated");
                 if (!protocolNegotiated) throw new IllegalStateException("CM_PROTOCOL negotiation is required before login");
                 String[] credentials = body.split("/", -1);
-                if (credentials.length != 2 || !"111111".equals(credentials[0]) || !"111111".equals(credentials[1])) {
+                if (credentials.length != 2 || !accounts.containsKey(credentials[0]) || !accounts.get(credentials[0]).equals(credentials[1])) {
                     return new Response(SM_PASSWORD_FAIL, 0, "");
                 }
                 account = credentials[0];
                 state = State.AUTHENTICATED;
                 return new Response(SM_PASS_OK_SELECT_SERVER, 0, "本地模拟区/1");
+            case CM_REGISTER_ACCOUNT:
+                require(State.CONNECTED);
+                String[] registration = body.split("/", -1);
+                if (registration.length != 2 || !validAccount(registration[0]) || !validPassword(registration[1])
+                        || accounts.containsKey(registration[0])) {
+                    return new Response(506, 0, ""); // SM_REGISTER_FAIL
+                }
+                accounts.put(registration[0], registration[1]);
+                trace.add("MOCK_ACCOUNT_REGISTERED " + registration[0]);
+                return new Response(505, 0, ""); // SM_REGISTER_OK
+            case CM_CHANGE_PASSWORD:
+                require(State.CONNECTED);
+                String[] change = body.split("/", -1);
+                if (change.length != 3 || !accounts.containsKey(change[0])
+                        || !accounts.get(change[0]).equals(change[1]) || !validPassword(change[2])) {
+                    return new Response(508, 0, ""); // SM_CHANGE_PASSWORD_FAIL
+                }
+                accounts.put(change[0], change[2]);
+                trace.add("MOCK_PASSWORD_CHANGED " + change[0]);
+                return new Response(507, 0, ""); // SM_CHANGE_PASSWORD_OK
             case CM_SELECT_SERVER:
                 require(State.AUTHENTICATED);
                 if (!"本地模拟区".equals(body)) throw new IllegalArgumentException("unknown mock server");
@@ -285,6 +307,14 @@ public final class Mir2LocalProtocolServer {
             default:
                 throw new IllegalArgumentException("unsupported client message: " + ident);
         }
+    }
+
+    private static boolean validAccount(String value) {
+        return value != null && value.matches("[A-Za-z0-9_]{3,16}");
+    }
+
+    private static boolean validPassword(String value) {
+        return value != null && value.matches("[A-Za-z0-9_]{6,32}");
     }
 
     private static int parseNonNegative(String value, int fallback) {
