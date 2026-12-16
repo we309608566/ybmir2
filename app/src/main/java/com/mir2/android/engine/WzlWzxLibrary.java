@@ -15,7 +15,7 @@ import java.util.zip.Inflater;
  * Bounded reader for the WZL frame container paired with its WZX offset index.
  * Pixel decoding is platform-neutral; Android Bitmap creation belongs in the render adapter.
  */
-public final class WzlWzxLibrary implements Closeable {
+public final class WzlWzxLibrary implements Mir2ImageLibrary {
     public static final int WZL_HEADER_BYTES = 64;
     public static final int FRAME_HEADER_BYTES = 16;
     public static final int MAX_DIMENSION = 8192;
@@ -266,7 +266,7 @@ public final class WzlWzxLibrary implements Closeable {
         public final int offsetY;
         private final int[] argb;
 
-        private Frame(int index, int width, int height, int offsetX, int offsetY, int[] argb) {
+        Frame(int index, int width, int height, int offsetX, int offsetY, int[] argb) {
             this.index = index;
             this.width = width;
             this.height = height;
