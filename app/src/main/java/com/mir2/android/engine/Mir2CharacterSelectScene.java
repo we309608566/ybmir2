@@ -19,6 +19,8 @@ public final class Mir2CharacterSelectScene {
     private int selected = -1;
     private int selectedAnimationFrame;
     private long selectedAnimationElapsedMs;
+    private int createPreviewFrame;
+    private long createPreviewElapsedMs;
     private boolean createMode;
     private int createSlot;
     private Mir2MockLoginSession.Job createJob = Mir2MockLoginSession.Job.WARRIOR;
@@ -196,7 +198,7 @@ public final class Mir2CharacterSelectScene {
         commands.add(command(surface -> surface.drawFrameScaled(agree,
                 agreeX - agree.offsetX * scale, agreeY - agree.offsetY * scale, scale, scale)));
 
-        int previewIndex = 40 + jobIndex * 40 + genderIndex * 120;
+        int previewIndex = 40 + jobIndex * 40 + genderIndex * 120 + createPreviewFrame;
         WzlWzxLibrary.Frame preview = required(Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY, previewIndex);
         float[] position = standingPosition(jobIndex, genderIndex, createSlot);
         commands.add(command(surface -> surface.drawFrameScaled(
@@ -327,7 +329,15 @@ public final class Mir2CharacterSelectScene {
     /** Original selected-character idle action: 16 frames, one frame every 300ms. */
     public void advanceAnimation(long elapsedMs) {
         if (elapsedMs < 0) throw new IllegalArgumentException("elapsed time cannot be negative");
-        if (selected < 0 || createMode || deleteConfirm) return;
+        if (createMode) {
+            createPreviewElapsedMs += elapsedMs;
+            while (createPreviewElapsedMs >= 300L) {
+                createPreviewElapsedMs -= 300L;
+                createPreviewFrame = (createPreviewFrame + 1) % 16;
+            }
+            return;
+        }
+        if (selected < 0 || deleteConfirm) return;
         selectedAnimationElapsedMs += elapsedMs;
         while (selectedAnimationElapsedMs >= 300L) {
             selectedAnimationElapsedMs -= 300L;
@@ -346,6 +356,7 @@ public final class Mir2CharacterSelectScene {
     }
 
     public int selectedAnimationFrame() { return selectedAnimationFrame; }
+    public int createPreviewFrame() { return createPreviewFrame; }
     public int selectedIndex() { return selected; }
     public boolean isCreateMode() { return createMode; }
     public String createName() { return createName; }
