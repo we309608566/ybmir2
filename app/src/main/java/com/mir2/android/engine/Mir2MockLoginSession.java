@@ -117,7 +117,7 @@ public final class Mir2MockLoginSession {
                 || confirmation == null || !newPassword.equals(confirmation)) return false;
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
-                normalizedAccount + "/" + oldPassword + "/" + newPassword);
+                normalizedAccount + "\\t" + oldPassword + "\\t" + newPassword);
         return response.ident == Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK;
     }
 
@@ -167,7 +167,7 @@ public final class Mir2MockLoginSession {
         int sex = gender == Gender.FEMALE ? 1 : 0;
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_NEW_CHR,
-                account + "/" + normalizedName + "/0/" + job.ordinal() + "/" + sex);
+                normalizedName + "/0/" + job.ordinal() + "/" + sex);
         if (response.ident != 521) throw new IllegalStateException("CM_NEWCHR rejected by local server: " + response.ident);
         Mir2SessionResponse query = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
