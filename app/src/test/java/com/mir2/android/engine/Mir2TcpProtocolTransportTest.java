@@ -196,11 +196,11 @@ public class Mir2TcpProtocolTransportTest {
             Thread server = new Thread(() -> {
                 try {
                     try (Socket first = listener.accept()) {
-                        readClientFrame(first.getInputStream());
+                        readUntilTerminator(first.getInputStream());
                         Thread.sleep(250);
                     }
                     try (Socket second = listener.accept()) {
-                        readClientFrame(second.getInputStream());
+                        readUntilTerminator(second.getInputStream());
                         byte[] header = Mir2ProtocolCodec.encodeMessage(3003, 0x12345678, 0, 0, 0);
                         OutputStream out = second.getOutputStream();
                         out.write(Mir2ProtocolCodec.serverFrame(header));
@@ -290,6 +290,16 @@ public class Mir2TcpProtocolTransportTest {
                 server.join(1500L);
             }
         }
+    }
+
+    private static byte[] readUntilTerminator(InputStream input) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        int value;
+        while ((value = input.read()) != -1) {
+            bytes.write(value);
+            if (value == '!') return bytes.toByteArray();
+        }
+        throw new java.io.IOException("client closed before request terminator");
     }
 
 }
