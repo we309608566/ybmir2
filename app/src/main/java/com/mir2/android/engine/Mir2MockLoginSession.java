@@ -183,28 +183,63 @@ public final class Mir2MockLoginSession {
 
     public synchronized List<String> protocolTrace() { return protocolServer.trace(); }
 
-    private void refreshCharacterList(String body) {
-        List<CharacterInfo> previous = new ArrayList<>(characters);
-        characters.clear();
-        String payload = body == null ? "" : body.replaceFirst("^\\*", "");
-        if (payload.isEmpty()) return;
+    /**
+     * Applies a complete CM_QUERYCHR payload atomically. A malformed server list must never
+     * erase or partially replace the last known-good character slots.
+     */
+    synchronized void refreshCharacterList(String body) {
+        if (body == null || !body.startsWith("*")) {
+            throw new IllegalArgumentException("CM_QUERYCHR payload must start with the list marker");
+        }
+        String payload = body.substring(1);
+        if (payload.isEmpty()) {
+            characters.clear();
+            selectedCharacterId = null;
+            return;
+        }
+
         String[] fields = payload.split("/", -1);
-        for (int offset = 0; offset + 4 < fields.length; offset += 5) {
+        if (fields.length % 5 != 0 || fields.length / 5 > 2) {
+            throw new IllegalArgumentException("CM_QUERYCHR character record count is invalid");
+        }
+        List<CharacterInfo> previous = new ArrayList<>(characters);
+        List<CharacterInfo> parsed = new ArrayList<>();
+        java.util.HashSet<String> names = new java.util.HashSet<>();
+        for (int offset = 0; offset < fields.length; offset += 5) {
             String name = fields[offset];
-            if (name.isEmpty()) continue;
-            int job = parseInt(fields[offset + 1], 0);
-            int gender = parseInt(fields[offset + 4], 0);
+            int job = parseIntStrict(fields[offset + 1], "job");
+            int hair = parseIntStrict(fields[offset + 2], "hair");
+            int level = parseIntStrict(fields[offset + 3], "level");
+            int gender = parseIntStrict(fields[offset + 4], "gender");
+            if (name.isEmpty() || name.length() > 14 || name.indexOf('/') >= 0
+                    || !names.add(name) || job < 0 || job >= Job.values().length
+                    || hair < 0 || level < 1 || gender < 0 || gender > 1) {
+                throw new IllegalArgumentException("CM_QUERYCHR contains an invalid character record");
+            }
             String id = null;
-            for (CharacterInfo old : previous) if (old.name.equals(name)) { id = old.id; break; }
+            for (CharacterInfo old : previous) {
+                if (old.name.equals(name)) { id = old.id; break; }
+            }
             if (id == null) id = "mock-" + nextCharacterId++;
-            characters.add(new CharacterInfo(id, name,
-                    Job.values()[Math.max(0, Math.min(Job.values().length - 1, job))],
+            parsed.add(new CharacterInfo(id, name, Job.values()[job],
                     gender == 1 ? Gender.FEMALE : Gender.MALE));
+        }
+        characters.clear();
+        characters.addAll(parsed);
+        if (selectedCharacterId != null) {
+            boolean selectedStillExists = false;
+            for (CharacterInfo character : characters) {
+                if (selectedCharacterId.equals(character.id)) selectedStillExists = true;
+            }
+            if (!selectedStillExists) selectedCharacterId = null;
         }
     }
 
-    private static int parseInt(String value, int fallback) {
-        try { return Integer.parseInt(value); } catch (NumberFormatException ignored) { return fallback; }
+    private static int parseIntStrict(String value, String field) {
+        try { return Integer.parseInt(value); }
+        catch (NumberFormatException ignored) {
+            throw new IllegalArgumentException("CM_QUERYCHR " + field + " is not numeric");
+        }
     }
 
     private void requireStage(Stage expected) {
