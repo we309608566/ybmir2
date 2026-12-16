@@ -430,13 +430,13 @@ public final class Mir2WorldScene implements Closeable {
     }
 
     /** Local mock world state for monsters, skills, inventory, pickups, and NPC dialogue. */
-    public synchronized Mir2CombatWorld combatWorld() {
+    public synchronized Mir2CombatWorld combatWorld() throws IOException {
         ensureOpen();
         return combatWorld;
     }
 
     /** Selects a mock monster by world-pixel position after inverse camera conversion. */
-    public synchronized int selectMonsterAtWorld(float worldPixelX, float worldPixelY, int radiusTiles) {
+    public synchronized int selectMonsterAtWorld(float worldPixelX, float worldPixelY, int radiusTiles) throws IOException {
         ensureOpen();
         if (!Float.isFinite(worldPixelX) || !Float.isFinite(worldPixelY)) {
             throw new IllegalArgumentException("world target coordinates must be finite");
@@ -451,7 +451,7 @@ public final class Mir2WorldScene implements Closeable {
     }
 
     /** Applies the accepted original attack animation to the currently selected local mock target. */
-    public synchronized boolean attackSelectedMonster(int messageId) {
+    public synchronized boolean attackSelectedMonster(int messageId) throws IOException {
         ensureOpen();
         int targetId = combatWorld.selectedMonsterId();
         if (targetId == 0) return false;
