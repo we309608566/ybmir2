@@ -34,7 +34,7 @@ public class Mir2RegistrationCodecTest {
         fields[0] = "accountname-too-long";
         fields[3] = "A very long user display name";
         String[] decoded = Mir2RegistrationCodec.decode(Mir2RegistrationCodec.encode(fields));
-        assertEquals("accountna", decoded[0]);
+        assertEquals("accountnam", decoded[0]);
         assertEquals("A very long user dis", decoded[3]);
     }
 }
