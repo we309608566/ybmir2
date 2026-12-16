@@ -5,6 +5,15 @@ import static org.junit.Assert.*;
 
 public class Mir2MockLoginSessionTest {
 
+    @Test public void sessionAcceptsAnInjectedLocalProtocolBackend() {
+        Mir2LocalSessionBackend backend = new Mir2LocalSessionBackend(new Mir2LocalProtocolServer());
+        Mir2MockLoginSession session = new Mir2MockLoginSession(backend);
+        assertTrue(session.registerAccount("inject01", "secret1", "secret1"));
+        assertTrue(session.submitLogin("inject01", "secret1"));
+        assertEquals(Mir2MockLoginSession.Stage.SERVER_SELECT, session.stage());
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2002")));
+    }
+
     @Test public void registersAccountAndLogsInThroughMockProtocol() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertTrue(session.registerAccount("player01", "secret1", "secret1"));
