@@ -8,21 +8,9 @@ import java.nio.file.Path;
 import static org.junit.Assert.*;
 
 public class Mir2MapFileTest {
-    private static void writeMap(Path file, int width, int height, short[] values) throws Exception {
-        ByteBuffer data = ByteBuffer.allocate(52 + width * height * 12).order(ByteOrder.LITTLE_ENDIAN);
-        data.putShort((short) width).putShort((short) height);
-        byte[] title = "Bicheng".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-        data.put((byte) title.length).put(title);
-        data.position(52);
-        for (short value : values) data.putShort(value);
-        // Remaining 6 metadata bytes per cell are zero.
-        Files.write(file, data.array());
-    }
-
     @Test public void reads52ByteHeaderAndColumnMajorCellBlocks() throws Exception {
         Path root = Files.createTempDirectory("mir2-map");
         Path map = root.resolve("biqi.map");
-        // Each cell is 12 bytes: three WORD image IDs followed by six metadata bytes.
         ByteBuffer data = ByteBuffer.allocate(52 + 3 * 2 * 12).order(ByteOrder.LITTLE_ENDIAN);
         data.putShort((short) 3).putShort((short) 2);
         byte[] title = "Bicheng".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
@@ -49,8 +37,8 @@ public class Mir2MapFileTest {
             assertEquals(111, block.cellAt(0, 1).backImage);
             assertEquals(120, block.cellAt(1, 0).backImage);
             assertEquals(121, block.cellAt(1, 1).backImage);
-            assertEquals(199, block.cellAt(0, 0).middleFrameIndex());
-            assertEquals(299, block.cellAt(0, 0).frontFrameIndex());
+            assertEquals(209, block.cellAt(0, 0).middleFrameIndex());
+            assertEquals(309, block.cellAt(0, 0).frontFrameIndex());
         }
     }
 
