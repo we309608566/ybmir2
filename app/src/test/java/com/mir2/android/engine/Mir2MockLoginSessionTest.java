@@ -76,6 +76,22 @@ public class Mir2MockLoginSessionTest {
         assertEquals(1, session.characters().size());
     }
 
+    @Test public void rejectedDuplicateCharacterNameDoesNotMutateCharacterList() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.submitLogin("111111", "111111"));
+        assertTrue(session.selectServer(0));
+        try {
+            session.createCharacter("Hero", Mir2MockLoginSession.Job.WARRIOR,
+                    Mir2MockLoginSession.Gender.MALE);
+            fail("duplicate character name must be rejected by the mock server");
+        } catch (IllegalStateException expected) { }
+        assertEquals(Mir2MockLoginSession.Stage.CHARACTER_SELECT, session.stage());
+        assertEquals(1, session.characters().size());
+        assertEquals("Hero", session.characters().get(0).name);
+        assertEquals("NewHero", session.createCharacter("NewHero",
+                Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE).name);
+    }
+
     @Test public void supportsCreateDeleteSelectAndEnterWorld() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertTrue(session.submitLogin("111111", "111111"));
