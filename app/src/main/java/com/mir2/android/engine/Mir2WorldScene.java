@@ -161,7 +161,7 @@ public final class Mir2WorldScene implements Closeable {
             try {
                 WzlWzxLibrary.Frame hair = mapRuntime.readFrame("Hair.wzl", hairIndex);
                 if (hair != null) commands.add(frameCommand(hair, playerX, playerY, sortY));
-            } catch (IOException optionalHairMissing) {
+            } catch (IOException | IndexOutOfBoundsException optionalHairMissing) {
                 // Hair is an optional visual layer; body frame remains authoritative.
             }
         }
@@ -170,7 +170,7 @@ public final class Mir2WorldScene implements Closeable {
             try {
                 WzlWzxLibrary.Frame weapon = mapRuntime.readFrame("Weapon.wzl", weaponIndex);
                 if (weapon != null) commands.add(frameCommand(weapon, playerX, playerY, sortY));
-            } catch (IOException optionalWeaponMissing) {
+            } catch (IOException | IndexOutOfBoundsException optionalWeaponMissing) {
                 // Weapon is optional for the default mock character.
             }
         }
