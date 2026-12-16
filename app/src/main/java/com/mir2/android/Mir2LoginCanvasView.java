@@ -916,7 +916,7 @@ public final class Mir2LoginCanvasView extends View {
             calendar.set(year, month - 1, day, 0, 0, 0);
             calendar.getTime();
             return true;
-        } catch (NumberFormatException | IllegalArgumentException invalidDate) {
+        } catch (IllegalArgumentException invalidDate) {
             return false;
         }
     }
