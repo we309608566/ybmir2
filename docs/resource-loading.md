@@ -8,7 +8,7 @@ The client reads original assets from:
 - `/storage/emulated/0/mir2/map`
 - `/storage/emulated/0/mir2/wav`
 
-The application must not copy these files into the APK or silently synthesize replacement images.
+The application requests the Android storage access required to read this fixed external directory. Original archives are not copied into the APK, and missing game artwork is not silently replaced with generated placeholders.
 
 ## Image/index discovery
 
@@ -43,11 +43,11 @@ Format research references:
 
 ## Renderer integration
 
-`SceneRenderer.DrawSurface.drawFrame` now accepts decoded WZL frames without exposing Android Canvas to game commands. The Android adapter converts immutable ARGB pixels into cached bitmaps and draws at `anchor + (offsetX, offsetY)`. The asset store has bounded LRUs for open WZL libraries and decoded frames; the Android bitmap cache is separately bounded by bytes.
+`SceneRenderer.DrawSurface.drawFrame` accepts decoded WZL frames without exposing Android Canvas to game commands. The Android adapter converts immutable ARGB pixels into cached bitmaps and draws at `anchor + (offsetX, offsetY)`. The asset store has bounded LRUs for open WZL libraries and decoded frames; the Android bitmap cache is separately bounded by bytes.
 
 ## Decoder acceptance requirements
 
-Before the login UI is connected, the parser still needs fixture validation against actual files from the target ten-anniversary `data` directory. Acceptance must include:
+The implementation has synthetic-fixture unit tests, but compatibility with the user's actual ten-anniversary archives is not yet established. Target-asset acceptance must include:
 
 1. Header and index count matching for actual ChrSel/Prguse files.
 2. Pixel output comparisons for representative pixel depths actually present in the target assets.
@@ -59,6 +59,6 @@ Do not infer unsupported format variants from an unrelated implementation. The t
 
 ## Current implementation boundary
 
-Implemented: fixed external directory resolution, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, WIL/WIX index parsing, decoded-frame and Android bitmap caches, and synthetic-fixture unit tests.
+Implemented: fixed external directory resolution, Android storage permission flow, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, WIL/WIX index parsing, decoded-frame and Android bitmap caches, login/server/character UI scene rendering, and synthetic-fixture unit tests.
 
-Not yet implemented: verification against the user's actual ten-anniversary asset files, full WIL/WIX frame decoding, Android all-files access flow, original login resource manifest, and original login UI rendering.
+Not yet implemented or validated: verification against the actual ten-anniversary asset files, full WIL/WIX frame decoding, exact on-device visual comparison of original login screens, and real-server TCP integration into the interactive UI. The current interactive flow uses the in-process mock protocol backend.
