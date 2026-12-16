@@ -1,6 +1,7 @@
 package com.mir2.android.engine;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -41,16 +42,29 @@ public final class Mir2ResourcePaths {
         return missingDirectories().isEmpty();
     }
 
-    /** Resolve a relative resource path without allowing traversal outside the root. */
+    /**
+     * Resolve a relative resource path and reject traversal, absolute paths,
+     * and symlinks that escape the configured resource root.
+     */
     public File resolve(String relativePath) {
         if (relativePath == null || relativePath.trim().isEmpty()) {
             throw new IllegalArgumentException("relative path is required");
         }
-        File candidate = new File(root, relativePath).getAbsoluteFile();
-        String rootPath = root.getPath() + File.separator;
-        if (!candidate.getPath().startsWith(rootPath)) {
-            throw new IllegalArgumentException("resource path escapes root");
+        File relative = new File(relativePath);
+        if (relative.isAbsolute()) {
+            throw new IllegalArgumentException("absolute resource paths are not allowed");
         }
-        return candidate;
+        try {
+            String canonicalRoot = root.getCanonicalPath();
+            String canonicalCandidate = new File(root, relativePath).getCanonicalPath();
+            String rootPrefix = canonicalRoot.endsWith(File.separator)
+                    ? canonicalRoot : canonicalRoot + File.separator;
+            if (!canonicalCandidate.startsWith(rootPrefix)) {
+                throw new IllegalArgumentException("resource path escapes root");
+            }
+            return new File(canonicalCandidate);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("unable to resolve resource path", e);
+        }
     }
 }
