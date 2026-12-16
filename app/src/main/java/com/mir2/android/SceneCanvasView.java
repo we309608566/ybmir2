@@ -12,10 +12,7 @@ import com.mir2.android.engine.SceneRenderer;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Real Android View adapter for CanvasViewport + SceneRenderer.
- * The visible grid is an engine diagnostic scene, not an imitation game map.
- */
+/** Android View adapter for the fixed 640x480 logical scene pipeline. */
 public final class SceneCanvasView extends View {
     private final CanvasViewport viewport;
     private final CameraSystem camera = new CameraSystem(0f, 0f);
@@ -45,34 +42,31 @@ public final class SceneCanvasView extends View {
         canvas.drawColor(0xff263238);
 
         AndroidCanvasRenderTarget target = new AndroidCanvasRenderTarget(canvas);
-        renderer.render(buildDiagnosticCommands(target), camera, target);
+        renderer.render(buildDiagnosticCommands(), camera, target);
         canvas.restoreToCount(viewportSave);
     }
 
-    private List<SceneRenderer.DrawCommand> buildDiagnosticCommands(AndroidCanvasRenderTarget target) {
+    private List<SceneRenderer.DrawCommand> buildDiagnosticCommands() {
         List<SceneRenderer.DrawCommand> commands = new ArrayList<>();
 
         commands.add(command(SceneRenderer.Pass.GROUND, 0f, context -> {
-            target.fillRect(-2000, -2000, 2000, 2000, 0xff263238);
-            for (int x = -2000; x <= 2000; x += 80) {
-                target.line(x, -2000, x, 2000, 0xff455a64, 1f);
-            }
-            for (int y = -2000; y <= 2000; y += 48) {
-                target.line(-2000, y, 2000, y, 0xff455a64, 1f);
-            }
+            SceneRenderer.DrawSurface draw = context.surface();
+            draw.fillRect(-2000, -2000, 2000, 2000, 0xff263238);
+            for (int x = -2000; x <= 2000; x += 80) draw.line(x, -2000, x, 2000, 0xff455a64, 1f);
+            for (int y = -2000; y <= 2000; y += 48) draw.line(-2000, y, 2000, y, 0xff455a64, 1f);
         }));
-        commands.add(command(SceneRenderer.Pass.DECOR, 0f, context -> {
-            target.strokeRect(-96, -72, 96, 72, 0xff78909c, 2f);
-        }));
+        commands.add(command(SceneRenderer.Pass.DECOR, 0f, context ->
+                context.surface().strokeRect(-96, -72, 96, 72, 0xff78909c, 2f)));
         commands.add(command(SceneRenderer.Pass.OBJECT, 0f, context -> {
             CameraSystem.Point center = context.worldToLogical(0f, 0f);
-            target.fillRect(center.x - 8, center.y - 12, center.x + 8, center.y + 12, 0xffffc107);
+            context.surface().fillRect(center.x - 8, center.y - 12, center.x + 8, center.y + 12, 0xffffc107);
         }));
         commands.add(command(SceneRenderer.Pass.OVERLAY, 0f, context -> {
-            target.fillRect(0, 0, 640, 34, 0xdd101820);
-            target.text("SCENE ENGINE / 640 x 480", 14, 22, 14, 0xffffffff);
-            target.text("Drag to move camera - diagnostic only", 14, 462, 12, 0xffcfd8dc);
-            target.strokeRect(316, 236, 324, 244, 0xffffc107, 1f);
+            SceneRenderer.DrawSurface draw = context.surface();
+            draw.fillRect(0, 0, 640, 34, 0xdd101820);
+            draw.text("SCENE ENGINE / 640 x 480", 14, 22, 14, 0xffffffff);
+            draw.text("Drag to move camera - diagnostic only", 14, 462, 12, 0xffcfd8dc);
+            draw.strokeRect(316, 236, 324, 244, 0xffffc107, 1f);
         }));
         return commands;
     }
