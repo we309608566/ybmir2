@@ -377,6 +377,46 @@ public final class Mir2WorldScene implements Closeable {
         return moved;
     }
 
+    /**
+     * Seeds a deterministic, explicitly local-only BiQi test encounter using walkable MAP cells.
+     * It is opt-in so offline scene tests and future live-server scenes remain empty by default.
+     */
+    public synchronized void seedLocalMockScenario() throws IOException {
+        ensureOpen();
+        if (!combatWorld.monsters().isEmpty() || !combatWorld.groundItems().isEmpty()
+                || !combatWorld.npcs().isEmpty()) return;
+        List<int[]> nearby = new ArrayList<>();
+        int originX = player.tileX();
+        int originY = player.tileY();
+        int maxRadius = Math.min(8, Math.max(mapRuntime.mapWidth(), mapRuntime.mapHeight()));
+        for (int radius = 1; radius <= maxRadius && nearby.size() < 4; radius++) {
+            for (int x = Math.max(0, originX - radius);
+                 x <= Math.min(mapRuntime.mapWidth() - 1, originX + radius) && nearby.size() < 4; x++) {
+                for (int y = Math.max(0, originY - radius);
+                     y <= Math.min(mapRuntime.mapHeight() - 1, originY + radius) && nearby.size() < 4; y++) {
+                    if (Math.max(Math.abs(x - originX), Math.abs(y - originY)) != radius) continue;
+                    if (!collision.canWalkAt(x * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f,
+                            y * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f)) continue;
+                    nearby.add(new int[]{x, y});
+                }
+            }
+        }
+        if (!nearby.isEmpty()) {
+            int[] first = nearby.get(0);
+            combatWorld.spawnMonster("稻草人", 28, first[0], first[1], 25);
+            combatWorld.dropItem("金创药", 1, first[0], first[1]);
+        }
+        if (nearby.size() > 1) {
+            int[] second = nearby.get(1);
+            combatWorld.spawnMonster("鹿", 45, second[0], second[1], 15);
+        }
+        if (nearby.size() > 2) {
+            int[] npc = nearby.get(2);
+            combatWorld.addNpc(1, "比奇城卫兵", npc[0], npc[1],
+                    "欢迎来到比奇城。", java.util.Arrays.asList("城市介绍", "离开"));
+        }
+    }
+
     /** Local mock world state for monsters, skills, inventory, pickups, and NPC dialogue. */
     public synchronized Mir2CombatWorld combatWorld() {
         ensureOpen();
