@@ -6,8 +6,8 @@ import android.graphics.Paint;
 import com.mir2.android.engine.CameraSystem;
 import com.mir2.android.engine.SceneRenderer;
 
-/** Android Canvas implementation of the engine's four-pass render target. */
-public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarget {
+/** Android Canvas adapter; game commands see only SceneRenderer.DrawSurface. */
+public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarget, SceneRenderer.DrawSurface {
     private final Canvas canvas;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int passSaveCount = -1;
@@ -17,6 +17,8 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
         if (canvas == null) throw new IllegalArgumentException("canvas is required");
         this.canvas = canvas;
     }
+
+    @Override public SceneRenderer.DrawSurface drawSurface() { return this; }
 
     @Override public void beginPass(SceneRenderer.Pass pass) {
         clearCamera();
@@ -47,13 +49,13 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
         }
     }
 
-    public void fillRect(float left, float top, float right, float bottom, int color) {
+    @Override public void fillRect(float left, float top, float right, float bottom, int color) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(color);
         canvas.drawRect(left, top, right, bottom, paint);
     }
 
-    public void strokeRect(float left, float top, float right, float bottom, int color, float width) {
+    @Override public void strokeRect(float left, float top, float right, float bottom, int color, float width) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(width);
         paint.setColor(color);
@@ -61,7 +63,7 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
         paint.setStyle(Paint.Style.FILL);
     }
 
-    public void line(float x1, float y1, float x2, float y2, int color, float width) {
+    @Override public void line(float x1, float y1, float x2, float y2, int color, float width) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(width);
         paint.setColor(color);
@@ -69,7 +71,7 @@ public final class AndroidCanvasRenderTarget implements SceneRenderer.RenderTarg
         paint.setStyle(Paint.Style.FILL);
     }
 
-    public void text(String value, float x, float y, float size, int color) {
+    @Override public void text(String value, float x, float y, float size, int color) {
         paint.setStyle(Paint.Style.FILL);
         paint.setTextSize(size);
         paint.setColor(color);
