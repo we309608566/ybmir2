@@ -882,21 +882,29 @@ public final class Mir2LoginCanvasView extends View {
         String account = registerFields[0] == null ? "" : registerFields[0].trim();
         String password = registerFields[1] == null ? "" : registerFields[1];
         String confirmation = registerFields[2] == null ? "" : registerFields[2];
-        if (account.length() < 3 || account.length() > 10 || password.length() < 3
-                || password.length() > 10 || !password.equals(confirmation)) return false;
-        if (blank(3) || blank(4) || blank(6) || blank(7) || blank(8) || blank(9)) return false;
-        String[] birth = (registerFields[5] == null ? "" : registerFields[5]).split("/", -1);
-        if (birth.length != 3) return false;
-        try {
-            int year = Integer.parseInt(birth[0]);
-            int month = Integer.parseInt(birth[1]);
-            int day = Integer.parseInt(birth[2]);
-            if (year <= 1890 || year > 2101 || month < 1 || month > 12 || day < 1 || day > 31) return false;
-        } catch (NumberFormatException invalidBirth) {
-            return false;
+        if (account.length() < 3 || account.length() > 10) return focusRegistrationField(0);
+        if (!validRegistrationBirth(registerFields[5] == null ? "" : registerFields[5])) {
+            return focusRegistrationField(5);
+        }
+        if (password.length() < 3 || password.length() > 10) return focusRegistrationField(1);
+        if (!password.equals(confirmation)) return focusRegistrationField(2);
+        for (int index : new int[]{6, 7, 8, 9, 3, 4}) {
+            if (blank(index)) return focusRegistrationField(index);
         }
         registerFields[0] = account.toLowerCase(java.util.Locale.ROOT);
+        registerFields[3] = registerFields[3].trim();
+        registerFields[6] = registerFields[6].trim();
+        registerFields[7] = registerFields[7].trim();
+        registerFields[9] = registerFields[9].trim();
+        if (registerFields[12] != null) registerFields[12] = registerFields[12].trim();
         return session.registerAccount(registerFields[0], password, confirmation, registerFields);
+    }
+
+    private boolean focusRegistrationField(int index) {
+        focusedAccountField = index;
+        refreshLoginCommands();
+        requestLoginKeyboard();
+        return false;
     }
 
     private boolean blank(int index) {
