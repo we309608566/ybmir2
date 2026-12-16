@@ -80,9 +80,27 @@ public class Mir2CharacterSelectSceneTest {
         };
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording,
                 "一区", Collections.emptyList());
-        scene.setPressedAction(Mir2CharacterSelectScene.Action.START);
-        scene.buildCommands();
-        assertTrue(requested.contains(Mir2OriginalUiManifest.SELECT_START_FRAME));
+        Mir2CharacterSelectScene.Action[] actions = {
+                Mir2CharacterSelectScene.Action.SELECT_FIRST,
+                Mir2CharacterSelectScene.Action.SELECT_SECOND,
+                Mir2CharacterSelectScene.Action.START,
+                Mir2CharacterSelectScene.Action.CREATE,
+                Mir2CharacterSelectScene.Action.DELETE,
+                Mir2CharacterSelectScene.Action.EXIT
+        };
+        int[] framesExpected = {
+                Mir2OriginalUiManifest.SELECT_FIRST_FRAME,
+                Mir2OriginalUiManifest.SELECT_SECOND_FRAME,
+                Mir2OriginalUiManifest.SELECT_START_FRAME,
+                Mir2OriginalUiManifest.SELECT_CREATE_FRAME,
+                Mir2OriginalUiManifest.SELECT_DELETE_FRAME,
+                Mir2OriginalUiManifest.SELECT_EXIT_FRAME
+        };
+        for (int i = 0; i < actions.length; i++) {
+            scene.setPressedAction(actions[i]);
+            scene.buildCommands();
+            assertTrue("missing pressed frame " + framesExpected[i], requested.contains(framesExpected[i]));
+        }
     }
 
     @Test public void createPanelRequestsOriginalJobAndGenderFrames() throws Exception {
