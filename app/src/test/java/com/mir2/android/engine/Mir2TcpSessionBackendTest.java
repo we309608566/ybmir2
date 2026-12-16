@@ -72,6 +72,9 @@ public class Mir2TcpSessionBackendTest {
         try (ServerSocket loginGate = new ServerSocket(0);
              ServerSocket selGate = new ServerSocket(0);
              ServerSocket runGate = new ServerSocket(0)) {
+            loginGate.setSoTimeout(3000);
+            selGate.setSoTimeout(3000);
+            runGate.setSoTimeout(3000);
             AtomicReference<Throwable> serverFailure = new AtomicReference<>();
             Thread server = new Thread(() -> {
                 try {
@@ -154,8 +157,9 @@ public class Mir2TcpSessionBackendTest {
                         16, start[1].body.length());
             } finally {
                 backend.close();
-                server.join(3000);
+                server.join(4000);
             }
+            assertTrue("TCP gate test server must finish", !server.isAlive());
             if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
         }
     }
