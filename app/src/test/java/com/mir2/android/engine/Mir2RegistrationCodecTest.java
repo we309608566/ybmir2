@@ -18,7 +18,11 @@ public class Mir2RegistrationCodecTest {
         String[] fields = sample();
         byte[] encoded = Mir2RegistrationCodec.encode(fields);
         assertEquals(389, encoded.length);
-        assertArrayEquals(fields, Mir2RegistrationCodec.decode(encoded));
+        String[] decoded = Mir2RegistrationCodec.decode(encoded);
+        for (int index = 0; index < fields.length; index++) {
+            assertEquals("registration field " + index, fields[index], decoded[index]);
+        }
+        assertArrayEquals(fields, decoded);
     }
 
     @Test public void registrationBodyContainsTwoSeparatelyEncodedDelphiBuffers() {
