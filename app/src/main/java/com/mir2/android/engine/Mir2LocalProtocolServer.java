@@ -251,10 +251,12 @@ public final class Mir2LocalProtocolServer {
                     return new Response(522, 0, "");
                 }
                 String createdName = created[1].trim();
-                int hair = parseNonNegative(created[2], 0);
+                int hair = parseNonNegative(created[2], -1);
                 int job = parseNonNegative(created[3], -1);
                 int gender = parseNonNegative(created[4], -1);
-                if (job < 0 || job > 2 || gender < 0 || gender > 1) return new Response(522, 0, "");
+                if (hair < 0 || job < 0 || job > 2 || gender < 0 || gender > 1) {
+                    return new Response(522, 0, "");
+                }
                 characters.add(createdName);
                 characterDescriptors.put(createdName, job + "/" + hair + "/1/" + gender);
                 return new Response(521, 0, "");
@@ -266,7 +268,7 @@ public final class Mir2LocalProtocolServer {
             case CM_SEL_CHR:
                 require(State.SEL_GATE_CONNECTED);
                 String[] selection = body.split("/", -1);
-                if (selection.length < 2 || !account.equals(selection[0]) || !characters.contains(selection[1])) {
+                if (selection.length != 2 || !account.equals(selection[0]) || !characters.contains(selection[1])) {
                     throw new IllegalArgumentException("mock character not found");
                 }
                 selectedCharacter = selection[1];
