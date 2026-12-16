@@ -71,6 +71,24 @@ public class Mir2CharacterSelectSceneTest {
         assertEquals(-1, scene.selectedIndex());
     }
 
+    @Test public void createCharacterPreviewAdvancesEveryThreeHundredMilliseconds() throws Exception {
+        Mir2MapScene.FrameProvider base = frames();
+        List<Integer> previewFrames = new ArrayList<>();
+        Mir2MapScene.FrameProvider recording = (library, index) -> {
+            if (Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY.equals(library)) previewFrames.add(index);
+            return base.readFrame(library, index);
+        };
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording,
+                "一区", Collections.emptyList());
+        scene.beginCreate();
+        scene.advanceAnimation(299);
+        assertEquals(0, scene.createPreviewFrame());
+        scene.advanceAnimation(1);
+        assertEquals(1, scene.createPreviewFrame());
+        scene.buildCommands();
+        assertTrue(previewFrames.contains(41));
+    }
+
     @Test public void pressedCharacterSelectButtonRequestsItsOriginalDownFrame() throws Exception {
         Mir2MapScene.FrameProvider base = frames();
         List<Integer> requested = new ArrayList<>();
