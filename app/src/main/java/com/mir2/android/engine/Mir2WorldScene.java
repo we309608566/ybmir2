@@ -207,11 +207,22 @@ public final class Mir2WorldScene implements Closeable {
         };
     }
 
-    /** Uses the mock gate's SM_WALK/SM_RUN response as the authoritative player position. */
+    /** Uses the injected gate backend's SM_WALK/SM_RUN response as the authoritative position. */
+    public synchronized boolean move(int direction, Mir2SessionBackend backend) throws IOException {
+        ensureOpen();
+        if (backend == null) throw new IllegalArgumentException("session backend is required");
+        Mir2SessionResponse response = backend.move(direction, runMode, collision);
+        return applyMovementResponse(response);
+    }
+
+    /** Compatibility entry point for the default local mock session. */
     public synchronized boolean move(int direction, Mir2MockLoginSession session) throws IOException {
         ensureOpen();
         if (session == null) throw new IllegalArgumentException("mock session is required");
-        Mir2SessionResponse response = session.move(direction, runMode, collision);
+        return applyMovementResponse(session.move(direction, runMode, collision));
+    }
+
+    private boolean applyMovementResponse(Mir2SessionResponse response) throws IOException {
         int expected = runMode ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
         if (response.ident == Mir2LocalProtocolServer.SM_MOVE_FAIL) {
             player.stop();
