@@ -39,17 +39,19 @@ public class Mir2MapCollisionTest {
     }
 
     @Test public void appliesOriginalDoorAndFlyBlockingRules() throws Exception {
-        int[] doors = new int[2];
+        int[] doors = new int[3];
         doors[0] = 0x80; // door present, offset high bit clear => closed
         doors[1] = 0x8080; // door present and open
-        Path file = mapFile(1, 2, new short[]{0, 0},
-                new short[]{(short) 0x8000, (short) 0x8000}, doors);
+        Path file = mapFile(1, 3, new short[]{0, 0, 0},
+                new short[]{0, 0, (short) 0x8000}, doors);
         try (Mir2MapFile map = Mir2MapFile.open(file.toFile())) {
             Mir2MapCollision collision = new Mir2MapCollision(map);
             assertFalse(collision.canWalkAt(1, 1));
             assertFalse(collision.canFlyAt(1, 1));
             assertTrue(collision.canWalkAt(1, 33));
-            assertFalse(collision.canFlyAt(1, 33));
+            assertTrue(collision.canFlyAt(1, 33));
+            assertFalse(collision.canWalkAt(1, 65));
+            assertFalse(collision.canFlyAt(1, 65));
         }
     }
 
