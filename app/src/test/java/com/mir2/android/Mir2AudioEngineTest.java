@@ -29,19 +29,22 @@ public class Mir2AudioEngineTest {
     @Test public void parsesOriginalSoundListWithSparseIndicesAndComments() {
         List<String> sounds = Mir2AudioEngine.parseSoundList(Arrays.asList(
                 "; original sound table",
+                "// additional comment form",
                 "",
                 "0: Login.wav",
                 "2: effects/hit.wav",
                 "1: ignored-out-of-order.wav",
                 "3: ../outside.wav",
                 "4 effects" + (char) 92 + "run.wav",
+                "5=effects/swing.wav",
                 "bad: not-a-sound.wav"));
-        assertEquals(5, sounds.size());
+        assertEquals(6, sounds.size());
         assertEquals("Login.wav", sounds.get(0));
         assertEquals("", sounds.get(1));
         assertEquals("effects/hit.wav", sounds.get(2));
         assertEquals("", sounds.get(3));
         assertEquals("effects/run.wav", sounds.get(4));
+        assertEquals("effects/swing.wav", sounds.get(5));
     }
 
     @Test public void rejectsOutOfRangeSoundListIndices() {
