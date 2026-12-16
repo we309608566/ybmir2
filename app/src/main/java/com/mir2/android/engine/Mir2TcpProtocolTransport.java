@@ -89,6 +89,47 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
         }
     }
 
+    /** Sends a headerless request and waits for the next complete server packet(s). */
+    public List<Mir2ProtocolPacket> exchangeRawRequest(byte[] encodedPayload,
+                                                        int responseTimeoutMs) throws IOException {
+        if (responseTimeoutMs < 1) {
+            throw new IllegalArgumentException("response timeout must be positive");
+        }
+        synchronized (exchangeLock) {
+            final Socket active;
+            final int previousTimeout;
+            synchronized (this) {
+                ensureConnected();
+                active = socket;
+                previousTimeout = active.getSoTimeout();
+            }
+            long deadline = System.nanoTime() + responseTimeoutMs * 1_000_000L;
+            try {
+                sendRawRequest(encodedPayload);
+                while (true) {
+                    long remainingNanos = deadline - System.nanoTime();
+                    if (remainingNanos <= 0) {
+                        throw new SocketTimeoutException("timed out waiting for MIR2 raw response");
+                    }
+                    long remainingMs = Math.max(1L,
+                            (remainingNanos + 999_999L) / 1_000_000L);
+                    synchronized (this) {
+                        if (socket != active || !isConnected()) {
+                            throw new IOException("MIR2 gate connection was closed during raw exchange");
+                        }
+                        active.setSoTimeout((int) Math.min(Integer.MAX_VALUE, remainingMs));
+                    }
+                    List<Mir2ProtocolPacket> packets = readPackets();
+                    if (!packets.isEmpty()) return packets;
+                }
+            } finally {
+                synchronized (this) {
+                    if (socket == active && isConnected()) active.setSoTimeout(previousTimeout);
+                }
+            }
+        }
+    }
+
     /**
      * Sends one request and waits for the next complete server packet(s).
      * Exchanges are serialized so two callers cannot consume each other's replies.
