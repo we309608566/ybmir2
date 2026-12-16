@@ -1,0 +1,131 @@
+package com.mir2.android.engine;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * In-process MIR2 mock gate/server. It accepts the same CM_* messages and emits
+ * the corresponding SM_* messages over the original 6-bit #...! framing.
+ */
+public final class Mir2LocalProtocolServer {
+    public static final int CM_QUERY_CHR = 100, CM_SEL_CHR = 103, CM_SELECT_SERVER = 104;
+    public static final int CM_PROTOCOL = 2000, CM_ID_PASSWORD = 2001;
+    public static final int CM_LOGIN_NOTICE_OK = 1018;
+    public static final int SM_LOGON = 50, SM_NEW_MAP = 51;
+    public static final int SM_CERTIFICATION_SUCCESS = 500, SM_PASSWORD_FAIL = 503;
+    public static final int SM_QUERY_CHR = 520, SM_START_PLAY = 525;
+    public static final int SM_PASS_OK_SELECT_SERVER = 529, SM_SELECT_SERVER_OK = 530;
+
+    private enum State { CONNECTED, AUTHENTICATED, SERVER_SELECTED, CHARACTER_SELECTED, IN_WORLD }
+    private State state = State.CONNECTED;
+    private int clientSequence = 1;
+    private int certification = 1357911;
+    private String account = "";
+    private String selectedCharacter = "";
+    private final List<String> trace = new ArrayList<>();
+
+    public synchronized Response exchange(int cmId, String body) {
+        byte[] payload = Mir2ProtocolCodec.encodeMessage(cmId, 0, 0, 0, 0);
+        if (body != null && !body.isEmpty()) {
+            byte[] encodedBody = Mir2ProtocolCodec.encodeString(body);
+            byte[] combined = new byte[payload.length + encodedBody.length];
+            System.arraycopy(payload, 0, combined, 0, payload.length);
+            System.arraycopy(encodedBody, 0, combined, payload.length, encodedBody.length);
+            payload = combined;
+        }
+        byte[] clientFrame = Mir2ProtocolCodec.clientFrame(payload, clientSequence++);
+        byte[] requestPayload = Mir2ProtocolCodec.framePayload(clientFrame, true);
+        if (requestPayload.length < 16) throw new IllegalArgumentException("truncated client request");
+        int[] request = Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(requestPayload, 0, 16));
+        String requestBody = requestPayload.length > 16
+                ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(requestPayload, 16, requestPayload.length)) : "";
+        if (request[1] != cmId) throw new IllegalStateException("CM frame identifier mismatch");
+        Response response = handle(request[1], requestBody);
+        byte[] responseHeader = Mir2ProtocolCodec.encodeMessage(response.ident, response.recog, 0, 0, 0);
+        byte[] responseBody = response.body.isEmpty() ? new byte[0] : Mir2ProtocolCodec.encodeString(response.body);
+        byte[] combined = new byte[responseHeader.length + responseBody.length];
+        System.arraycopy(responseHeader, 0, combined, 0, responseHeader.length);
+        System.arraycopy(responseBody, 0, combined, responseHeader.length, responseBody.length);
+        byte[] serverFrame = Mir2ProtocolCodec.serverFrame(combined);
+        byte[] decodedFrame = Mir2ProtocolCodec.framePayload(serverFrame, false);
+        int[] header = Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(decodedFrame, 0, 16));
+        String decodedBody = decodedFrame.length > 16
+                ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(decodedFrame, 16, decodedFrame.length)) : "";
+        trace.add("CM_" + cmId + " " + requestBody + " -> SM_" + header[1] + " " + decodedBody);
+        return new Response(header[1], header[0], decodedBody);
+    }
+
+    public synchronized Response runLogin(String raw) {
+        if (state != State.CHARACTER_SELECTED || raw == null || !raw.startsWith("**")) {
+            throw new IllegalStateException("RunLogin must follow successful character selection");
+        }
+        String expected = "**" + account + "/" + selectedCharacter + "/" + certification + "/1/9";
+        if (!expected.equals(raw)) throw new IllegalArgumentException("RunLogin certification mismatch");
+        state = State.IN_WORLD;
+        trace.add("RAW_RUN_LOGIN " + raw + " -> SM_NEWMAP + SM_LOGON");
+        return new Response(SM_NEW_MAP, 0, "3");
+    }
+
+    public synchronized boolean acknowledgeLoginNotice() {
+        if (state != State.IN_WORLD) return false;
+        trace.add("CM_" + CM_LOGIN_NOTICE_OK + " -> SM_LOGON");
+        return true;
+    }
+
+    private Response handle(int ident, String body) {
+        switch (ident) {
+            case CM_PROTOCOL:
+                return new Response(SM_CERTIFICATION_SUCCESS, 0, "");
+            case CM_ID_PASSWORD:
+                if (state != State.CONNECTED) throw new IllegalStateException("login already authenticated");
+                String[] credentials = body.split("/", -1);
+                if (credentials.length != 2 || !"111111".equals(credentials[0]) || !"111111".equals(credentials[1])) {
+                    return new Response(SM_PASSWORD_FAIL, 0, "");
+                }
+                account = credentials[0];
+                state = State.AUTHENTICATED;
+                return new Response(SM_PASS_OK_SELECT_SERVER, 0, "本地模拟区/1");
+            case CM_SELECT_SERVER:
+                require(State.AUTHENTICATED);
+                if (!"本地模拟区".equals(body)) throw new IllegalArgumentException("unknown mock server");
+                state = State.SERVER_SELECTED;
+                return new Response(SM_SELECT_SERVER_OK, 0, "127.0.0.1/7000/" + certification);
+            case CM_QUERY_CHR:
+                require(State.SERVER_SELECTED);
+                if (!body.startsWith(account + "/")) throw new IllegalArgumentException("CM_QUERYCHR account mismatch");
+                return new Response(SM_QUERY_CHR, 0, "*Hero/0/0/1/0");
+            case CM_SEL_CHR:
+                require(State.SERVER_SELECTED);
+                String[] selection = body.split("/", -1);
+                if (selection.length < 2 || !account.equals(selection[0]) || !"Hero".equals(selection[1])) {
+                    throw new IllegalArgumentException("mock character not found");
+                }
+                selectedCharacter = selection[1];
+                state = State.CHARACTER_SELECTED;
+                return new Response(SM_START_PLAY, 0, "127.0.0.1/7200");
+            default:
+                throw new IllegalArgumentException("unsupported client message: " + ident);
+        }
+    }
+
+    private void require(State expected) {
+        if (state != expected) throw new IllegalStateException("protocol state " + state + ", expected " + expected);
+    }
+
+    public synchronized List<String> trace() {
+        return Collections.unmodifiableList(new ArrayList<>(trace));
+    }
+
+    public static final class Response {
+        public final int ident;
+        public final int recog;
+        public final String body;
+        Response(int ident, int recog, String body) {
+            this.ident = ident;
+            this.recog = recog;
+            this.body = body == null ? "" : body;
+        }
+    }
+}
