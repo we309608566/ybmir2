@@ -23,7 +23,7 @@ public class Mir2ServerSelectSceneTest {
         b.position(64);
         b.put((byte) 6).put((byte) 0).putShort((short) 0);
         b.putShort((short) 1).putShort((short) 1);
-        b.putShort((short) 0).putShort((short) 0);
+        b.putShort((short) 5).putShort((short) -4);
         b.putInt(3).put(new byte[]{3, 2, 1});
         b.position(83);
         b.put((byte) 6).put((byte) 0).putShort((short) 0);
@@ -78,7 +78,9 @@ public class Mir2ServerSelectSceneTest {
         Mir2MapScene.FrameProvider frames = fixture();
         Mir2ServerSelectScene scene = new Mir2ServerSelectScene(frames,
                 Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
-        assertEquals(0, scene.hitServer(320, 240 + 204 * 0.8f + 1));
+        // Panel frame has offset (+5,-4); visible panel and server row hit zone
+        // must move together when the panel is centered.
+        assertEquals(0, scene.hitServer(320, 240 + 204 * 0.8f + 4 * 0.8f + 1));
         assertEquals(-1, scene.hitServer(20, 20));
     }
 
