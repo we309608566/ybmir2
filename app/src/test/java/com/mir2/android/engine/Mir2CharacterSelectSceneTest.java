@@ -36,7 +36,7 @@ public class Mir2CharacterSelectSceneTest {
                 "c1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "本地模拟区",
                 Collections.singletonList(hero));
-        assertEquals(4, scene.buildCommands().size());
+        assertEquals(6, scene.buildCommands().size());
     }
 
     @Test public void selectedCharacterUsesSixteenFrameIdleLoopAtThreeHundredMs() throws Exception {
@@ -235,7 +235,7 @@ public class Mir2CharacterSelectSceneTest {
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording, "一区",
                 Collections.singletonList(hero));
         assertTrue(scene.requestDelete());
-        assertEquals(10, scene.buildCommands().size());
+        assertEquals(12, scene.buildCommands().size());
         pressedFrames.clear();
         // The panel remains visually centered; the child button's own
         // (+4,-3) WZL offset shifts both its visible pixels and hit rectangle.
