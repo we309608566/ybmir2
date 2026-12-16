@@ -15,20 +15,20 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
 ## Implemented in code
 
 - Native Android Canvas adapter and four-pass scene renderer (ground, decor, y-sorted objects, overlay).
-- WZL/WZX decoder for the currently implemented profile, frame-origin preservation, bounded library/frame/bitmap caches, and WIL/WIX index discovery.
+- WZL/WZX decoder for the 10th-anniversary profile plus legacy WIL/WIX fallback decoding (8-bit palette and 16-bit RGB565), frame-origin preservation, and bounded library/frame/bitmap caches.
 - MAP header/title parsing, strictly validated 12/14/20-byte cell records, block reads, collision checks, map-layer routing, player animation, camera following, joystick, walk/run toggle, and a mobile attack control; active joystick input is cancelled when Android pauses the Activity.
 - Local mock CM/SM protocol flow for account login, registration, password change, server selection, character query/create/delete/select, RunGate login, BiQi map entry, movement responses, and basic CM_HIT/CM_HEAVYHIT attack actions.
 - Bounded Android SoundPool WAV effects from the external `wav` directory, `sound.lst` index mapping, safe relative-path validation, lazy loading, and Activity pause/resume/release handling; login, selection, attack, and terrain-aware alternating walk/run footsteps trigger indexed sounds.
 - Separate looping WAV BGM channel using the original login and character-selection tracks when those files exist; BGM follows scene transitions and pauses/resumes with the Activity.
 - Original human basic-attack and heavy-hit frame bands with one-shot animation completion back to standing.
-- Synthetic unit tests for protocol framing, registration buffers, resource parsing, `sound.lst` parsing, terrain footstep mapping, scene transforms, map records, collision, movement, attack frame timing, and touch zones.
+- Synthetic unit tests for protocol framing, registration buffers, resource parsing, WZL/WZX and WIL/WIX decoding, `sound.lst` parsing, terrain footstep mapping, scene transforms, map records, collision, movement, attack frame timing, and touch zones.
 
 ## Remaining validation and integration
 
 - Compare decoder output and frame offsets with the actual 10th-anniversary `data` archives on the target Android device.
 - Verify the exact original login/selection/creation artwork and hit areas against those assets.
 - Wire the TCP session backend into the interactive UI when the real server endpoint/protocol configuration is supplied; the current UI uses the local mock backend.
-- Complete WIL/WIX frame decoding if older resource sets must be supported.
+- Compare WIL/WIX fallback output and palette/origin behavior against any older real resource archives if those sets are required.
 - Extend the local combat mock with monster actors, target selection, hit/damage state, and skill casting; the current attack action only exercises the CM request/SM acknowledgement and player animation, not a damage simulation.
 - Connect real RunGate combat messages and asynchronous world-entity updates after the TCP session event pump and server endpoint/protocol configuration are available.
 - Item pickup, inventory updates, NPC interaction, MP3 map music, and full combat/skill effects remain outstanding.
