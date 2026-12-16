@@ -85,11 +85,17 @@ public final class Mir2MapScene {
         final float anchorY = layer == Layer.FRONT_OBJECT
                 ? cellTop - frame.height + CELL_HEIGHT : cellTop;
         final float sortY = cellTop + CELL_HEIGHT;
+        // MAP btAniFrame bit 7 selects the original additive/alpha blend mode.
+        final boolean additive = layer == Layer.FRONT_OBJECT && (cell.animationFrame & 0x80) != 0;
         commands.add(new SceneRenderer.DrawCommand() {
             @Override public SceneRenderer.Pass pass() { return pass; }
             @Override public float worldY() { return sortY; }
             @Override public void draw(SceneRenderer.RenderContext context) {
-                context.surface().drawFrame(frame, anchorX, anchorY);
+                if (additive) {
+                    context.surface().drawFrameAdditiveScaled(frame, anchorX, anchorY, 1f, 1f);
+                } else {
+                    context.surface().drawFrame(frame, anchorX, anchorY);
+                }
             }
         });
     }
