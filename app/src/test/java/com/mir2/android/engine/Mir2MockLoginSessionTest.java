@@ -25,6 +25,33 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2002")));
     }
 
+    @Test public void newlyRegisteredAccountStartsWithItsOwnCharacterSlots() {
+        Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
+        assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
+                120040918, "").ident);
+        assertEquals(505, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+                "player01/pass123").ident);
+        assertEquals(Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER,
+                server.exchange(Mir2LocalProtocolServer.CM_ID_PASSWORD,
+                        "player01/pass123").ident);
+        assertEquals(Mir2LocalProtocolServer.SM_SELECT_SERVER_OK,
+                server.exchange(Mir2LocalProtocolServer.CM_SELECT_SERVER, "本地模拟区").ident);
+        server.reconnectAfterServerSelect();
+
+        Mir2LocalProtocolServer.Response initial = server.exchange(
+                Mir2LocalProtocolServer.CM_QUERY_CHR,
+                "player01/" + server.certification());
+        assertEquals(Mir2LocalProtocolServer.SM_QUERY_CHR, initial.ident);
+        assertEquals("*", initial.body);
+
+        assertEquals(521, server.exchange(Mir2LocalProtocolServer.CM_NEW_CHR,
+                "player01/SecondHero/0/0/0").ident);
+        Mir2LocalProtocolServer.Response refreshed = server.exchange(
+                Mir2LocalProtocolServer.CM_QUERY_CHR,
+                "player01/" + server.certification());
+        assertEquals("*SecondHero/0/0/1/0", refreshed.body);
+    }
+
     @Test public void accountIdentifiersAreCaseNormalizedAcrossRegisterLoginAndPasswordChange() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertTrue(session.registerAccount("MixCase01", "secret1", "secret1"));
