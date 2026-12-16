@@ -18,6 +18,12 @@ public class Mir2ProtocolCodecTest {
         }
     }
 
+    @Test public void preservesPasswordPunctuationWithoutLossySubstitution() {
+        String password = "a~b'c_9";
+        assertEquals(password,
+                Mir2ProtocolCodec.decodeString(Mir2ProtocolCodec.encodeString(password)));
+    }
+
     @Test public void formatsSequencedClientAndUnsequencedServerFrames() {
         byte[] payload = Mir2ProtocolCodec.encodeMessage(2001, 0, 0, 0, 0);
         byte[] client = Mir2ProtocolCodec.clientFrame(payload, 3);
