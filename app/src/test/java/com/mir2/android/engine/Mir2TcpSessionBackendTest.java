@@ -1,0 +1,80 @@
+package com.mir2.android.engine;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.Test;
+
+public class Mir2TcpSessionBackendTest {
+    @Test public void negotiatesProtocolThenAuthenticatesOnTheConfiguredLoginGate() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    InputStream in = peer.getInputStream();
+                    byte[] protocolFrame = readClientFrame(in);
+                    assertEquals('1', protocolFrame[1]);
+                    int[] protocolHeader = Mir2ProtocolCodec.decodeMessage(
+                            Mir2ProtocolCodec.framePayload(protocolFrame, true));
+                    assertEquals(Mir2LocalProtocolServer.CM_PROTOCOL, protocolHeader[1]);
+                    assertEquals(120040918, protocolHeader[0]);
+
+                    byte[] loginFrame = readClientFrame(in);
+                    assertEquals('2', loginFrame[1]);
+                    byte[] loginPayload = Mir2ProtocolCodec.framePayload(loginFrame, true);
+                    int[] loginHeader = Mir2ProtocolCodec.decodeMessage(
+                            java.util.Arrays.copyOfRange(loginPayload, 0, 16));
+                    assertEquals(Mir2LocalProtocolServer.CM_ID_PASSWORD, loginHeader[1]);
+                    assertEquals("tester/secret", Mir2ProtocolCodec.decodeString(
+                            java.util.Arrays.copyOfRange(loginPayload, 16, loginPayload.length)));
+
+                    byte[] responseHeader = Mir2ProtocolCodec.encodeMessage(
+                            Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER, 0, 0, 0, 0);
+                    byte[] responseBody = Mir2ProtocolCodec.encodeString("zones");
+                    byte[] payload = new byte[responseHeader.length + responseBody.length];
+                    System.arraycopy(responseHeader, 0, payload, 0, responseHeader.length);
+                    System.arraycopy(responseBody, 0, payload, responseHeader.length, responseBody.length);
+                    OutputStream out = peer.getOutputStream();
+                    out.write(Mir2ProtocolCodec.serverFrame(payload));
+                    out.flush();
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+
+            Mir2TcpSessionBackend backend = new Mir2TcpSessionBackend(
+                    "127.0.0.1", listener.getLocalPort(), 2000, 1500);
+            try {
+                Mir2SessionResponse negotiation = backend.exchange(
+                        Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
+                assertEquals(0, negotiation.ident);
+                Mir2SessionResponse login = backend.exchange(
+                        Mir2LocalProtocolServer.CM_ID_PASSWORD, "tester/secret");
+                assertEquals(Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER, login.ident);
+                assertEquals("zones", login.body);
+                assertTrue(backend.trace().size() >= 3);
+            } finally {
+                backend.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
+    private static byte[] readClientFrame(InputStream in) throws Exception {
+        ByteArrayOutputStream frame = new ByteArrayOutputStream();
+        int value;
+        while ((value = in.read()) != -1) {
+            frame.write(value);
+            if (value == '!') return frame.toByteArray();
+        }
+        throw new java.io.IOException("client closed before completing MIR2 frame");
+    }
+}
