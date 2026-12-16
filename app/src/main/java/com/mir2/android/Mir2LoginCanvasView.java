@@ -440,6 +440,9 @@ public final class Mir2LoginCanvasView extends View {
                         characterScene.cancelDelete();
                         loginCommands = characterScene.buildCommands();
                         break;
+                    case EXIT:
+                        closeLoginClient();
+                        return true;
                     default:
                         break;
                 }
