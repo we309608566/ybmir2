@@ -106,14 +106,18 @@ public final class Mir2CharacterSelectScene {
                 panelX - panel.offsetX * scale, panelY - panel.offsetY * scale, scale, scale)));
 
         int jobIndex = createJob.ordinal();
-        WzlWzxLibrary.Frame jobHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY, 74 + jobIndex);
+        int jobFrame = jobIndex == 0 ? Mir2OriginalUiManifest.CREATE_WARRIOR_FRAME
+                : jobIndex == 1 ? Mir2OriginalUiManifest.CREATE_MAGE_FRAME
+                : Mir2OriginalUiManifest.CREATE_TAOIST_FRAME;
+        WzlWzxLibrary.Frame jobHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY, jobFrame);
         float[] jobX = {47, 92, 137};
         commands.add(command(surface -> surface.drawFrameScaled(
                 jobHighlight, panelX + jobX[jobIndex] * scale, panelY + 156f * scale, scale, scale)));
 
         int genderIndex = createGender.ordinal();
         WzlWzxLibrary.Frame genderHighlight = required(Mir2OriginalUiManifest.UI_LIBRARY,
-                genderIndex == 0 ? 77 : 78);
+                genderIndex == 0 ? Mir2OriginalUiManifest.CREATE_MALE_FRAME
+                        : Mir2OriginalUiManifest.CREATE_FEMALE_FRAME);
         float genderX = genderIndex == 0 ? 92f : 137f;
         commands.add(command(surface -> surface.drawFrameScaled(
                 genderHighlight, panelX + genderX * scale, panelY + 230f * scale, scale, scale)));
