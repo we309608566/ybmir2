@@ -87,6 +87,14 @@ public class Mir2TcpProtocolTransportTest {
                     assertEquals("**111111/Hero/1357911/120040918/9",
                             Mir2ProtocolCodec.decodeString(
                                     Mir2ProtocolCodec.framePayload(frame, true)));
+                    byte[] header = Mir2ProtocolCodec.encodeMessage(658, 0, 0, 0, 0);
+                    byte[] body = Mir2ProtocolCodec.encodeString("NOTICE");
+                    byte[] payload = new byte[header.length + body.length];
+                    System.arraycopy(header, 0, payload, 0, header.length);
+                    System.arraycopy(body, 0, payload, header.length, body.length);
+                    OutputStream out = peer.getOutputStream();
+                    out.write(Mir2ProtocolCodec.serverFrame(payload));
+                    out.flush();
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
                 }
@@ -95,8 +103,11 @@ public class Mir2TcpProtocolTransportTest {
             Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
             try {
                 transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 1000);
-                transport.sendRawRequest(Mir2ProtocolCodec.encodeString(
-                        "**111111/Hero/1357911/120040918/9"));
+                List<Mir2ProtocolPacket> reply = transport.exchangeRawRequest(
+                        Mir2ProtocolCodec.encodeString("**111111/Hero/1357911/120040918/9"), 1000);
+                assertEquals(1, reply.size());
+                assertEquals(658, reply.get(0).ident);
+                assertEquals("NOTICE", reply.get(0).bodyUtf8());
             } finally {
                 transport.close();
                 server.join(2000);
