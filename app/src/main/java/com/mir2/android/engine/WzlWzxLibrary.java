@@ -20,6 +20,7 @@ public final class WzlWzxLibrary implements Closeable {
     public static final int MAX_DIMENSION = 8192;
     public static final long MAX_PIXELS = 16L * 1024L * 1024L;
     private static final long MAX_INDEX_BYTES = 64L * 1024L * 1024L;
+    private static final int MAX_COMPRESSED_OVERHEAD = 1024 * 1024;
 
     private final RandomAccessFile imageFile;
     private final WilWixIndexReader.Index index;
@@ -37,8 +38,7 @@ public final class WzlWzxLibrary implements Closeable {
         if (!wzlFile.isFile() || !wzxFile.isFile()) throw new IOException("WZL/WZX file pair is missing");
         long length = wzlFile.length();
         if (length < WZL_HEADER_BYTES) throw new IOException("WZL header is truncated");
-        if (wzxFile.length() < WilWixIndexReader.HEADER_BYTES
-                || wzxFile.length() > MAX_INDEX_BYTES) {
+        if (wzxFile.length() < WilWixIndexReader.HEADER_BYTES || wzxFile.length() > MAX_INDEX_BYTES) {
             throw new IOException("WZX index size is outside supported bounds");
         }
 
@@ -68,8 +68,11 @@ public final class WzlWzxLibrary implements Closeable {
     }
 
     private static byte[] readBoundedFile(File file) throws IOException {
-        int length = (int) file.length();
-        byte[] data = new byte[length];
+        long fileLength = file.length();
+        if (fileLength < WilWixIndexReader.HEADER_BYTES || fileLength > MAX_INDEX_BYTES) {
+            throw new IOException("WZX index size is outside supported bounds");
+        }
+        byte[] data = new byte[(int) fileLength];
         try (FileInputStream input = new FileInputStream(file)) {
             int offset = 0;
             while (offset < data.length) {
@@ -125,6 +128,9 @@ public final class WzlWzxLibrary implements Closeable {
         byte[] pixels;
         if (compressed == 1) {
             if (dataSize == 0) throw new IOException("Compressed WZL frame has no payload");
+            if ((long) dataSize > (long) expectedBytes + MAX_COMPRESSED_OVERHEAD) {
+                throw new IOException("Compressed WZL frame payload exceeds supported bounds");
+            }
             byte[] packed = new byte[dataSize];
             imageFile.seek(payloadOffset);
             imageFile.readFully(packed);
