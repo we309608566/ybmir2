@@ -92,6 +92,9 @@ public final class Mir2MockLoginSession {
                 || !password.equals(profileFields[1]) || !confirmation.equals(profileFields[2])) {
             return false;
         }
+        String normalizedAccount = account.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!normalizedAccount.matches("[A-Za-z0-9_]{3,10}")
+                || !password.matches("[A-Za-z0-9_]{3,10}")) return false;
         for (int required : new int[]{3, 4, 5, 6, 7, 8, 9}) {
             if (profileFields[required] == null || profileFields[required].trim().isEmpty()) return false;
         }
