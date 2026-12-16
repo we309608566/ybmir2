@@ -63,20 +63,41 @@ public final class Mir2LocalProtocolServer {
         if (state != State.CHARACTER_SELECTED || raw == null || !raw.startsWith("**")) {
             throw new IllegalStateException("RunLogin must follow successful character selection");
         }
+        byte[] encodedRaw = Mir2ProtocolCodec.encodeString(raw);
+        byte[] framedRaw = Mir2ProtocolCodec.clientFrame(encodedRaw, clientSequence++);
+        String decodedRaw = Mir2ProtocolCodec.decodeString(Mir2ProtocolCodec.framePayload(framedRaw, true));
         String expected = "**" + account + "/" + selectedCharacter + "/" + certification + "/120040918/9";
-        if (!expected.equals(raw)) throw new IllegalArgumentException("RunLogin certification mismatch");
+        if (!expected.equals(decodedRaw)) throw new IllegalArgumentException("RunLogin certification mismatch");
         state = State.IN_WORLD;
-        trace.add("RAW_RUN_LOGIN " + raw + " -> SM_SENDNOTICE");
-        return new Response(SM_SEND_NOTICE, 0, "欢迎进入本地模拟服务器");
+        trace.add("RAW_RUN_LOGIN " + decodedRaw + " -> SM_SENDNOTICE");
+        return serverResponse(SM_SEND_NOTICE, 0, "欢迎进入本地模拟服务器");
     }
 
     public synchronized int certification() { return certification; }
 
     public synchronized Response[] acknowledgeLoginNotice() {
         if (state != State.IN_WORLD) throw new IllegalStateException("login notice is not active");
-        trace.add("CM_" + CM_LOGIN_NOTICE_OK + " -> SM_NEWMAP + SM_LOGON");
-        return new Response[]{new Response(SM_NEW_MAP, 0, "Biqi"),
-                new Response(SM_LOGON, 0, "Hero/160/160/4")};
+        byte[] request = Mir2ProtocolCodec.encodeMessage(CM_LOGIN_NOTICE_OK, 0, 0, 0, 0);
+        byte[] framed = Mir2ProtocolCodec.clientFrame(request, clientSequence++);
+        int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
+        if (decoded[1] != CM_LOGIN_NOTICE_OK) throw new IllegalStateException("invalid notice acknowledgement");
+        trace.add("CM_" + decoded[1] + " -> SM_NEWMAP + SM_LOGON");
+        return new Response[]{serverResponse(SM_NEW_MAP, 0, "Biqi"),
+                serverResponse(SM_LOGON, 0, "Hero/160/160/4")};
+    }
+
+    private static Response serverResponse(int ident, int recog, String body) {
+        byte[] header = Mir2ProtocolCodec.encodeMessage(ident, recog, 0, 0, 0);
+        byte[] encodedBody = body == null || body.isEmpty() ? new byte[0] : Mir2ProtocolCodec.encodeString(body);
+        byte[] payload = new byte[header.length + encodedBody.length];
+        System.arraycopy(header, 0, payload, 0, header.length);
+        System.arraycopy(encodedBody, 0, payload, header.length, encodedBody.length);
+        byte[] frame = Mir2ProtocolCodec.serverFrame(payload);
+        byte[] decoded = Mir2ProtocolCodec.framePayload(frame, false);
+        int[] fields = Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(decoded, 0, 16));
+        String decodedBody = decoded.length > 16
+                ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(decoded, 16, decoded.length)) : "";
+        return new Response(fields[1], fields[0], decodedBody);
     }
 
     private Response handle(int ident, String body) {
