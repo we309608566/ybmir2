@@ -3,7 +3,9 @@ package com.mir2.android.engine;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * In-process MIR2 mock gate/server. It accepts the same CM_* messages and emits
@@ -30,7 +32,12 @@ public final class Mir2LocalProtocolServer {
     private String account = "";
     private String selectedCharacter = "";
     private final List<String> characters = new ArrayList<>(Collections.singletonList("Hero"));
+    private final Map<String, String> characterDescriptors = new HashMap<>();
     private final List<String> trace = new ArrayList<>();
+
+    public Mir2LocalProtocolServer() {
+        characterDescriptors.put("Hero", "0/0/1/0");
+    }
 
     public synchronized Response exchange(int cmId, String body) {
         return exchange(cmId, 0, body);
@@ -193,7 +200,8 @@ public final class Mir2LocalProtocolServer {
                 StringBuilder list = new StringBuilder("*");
                 for (int i = 0; i < characters.size(); i++) {
                     if (i > 0) list.append("/");
-                    list.append(characters.get(i)).append("/0/0/1/0");
+                    String name = characters.get(i);
+                    list.append(name).append("/").append(characterDescriptors.getOrDefault(name, "0/0/1/0"));
                 }
                 return new Response(SM_QUERY_CHR, 0, list.toString());
             case CM_NEW_CHR:
@@ -203,11 +211,17 @@ public final class Mir2LocalProtocolServer {
                         || characters.size() >= 2 || characters.contains(created[1].trim())) {
                     return new Response(522, 0, "");
                 }
-                characters.add(created[1].trim());
+                String createdName = created[1].trim();
+                characters.add(createdName);
+                int hair = parseNonNegative(created[2], 0);
+                int job = Math.max(0, Math.min(2, parseNonNegative(created[3], 0)));
+                int gender = Math.max(0, Math.min(1, parseNonNegative(created[4], 0)));
+                characterDescriptors.put(createdName, job + "/" + hair + "/1/" + gender);
                 return new Response(521, 0, "");
             case CM_DEL_CHR:
                 require(State.SEL_GATE_CONNECTED);
                 if (!characters.remove(body)) return new Response(524, 0, "");
+                characterDescriptors.remove(body);
                 return new Response(523, 0, "");
             case CM_SEL_CHR:
                 require(State.SEL_GATE_CONNECTED);
@@ -220,6 +234,15 @@ public final class Mir2LocalProtocolServer {
                 return new Response(SM_START_PLAY, 0, "127.0.0.1/7200");
             default:
                 throw new IllegalArgumentException("unsupported client message: " + ident);
+        }
+    }
+
+    private static int parseNonNegative(String value, int fallback) {
+        try {
+            int parsed = Integer.parseInt(value);
+            return parsed < 0 ? fallback : parsed;
+        } catch (NumberFormatException ignored) {
+            return fallback;
         }
     }
 
