@@ -78,6 +78,7 @@ public class Mir2CharacterSelectSceneTest {
         scene.buildCommands();
         assertTrue("previous selected slot must play the freeze transition", requested.contains(71));
         assertTrue("new selected slot must play the unfreeze transition", requested.contains(221));
+        assertTrue("selection must draw the original additive effect sequence", requested.contains(5));
         requested.clear();
 
         scene.advanceAnimation(600);
