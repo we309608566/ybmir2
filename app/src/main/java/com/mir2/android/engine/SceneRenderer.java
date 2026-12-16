@@ -20,8 +20,10 @@ public final class SceneRenderer {
         void drawFrameScaled(WzlWzxLibrary.Frame frame, float anchorX, float anchorY,
                              float scaleX, float scaleY);
         /** Additive blend used by original selection effects and light overlays. */
-        void drawFrameAdditiveScaled(WzlWzxLibrary.Frame frame, float anchorX, float anchorY,
-                                     float scaleX, float scaleY);
+        default void drawFrameAdditiveScaled(WzlWzxLibrary.Frame frame, float anchorX, float anchorY,
+                                             float scaleX, float scaleY) {
+            drawFrameScaled(frame, anchorX, anchorY, scaleX, scaleY);
+        }
     }
 
     public interface DrawCommand {
