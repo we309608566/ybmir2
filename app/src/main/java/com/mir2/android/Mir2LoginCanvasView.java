@@ -1,6 +1,7 @@
 package com.mir2.android;
 
 import android.content.Context;
+import android.app.Activity;
 import android.graphics.Canvas;
 import android.view.MotionEvent;
 import android.view.KeyEvent;
@@ -494,7 +495,9 @@ public final class Mir2LoginCanvasView extends View {
                     return true;
                 }
                 if (Mir2OriginalUiManifest.loginButtonHitZones().get(3).contains(point.x, point.y)) {
-                    accountDialogMode = null; focusedAccountField = -1; refreshLoginCommands(); return true;
+                    // DLoginClose is the original login-screen close control, not a dialog cancel.
+                    closeLoginClient();
+                    return true;
                 }
                 if (Mir2OriginalUiManifest.accountField().contains(point.x, point.y)) {
                     focusedLoginField = 0;
@@ -601,6 +604,11 @@ public final class Mir2LoginCanvasView extends View {
             return true;
         }
         return super.onKeyDown(keyCode, event);
+    }
+
+    private void closeLoginClient() {
+        Context context = getContext();
+        if (context instanceof Activity) ((Activity) context).finish();
     }
 
     private void requestLoginKeyboard() {
