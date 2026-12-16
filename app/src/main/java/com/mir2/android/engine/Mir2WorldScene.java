@@ -179,8 +179,6 @@ public final class Mir2WorldScene implements Closeable {
             @Override public float worldY() { return 0; }
             @Override public void draw(SceneRenderer.RenderContext context) {
                 SceneRenderer.DrawSurface surface = context.surface();
-                surface.fillRect(8, 8, 240, 34, 0xaa101820);
-                surface.text("比奇主城  " + (runMode ? "跑步" : "行走"), 16, 27, 13, 0xffffffff);
                 // Mobile-only input overlay; it does not replace any original game artwork.
                 surface.circle(78, 390, 54, 0x99505050, 3);
                 surface.circle(78, 390, 20, 0xccb0bec5, 0);
