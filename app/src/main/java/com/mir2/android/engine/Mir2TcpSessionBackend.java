@@ -189,8 +189,11 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
     }
 
     private static Mir2SessionResponse adapt(Mir2ProtocolPacket packet) {
-        return response(packet.ident, packet.recog, packet.param, packet.tag, packet.series,
-                packet.bodyUtf8());
+        // SM_LOGON carries a packed binary feature block, not UTF-8 text.
+        String body = packet.ident == Mir2LocalProtocolServer.SM_LOGON
+                ? new String(packet.bodyBytes(), java.nio.charset.StandardCharsets.ISO_8859_1)
+                : packet.bodyUtf8();
+        return response(packet.ident, packet.recog, packet.param, packet.tag, packet.series, body);
     }
 
     private static Mir2SessionResponse response(int ident, int recog, int param,
