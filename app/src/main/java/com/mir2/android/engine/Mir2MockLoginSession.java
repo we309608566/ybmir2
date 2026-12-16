@@ -23,6 +23,9 @@ public final class Mir2MockLoginSession {
     private int worldSpawnX = -1, worldSpawnY = -1, worldDirection = 4;
     private int worldDress, worldHair, worldWeapon, worldJob, worldGender;
     private final Mir2LocalProtocolServer protocolServer = new Mir2LocalProtocolServer();
+    // Protocol negotiation is connection-scoped. A rejected credential attempt
+    // must not renegotiate on the same connection before the user retries login.
+    private boolean protocolNegotiated;
 
     public synchronized Stage stage() { return stage; }
     public synchronized String account() { return account; }
@@ -80,9 +83,12 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.LOGIN);
         if (account == null || account.trim().isEmpty() || password == null || password.isEmpty()) return false;
         if (account.trim().isEmpty()) return false;
-        Mir2LocalProtocolServer.Response negotiation = protocolServer.exchange(
-                Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
-        if (negotiation.ident != 0) return false;
+        if (!protocolNegotiated) {
+            Mir2LocalProtocolServer.Response negotiation = protocolServer.exchange(
+                    Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
+            if (negotiation.ident != 0) return false;
+            protocolNegotiated = true;
+        }
         Mir2LocalProtocolServer.Response auth = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_ID_PASSWORD, account + "/" + password);
         if (auth.ident != Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER) return false;
