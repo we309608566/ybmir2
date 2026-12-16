@@ -55,11 +55,31 @@ public final class Mir2MockLoginSession {
         return Collections.unmodifiableList(new ArrayList<>(characters));
     }
 
-    /** The local test endpoint accepts the documented default credentials. */
+    /** Registers an account through the local CM/SM protocol adapter. */
+    public synchronized boolean registerAccount(String account, String password, String confirmation) {
+        requireStage(Stage.LOGIN);
+        if (account == null || password == null || confirmation == null || !password.equals(confirmation)) return false;
+        Mir2LocalProtocolServer.Response response = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT, account.trim() + "/" + password);
+        return response.ident == 505;
+    }
+
+    /** Changes a local account password before authentication. */
+    public synchronized boolean changePassword(String account, String oldPassword, String newPassword, String confirmation) {
+        requireStage(Stage.LOGIN);
+        if (account == null || oldPassword == null || newPassword == null || confirmation == null
+                || !newPassword.equals(confirmation)) return false;
+        Mir2LocalProtocolServer.Response response = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
+                account.trim() + "/" + oldPassword + "/" + newPassword);
+        return response.ident == 507;
+    }
+
+    /** The local test endpoint accepts the seeded account and accounts registered in this session. */
     public synchronized boolean submitLogin(String account, String password) {
         requireStage(Stage.LOGIN);
         if (account == null || account.trim().isEmpty() || password == null || password.isEmpty()) return false;
-        if (!DEFAULT_ACCOUNT.equals(account) || !DEFAULT_PASSWORD.equals(password)) return false;
+        if (account.trim().isEmpty()) return false;
         Mir2LocalProtocolServer.Response negotiation = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
         if (negotiation.ident != 0) return false;
