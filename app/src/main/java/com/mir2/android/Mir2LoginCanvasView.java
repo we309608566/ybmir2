@@ -280,11 +280,17 @@ public final class Mir2LoginCanvasView extends View {
                     case DELETE_CONFIRM:
                         int selectedIndex = characterScene.selectedIndex();
                         if (selectedIndex >= 0 && selectedIndex < session.characters().size()) {
-                            session.deleteCharacter(session.characters().get(selectedIndex).id);
-                            characterScene.confirmDelete();
-                            characterScene = new Mir2CharacterSelectScene(assets::readFrame,
-                                    session.selectedServer(), session.characters());
-                            loginCommands = characterScene.buildCommands();
+                            String characterId = session.characters().get(selectedIndex).id;
+                            // Keep the confirmation dialog intact unless the mock gate confirms deletion
+                            // and its subsequent CM_QUERYCHR refresh succeeds.
+                            if (session.deleteCharacter(characterId)) {
+                                characterScene.confirmDelete();
+                                characterScene = new Mir2CharacterSelectScene(assets::readFrame,
+                                        session.selectedServer(), session.characters());
+                                loginCommands = characterScene.buildCommands();
+                            } else {
+                                loginCommands = characterScene.buildCommands();
+                            }
                         }
                         break;
                     case DELETE_CANCEL:
