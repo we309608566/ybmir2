@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** LRU of open external WZL libraries and immutable decoded frames. */
+/** LRU of open external WZL/WZX and WIL/WIX libraries and immutable decoded frames. */
 public final class Mir2AssetStore implements Closeable {
     /** Keep decoded ARGB frames below roughly 64 MiB, independent of frame count. */
     public static final long DEFAULT_MAX_CACHED_PIXELS = 16L * 1024L * 1024L;
@@ -107,15 +107,15 @@ public final class Mir2AssetStore implements Closeable {
     }
 
     private static String normalize(String path) {
-        if (path == null || path.trim().isEmpty()) throw new IllegalArgumentException("WZL path is required");
+        if (path == null || path.trim().isEmpty()) throw new IllegalArgumentException("image library path is required");
         String value = path.trim().replace('\\', '/');
         if (value.startsWith("/") || value.matches("^[A-Za-z]:.*")) {
-            throw new IllegalArgumentException("WZL path must be relative to data directory");
+            throw new IllegalArgumentException("image library path must be relative to data directory");
         }
         String[] segments = value.split("/");
         for (String segment : segments) {
             if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
-                throw new IllegalArgumentException("invalid WZL relative path");
+                throw new IllegalArgumentException("invalid image library relative path");
             }
         }
         String lower = value.toLowerCase(Locale.ROOT);
