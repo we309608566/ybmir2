@@ -27,9 +27,9 @@ public final class Mir2CharacterSelectScene {
     private boolean deleteConfirm;
     private String deleteName = "";
     private int deletePanelWidth = 380, deletePanelHeight = 180;
-    private int deleteYesWidth = 96, deleteYesHeight = 34;
-    private int deleteNoWidth = 96, deleteNoHeight = 34;
-    private int deleteCancelWidth = 96, deleteCancelHeight = 34;
+    private int deleteYesWidth = 96, deleteYesHeight = 34, deleteYesOffsetX, deleteYesOffsetY;
+    private int deleteNoWidth = 96, deleteNoHeight = 34, deleteNoOffsetX, deleteNoOffsetY;
+    private int deleteCancelWidth = 96, deleteCancelHeight = 34, deleteCancelOffsetX, deleteCancelOffsetY;
 
     public Mir2CharacterSelectScene(Mir2MapScene.FrameProvider frames, String serverName,
                                     List<Mir2MockLoginSession.CharacterInfo> initialCharacters) {
@@ -132,9 +132,12 @@ public final class Mir2CharacterSelectScene {
             // Delphi DMessageDlg normal panel; button hit regions are relative to the centered dialog.
             float panelX = (800f - deletePanelWidth) / 2f;
             float panelY = (600f - deletePanelHeight) / 2f;
-            if (inside(x, y, panelX + 104, panelY + 126, deleteYesWidth, deleteYesHeight)) return Action.DELETE_CONFIRM;
-            if (inside(x, y, panelX + 214, panelY + 126, deleteNoWidth, deleteNoHeight)
-                    || inside(x, y, panelX + 324, panelY + 126, deleteCancelWidth, deleteCancelHeight)) return Action.DELETE_CANCEL;
+            if (inside(x, y, panelX + 104 + deleteYesOffsetX, panelY + 126 + deleteYesOffsetY,
+                    deleteYesWidth, deleteYesHeight)) return Action.DELETE_CONFIRM;
+            if (inside(x, y, panelX + 214 + deleteNoOffsetX, panelY + 126 + deleteNoOffsetY,
+                    deleteNoWidth, deleteNoHeight)
+                    || inside(x, y, panelX + 324 + deleteCancelOffsetX, panelY + 126 + deleteCancelOffsetY,
+                    deleteCancelWidth, deleteCancelHeight)) return Action.DELETE_CANCEL;
             return Action.NONE;
         }
         if (createMode) {
@@ -206,10 +209,16 @@ public final class Mir2CharacterSelectScene {
         deletePanelHeight = panel.height;
         deleteYesWidth = yes.width;
         deleteYesHeight = yes.height;
+        deleteYesOffsetX = yes.offsetX;
+        deleteYesOffsetY = yes.offsetY;
         deleteNoWidth = no.width;
         deleteNoHeight = no.height;
+        deleteNoOffsetX = no.offsetX;
+        deleteNoOffsetY = no.offsetY;
         deleteCancelWidth = cancel.width;
         deleteCancelHeight = cancel.height;
+        deleteCancelOffsetX = cancel.offsetX;
+        deleteCancelOffsetY = cancel.offsetY;
         deleteName = characters.get(selected).name;
         deleteConfirm = true;
         return true;
