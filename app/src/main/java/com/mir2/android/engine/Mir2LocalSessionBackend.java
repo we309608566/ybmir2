@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Default deterministic backend backed by the in-process CM/SM protocol server. */
-final class Mir2LocalSessionBackend implements Mir2SessionBackend {
+public final class Mir2LocalSessionBackend implements Mir2SessionBackend {
     private final Mir2LocalProtocolServer server;
 
     Mir2LocalSessionBackend(Mir2LocalProtocolServer server) {
