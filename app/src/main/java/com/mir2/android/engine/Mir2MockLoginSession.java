@@ -117,7 +117,7 @@ public final class Mir2MockLoginSession {
                 || confirmation == null || !newPassword.equals(confirmation)) return false;
         Mir2SessionResponse response = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
-                normalizedAccount + "\\t" + oldPassword + "\\t" + newPassword);
+                normalizedAccount + String.valueOf((char) 9) + oldPassword + String.valueOf((char) 9) + newPassword);
         return response.ident == Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK;
     }
 
