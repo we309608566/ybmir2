@@ -52,7 +52,8 @@ public final class Mir2LocalProtocolServer {
             System.arraycopy(encodedBody, 0, combined, payload.length, encodedBody.length);
             payload = combined;
         }
-        byte[] clientFrame = Mir2ProtocolCodec.clientFrame(payload, clientSequence++);
+        int sequence = clientSequence++;
+        byte[] clientFrame = Mir2ProtocolCodec.clientFrame(payload, sequence);
         byte[] requestPayload = Mir2ProtocolCodec.framePayload(clientFrame, true);
         if (requestPayload.length < 16) throw new IllegalArgumentException("truncated client request");
         int[] request = Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(requestPayload, 0, 16));
@@ -74,7 +75,7 @@ public final class Mir2LocalProtocolServer {
         int[] header = Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(decodedFrame, 0, 16));
         String decodedBody = decodedFrame.length > 16
                 ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(decodedFrame, 16, decodedFrame.length)) : "";
-        trace.add("CM_" + cmId + " " + requestBody + " -> SM_" + header[1] + " " + decodedBody);
+        trace.add("#" + sequence + " CM_" + cmId + " " + requestBody + " -> SM_" + header[1] + " " + decodedBody);
         return new Response(header[1], header[0], decodedBody);
     }
 
@@ -83,12 +84,13 @@ public final class Mir2LocalProtocolServer {
             throw new IllegalStateException("RunLogin must follow successful character selection");
         }
         byte[] encodedRaw = Mir2ProtocolCodec.encodeString(raw);
-        byte[] framedRaw = Mir2ProtocolCodec.clientFrame(encodedRaw, clientSequence++);
+        int sequence = clientSequence++;
+        byte[] framedRaw = Mir2ProtocolCodec.clientFrame(encodedRaw, sequence);
         String decodedRaw = Mir2ProtocolCodec.decodeString(Mir2ProtocolCodec.framePayload(framedRaw, true));
         String expected = "**" + account + "/" + selectedCharacter + "/" + certification + "/120040918/9";
         if (!expected.equals(decodedRaw)) throw new IllegalArgumentException("RunLogin certification mismatch");
         state = State.IN_WORLD;
-        trace.add("RAW_RUN_LOGIN " + decodedRaw + " -> SM_SENDNOTICE");
+        trace.add("#" + sequence + " RAW_RUN_LOGIN " + decodedRaw + " -> SM_SENDNOTICE");
         return serverResponse(SM_SEND_NOTICE, 0, "欢迎进入本地模拟服务器");
     }
 
@@ -98,16 +100,18 @@ public final class Mir2LocalProtocolServer {
     public synchronized void reconnectAfterServerSelect() {
         require(State.RECONNECT_REQUIRED);
         state = State.SEL_GATE_CONNECTED;
-        trace.add("GATE_RECONNECT -> SelGate:7100");
+        clientSequence = 1;
+        trace.add("GATE_RECONNECT -> SelGate:7100 (sequence reset to 1)");
     }
 
     public synchronized Response[] acknowledgeLoginNotice() {
         if (state != State.IN_WORLD) throw new IllegalStateException("login notice is not active");
         byte[] request = Mir2ProtocolCodec.encodeMessage(CM_LOGIN_NOTICE_OK, 0, 0, 0, 0);
-        byte[] framed = Mir2ProtocolCodec.clientFrame(request, clientSequence++);
+        int sequence = clientSequence++;
+        byte[] framed = Mir2ProtocolCodec.clientFrame(request, sequence);
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
         if (decoded[1] != CM_LOGIN_NOTICE_OK) throw new IllegalStateException("invalid notice acknowledgement");
-        trace.add("CM_" + decoded[1] + " -> SM_NEWMAP + SM_LOGON");
+        trace.add("#" + sequence + " CM_" + decoded[1] + " -> SM_NEWMAP + SM_LOGON");
         worldX = 2;
         worldY = 2;
         worldDirection = 4;
@@ -147,7 +151,8 @@ public final class Mir2LocalProtocolServer {
         int cm = run ? CM_RUN : CM_WALK;
         int sm = run ? SM_RUN : SM_WALK;
         byte[] request = Mir2ProtocolCodec.encodeMessage(cm, 0, direction, 0, 0);
-        byte[] framed = Mir2ProtocolCodec.clientFrame(request, clientSequence++);
+        int sequence = clientSequence++;
+        byte[] framed = Mir2ProtocolCodec.clientFrame(request, sequence);
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
         if (decoded[1] != cm || decoded[2] != direction) throw new IllegalStateException("invalid movement request frame");
         int steps = run ? 2 : 1;
@@ -157,7 +162,7 @@ public final class Mir2LocalProtocolServer {
             targetY += DY[direction];
             if (!collision.canWalkAt(targetX * 48f + 24f, targetY * 32f + 16f)) {
                 Response failed = serverResponse(SM_MOVE_FAIL, 1, worldX, worldY, worldDirection, "");
-                trace.add("CM_" + cm + " dir=" + direction + " -> SM_MOVEFAIL at " + worldX + "," + worldY);
+                trace.add("#" + sequence + " CM_" + cm + " dir=" + direction + " -> SM_MOVEFAIL at " + worldX + "," + worldY);
                 trace.add("+FAIL");
                 return failed;
             }
@@ -166,7 +171,7 @@ public final class Mir2LocalProtocolServer {
         worldY = targetY;
         worldDirection = direction;
         Response accepted = serverResponse(sm, 1, worldX, worldY, worldDirection, "");
-        trace.add("CM_" + cm + " dir=" + direction + " -> SM_" + sm
+        trace.add("#" + sequence + " CM_" + cm + " dir=" + direction + " -> SM_" + sm
                 + " x=" + accepted.param + " y=" + accepted.tag + " dir=" + accepted.series);
         trace.add("+GOOD");
         return accepted;
@@ -231,6 +236,7 @@ public final class Mir2LocalProtocolServer {
                 }
                 selectedCharacter = selection[1];
                 state = State.CHARACTER_SELECTED;
+                clientSequence = 1; // New RunGate TCP connection starts its own sequence at 1.
                 return new Response(SM_START_PLAY, 0, "127.0.0.1/7200");
             default:
                 throw new IllegalArgumentException("unsupported client message: " + ident);
