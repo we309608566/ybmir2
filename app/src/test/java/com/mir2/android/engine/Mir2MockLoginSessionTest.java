@@ -198,7 +198,7 @@ public class Mir2MockLoginSessionTest {
                 "Second question", "Second answ", "", "", "user@example.test"
         };
         assertTrue(session.registerAccount("profile01", "secret1", "secret1", profile));
-        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("MOCK_CM_2002_BINARY bytes=389")));
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2002 binary-profile bytes=389")));
         assertArrayEquals(profile, session.registrationProfile("profile01"));
         profile[3] = "mutated caller copy";
         assertEquals("Test User", session.registrationProfile("profile01")[3]);
