@@ -15,7 +15,7 @@ public final class Mir2LocalProtocolServer {
     public static final int CM_PROTOCOL = 2000, CM_ID_PASSWORD = 2001;
     public static final int CM_LOGIN_NOTICE_OK = 1018;
     public static final int SM_LOGON = 50, SM_NEW_MAP = 51;
-    public static final int SM_CERTIFICATION_SUCCESS = 500, SM_PASSWORD_FAIL = 503;
+    public static final int SM_CERTIFICATION_SUCCESS = 500, SM_PASSWORD_FAIL = 503, SM_SEND_NOTICE = 658;
     public static final int SM_QUERY_CHR = 520, SM_START_PLAY = 525;
     public static final int SM_PASS_OK_SELECT_SERVER = 529, SM_SELECT_SERVER_OK = 530;
 
@@ -66,16 +66,17 @@ public final class Mir2LocalProtocolServer {
         String expected = "**" + account + "/" + selectedCharacter + "/" + certification + "/120040918/9";
         if (!expected.equals(raw)) throw new IllegalArgumentException("RunLogin certification mismatch");
         state = State.IN_WORLD;
-        trace.add("RAW_RUN_LOGIN " + raw + " -> SM_NEWMAP + SM_LOGON");
-        return new Response(SM_NEW_MAP, 0, "3");
+        trace.add("RAW_RUN_LOGIN " + raw + " -> SM_SENDNOTICE");
+        return new Response(SM_SEND_NOTICE, 0, "欢迎进入本地模拟服务器");
     }
 
     public synchronized int certification() { return certification; }
 
-    public synchronized boolean acknowledgeLoginNotice() {
-        if (state != State.IN_WORLD) return false;
-        trace.add("CM_" + CM_LOGIN_NOTICE_OK + " -> SM_LOGON");
-        return true;
+    public synchronized Response[] acknowledgeLoginNotice() {
+        if (state != State.IN_WORLD) throw new IllegalStateException("login notice is not active");
+        trace.add("CM_" + CM_LOGIN_NOTICE_OK + " -> SM_NEWMAP + SM_LOGON");
+        return new Response[]{new Response(SM_NEW_MAP, 0, "Biqi"),
+                new Response(SM_LOGON, 0, "Hero/160/160/4")};
     }
 
     private Response handle(int ident, String body) {
