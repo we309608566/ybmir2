@@ -43,9 +43,6 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.LOGIN);
         if (account == null || account.trim().isEmpty() || password == null || password.isEmpty()) return false;
         if (!DEFAULT_ACCOUNT.equals(account) || !DEFAULT_PASSWORD.equals(password)) return false;
-        Mir2LocalProtocolServer.Response version = protocolServer.exchange(
-                Mir2LocalProtocolServer.CM_PROTOCOL, "");
-        if (version.ident != Mir2LocalProtocolServer.SM_CERTIFICATION_SUCCESS) return false;
         Mir2LocalProtocolServer.Response auth = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_ID_PASSWORD, account + "/" + password);
         if (auth.ident != Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER) return false;
@@ -61,6 +58,13 @@ public final class Mir2MockLoginSession {
         Mir2LocalProtocolServer.Response select = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_SELECT_SERVER, selectedServer);
         if (select.ident != Mir2LocalProtocolServer.SM_SELECT_SERVER_OK) return false;
+        protocolServer.reconnectAfterServerSelect();
+        Mir2LocalProtocolServer.Response protocol = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
+        if (protocol.ident != 0) return false;
+        Mir2LocalProtocolServer.Response reauth = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_ID_PASSWORD, account + "/" + DEFAULT_PASSWORD);
+        if (reauth.ident != Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER) return false;
         Mir2LocalProtocolServer.Response query = protocolServer.exchange(
                 Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
         if (query.ident != Mir2LocalProtocolServer.SM_QUERY_CHR) return false;
