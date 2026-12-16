@@ -1151,13 +1151,10 @@ public final class Mir2LoginCanvasView extends View {
                 int selectedTarget = worldScene.combatWorld().selectedMonsterId();
                 if (worldScene.attack(com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
                         worldScene.playerDirection(), session)) {
-                    // The scene applies damage to an explicitly selected target during
-                    // acknowledgement; only use nearest-target fallback when none was selected.
-                    if (selectedTarget == 0) {
-                        int target = worldScene.combatWorld().nearestMonsterId(1);
-                        if (target >= 0) {
-                            worldScene.attackMonster(target, com.mir2.android.engine.Mir2CombatWorld.ATTACK_NORMAL);
-                        }
+                    int target = selectedTarget > 0
+                            ? selectedTarget : worldScene.combatWorld().nearestMonsterId(1);
+                    if (target >= 0) {
+                        worldScene.attackMonster(target, com.mir2.android.engine.Mir2CombatWorld.ATTACK_NORMAL);
                     }
                     playOriginalSound(50); // Delphi SoundUtil: sHitShort.
                 }
@@ -1171,7 +1168,8 @@ public final class Mir2LoginCanvasView extends View {
     private void performWorldSkill() {
         if (worldScene == null) return;
         try {
-            int target = worldScene.combatWorld().nearestMonsterId(5);
+            int target = worldScene.combatWorld().selectedMonsterId();
+            if (target <= 0) target = worldScene.combatWorld().nearestMonsterId(5);
             boolean cast = target >= 0
                     ? worldScene.castMockSkill(com.mir2.android.engine.Mir2CombatWorld.SKILL_FIREBALL,
                             target, SystemClock.uptimeMillis())
