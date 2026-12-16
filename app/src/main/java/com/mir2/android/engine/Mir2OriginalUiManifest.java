@@ -24,8 +24,8 @@ public final class Mir2OriginalUiManifest {
     public static final int REFERENCE_WIDTH = 800;
     public static final int REFERENCE_HEIGHT = 600;
 
-    private static final float SCALE_X = CanvasViewport.LOGICAL_WIDTH / REFERENCE_WIDTH;
-    private static final float SCALE_Y = CanvasViewport.LOGICAL_HEIGHT / REFERENCE_HEIGHT;
+    private static final float SCALE_X = CanvasViewport.LOGICAL_WIDTH / (float) REFERENCE_WIDTH;
+    private static final float SCALE_Y = CanvasViewport.LOGICAL_HEIGHT / (float) REFERENCE_HEIGHT;
 
     private Mir2OriginalUiManifest() { }
 
