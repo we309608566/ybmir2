@@ -71,14 +71,20 @@ public final class Mir2MapScene {
     private void add(List<SceneRenderer.DrawCommand> commands, Layer layer, SceneRenderer.Pass pass,
                      Mir2MapFile.MapCell cell, int mapX, int mapY, int frameIndex) throws IOException {
         if (frameIndex < 0) return;
+        // Original base tiles cover a 2x2 cell area and are stored only at even map coordinates.
+        if (layer == Layer.BACK_TILE && ((mapX & 1) != 0 || (mapY & 1) != 0)) return;
         FrameRef reference = resolver.resolve(layer, cell);
         if (reference == null) return;
         WzlWzxLibrary.Frame frame = frames.readFrame(reference.libraryPath, reference.frameIndex);
         if (frame == null) return;
 
         final float anchorX = mapX * (float) CELL_WIDTH;
-        final float anchorY = mapY * (float) CELL_HEIGHT;
-        final float sortY = anchorY + CELL_HEIGHT;
+        final float cellTop = mapY * (float) CELL_HEIGHT;
+        // Foreground objects are bottom-aligned to the cell baseline; WZL ox/oy
+        // are still applied later by DrawSurface.drawFrame without being recomputed.
+        final float anchorY = layer == Layer.FRONT_OBJECT
+                ? cellTop - frame.height + CELL_HEIGHT : cellTop;
+        final float sortY = cellTop + CELL_HEIGHT;
         commands.add(new SceneRenderer.DrawCommand() {
             @Override public SceneRenderer.Pass pass() { return pass; }
             @Override public float worldY() { return sortY; }
