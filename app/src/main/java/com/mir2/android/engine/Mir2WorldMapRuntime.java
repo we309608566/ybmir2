@@ -31,7 +31,18 @@ public final class Mir2WorldMapRuntime implements Closeable {
         if (mapName == null || mapName.trim().isEmpty()) throw new IllegalArgumentException("map name is required");
         String filename = mapName.toLowerCase(java.util.Locale.ROOT).endsWith(".map")
                 ? mapName : mapName + ".map";
-        File mapFile = new File(paths.map(), filename);
+        return open(paths, new File(paths.map(), filename), resolver, maxOpenLibraries, maxCachedFrames);
+    }
+
+    public static Mir2WorldMapRuntime open(Mir2ResourcePaths paths, File mapFile,
+                                           Mir2MapScene.FrameResolver resolver,
+                                           int maxOpenLibraries, int maxCachedFrames) throws IOException {
+        if (paths == null || mapFile == null) throw new IllegalArgumentException("resource paths and map file are required");
+        String mapRoot = paths.map().getCanonicalPath();
+        String candidate = mapFile.getCanonicalPath();
+        if (!candidate.startsWith(mapRoot + File.separator) || !candidate.toLowerCase(java.util.Locale.ROOT).endsWith(".map")) {
+            throw new IOException("MAP file must be inside the external map directory");
+        }
         Mir2MapFile openedMap = Mir2MapFile.open(mapFile);
         Mir2AssetStore openedAssets = null;
         try {
@@ -61,6 +72,11 @@ public final class Mir2WorldMapRuntime implements Closeable {
         int rows = (int) Math.ceil(CanvasViewport.LOGICAL_HEIGHT / (double) Mir2MapScene.CELL_HEIGHT) + 3;
         Mir2MapFile.MapBlock block = map.readBlock(startX, startY, columns, rows);
         return scene.buildCommands(block);
+    }
+
+    public synchronized WzlWzxLibrary.Frame readFrame(String library, int frameIndex) throws IOException {
+        ensureOpen();
+        return assets.readFrame(library, frameIndex);
     }
 
     public int mapWidth() { return map.width(); }
