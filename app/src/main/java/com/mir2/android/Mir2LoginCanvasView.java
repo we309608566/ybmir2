@@ -803,7 +803,7 @@ public final class Mir2LoginCanvasView extends View {
             return false;
         }
         registerFields[0] = account;
-        return session.registerAccount(account, password, confirmation);
+        return session.registerAccount(account, password, confirmation, registerFields);
     }
 
     private boolean blank(int index) {
