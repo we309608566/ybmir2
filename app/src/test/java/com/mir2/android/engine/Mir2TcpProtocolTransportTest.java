@@ -106,6 +106,52 @@ public class Mir2TcpProtocolTransportTest {
         }
     }
 
+    @Test public void exchangeTimeoutKeepsConnectionUsableForRetry() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    InputStream in = peer.getInputStream();
+                    int requests = 0;
+                    while (requests < 2) {
+                        if (in.read() == '!') requests++;
+                    }
+                    byte[] header = Mir2ProtocolCodec.encodeMessage(3003, 0x12345678, 0, 0, 0);
+                    byte[] payload = new byte[header.length];
+                    System.arraycopy(header, 0, payload, 0, header.length);
+                    OutputStream out = peer.getOutputStream();
+                    out.write(Mir2ProtocolCodec.serverFrame(payload));
+                    out.flush();
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+            try {
+                transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 1200);
+                boolean timedOut = false;
+                try {
+                    transport.exchangeRequest(2003, 0x12345678, 0, 0, 0,
+                            new byte[0], 100);
+                } catch (java.net.SocketTimeoutException expected) {
+                    timedOut = true;
+                }
+                assertTrue("request exchange should time out", timedOut);
+                assertTrue("timeout must not discard the connection", transport.isConnected());
+                assertEquals(1200, transport.getReadTimeoutMs());
+                List<Mir2ProtocolPacket> reply = transport.exchangeRequest(
+                        2004, 0x12345678, 0, 0, 0, new byte[0], 1000);
+                assertEquals(1, reply.size());
+                assertEquals(3003, reply.get(0).ident);
+            } finally {
+                transport.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
     @Test public void closeUnblocksAThreadWaitingForGateData() throws Exception {
         try (ServerSocket listener = new ServerSocket(0)) {
             Thread server = new Thread(() -> {
