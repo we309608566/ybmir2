@@ -13,6 +13,15 @@ public class Mir2AccountDialogSceneTest {
         assertEquals(Mir2AccountDialogScene.Action.PASSWORD, scene.hit(242f * 0.8f, 202f * 0.8f));
         assertEquals(Mir2AccountDialogScene.Action.CONFIRM, scene.hit(242f * 0.8f, 223f * 0.8f));
         assertEquals(Mir2AccountDialogScene.Action.NAME, scene.hit(242f * 0.8f, 252f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.ID_NUMBER, scene.hit(242f * 0.8f, 273f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.BIRTH, scene.hit(242f * 0.8f, 294f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.QUESTION1, scene.hit(242f * 0.8f, 321f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.ANSWER1, scene.hit(242f * 0.8f, 341f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.QUESTION2, scene.hit(242f * 0.8f, 362f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.ANSWER2, scene.hit(242f * 0.8f, 382f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.PHONE, scene.hit(242f * 0.8f, 412f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.MOBILE, scene.hit(242f * 0.8f, 433f * 0.8f));
+        assertEquals(Mir2AccountDialogScene.Action.EMAIL, scene.hit(242f * 0.8f, 453f * 0.8f));
         assertEquals(Mir2AccountDialogScene.Action.SUBMIT, scene.hit(238f * 0.8f, 480f * 0.8f));
         assertEquals(Mir2AccountDialogScene.Action.CANCEL, scene.hit(526f * 0.8f, 483f * 0.8f));
         assertEquals(Mir2AccountDialogScene.Action.CLOSE, scene.hit(668f * 0.8f, 98f * 0.8f));
