@@ -753,7 +753,8 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2AccountDialogScene buildAccountDialog() {
         Mir2AccountDialogScene dialog;
         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
-            dialog = new Mir2AccountDialogScene(assets::readFrame, accountDialogMode, registerFields);
+            dialog = new Mir2AccountDialogScene(assets::readFrame, accountDialogMode,
+                    registerFields, focusedAccountField);
         } else {
             dialog = new Mir2AccountDialogScene(assets::readFrame, accountDialogMode,
                     new String[]{changeAccount, oldPassword, newPassword, newPasswordConfirmation});
