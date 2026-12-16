@@ -7,7 +7,7 @@ import static org.junit.Assert.fail;
 
 public class Mir2AudioEngineTest {
     @Test public void normalizesWindowsSeparatorsWithoutChangingRelativePath() {
-        assertEquals("effects/hit.wav", Mir2AudioEngine.normalizeName("effects\\\\hit.wav"));
+        assertEquals("effects/hit.wav", Mir2AudioEngine.normalizeName("effects" + (char) 92 + "hit.wav"));
     }
 
     @Test public void rejectsAbsoluteAndTraversalPaths() {
