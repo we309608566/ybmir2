@@ -594,6 +594,17 @@ public final class Mir2LoginCanvasView extends View {
     private synchronized void closeWorldScene() {
         resetJoystickState();
         if (worldScene != null) {
+            // SM_WALK/SM_RUN responses have advanced the session's local gate.
+            // Keep the last confirmed tile/direction so a temporary Android
+            // detach does not respawn the character at the original login tile.
+            if (session != null && session.stage() == Mir2MockLoginSession.Stage.WORLD) {
+                try {
+                    session.rememberWorldPosition(worldScene.playerTileX(),
+                            worldScene.playerTileY(), worldScene.playerDirection());
+                } catch (RuntimeException ignored) {
+                    // Resource teardown must continue even if a snapshot is invalid.
+                }
+            }
             try { worldScene.close(); } catch (IOException ignored) { }
             worldScene = null;
         }
