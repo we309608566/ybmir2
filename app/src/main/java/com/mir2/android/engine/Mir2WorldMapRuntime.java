@@ -19,6 +19,12 @@ public final class Mir2WorldMapRuntime implements Closeable {
     }
 
     public static Mir2WorldMapRuntime open(Mir2ResourcePaths paths, String mapName,
+                                           int maxOpenLibraries, int maxCachedFrames) throws IOException {
+        return open(paths, mapName, new Mir2OriginalMapFrameResolver(),
+                maxOpenLibraries, maxCachedFrames);
+    }
+
+    public static Mir2WorldMapRuntime open(Mir2ResourcePaths paths, String mapName,
                                            Mir2MapScene.FrameResolver resolver,
                                            int maxOpenLibraries, int maxCachedFrames) throws IOException {
         if (paths == null) throw new IllegalArgumentException("resource paths are required");
