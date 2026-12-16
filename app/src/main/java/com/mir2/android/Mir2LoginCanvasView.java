@@ -812,14 +812,28 @@ public final class Mir2LoginCanvasView extends View {
         }
         if (index == 0) {
             String account = value.trim();
-            if (account.length() < 3) return false;
+            if (account.length() < 3) {
+                Toast.makeText(getContext(), "输入账号的长度必须至少3位.", Toast.LENGTH_SHORT).show();
+                return false;
+            }
             registerFields[0] = account;
             return true;
         }
-        if (index == 1) return value.length() >= 4;
-        if (index == 2) return value.equals(registerFields[1]);
+        if (index == 1) {
+            if (value.length() >= 4) return true;
+            Toast.makeText(getContext(), "密码长度必须至少4位.", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        if (index == 2) {
+            if (value.equals(registerFields[1])) return true;
+            Toast.makeText(getContext(), "两次输入的密码不一致，请重新输入.", Toast.LENGTH_SHORT).show();
+            return false;
+        }
         if (index == 5) return validRegistrationBirth(value);
-        return !value.trim().isEmpty();
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) return false;
+        registerFields[index] = trimmed;
+        return true;
     }
 
     private boolean validRegistrationBirth(String value) {
