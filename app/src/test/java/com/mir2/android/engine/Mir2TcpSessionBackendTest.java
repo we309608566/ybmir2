@@ -51,7 +51,7 @@ public class Mir2TcpSessionBackendTest {
         String[] fields = {
                 "profile01", "secret1", "secret1", "Test User", "ID123456",
                 "1990/01/01", "First question", "First answer",
-                "Second question", "Second answer", "1234567890",
+                "Second question", "Second answ", "1234567890",
                 "123456789012345", "user@example.test"
         };
         byte[] expectedBody = Mir2RegistrationCodec.encode(fields);
