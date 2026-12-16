@@ -21,6 +21,7 @@ public final class Mir2MockLoginSession {
     private int nextCharacterId = 1;
     private String worldMapName;
     private int worldSpawnX = -1, worldSpawnY = -1, worldDirection = 4;
+    private int worldDress, worldHair, worldWeapon, worldJob;
     private final Mir2LocalProtocolServer protocolServer = new Mir2LocalProtocolServer();
 
     public synchronized Stage stage() { return stage; }
@@ -31,6 +32,10 @@ public final class Mir2MockLoginSession {
     public synchronized int worldSpawnX() { return worldSpawnX; }
     public synchronized int worldSpawnY() { return worldSpawnY; }
     public synchronized int worldDirection() { return worldDirection; }
+    public synchronized int worldDress() { return worldDress; }
+    public synchronized int worldHair() { return worldHair; }
+    public synchronized int worldWeapon() { return worldWeapon; }
+    public synchronized int worldJob() { return worldJob; }
     public synchronized List<Server> servers() {
         return Collections.unmodifiableList(new ArrayList<>(servers));
     }
@@ -147,6 +152,16 @@ public final class Mir2MockLoginSession {
         worldSpawnX = startMessages[1].param;
         worldSpawnY = startMessages[1].tag;
         worldDirection = startMessages[1].series & 0xff;
+        byte[] logonBody = startMessages[1].body.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        if (logonBody.length >= 12) {
+            java.nio.ByteBuffer appearance = java.nio.ByteBuffer.wrap(logonBody)
+                    .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            int feature = appearance.getInt();
+            worldDress = (feature >>> 24) & 0xff;
+            worldHair = (feature >>> 16) & 0xff;
+            worldWeapon = (feature >>> 8) & 0xff;
+            worldJob = appearance.getInt(8);
+        }
         stage = Stage.WORLD;
         return true;
     }
