@@ -13,7 +13,7 @@ public final class Mir2AssetStore implements Closeable {
     /** Keep decoded ARGB frames below roughly 64 MiB, independent of frame count. */
     public static final long DEFAULT_MAX_CACHED_PIXELS = 16L * 1024L * 1024L;
     private final Map<String, Mir2ResourceCatalog.Pair> imagePairs = new LinkedHashMap<>();
-    private final LinkedHashMap<String, WzlWzxLibrary> openLibraries =
+    private final LinkedHashMap<String, Mir2ImageLibrary> openLibraries =
             new LinkedHashMap<>(8, 0.75f, true);
     private final LinkedHashMap<String, WzlWzxLibrary.Frame> frameCache =
             new LinkedHashMap<>(64, 0.75f, true);
@@ -42,26 +42,37 @@ public final class Mir2AssetStore implements Closeable {
         this.maxCachedPixels = maxCachedPixels;
         Mir2ResourceCatalog.Catalog catalog = new Mir2ResourceCatalog(paths).scan();
         String dataRoot = paths.data().getCanonicalPath();
-        for (Mir2ResourceCatalog.Pair pair : catalog.pairs(Mir2ResourceCatalog.Format.WZL_WZX)) {
-            String absolute = pair.image.getCanonicalPath();
-            String relative = absolute.substring(dataRoot.length() + 1).replace(File.separatorChar, '/');
-            imagePairs.put(normalize(relative), pair);
+        for (Mir2ResourceCatalog.Format format : Mir2ResourceCatalog.Format.values()) {
+            for (Mir2ResourceCatalog.Pair pair : catalog.pairs(format)) {
+                String absolute = pair.image.getCanonicalPath();
+                String relative = absolute.substring(dataRoot.length() + 1).replace(File.separatorChar, '/');
+                imagePairs.put(normalize(relative), pair);
+            }
         }
     }
 
-    /** Reads a frame from a path relative to the external data directory, e.g. "ChrSel.wzl". */
-    public synchronized WzlWzxLibrary.Frame readFrame(String relativeWzlPath, int frameIndex) throws IOException {
+    /** Reads a frame from a path relative to data; falls back between WZL/WZX and WIL/WIX. */
+    public synchronized WzlWzxLibrary.Frame readFrame(String relativeLibraryPath, int frameIndex) throws IOException {
         ensureOpen();
-        String key = normalize(relativeWzlPath);
+        String key = normalize(relativeLibraryPath);
+        Mir2ResourceCatalog.Pair pair = imagePairs.get(key);
+        if (pair == null) {
+            String fallback = key.toLowerCase(Locale.ROOT).endsWith(".wzl")
+                    ? key.substring(0, key.length() - 4) + ".wil"
+                    : key.substring(0, key.length() - 4) + ".wzl";
+            pair = imagePairs.get(fallback);
+            if (pair != null) key = fallback;
+        }
+        if (pair == null) throw new IOException("WZL/WZX or WIL/WIX pair not found in data directory: " + relativeLibraryPath);
+
         String frameKey = key + "#" + frameIndex;
         if (frameCache.containsKey(frameKey)) return frameCache.get(frameKey);
 
-        Mir2ResourceCatalog.Pair pair = imagePairs.get(key);
-        if (pair == null) throw new IOException("WZL/WZX pair not found in data directory: " + relativeWzlPath);
-
-        WzlWzxLibrary library = openLibraries.get(key);
+        Mir2ImageLibrary library = openLibraries.get(key);
         if (library == null) {
-            library = WzlWzxLibrary.open(pair.image, pair.index);
+            library = pair.format == Mir2ResourceCatalog.Format.WZL_WZX
+                    ? WzlWzxLibrary.open(pair.image, pair.index)
+                    : WilWixLibrary.open(pair.image, pair.index);
             openLibraries.put(key, library);
             evictIfNeeded();
         }
@@ -79,8 +90,8 @@ public final class Mir2AssetStore implements Closeable {
 
     private void evictIfNeeded() throws IOException {
         while (openLibraries.size() > maxOpenLibraries) {
-            Iterator<Map.Entry<String, WzlWzxLibrary>> iterator = openLibraries.entrySet().iterator();
-            Map.Entry<String, WzlWzxLibrary> eldest = iterator.next();
+            Iterator<Map.Entry<String, Mir2ImageLibrary>> iterator = openLibraries.entrySet().iterator();
+            Map.Entry<String, Mir2ImageLibrary> eldest = iterator.next();
             iterator.remove();
             eldest.getValue().close();
         }
@@ -107,10 +118,11 @@ public final class Mir2AssetStore implements Closeable {
                 throw new IllegalArgumentException("invalid WZL relative path");
             }
         }
-        if (!value.toLowerCase(Locale.ROOT).endsWith(".wzl")) {
-            throw new IllegalArgumentException("WZL path must end with .wzl");
+        String lower = value.toLowerCase(Locale.ROOT);
+        if (!lower.endsWith(".wzl") && !lower.endsWith(".wil")) {
+            throw new IllegalArgumentException("image library path must end with .wzl or .wil");
         }
-        return value.toLowerCase(Locale.ROOT);
+        return lower;
     }
 
     private void ensureOpen() throws IOException {
@@ -121,7 +133,7 @@ public final class Mir2AssetStore implements Closeable {
         if (closed) return;
         closed = true;
         IOException failure = null;
-        for (WzlWzxLibrary library : openLibraries.values()) {
+        for (Mir2ImageLibrary library : openLibraries.values()) {
             try { library.close(); }
             catch (IOException e) {
                 if (failure == null) failure = e;
