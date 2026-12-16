@@ -147,6 +147,56 @@ public class Mir2TcpSessionBackendTest {
         }
     }
 
+
+    @Test public void reconnectsAndRenegotiatesAfterRequestTimeout() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            listener.setSoTimeout(4000);
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try {
+                    try (Socket first = listener.accept()) {
+                        InputStream in = first.getInputStream();
+                        assertEquals(Mir2LocalProtocolServer.CM_PROTOCOL,
+                                requestHeader(readClientFrame(in))[1]);
+                        assertEquals(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
+                                requestHeader(readClientFrame(in))[1]);
+                        Thread.sleep(250L);
+                    }
+                    try (Socket second = listener.accept()) {
+                        InputStream in = second.getInputStream();
+                        assertEquals(Mir2LocalProtocolServer.CM_PROTOCOL,
+                                requestHeader(readClientFrame(in))[1]);
+                        assertEquals(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
+                                requestHeader(readClientFrame(in))[1]);
+                        writeResponse(second.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK, 0, "");
+                    }
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpSessionBackend backend = new Mir2TcpSessionBackend(
+                    "127.0.0.1", listener.getLocalPort(), 2000, 100);
+            try {
+                boolean timedOut = false;
+                try {
+                    backend.exchange(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD, "tester\\told\\tnew");
+                } catch (IllegalStateException expected) {
+                    timedOut = expected.getCause() instanceof java.net.SocketTimeoutException;
+                }
+                assertTrue("first gate request should time out", timedOut);
+                Mir2SessionResponse retry = backend.exchange(
+                        Mir2LocalProtocolServer.CM_CHANGE_PASSWORD, "tester\\told\\tnew");
+                assertEquals(Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK, retry.ident);
+            } finally {
+                backend.close();
+                server.join(3000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
     @Test public void routesLoginThroughSelGateAndRunGateUsingServerEndpoints() throws Exception {
         try (ServerSocket loginGate = new ServerSocket(0);
              ServerSocket selGate = new ServerSocket(0);
