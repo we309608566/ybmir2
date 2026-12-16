@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.HashSet;
+import java.util.Set;
 
 /** BiQi world scene joining the original MAP renderer, human sprites and local movement. */
 public final class Mir2WorldScene implements Closeable {
