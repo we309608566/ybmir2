@@ -39,6 +39,9 @@ public final class Mir2LocalSessionBackend implements Mir2SessionBackend {
         return adapt(server.move(direction, run, collision));
     }
     @Override public boolean supportsRegistrationProfile() { return true; }
+    @Override public Mir2SessionResponse registerAccountProfile(String[] fields) {
+        return adapt(server.registerAccountProfile(fields));
+    }
     @Override public void storeRegistrationProfile(String account, String[] fields) {
         server.storeRegistrationProfile(account, fields);
     }
