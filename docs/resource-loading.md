@@ -39,7 +39,19 @@ Format research references:
 
 ## Legacy WIL/WIX
 
-`WilWixIndexReader` supports the 44-byte-title index layout and validates each nonzero image offset against the companion image file length. Full legacy WIL frame decoding is not yet implemented.
+`WilWixLibrary` implements the legacy image/index pair and is used automatically when a requested `.wzl` library has no matching WZL/WZX pair but a same-name WIL/WIX pair is present.
+
+Implemented layouts and decoding behavior:
+
+- Standard title-header WIL/WIX files and the `#ILIB` / `#INDX` header variants.
+- Both legacy bit-version layouts, including the optional four-byte per-frame flags area.
+- WIX little-endian 32-bit frame offsets, count matching, sparse zero-offset frames, and bounds validation.
+- Eight-bit indexed frames using the 256-entry BGR palette (palette index zero is transparent).
+- Sixteen-bit RGB565 frames when the WIL color-count metadata exceeds 256; zero-valued pixels are transparent.
+- DWORD-aligned scanlines, bottom-up source row order, and signed frame hot-origin offsets.
+- Dimension, pixel-count, offset, next-frame boundary, and truncated-payload checks before allocating or decoding frame pixels.
+
+The shared asset store caches either format through the same immutable ARGB frame contract and applies the same bounded library/frame LRU policies. A WZL/WZX pair remains preferred whenever it exists; the WIL/WIX pair is a compatibility fallback, not a replacement for the 10th-anniversary profile.
 
 ## Renderer integration
 
@@ -59,6 +71,6 @@ Do not infer unsupported format variants from an unrelated implementation. The t
 
 ## Current implementation boundary
 
-Implemented: fixed external directory resolution, Android storage permission flow, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, WIL/WIX index parsing, decoded-frame and Android bitmap caches, login/server/character UI scene rendering, and synthetic-fixture unit tests.
+Implemented: fixed external directory resolution, Android storage permission flow, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, legacy WIL/WIX frame decoding, decoded-frame and Android bitmap caches, login/server/character UI scene rendering, and synthetic-fixture unit tests.
 
-Not yet implemented or validated: verification against the actual ten-anniversary asset files, full WIL/WIX frame decoding, exact on-device visual comparison of original login screens, and real-server TCP integration into the interactive UI. The current interactive flow uses the in-process mock protocol backend.
+Not yet implemented or validated: verification against the actual ten-anniversary asset files, comparison of legacy WIL/WIX fallback output against older real archives, exact on-device visual comparison of original login screens, and real-server TCP integration into the interactive UI. The current interactive flow uses the in-process mock protocol backend.
