@@ -15,7 +15,7 @@ public class Mir2ServerSelectSceneTest {
         Path root = Files.createTempDirectory("mir2-server-ui");
         byte[] wzl = new byte[64 + 2 * (16 + 3)];
         ByteBuffer b = ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN);
-        b.putInt(44, 2);
+        b.putInt(44, 287);
         b.position(64);
         b.put((byte) 6).put((byte) 0).putShort((short) 0);
         b.putShort((short) 1).putShort((short) 1);
@@ -27,16 +27,18 @@ public class Mir2ServerSelectSceneTest {
         b.putShort((short) 0).putShort((short) 0);
         b.putInt(3).put(new byte[]{3, 2, 1});
         Files.write(root.resolve("Prguse2.wzl"), wzl);
-        ByteBuffer idx = ByteBuffer.allocate(56).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer idx = ByteBuffer.allocate(48 + 287 * 4).order(ByteOrder.LITTLE_ENDIAN);
         idx.position(44);
-        idx.putInt(2).putInt(64).putInt(83);
+        idx.putInt(287);
+        idx.putInt(48 + Mir2ServerSelectScene.PANEL_FRAME * 4, 64);
+        idx.putInt(48 + Mir2ServerSelectScene.BUTTON_NORMAL_FRAME * 4, 83);
         Files.write(root.resolve("Prguse2.wzx"), idx.array());
         WzlWzxLibrary lib = WzlWzxLibrary.open(root.resolve("Prguse2.wzl").toFile(), root.resolve("Prguse2.wzx").toFile());
         return (name, frame) -> {
             assertEquals(Mir2OriginalUiManifest.SERVER_UI_LIBRARY, name);
             assertTrue(frame == Mir2ServerSelectScene.PANEL_FRAME
                     || frame == Mir2ServerSelectScene.BUTTON_NORMAL_FRAME);
-            return lib.readFrame(0);
+            return lib.readFrame(frame);
         };
     }
 
