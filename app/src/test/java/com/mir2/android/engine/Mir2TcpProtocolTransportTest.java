@@ -98,4 +98,30 @@ public class Mir2TcpProtocolTransportTest {
         }
     }
 
+    @Test public void readTimeoutDoesNotDiscardHealthyConnection() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    Thread.sleep(500L);
+                } catch (Exception ignored) { }
+            });
+            server.start();
+            Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+            try {
+                transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 120);
+                boolean timedOut = false;
+                try {
+                    transport.readPackets();
+                } catch (java.net.SocketTimeoutException expected) {
+                    timedOut = true;
+                }
+                assertTrue("read should honor configured timeout", timedOut);
+                assertTrue("a read timeout must leave the socket available for retry", transport.isConnected());
+            } finally {
+                transport.close();
+                server.join(1500L);
+            }
+        }
+    }
+
 }
