@@ -37,6 +37,25 @@ public class Mir2PlayerControllerTest {
         assertEquals(144, player.bodyFrameIndex());
     }
 
+    @Test public void basicAndHeavyAttacksUseOriginalOneShotFrameBands() {
+        Mir2PlayerController player = new Mir2PlayerController(5, 5, 4, 0, 0, 0, 0);
+        player.beginAttack(Mir2LocalProtocolServer.CM_HIT, 4);
+        assertEquals(Mir2PlayerController.Motion.ATTACK, player.motion());
+        assertEquals(232, player.bodyFrameIndex());
+        player.advanceAnimation(85L * 5L);
+        assertEquals(237, player.bodyFrameIndex());
+        player.advanceAnimation(85L);
+        assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
+        assertEquals(16, player.bodyFrameIndex());
+
+        player.beginAttack(Mir2LocalProtocolServer.CM_HEAVY_HIT, 4);
+        assertEquals(Mir2PlayerController.Motion.HEAVY_HIT, player.motion());
+        assertEquals(296, player.bodyFrameIndex());
+        player.advanceAnimation(90L * 6L);
+        assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
+        assertEquals(16, player.bodyFrameIndex());
+    }
+
     @Test public void humanSpriteIndicesUseServerDressHairWeaponGenderAndDirection() {
         Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 3, 4, 5, 1);
         assertEquals(1816, player.bodyFrameIndex());
