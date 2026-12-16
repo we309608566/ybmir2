@@ -37,6 +37,18 @@ public class Mir2MockLoginSessionTest {
                 "abcdefghij/pass1234").ident);
     }
 
+    @Test public void localProtocolRejectsCredentialCharactersOutsideItsDeclaredAlphabet() {
+        Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
+        assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
+                120040918, "").ident);
+        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+                "user01/pass~word").ident);
+        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+                "user'01/password").ident);
+        assertEquals(506, server.exchange(Mir2LocalProtocolServer.CM_REGISTER_ACCOUNT,
+                "user 01/password").ident);
+    }
+
     @Test public void changePasswordProtocolUsesOriginalTenCharacterMaximum() {
         Mir2LocalProtocolServer server = new Mir2LocalProtocolServer();
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
