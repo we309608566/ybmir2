@@ -212,25 +212,36 @@ public final class Mir2MockLoginSession {
                 "**" + account + "/" + character.name + "/" + protocolServer.certification() + "/120040918/9");
         if (world.ident != Mir2LocalProtocolServer.SM_SEND_NOTICE) return false;
         Mir2SessionResponse[] startMessages = protocolServer.acknowledgeLoginNotice();
-        if (startMessages.length != 2
+        if (startMessages == null || startMessages.length != 2
+                || startMessages[0] == null || startMessages[1] == null
                 || startMessages[0].ident != Mir2LocalProtocolServer.SM_NEW_MAP
                 || !"Biqi".equalsIgnoreCase(startMessages[0].body)
-                || startMessages[1].ident != Mir2LocalProtocolServer.SM_LOGON) return false;
+                || startMessages[1].ident != Mir2LocalProtocolServer.SM_LOGON
+                || startMessages[1].param < 0 || startMessages[1].tag < 0
+                || (startMessages[1].series & 0xff) > 7) return false;
+        byte[] logonBody = startMessages[1].body.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        if (logonBody.length < 12) return false;
+        java.nio.ByteBuffer appearance = java.nio.ByteBuffer.wrap(logonBody)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int feature = appearance.getInt();
+        int dress = (feature >>> 24) & 0xff;
+        int hair = (feature >>> 16) & 0xff;
+        int weapon = (feature >>> 8) & 0xff;
+        int gender = feature & 0xff;
+        int job = appearance.getInt(8);
+        if (gender > 1 || job < 0 || job >= Job.values().length) return false;
+
+        // Commit world state only after the complete map/logon pair and its
+        // packed appearance block have passed validation.
         worldMapName = startMessages[0].body;
         worldSpawnX = startMessages[1].param;
         worldSpawnY = startMessages[1].tag;
         worldDirection = startMessages[1].series & 0xff;
-        byte[] logonBody = startMessages[1].body.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
-        if (logonBody.length >= 12) {
-            java.nio.ByteBuffer appearance = java.nio.ByteBuffer.wrap(logonBody)
-                    .order(java.nio.ByteOrder.LITTLE_ENDIAN);
-            int feature = appearance.getInt();
-            worldDress = (feature >>> 24) & 0xff;
-            worldHair = (feature >>> 16) & 0xff;
-            worldWeapon = (feature >>> 8) & 0xff;
-            worldGender = feature & 0xff;
-            worldJob = appearance.getInt(8);
-        }
+        worldDress = dress;
+        worldHair = hair;
+        worldWeapon = weapon;
+        worldGender = gender;
+        worldJob = job;
         stage = Stage.WORLD;
         return true;
     }
