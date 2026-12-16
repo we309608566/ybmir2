@@ -62,7 +62,7 @@ public class Mir2CharacterSelectSceneTest {
         scene.setCreateName("新角色");
         scene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
         scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
-        assertEquals(13, scene.buildCommands().size());
+        assertEquals(8, scene.buildCommands().size());
         Mir2MockLoginSession.CharacterInfo created = scene.confirmCreate();
         assertEquals("新角色", created.name);
         assertEquals(0, scene.selectedIndex());
@@ -138,14 +138,35 @@ public class Mir2CharacterSelectSceneTest {
         scene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
         scene.buildCommands();
         assertTrue(requested.contains(Mir2CharacterSelectScene.CREATE_PANEL_FRAME));
-        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_WARRIOR_FRAME));
-        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_MAGE_FRAME));
-        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_TAOIST_FRAME));
-        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_MALE_FRAME));
-        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_FEMALE_FRAME));
+        // The unselected grey icons are baked into panel frame 73.
+        // Only the selected class/gender highlight is drawn in the idle state.
+        assertFalse(requested.contains(Mir2OriginalUiManifest.CREATE_WARRIOR_FRAME));
+        assertFalse(requested.contains(Mir2OriginalUiManifest.CREATE_MAGE_FRAME));
+        assertFalse(requested.contains(Mir2OriginalUiManifest.CREATE_TAOIST_FRAME));
+        assertFalse(requested.contains(Mir2OriginalUiManifest.CREATE_MALE_FRAME));
+        assertFalse(requested.contains(Mir2OriginalUiManifest.CREATE_FEMALE_FRAME));
         assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_MAGE_HIGHLIGHT_FRAME));
         assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_FEMALE_HIGHLIGHT_FRAME));
         assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_AGREE_FRAME));
+    }
+
+    @Test public void createJobAndGenderControlsUseTheirOriginalDownFrames() throws Exception {
+        Mir2MapScene.FrameProvider base = frames();
+        List<Integer> requested = new ArrayList<>();
+        Mir2MapScene.FrameProvider recording = (library, index) -> {
+            if (Mir2OriginalUiManifest.UI_LIBRARY.equals(library)) requested.add(index);
+            return base.readFrame(library, index);
+        };
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording,
+                "一区", Collections.emptyList());
+        scene.beginCreate();
+        scene.setPressedAction(Mir2CharacterSelectScene.Action.JOB_MAGE);
+        scene.buildCommands();
+        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_MAGE_FRAME));
+        requested.clear();
+        scene.setPressedAction(Mir2CharacterSelectScene.Action.GENDER_FEMALE);
+        scene.buildCommands();
+        assertTrue(requested.contains(Mir2OriginalUiManifest.CREATE_FEMALE_FRAME));
     }
 
     @Test public void deleteRequiresOriginalYesNoConfirmationBeforeRemovingCharacter() throws Exception {
@@ -155,12 +176,28 @@ public class Mir2CharacterSelectSceneTest {
                 Collections.singletonList(hero));
         assertTrue(scene.requestDelete());
         assertEquals(10, scene.buildCommands().size());
+        List<Integer> pressedFrames = new ArrayList<>();
+        Mir2MapScene.FrameProvider recording = (library, index) -> {
+            if (Mir2OriginalUiManifest.UI_LIBRARY.equals(library)) pressedFrames.add(index);
+            return frames().readFrame(library, index);
+        };
         // The panel remains visually centered; the child button's own
         // (+4,-3) WZL offset shifts both its visible pixels and hit rectangle.
         assertEquals(Mir2CharacterSelectScene.Action.NONE,
                 scene.hitAction(504f * 0.8f, 426f * 0.8f));
         assertEquals(Mir2CharacterSelectScene.Action.DELETE_CONFIRM,
                 scene.hitAction(508f * 0.8f, 423f * 0.8f));
+        scene.setPressedAction(Mir2CharacterSelectScene.Action.DELETE_CONFIRM);
+        scene.buildCommands();
+        assertTrue(pressedFrames.contains(364));
+        pressedFrames.clear();
+        scene.setPressedAction(Mir2CharacterSelectScene.Action.DELETE_NO);
+        scene.buildCommands();
+        assertTrue(pressedFrames.contains(368));
+        pressedFrames.clear();
+        scene.setPressedAction(Mir2CharacterSelectScene.Action.DELETE_CANCEL);
+        scene.buildCommands();
+        assertTrue(pressedFrames.contains(366));
         assertTrue(scene.confirmDelete());
         assertTrue(scene.characters().isEmpty());
     }
