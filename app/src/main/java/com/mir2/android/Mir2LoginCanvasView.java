@@ -19,7 +19,7 @@ import java.util.List;
 public final class Mir2LoginCanvasView extends View {
     private final CanvasViewport viewport;
     private final SceneRenderer renderer = new SceneRenderer();
-    private final AndroidFrameCache frameCache = new AndroidFrameCache(48L * 1024L * 1024L);
+    private AndroidFrameCache frameCache = new AndroidFrameCache(48L * 1024L * 1024L);
     private Mir2AssetStore assets;
     private List<SceneRenderer.DrawCommand> loginCommands = Collections.emptyList();
     private String loadError = "正在检查 /storage/emulated/0/mir2/data 原始素材…";
@@ -33,8 +33,18 @@ public final class Mir2LoginCanvasView extends View {
         reloadResources();
     }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (frameCache == null || frameCache.isClosed()) {
+            frameCache = new AndroidFrameCache(48L * 1024L * 1024L);
+        }
+    }
+
     /** Re-run after the platform storage permission flow returns. */
     public synchronized void reloadResources() {
+        if (frameCache == null || frameCache.isClosed()) {
+            frameCache = new AndroidFrameCache(48L * 1024L * 1024L);
+        }
         closeAssets();
         loginCommands = Collections.emptyList();
         submitted = false;
@@ -111,7 +121,7 @@ public final class Mir2LoginCanvasView extends View {
 
     @Override protected void onDetachedFromWindow() {
         closeAssets();
-        frameCache.close();
+        if (frameCache != null) frameCache.close();
         super.onDetachedFromWindow();
     }
 }
