@@ -20,6 +20,11 @@ public final class Mir2OriginalUiManifest {
     public static final int LOGIN_PANEL_FRAME = 60;
     public static final int CHANGE_PASSWORD_PANEL_FRAME = 50;
     public static final int REGISTER_PANEL_FRAME = 63;
+    public static final int CREATE_WARRIOR_FRAME = 74;
+    public static final int CREATE_MAGE_FRAME = 75;
+    public static final int CREATE_TAOIST_FRAME = 76;
+    public static final int CREATE_MALE_FRAME = 77;
+    public static final int CREATE_FEMALE_FRAME = 78;
 
     public static final int REFERENCE_WIDTH = 800;
     public static final int REFERENCE_HEIGHT = 600;
