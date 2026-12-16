@@ -253,7 +253,6 @@ public final class Mir2LocalProtocolServer {
         return new Response(fields[1], fields[0], fields[2], fields[3], fields[4], decodedBody);
     }
 
-    /** Sends a real CM_WALK/CM_RUN message and returns the simulated authoritative SM movement. */
     /** Sends a basic Delphi CM_HIT/CM_HEAVYHIT action through the local RunGate mock. */
     public synchronized Response attack(int messageId, int direction) {
         require(State.IN_WORLD);
@@ -276,6 +275,7 @@ public final class Mir2LocalProtocolServer {
         return response;
     }
 
+    /** Sends a real CM_WALK/CM_RUN message and returns the simulated authoritative SM movement. */
     public synchronized Response move(int direction, boolean run, Mir2MapCollision collision) throws java.io.IOException {
         require(State.IN_WORLD);
         if (direction < 0 || direction > 7 || collision == null) {
