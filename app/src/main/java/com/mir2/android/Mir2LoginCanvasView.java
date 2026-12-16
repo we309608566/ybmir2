@@ -516,11 +516,14 @@ public final class Mir2LoginCanvasView extends View {
                     return true;
                 }
                 focusedLoginField = -1;
-                if (scene.hitSubmit(point.x, point.y)
-                        && session.submitLogin(loginAccount, loginPassword)) {
-                    loginCommands = serverScene.buildCommands();
-                    showingServerSelect = true;
-                    invalidate();
+                if (scene.hitSubmit(point.x, point.y)) {
+                    if (session.submitLogin(loginAccount, loginPassword)) {
+                        loginCommands = serverScene.buildCommands();
+                        showingServerSelect = true;
+                        invalidate();
+                    } else {
+                        Toast.makeText(getContext(), "账号或密码错误", Toast.LENGTH_SHORT).show();
+                    }
                 }
             }
         } catch (IOException | RuntimeException error) {
