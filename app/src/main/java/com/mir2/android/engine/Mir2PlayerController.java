@@ -64,6 +64,26 @@ public final class Mir2PlayerController {
         return true;
     }
 
+    /** Validates a gate movement acknowledgement against the exact requested tile path. */
+    public synchronized boolean isValidServerPosition(int x, int y, int newDirection,
+                                                       boolean run, Mir2MapCollision collision)
+            throws IOException {
+        if (collision == null) throw new IllegalArgumentException("collision map is required");
+        if (newDirection < 0 || newDirection > 7 || x < 0 || y < 0) return false;
+        int steps = run ? 2 : 1;
+        int expectedX = tileX;
+        int expectedY = tileY;
+        for (int step = 0; step < steps; step++) {
+            expectedX += DX[newDirection];
+            expectedY += DY[newDirection];
+            if (!collision.canWalkAt(expectedX * (float) Mir2MapScene.CELL_WIDTH
+                    + Mir2MapScene.CELL_WIDTH / 2f,
+                    expectedY * (float) Mir2MapScene.CELL_HEIGHT
+                    + Mir2MapScene.CELL_HEIGHT / 2f)) return false;
+        }
+        return x == expectedX && y == expectedY;
+    }
+
     /** Applies the coordinates acknowledged by SM_WALK/SM_RUN, not a client prediction. */
     public synchronized void applyServerPosition(int x, int y, int newDirection, boolean run) {
         if (x < 0 || y < 0 || newDirection < 0 || newDirection > 7) {

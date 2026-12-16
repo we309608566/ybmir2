@@ -88,6 +88,23 @@ public class Mir2PlayerControllerTest {
         assertEquals(88, player.bodyFrameIndex());
     }
 
+    @Test public void validatesServerAcknowledgementsAgainstEveryWalkAndRunCell() throws Exception {
+        Mir2PlayerController player = new Mir2PlayerController(2, 2, 2, 0, 0, 0, 0);
+        Mir2MapCollision clear = collision(8, 8, -1, -1);
+        assertTrue(player.isValidServerPosition(3, 2, 2, false, clear));
+        assertFalse(player.isValidServerPosition(4, 2, 2, false, clear));
+        assertTrue(player.isValidServerPosition(4, 2, 2, true, clear));
+        assertFalse(player.isValidServerPosition(3, 2, 2, true, clear));
+        assertFalse(player.isValidServerPosition(2, 3, 2, false, clear));
+    }
+
+    @Test public void rejectsServerRunThatCrossesBlockedIntermediateCell() throws Exception {
+        Mir2PlayerController player = new Mir2PlayerController(2, 2, 2, 0, 0, 0, 0);
+        Mir2MapCollision blocked = collision(8, 8, 3, 2);
+        assertFalse(player.isValidServerPosition(4, 2, 2, true, blocked));
+        assertFalse(player.isValidServerPosition(3, 2, 2, false, blocked));
+    }
+
     @Test public void walkMovesOneCellAndRunMovesTwoCells() throws Exception {
         Mir2PlayerController player = new Mir2PlayerController(2, 2, 2, 0, 0, 0, 0);
         Mir2MapCollision map = collision(8, 8, -1, -1);

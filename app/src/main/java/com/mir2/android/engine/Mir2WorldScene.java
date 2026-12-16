@@ -236,9 +236,11 @@ public final class Mir2WorldScene implements Closeable {
                 + Mir2MapScene.CELL_WIDTH / 2f;
         float acknowledgedY = response.tag * (float) Mir2MapScene.CELL_HEIGHT
                 + Mir2MapScene.CELL_HEIGHT / 2f;
-        if (collision.cellAt(acknowledgedX, acknowledgedY) == null) {
-            throw new IOException("movement response is outside the loaded MAP bounds: "
-                    + response.param + "," + response.tag);
+        if (!player.isValidServerPosition(response.param, response.tag, response.series,
+                runMode, collision)) {
+            throw new IOException("movement response does not match a walkable gate path: "
+                    + player.tileX() + "," + player.tileY() + " -> "
+                    + response.param + "," + response.tag + " direction=" + response.series);
         }
         player.applyServerPosition(response.param, response.tag, response.series, runMode);
         camera.setCenter(player.worldX(), player.worldY());
