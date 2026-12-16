@@ -17,6 +17,7 @@ public final class SceneCanvasView extends View {
     private final CanvasViewport viewport;
     private final CameraSystem camera = new CameraSystem(0f, 0f);
     private final SceneRenderer renderer = new SceneRenderer();
+    private AndroidFrameCache frameCache;
     private float lastTouchX;
     private float lastTouchY;
     private boolean dragging;
@@ -24,8 +25,21 @@ public final class SceneCanvasView extends View {
     public SceneCanvasView(Context context) {
         super(context);
         viewport = new CanvasViewport(1, 1, getResources().getDisplayMetrics().density);
+        frameCache = new AndroidFrameCache(32L * 1024L * 1024L);
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         setFocusable(true);
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (frameCache == null || frameCache.isClosed()) {
+            frameCache = new AndroidFrameCache(32L * 1024L * 1024L);
+        }
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (frameCache != null) frameCache.close();
+        super.onDetachedFromWindow();
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -41,7 +55,7 @@ public final class SceneCanvasView extends View {
         canvas.scale(viewport.scale(), viewport.scale());
         canvas.drawColor(0xff263238);
 
-        AndroidCanvasRenderTarget target = new AndroidCanvasRenderTarget(canvas);
+        AndroidCanvasRenderTarget target = new AndroidCanvasRenderTarget(canvas, frameCache);
         renderer.render(buildDiagnosticCommands(), camera, target);
         canvas.restoreToCount(viewportSave);
     }
