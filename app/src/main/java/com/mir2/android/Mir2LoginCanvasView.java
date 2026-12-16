@@ -172,24 +172,24 @@ public final class Mir2LoginCanvasView extends View {
 
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (loadError != null) return true;
-        int action = event.getActionMasked();
+        int motionAction = event.getActionMasked();
         // Reject touches that begin in the letterbox before converting them to
         // logical coordinates. Once a gesture starts inside the canvas, allow
         // MOVE/UP outside it so joystick drags can still be released normally.
-        if (action == MotionEvent.ACTION_DOWN
+        if (motionAction == MotionEvent.ACTION_DOWN
                 && !viewport.isInsideCanvas(event.getX(), event.getY())) {
             return false;
         }
         int pointerIndex = 0;
         if (worldScene != null && joystickActive) {
             pointerIndex = event.findPointerIndex(activeJoystickPointerId);
-            if (action == MotionEvent.ACTION_POINTER_UP
+            if (motionAction == MotionEvent.ACTION_POINTER_UP
                     && event.getPointerId(event.getActionIndex()) == activeJoystickPointerId) {
                 stopJoystick();
                 invalidate();
                 return true;
             }
-            if (action == MotionEvent.ACTION_MOVE && pointerIndex < 0) {
+            if (motionAction == MotionEvent.ACTION_MOVE && pointerIndex < 0) {
                 stopJoystick();
                 invalidate();
                 return true;
@@ -198,7 +198,7 @@ public final class Mir2LoginCanvasView extends View {
         if (pointerIndex < 0 || pointerIndex >= event.getPointerCount()) pointerIndex = 0;
         CanvasViewport.Point point = viewport.physicalToLogical(event.getX(pointerIndex), event.getY(pointerIndex));
         if (worldScene != null) {
-            handleWorldTouch(point.x, point.y, action, event.getPointerId(pointerIndex));
+            handleWorldTouch(point.x, point.y, motionAction, event.getPointerId(pointerIndex));
             return true;
         }
         if (showingServerSelect && serverScene != null) {
