@@ -331,6 +331,7 @@ public final class Mir2WorldScene implements Closeable {
             throw new IOException("attack acknowledgement does not match requested action");
         }
         player.beginAttack(messageId, direction);
+        attackSelectedMonster(messageId);
         return true;
     }
 
@@ -389,6 +390,10 @@ public final class Mir2WorldScene implements Closeable {
         }
         int tileX = (int) Math.floor(worldPixelX / Mir2MapScene.CELL_WIDTH);
         int tileY = (int) Math.floor(worldPixelY / Mir2MapScene.CELL_HEIGHT);
+        if (tileX < 0 || tileY < 0 || tileX >= mapRuntime.mapWidth() || tileY >= mapRuntime.mapHeight()) {
+            combatWorld.clearSelectedMonster();
+            return 0;
+        }
         return combatWorld.selectMonsterAt(tileX, tileY, radiusTiles);
     }
 
