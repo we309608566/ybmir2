@@ -172,15 +172,17 @@ public class Mir2CharacterSelectSceneTest {
     @Test public void deleteRequiresOriginalYesNoConfirmationBeforeRemovingCharacter() throws Exception {
         Mir2MockLoginSession.CharacterInfo hero = new Mir2MockLoginSession.CharacterInfo(
                 "c1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
-        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
+        List<Integer> pressedFrames = new ArrayList<>();
+        Mir2MapScene.FrameProvider base = frames();
+        Mir2MapScene.FrameProvider recording = (library, index) -> {
+            if (Mir2OriginalUiManifest.UI_LIBRARY.equals(library)) pressedFrames.add(index);
+            return base.readFrame(library, index);
+        };
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording, "一区",
                 Collections.singletonList(hero));
         assertTrue(scene.requestDelete());
         assertEquals(10, scene.buildCommands().size());
-        List<Integer> pressedFrames = new ArrayList<>();
-        Mir2MapScene.FrameProvider recording = (library, index) -> {
-            if (Mir2OriginalUiManifest.UI_LIBRARY.equals(library)) pressedFrames.add(index);
-            return frames().readFrame(library, index);
-        };
+        pressedFrames.clear();
         // The panel remains visually centered; the child button's own
         // (+4,-3) WZL offset shifts both its visible pixels and hit rectangle.
         assertEquals(Mir2CharacterSelectScene.Action.NONE,
