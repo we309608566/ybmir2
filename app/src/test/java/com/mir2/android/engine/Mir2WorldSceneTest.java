@@ -416,6 +416,29 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void seededMockWorldSupportsTargetedAttackSkillPickupAndNpcDialogue() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            assertTrue(world.combatWorld().monsters().isEmpty());
+            world.seedLocalMockScenario();
+            Mir2CombatWorld.Actor target = world.combatWorld().monsters().get(0);
+            float targetX = target.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+            float targetY = target.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+            assertEquals(target.id, world.selectMonsterAtWorld(targetX, targetY, 1));
+            assertTrue(world.attackSelectedMonster(Mir2LocalProtocolServer.CM_HIT));
+            assertEquals(target.hp - 10, world.combatWorld().monster(target.id).hp);
+            assertTrue(world.castMockSkill(Mir2CombatWorld.SKILL_FIREBALL, target.id, 100));
+            assertEquals(target.hp - 38, world.combatWorld().monster(target.id).hp);
+
+            Mir2CombatWorld.GroundItem item = world.combatWorld().groundItems().get(0);
+            assertTrue(world.pickupGroundItem(item.id));
+            assertEquals(item.count, world.combatWorld().inventoryCount(item.name));
+            Mir2CombatWorld.Npc npc = world.combatWorld().npcs().get(0);
+            assertNotNull(world.talkToNpc(npc.id));
+        }
+    }
+
     @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
