@@ -127,7 +127,7 @@ public class Mir2MockLoginSessionTest {
         String[] profile = {
                 "profile01", "secret1", "secret1", "Test User", "ID123456",
                 "1990/01/01", "First question", "First answer",
-                "Second question", "Second answer", "1234567890", "123456789012345",
+                "Second question", "Second answ", "1234567890", "123456789012345",
                 "user@example.test"
         };
         assertEquals(Mir2RegistrationCodec.ENCODED_BODY_SIZE, Mir2RegistrationCodec.encode(profile).length);
@@ -141,7 +141,7 @@ public class Mir2MockLoginSessionTest {
         String[] profile = {
                 "profile01", "secret1", "secret1", "Test User", "ID123456",
                 "1990/01/01", "First question", "First answer",
-                "Second question", "Second answer", "", "", "user@example.test"
+                "Second question", "Second answ", "", "", "user@example.test"
         };
         String[] mismatchedAccount = profile.clone();
         mismatchedAccount[0] = "otheruser";
@@ -161,7 +161,7 @@ public class Mir2MockLoginSessionTest {
         String[] profile = {
                 "profile01", "secret1", "secret1", "Test User", "ID123456",
                 "1990/01/01", "First question", "First answer",
-                "Second question", "Second answer", "", "", "user@example.test"
+                "Second question", "Second answ", "", "", "user@example.test"
         };
         assertTrue(session.registerAccount("profile01", "secret1", "secret1", profile));
         assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("MOCK_CM_2002_BINARY bytes=389")));
@@ -179,7 +179,7 @@ public class Mir2MockLoginSessionTest {
         String[] profile = {
                 "MixCase01", "secret1", "secret1", "Test User", "ID123456",
                 "1990/01/01", "First question", "First answer",
-                "Second question", "Second answer", "", "", "user@example.test"
+                "Second question", "Second answ", "", "", "user@example.test"
         };
         assertTrue(session.registerAccount("MixCase01", "secret1", "secret1", profile));
         assertEquals("mixcase01", session.registrationProfile("MIXCASE01")[0]);
