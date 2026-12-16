@@ -503,6 +503,7 @@ public final class Mir2LoginCanvasView extends View {
                             }
                         }
                         break;
+                    case DELETE_NO:
                     case DELETE_CANCEL:
                         characterScene.cancelDelete();
                         loginCommands = characterScene.buildCommands();
