@@ -80,7 +80,10 @@ public final class MainActivity extends Activity {
         try {
             created = new Mir2AudioEngine(this, wavDirectory);
             File soundList = new File(wavDirectory, "sound.lst");
-            if (soundList.isFile()) created.loadSoundList(soundList);
+            if (soundList.isFile()) {
+                try { created.loadSoundList(soundList); }
+                catch (IOException | RuntimeException invalidSoundTable) { }
+            }
             audioEngine = created;
             loginView.setAudioEngine(created);
         } catch (IOException | RuntimeException unavailableAudio) {
