@@ -27,10 +27,10 @@ public class Mir2MockLoginSessionTest {
 
     @Test public void accountIdentifiersAreCaseNormalizedAcrossRegisterLoginAndPasswordChange() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
-        assertTrue(session.registerAccount("MixedCase01", "secret1", "secret1"));
-        assertTrue(session.changePassword("MIXEDCASE01", "secret1", "newpass", "newpass"));
-        assertTrue(session.submitLogin("MixedCase01", "newpass"));
-        assertEquals("mixedcase01", session.account());
+        assertTrue(session.registerAccount("MixCase01", "secret1", "secret1"));
+        assertTrue(session.changePassword("MIXCASE01", "secret1", "newpass", "newpass"));
+        assertTrue(session.submitLogin("MixCase01", "newpass"));
+        assertEquals("mixcase01", session.account());
     }
 
     @Test public void registrationProtocolEnforcesOriginalTenCharacterAccountAndPasswordLimits() {
