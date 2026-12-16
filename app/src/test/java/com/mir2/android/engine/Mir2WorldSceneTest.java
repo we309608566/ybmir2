@@ -80,6 +80,17 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void rejectsServerSpawnOutsideMapBoundsInsteadOfFallingBackToCenter() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try {
+            Mir2WorldScene.openBiqi(resources(), character, 4, 128, 4, 2, 4);
+            fail("out-of-range server spawn must not silently become a local center spawn");
+        } catch (java.io.IOException expected) {
+            assertTrue(expected.getMessage().contains("outside map bounds"));
+        }
+    }
+
     @Test public void usesServerReturnedSpawnTileAndDirection() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
