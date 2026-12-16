@@ -37,10 +37,17 @@ public final class Mir2AccountDialogScene {
     private static final int[] CHANGE_FIELD_W = {137, 137, 137, 137};
     private static final int[] CHANGE_FIELD_H = {16, 16, 16, 16};
     private static final int[] CHANGE_MAX_LENGTH = {10, 10, 10, 10};
+    private static final String[] REGISTER_HELP = {
+            "请输入账号(必填)", "请输入密码(至少4位)", "请再次输入密码确认",
+            "请输入真实姓名", "请输入身份证号", "生日格式: 1977/10/15",
+            "请输入密码提示问题", "请输入提示问题的答案", "请输入第二个提示问题",
+            "请输入第二个问题的答案", "请输入电话号码", "请输入手机号码", "请输入邮箱地址"
+    };
 
     private final Mir2MapScene.FrameProvider frames;
     private final Mode mode;
     private final String[] fields;
+    private final int focusedField;
     private Action pressedAction = Action.NONE;
 
     /** Compatibility constructor for the account/password core fields. */
@@ -52,6 +59,11 @@ public final class Mir2AccountDialogScene {
 
     /** Fields are ordered as the original 13-field registration form or 4-field password form. */
     public Mir2AccountDialogScene(Mir2MapScene.FrameProvider frames, Mode mode, String[] fields) {
+        this(frames, mode, fields, -1);
+    }
+
+    public Mir2AccountDialogScene(Mir2MapScene.FrameProvider frames, Mode mode,
+                                  String[] fields, int focusedField) {
         if (frames == null || mode == null || fields == null) {
             throw new IllegalArgumentException("frame provider, mode and fields are required");
         }
@@ -59,6 +71,7 @@ public final class Mir2AccountDialogScene {
         if (fields.length != expected) throw new IllegalArgumentException("expected " + expected + " dialog fields");
         this.frames = frames;
         this.mode = mode;
+        this.focusedField = focusedField;
         this.fields = new String[expected];
         for (int i = 0; i < expected; i++) this.fields[i] = safe(fields[i]);
     }
@@ -87,12 +100,16 @@ public final class Mir2AccountDialogScene {
         int[] xs = mode == Mode.REGISTER ? REGISTER_FIELD_X : CHANGE_FIELD_X;
         int[] ys = mode == Mode.REGISTER ? REGISTER_FIELD_Y : CHANGE_FIELD_Y;
         for (int i = 0; i < fields.length; i++) {
-            final int index = i;
             final String shown = isPasswordField(i) ? mask(fields[i]) : fields[i];
             final float x = (xs[i] + 2f) * SCALE;
             final float y = (ys[i] + 13f) * SCALE;
             commands.add(command(context -> context.surface().text(
                     shown, x, y, 11f * SCALE, 0xff050505)));
+        }
+        if (mode == Mode.REGISTER && focusedField >= 0 && focusedField < REGISTER_HELP.length) {
+            final String help = REGISTER_HELP[focusedField];
+            commands.add(command(context -> context.surface().text(
+                    help, left + 390f * SCALE, top + 90f * SCALE, 10f * SCALE, 0xffbfc0c0)));
         }
 
         if (pressedAction == Action.SUBMIT || pressedAction == Action.CANCEL || pressedAction == Action.CLOSE) {
