@@ -102,6 +102,22 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void runGateMovementFrameSequenceWrapsFromNineToOne() throws Exception {
+        Mir2ResourcePaths paths = resources();
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.submitLogin("111111", "111111"));
+        assertTrue(session.selectServer(0));
+        Mir2MockLoginSession.CharacterInfo hero = session.characters().get(0);
+        assertTrue(session.selectCharacter(hero.id));
+        assertTrue(session.enterWorld());
+        try (Mir2WorldScene world = Mir2WorldScene.openMap(paths, session.worldMapName(), hero, 4, 128,
+                session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
+            for (int i = 0; i < 8; i++) assertTrue(world.move((i & 1) == 0 ? 0 : 4, session));
+            assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("#9 CM_3011")));
+            assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("#1 CM_3011")));
+        }
+    }
+
     @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
