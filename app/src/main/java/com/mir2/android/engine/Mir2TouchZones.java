@@ -5,7 +5,8 @@ public final class Mir2TouchZones {
     private Mir2TouchZones() { }
 
     public static boolean isRunToggle(float logicalX, float logicalY) {
-        return Float.isFinite(logicalX) && Float.isFinite(logicalY)
+        return !Float.isNaN(logicalX) && !Float.isInfinite(logicalX)
+                && !Float.isNaN(logicalY) && !Float.isInfinite(logicalY)
                 && logicalX >= 538f && logicalX <= 630f
                 && logicalY >= 400f && logicalY <= 462f;
     }
