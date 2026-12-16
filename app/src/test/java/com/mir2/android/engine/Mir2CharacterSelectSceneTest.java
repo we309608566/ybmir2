@@ -55,6 +55,37 @@ public class Mir2CharacterSelectSceneTest {
         assertEquals(1, scene.selectedAnimationFrame());
     }
 
+    @Test public void switchingCharactersRunsOriginalFreezeAndUnfreezeFrames() throws Exception {
+        Mir2MapScene.FrameProvider base = frames();
+        List<Integer> requested = new ArrayList<>();
+        Mir2MapScene.FrameProvider recording = (library, index) -> {
+            if (Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY.equals(library)) requested.add(index);
+            return base.readFrame(library, index);
+        };
+        Mir2MockLoginSession.CharacterInfo warrior = new Mir2MockLoginSession.CharacterInfo(
+                "c1", "Warrior", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        Mir2MockLoginSession.CharacterInfo mage = new Mir2MockLoginSession.CharacterInfo(
+                "c2", "Mage", Mir2MockLoginSession.Job.MAGE, Mir2MockLoginSession.Gender.FEMALE);
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(recording, "一区",
+                java.util.Arrays.asList(warrior, mage));
+        scene.buildCommands();
+        assertTrue(requested.contains(40));
+        assertTrue(requested.contains(220));
+        requested.clear();
+
+        assertTrue(scene.select(1));
+        scene.advanceAnimation(50);
+        scene.buildCommands();
+        assertTrue("previous selected slot must play the freeze transition", requested.contains(71));
+        assertTrue("new selected slot must play the unfreeze transition", requested.contains(221));
+        requested.clear();
+
+        scene.advanceAnimation(600);
+        scene.buildCommands();
+        assertTrue("previous slot must settle on frozen frame 60", requested.contains(60));
+        assertTrue("new slot must settle on its standing frame", requested.contains(200));
+    }
+
     @Test public void supportsCreateSelectAndDeleteCharacter() throws Exception {
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "本地模拟区",
                 Collections.emptyList());
