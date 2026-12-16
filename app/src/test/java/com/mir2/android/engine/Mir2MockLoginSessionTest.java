@@ -51,7 +51,8 @@ public class Mir2MockLoginSessionTest {
         assertEquals(Mir2MockLoginSession.Job.MAGE.ordinal(), session.worldJob());
         assertEquals(0, session.worldDress());
         assertEquals(0, session.worldHair());
-        assertEquals(0, session.worldWeapon());
+        assertEquals(1, session.worldWeapon());
+        assertEquals(1, session.worldGender());
         assertTrace(session, "#1 CM_2001", "SM_529");
         assertTrace(session, "#2 CM_104", "SM_530");
         assertTrace(session, "GATE_RECONNECT", "SelGate:7100");
