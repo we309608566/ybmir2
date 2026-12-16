@@ -8,7 +8,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Reader for the 52-byte Delphi MAP header and column-major 12-byte cell records.
+ * Reader for the 52-byte Delphi MAP header and column-major MAP cell records.
  * Blocks are read by columns so callers need not load an entire world map.
  */
 public final class Mir2MapFile implements Closeable {
@@ -22,14 +22,17 @@ public final class Mir2MapFile implements Closeable {
     private final int height;
     private final String title;
     private final long fileLength;
+    private final int cellSize;
     private boolean closed;
 
-    private Mir2MapFile(RandomAccessFile file, int width, int height, String title, long fileLength) {
+    private Mir2MapFile(RandomAccessFile file, int width, int height, String title,
+                        long fileLength, int cellSize) {
         this.file = file;
         this.width = width;
         this.height = height;
         this.title = title;
         this.fileLength = fileLength;
+        this.cellSize = cellSize;
     }
 
     public static Mir2MapFile open(File mapFile) throws IOException {
@@ -47,12 +50,18 @@ public final class Mir2MapFile implements Closeable {
             if (titleLength > 16) titleLength = 16;
             String title = new String(header, 5, titleLength, java.nio.charset.StandardCharsets.ISO_8859_1);
             long cells = (long) width * height;
-            long required = HEADER_BYTES + cells * CELL_BYTES;
+            long remaining = length - HEADER_BYTES;
             if (width <= 0 || height <= 0 || width > MAX_DIMENSION || height > MAX_DIMENSION
-                    || cells > MAX_CELLS || required > length) {
+                    || cells <= 0 || cells > MAX_CELLS || remaining % cells != 0) {
                 throw new IOException("MAP dimensions or cell data length are invalid");
             }
-            return new Mir2MapFile(input, width, height, title, length);
+            long detectedCellSize = remaining / cells;
+            // The 10th-anniversary map family uses 12-, 14-, and 20-byte
+            // records; retain the upstream parser's compatible >=12-byte fallback.
+            if (detectedCellSize < CELL_BYTES || detectedCellSize > 64) {
+                throw new IOException("Unsupported MAP cell size: " + detectedCellSize);
+            }
+            return new Mir2MapFile(input, width, height, title, length, (int) detectedCellSize);
         } catch (Throwable error) {
             try { input.close(); } catch (IOException ignored) { }
             if (error instanceof IOException) throw (IOException) error;
@@ -65,6 +74,7 @@ public final class Mir2MapFile implements Closeable {
     public int height() { return height; }
     public String title() { return title; }
     public long fileLength() { return fileLength; }
+    public int cellSize() { return cellSize; }
 
     public synchronized MapBlock readBlock(int startX, int startY, int requestedWidth, int requestedHeight)
             throws IOException {
@@ -81,9 +91,9 @@ public final class Mir2MapFile implements Closeable {
         int blockWidth = right - left;
         int blockHeight = bottom - top;
         MapBlock block = new MapBlock(left, top, blockWidth, blockHeight);
-        byte[] column = new byte[blockHeight * CELL_BYTES];
+        byte[] column = new byte[blockHeight * cellSize];
         for (int x = left; x < right; x++) {
-            long offset = HEADER_BYTES + ((long) x * height + top) * CELL_BYTES;
+            long offset = HEADER_BYTES + ((long) x * height + top) * cellSize;
             file.seek(offset);
             file.readFully(column);
             ByteBuffer cells = ByteBuffer.wrap(column).order(ByteOrder.LITTLE_ENDIAN);
@@ -98,6 +108,7 @@ public final class Mir2MapFile implements Closeable {
                 block.animationTicks[local] = cells.get();
                 block.areas[local] = cells.get();
                 block.lights[local] = cells.get();
+                if (cellSize > CELL_BYTES) cells.position(cells.position() + cellSize - CELL_BYTES);
             }
         }
         return block;
