@@ -47,6 +47,19 @@ public class Mir2CombatWorldTest {
         assertEquals(40, world.player().mp);
     }
 
+    @Test public void targetSelectionChoosesNearestLivingMonsterAndCanClear() {
+        Mir2CombatWorld world = new Mir2CombatWorld(5, 5, 100, 20);
+        int farther = world.spawnMonster("鹿", 20, 7, 5, 1);
+        int nearer = world.spawnMonster("稻草人", 20, 6, 5, 1);
+        assertEquals(nearer, world.selectMonsterAt(5, 5, 2));
+        assertEquals(nearer, world.selectedMonsterId());
+        assertTrue(world.attack(nearer, Mir2CombatWorld.ATTACK_HEAVY));
+        assertFalse(world.monster(nearer).alive);
+        assertEquals(farther, world.selectMonsterAt(5, 5, 2));
+        assertEquals(0, world.selectMonsterAt(5, 5, 0));
+        assertNull(world.selectedMonster());
+    }
+
     @Test public void pickupRequiresProximityAndMergesInventoryStacks() {
         Mir2CombatWorld world = new Mir2CombatWorld(3, 3, 100, 20);
         int far = world.dropItem("金币", 5, 8, 8);
