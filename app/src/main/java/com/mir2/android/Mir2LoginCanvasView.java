@@ -355,6 +355,10 @@ public final class Mir2LoginCanvasView extends View {
             if (Mir2TouchZones.isRunToggle(secondary.x, secondary.y)) {
                 worldScene.toggleRunMode();
                 invalidate();
+            } else if (Mir2TouchZones.isInteractButton(secondary.x, secondary.y)) {
+                performWorldInteraction();
+            } else if (Mir2TouchZones.isSkillButton(secondary.x, secondary.y)) {
+                performWorldSkill();
             } else if (Mir2TouchZones.isAttackButton(secondary.x, secondary.y)) {
                 performWorldAttack();
             } else if (Mir2TouchZones.isSkillButton(secondary.x, secondary.y)) {
