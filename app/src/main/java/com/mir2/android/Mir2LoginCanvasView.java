@@ -205,8 +205,8 @@ public final class Mir2LoginCanvasView extends View {
                             Mir2MockLoginSession.CharacterInfo selectedCharacter = session.characters().get(startIndex);
                             if (session.selectCharacter(selectedCharacter.id) && session.enterWorld()) {
                                 // The local server's SM_NEWMAP + SM_LOGON response is authoritative.
-                                worldScene = Mir2WorldScene.openBiqi(Mir2ResourcePaths.defaultLocation(),
-                                        selectedCharacter, 4, 192,
+                                worldScene = Mir2WorldScene.openMap(Mir2ResourcePaths.defaultLocation(),
+                                        session.worldMapName(), selectedCharacter, 4, 192,
                                         session.worldSpawnX(), session.worldSpawnY(), session.worldDirection());
                                 lastWorldFrameTime = SystemClock.uptimeMillis();
                                 characterScene = null;
