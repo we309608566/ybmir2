@@ -22,6 +22,8 @@ public final class Mir2CombatWorld {
     private static final int MAX_INVENTORY_STACKS = 128;
     private static final int MAX_MONSTERS = 256;
     private static final int MAX_ITEMS = 256;
+    private static final int MAX_NPCS = 128;
+    private static final int MAX_EVENT_LOG = 256;
 
     public static final class Actor {
         public final int id;
@@ -152,6 +154,9 @@ public final class Mir2CombatWorld {
             if (option == null || option.trim().isEmpty()) throw new IllegalArgumentException("invalid NPC option");
             clean.add(option.trim());
         }
+        if (!npcs.containsKey(id) && npcs.size() >= MAX_NPCS) {
+            throw new IllegalStateException("mock NPC capacity reached");
+        }
         npcs.put(id, new Npc(id, name.trim(), tileX, tileY, greeting, clean));
     }
 
@@ -184,7 +189,7 @@ public final class Mir2CombatWorld {
         if (skillId == SKILL_HEAL) {
             if (hp == maxHp) return false;
             mp -= cost;
-            hp = Math.min(maxHp, hp + 35);
+            hp = (int) Math.min(maxHp, (long) hp + 35L);
         } else {
             if (target == null || target.hp <= 0 || !inRange(target.x, target.y, range)) return false;
             mp -= cost;
@@ -209,14 +214,14 @@ public final class Mir2CombatWorld {
         if (count > Integer.MAX_VALUE - item.count) return false;
         inventory.put(item.name, count + item.count);
         items.remove(itemId);
-        eventLog.add("pickup:" + item.name);
+        logEvent("pickup:" + item.name);
         return true;
     }
 
     public synchronized Npc talk(int npcId) {
         Npc npc = npcs.get(npcId);
         if (npc == null || !inRange(npc.tileX, npc.tileY, 2)) return null;
-        eventLog.add("talk:" + npc.id);
+        logEvent("talk:" + npc.id);
         return npc;
     }
 
