@@ -58,7 +58,7 @@ public class Mir2MockLoginSessionTest {
         assertEquals("*", initial.body);
 
         assertEquals(521, server.exchange(Mir2LocalProtocolServer.CM_NEW_CHR,
-                "player01/SecondHero/0/0/0").ident);
+                "SecondHero/0/0/0").ident);
         Mir2LocalProtocolServer.Response refreshed = server.exchange(
                 Mir2LocalProtocolServer.CM_QUERY_CHR,
                 "player01/" + server.certification());
@@ -116,9 +116,9 @@ public class Mir2MockLoginSessionTest {
         assertEquals(0, server.exchange(Mir2LocalProtocolServer.CM_PROTOCOL,
                 120040918, "").ident);
         assertEquals(Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_FAIL, server.exchange(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
-                "111111/111111/abcdefghijk").ident);
+                "111111" + String.valueOf((char) 9) + "111111" + String.valueOf((char) 9) + "abcdefghijk").ident);
         assertEquals(Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK, server.exchange(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
-                "111111/111111/abc").ident);
+                "111111" + String.valueOf((char) 9) + "111111" + String.valueOf((char) 9) + "abc").ident);
     }
 
     @Test public void remoteBackendDoesNotClaimUnsupportedRegistrationProfilePersistence() {
@@ -190,7 +190,9 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.changePassword("111111", "111111", "newpass1", "newpass1"));
         assertFalse(session.submitLogin("111111", "111111"));
         assertTrue(session.submitLogin("111111", "newpass1"));
-        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2003")));
+        String expectedChangePayload = "CM_2003 111111" + String.valueOf((char) 9)
+                + "111111" + String.valueOf((char) 9) + "newpass1";
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains(expectedChangePayload)));
     }
 
     @Test public void registrationAndPasswordChangeRejectSlashDelimitedFieldsBeforeProtocolSend() {
