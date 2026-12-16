@@ -33,26 +33,28 @@ Matching is case-insensitive. Missing indexes and orphan indexes are reported se
 
 The reader validates counts, dimensions, payload sizes, offsets, decompressed lengths, and file bounds before returning pixel data. Empty frames use a zero index offset. Unsupported depths or malformed frames fail explicitly.
 
-The format layout is corroborated by the public WZL/WZX writer example linked in the source research. That example's read path is explicitly incomplete, so the implementation is treated as a supported profile, not proof that every ten-anniversary asset variant is covered.
+Format research references:
+- [WZL/WZX Java format example](https://gist.github.com/gudqs7/6c0a585a740bd1ea30201e1d80db7397) shows the 44-byte WZX header area, count followed by offsets, 64-byte WZL header, 16-byte frame header, origin fields, pixel-depth variants, and zlib payloads. Its own read path is marked incomplete, so it is used as a format clue and not treated as a complete decoder specification.
+- [WIX legacy parser](https://github.com/XadillaX/wix-parser) independently documents the 44-byte title area, 32-bit count, and 32-bit image-offset array for the legacy index layout.
 
 ## Legacy WIL/WIX
 
-`WilWixIndexReader` supports the 44-byte-title WIX index layout and validates each nonzero image offset against the companion WIL file length. Full legacy WIL frame decoding is not yet implemented.
+`WilWixIndexReader` supports the 44-byte-title index layout and validates each nonzero image offset against the companion image file length. Full legacy WIL frame decoding is not yet implemented.
 
 ## Decoder acceptance requirements
 
 Before the login UI is connected, the parser still needs fixture validation against actual files from the target ten-anniversary `data` directory. Acceptance must include:
 
 1. Header and index count matching for actual ChrSel/Prguse files.
-2. Pixel output comparisons for representative 8/16/24/32-bit frames actually present in the target assets.
+2. Pixel output comparisons for representative pixel depths actually present in the target assets.
 3. Correct origin offsets for known UI frames and character sprites.
-4. Correct transparency, palette and compression behavior for every pixel depth used by those assets.
+4. Correct transparency and compression behavior for every pixel depth used by those assets.
 5. Regression tests for malformed/truncated files and cache lifetime.
 
-Do not infer unsupported format variants from an unrelated WIL/WIX implementation. The target client's own sample files remain the authority.
+Do not infer unsupported format variants from an unrelated implementation. The target client's own sample files remain the authority.
 
 ## Current implementation boundary
 
-Implemented: fixed external directory resolution, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, WIL/WIX index parsing, and unit tests using synthetic fixtures.
+Implemented: fixed external directory resolution, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, WIL/WIX index parsing, and synthetic-fixture unit tests.
 
 Not yet implemented: verification against the user's actual ten-anniversary asset files, full WIL/WIX frame decoding, Android all-files access flow, image cache, login resource manifest, and original login UI rendering.
