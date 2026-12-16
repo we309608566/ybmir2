@@ -87,7 +87,11 @@ public final class Mir2LocalProtocolServer {
     }
 
     private static Response serverResponse(int ident, int recog, String body) {
-        byte[] header = Mir2ProtocolCodec.encodeMessage(ident, recog, 0, 0, 0);
+        return serverResponse(ident, recog, 0, 0, 0, body);
+    }
+
+    private static Response serverResponse(int ident, int recog, int param, int tag, int series, String body) {
+        byte[] header = Mir2ProtocolCodec.encodeMessage(ident, recog, param, tag, series);
         byte[] encodedBody = body == null || body.isEmpty() ? new byte[0] : Mir2ProtocolCodec.encodeString(body);
         byte[] payload = new byte[header.length + encodedBody.length];
         System.arraycopy(header, 0, payload, 0, header.length);
@@ -97,7 +101,7 @@ public final class Mir2LocalProtocolServer {
         int[] fields = Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(decoded, 0, 16));
         String decodedBody = decoded.length > 16
                 ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(decoded, 16, decoded.length)) : "";
-        return new Response(fields[1], fields[0], decodedBody);
+        return new Response(fields[1], fields[0], fields[2], fields[3], fields[4], decodedBody);
     }
 
     private Response handle(int ident, String body) {
@@ -165,10 +169,15 @@ public final class Mir2LocalProtocolServer {
     public static final class Response {
         public final int ident;
         public final int recog;
+        public final int param, tag, series;
         public final String body;
-        Response(int ident, int recog, String body) {
+        Response(int ident, int recog, String body) { this(ident, recog, 0, 0, 0, body); }
+        Response(int ident, int recog, int param, int tag, int series, String body) {
             this.ident = ident;
             this.recog = recog;
+            this.param = param;
+            this.tag = tag;
+            this.series = series;
             this.body = body == null ? "" : body;
         }
     }
