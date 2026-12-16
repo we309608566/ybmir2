@@ -85,7 +85,15 @@ public final class Mir2MockLoginSession {
     public synchronized boolean registerAccount(String account, String password,
                                                 String confirmation, String[] profileFields) {
         if (profileFields == null || profileFields.length != 13
-                || !protocolServer.supportsRegistrationProfile()) return false;
+                || !protocolServer.supportsRegistrationProfile()
+                || account == null || password == null || confirmation == null
+                || !account.trim().equals(profileFields[0] == null ? "" : profileFields[0].trim())
+                || !password.equals(profileFields[1]) || !confirmation.equals(profileFields[2])) {
+            return false;
+        }
+        for (int required : new int[]{3, 4, 5, 6, 7, 8, 9}) {
+            if (profileFields[required] == null || profileFields[required].trim().isEmpty()) return false;
+        }
         if (!registerAccount(account, password, confirmation)) return false;
         protocolServer.storeRegistrationProfile(account, profileFields);
         return true;
