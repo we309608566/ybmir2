@@ -19,6 +19,7 @@ public final class Mir2MockLoginSession {
     private final List<Server> servers = Collections.singletonList(new Server("本地模拟区", 1));
     private final List<CharacterInfo> characters = new ArrayList<>();
     private int nextCharacterId = 1;
+    private final Mir2LocalProtocolServer protocolServer = new Mir2LocalProtocolServer();
 
     public synchronized Stage stage() { return stage; }
     public synchronized String account() { return account; }
@@ -36,6 +37,12 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.LOGIN);
         if (account == null || account.trim().isEmpty() || password == null || password.isEmpty()) return false;
         if (!DEFAULT_ACCOUNT.equals(account) || !DEFAULT_PASSWORD.equals(password)) return false;
+        Mir2LocalProtocolServer.Response version = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_PROTOCOL, "");
+        if (version.ident != Mir2LocalProtocolServer.SM_CERTIFICATION_SUCCESS) return false;
+        Mir2LocalProtocolServer.Response auth = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_ID_PASSWORD, account + "/" + password);
+        if (auth.ident != Mir2LocalProtocolServer.SM_PASS_OK_SELECT_SERVER) return false;
         this.account = account;
         stage = Stage.SERVER_SELECT;
         return true;
@@ -45,6 +52,22 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.SERVER_SELECT);
         if (index < 0 || index >= servers.size()) return false;
         selectedServer = servers.get(index).name;
+        Mir2LocalProtocolServer.Response select = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_SELECT_SERVER, selectedServer);
+        if (select.ident != Mir2LocalProtocolServer.SM_SELECT_SERVER_OK) return false;
+        Mir2LocalProtocolServer.Response query = protocolServer.exchange(
+                Mir2LocalProtocolServer.CM_QUERY_CHR, account + "/" + protocolServer.certification());
+        if (query.ident != Mir2LocalProtocolServer.SM_QUERY_CHR) return false;
+        characters.clear();
+        String[] fields = query.body.replaceFirst("^\\*", "").split("/", -1);
+        if (fields.length >= 5 && !fields[0].isEmpty()) {
+            int job = parseInt(fields[1], 0);
+            int gender = parseInt(fields[4], 0);
+            CharacterInfo starter = new CharacterInfo("mock-" + nextCharacterId++,
+                    fields[0], Job.values()[Math.max(0, Math.min(Job.values().length - 1, job))],
+                    gender == 1 ? Gender.FEMALE : Gender.MALE);
+            characters.add(starter);
+        }
         stage = Stage.CHARACTER_SELECT;
         return true;
     }
@@ -75,6 +98,9 @@ public final class Mir2MockLoginSession {
         requireStage(Stage.CHARACTER_SELECT);
         for (CharacterInfo character : characters) {
             if (character.id.equals(id)) {
+                Mir2LocalProtocolServer.Response selected = protocolServer.exchange(
+                        Mir2LocalProtocolServer.CM_SEL_CHR, account + "/" + character.name);
+                if (selected.ident != Mir2LocalProtocolServer.SM_START_PLAY) return false;
                 selectedCharacterId = id;
                 return true;
             }
@@ -85,8 +111,21 @@ public final class Mir2MockLoginSession {
     public synchronized boolean enterWorld() {
         requireStage(Stage.CHARACTER_SELECT);
         if (selectedCharacterId == null) return false;
+        CharacterInfo character = null;
+        for (CharacterInfo candidate : characters) if (candidate.id.equals(selectedCharacterId)) character = candidate;
+        if (character == null) return false;
+        Mir2LocalProtocolServer.Response world = protocolServer.runLogin(
+                "**" + account + "/" + character.name + "/" + protocolServer.certification() + "/1/9");
+        if (world.ident != Mir2LocalProtocolServer.SM_NEW_MAP || !"3".equals(world.body)) return false;
+        if (!protocolServer.acknowledgeLoginNotice()) return false;
         stage = Stage.WORLD;
         return true;
+    }
+
+    public synchronized List<String> protocolTrace() { return protocolServer.trace(); }
+
+    private static int parseInt(String value, int fallback) {
+        try { return Integer.parseInt(value); } catch (NumberFormatException ignored) { return fallback; }
     }
 
     private void requireStage(Stage expected) {
