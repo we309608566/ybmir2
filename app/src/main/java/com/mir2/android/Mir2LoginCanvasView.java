@@ -359,7 +359,13 @@ public final class Mir2LoginCanvasView extends View {
                         }
                         Mir2MockLoginSession.Job requestedJob = characterScene.createJob();
                         Mir2MockLoginSession.Gender requestedGender = characterScene.createGender();
-                        session.createCharacter(requestedName, requestedJob, requestedGender);
+                        try {
+                            session.createCharacter(requestedName, requestedJob, requestedGender);
+                        } catch (IllegalStateException rejectedByServer) {
+                            Toast.makeText(getContext(), "角色名已存在或服务器拒绝创建",
+                                    Toast.LENGTH_SHORT).show();
+                            break;
+                        }
                         hideLoginKeyboard();
                         characterScene.cancelCreate();
                         characterScene = new Mir2CharacterSelectScene(assets::readFrame,
