@@ -259,7 +259,7 @@ public final class Mir2CharacterSelectScene {
                 preview, position[0] * scale, position[1] * scale, scale, scale)));
     }
 
-    public Action hitAction(float logicalX, float logicalY) {
+    public Action hitAction(float logicalX, float logicalY) throws IOException {
         float x = logicalX / (CanvasViewport.LOGICAL_WIDTH / 800f);
         float y = logicalY / (CanvasViewport.LOGICAL_HEIGHT / 600f);
         if (deleteConfirm) {
@@ -280,12 +280,25 @@ public final class Mir2CharacterSelectScene {
             if (inside(x, y, panelX + 246, 63 + 30, 18, 20)) return Action.CREATE_CLOSE;
             if (inside(x, y, panelX + 95, 63 + 359, 90, 29)) return Action.CREATE_OK;
             float[] jobLeft = {47, 92, 137};
+            int[] jobFrames = {
+                    Mir2OriginalUiManifest.CREATE_WARRIOR_FRAME,
+                    Mir2OriginalUiManifest.CREATE_MAGE_FRAME,
+                    Mir2OriginalUiManifest.CREATE_TAOIST_FRAME
+            };
             Action[] jobActions = {Action.JOB_WARRIOR, Action.JOB_MAGE, Action.JOB_TAOIST};
             for (int i = 0; i < jobLeft.length; i++) {
-                if (inside(x, y, panelX + jobLeft[i], 63 + 156, 44, 36)) return jobActions[i];
+                WzlWzxLibrary.Frame jobButton = required(Mir2OriginalUiManifest.UI_LIBRARY, jobFrames[i]);
+                if (inside(x, y, panelX + jobLeft[i], 63 + 156,
+                        jobButton.width, jobButton.height)) return jobActions[i];
             }
-            if (inside(x, y, panelX + 92, 63 + 230, 44, 35)) return Action.GENDER_MALE;
-            if (inside(x, y, panelX + 137, 63 + 230, 44, 35)) return Action.GENDER_FEMALE;
+            int[] genderFrames = {
+                    Mir2OriginalUiManifest.CREATE_MALE_FRAME,
+                    Mir2OriginalUiManifest.CREATE_FEMALE_FRAME
+            };
+            WzlWzxLibrary.Frame maleButton = required(Mir2OriginalUiManifest.UI_LIBRARY, genderFrames[0]);
+            WzlWzxLibrary.Frame femaleButton = required(Mir2OriginalUiManifest.UI_LIBRARY, genderFrames[1]);
+            if (inside(x, y, panelX + 92, 63 + 230, maleButton.width, maleButton.height)) return Action.GENDER_MALE;
+            if (inside(x, y, panelX + 137, 63 + 230, femaleButton.width, femaleButton.height)) return Action.GENDER_FEMALE;
             return Action.NONE;
         }
         if (inside(x, y, 134, 454, 76, 33)) return Action.SELECT_FIRST;
