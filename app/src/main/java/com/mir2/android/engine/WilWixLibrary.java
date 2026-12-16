@@ -1,6 +1,5 @@
 package com.mir2.android.engine;
 
-import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
