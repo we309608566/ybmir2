@@ -153,6 +153,43 @@ public class Mir2TcpProtocolTransportTest {
         }
     }
 
+    @Test public void exchangeRequestWaitsForSplitMultiPacketStartSequence() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    InputStream in = peer.getInputStream();
+                    while (in.read() != '!') { }
+                    OutputStream out = peer.getOutputStream();
+                    out.write(Mir2ProtocolCodec.serverFrame(
+                            Mir2ProtocolCodec.encodeMessage(Mir2LocalProtocolServer.SM_NEW_MAP, 10, 20, 0, 0)));
+                    out.flush();
+                    Thread.sleep(80L);
+                    out.write(Mir2ProtocolCodec.serverFrame(
+                            Mir2ProtocolCodec.encodeMessage(Mir2LocalProtocolServer.SM_LOGON, 1, 10, 20, 4)));
+                    out.flush();
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+            try {
+                transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 1200);
+                List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
+                        Mir2LocalProtocolServer.CM_LOGIN_NOTICE_OK, 0, 0, 0, 0,
+                        new byte[0], 1000, 2);
+                assertEquals(2, packets.size());
+                assertEquals(Mir2LocalProtocolServer.SM_NEW_MAP, packets.get(0).ident);
+                assertEquals(Mir2LocalProtocolServer.SM_LOGON, packets.get(1).ident);
+            } finally {
+                transport.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
     @Test public void exchangeTimeoutKeepsConnectionUsableForRetry() throws Exception {
         try (ServerSocket listener = new ServerSocket(0)) {
             AtomicReference<Throwable> serverFailure = new AtomicReference<>();
