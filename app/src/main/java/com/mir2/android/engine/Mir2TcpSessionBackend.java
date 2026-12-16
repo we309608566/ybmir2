@@ -177,7 +177,11 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
     }
 
     @Override public synchronized void close() {
-        transport.close();
+        try {
+            transport.close();
+        } catch (IOException failure) {
+            trace.add("TCP_CLOSE_ERROR " + failure.getMessage());
+        }
     }
 
     private static Mir2SessionResponse firstResponse(List<Mir2ProtocolPacket> packets, String operation)
