@@ -6,9 +6,9 @@
 
 | 阶段 | 客户端 CM | 模拟服务端 SM | 关键消息体 |
 |---|---:|---:|---|
-| 协议握手 | 2000 `CM_PROTOCOL` | 500 `SM_CERTIFICATION_SUCCESS` | 版本握手 |
 | 账号认证 | 2001 `CM_IDPASSWORD` | 529 `SM_PASSOKSELECTSERVER` | `111111/111111`；返回 `本地模拟区/1` |
 | 选择区服 | 104 `CM_SELECTSERVER` | 530 `SM_SELECTSERVEROK` | `127.0.0.1/7000/1357911` |
+| 选服后重连 | 2000 `CM_PROTOCOL`、2001 `CM_IDPASSWORD` | 529 `SM_PASSOKSELECTSERVER` | 版本号在 `Recog=120040918`；协议协商本身无响应，随后重新认证 |
 | 查询角色 | 100 `CM_QUERYCHR` | 520 `SM_QUERYCHR` | `111111/1357911`；默认角色 `*Hero/0/0/1/0` |
 | 创建角色（可选） | 101 `CM_NEWCHR` | 521 `SM_NEWCHRSUCCESS` | `账号/角色名/发型/职业/性别` |
 | 删除角色（可选） | 102 `CM_DELCHR` | 523 `SM_DELCHRSUCCESS` | 角色名 |
@@ -22,6 +22,7 @@
 - 消息头编码后 16 个字符；正文单独使用 Delphi EDcode 6Bit 编码。
 - 客户端帧为 `#<序号><编码负载>!`；服务端帧为 `#<编码负载>!`。
 - RunLogin 为 `**loginID/charName/cert/version/code` 格式，当前模拟版本号 `120040918`、校验码 `9`。
+- 初次连接先发送 `CM_IDPASSWORD`；收到 `SM_SELECTSERVEROK` 后模拟断开并重连，再发送 `CM_PROTOCOL(Recog=120040918)` 和 `CM_IDPASSWORD` 重新认证。
 - 选角高亮仅改变本地 UI；只有按“开始”才发送 `CM_SELCHR`，避免选角阶段提前消费服务端状态。
 
 ## 默认测试路径
