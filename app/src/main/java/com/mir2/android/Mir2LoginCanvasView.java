@@ -973,10 +973,14 @@ public final class Mir2LoginCanvasView extends View {
                     joystickActive = true;
                     activeJoystickPointerId = pointerId;
                     lastMovementTick = 0;
+                    worldScene.setJoystickVector(dx, dy);
                     moveFromJoystick(dx, dy);
                 }
             } else if (action == MotionEvent.ACTION_MOVE && joystickActive) {
-                moveFromJoystick(logicalX - 78f, logicalY - 390f);
+                float dx = logicalX - 78f;
+                float dy = logicalY - 390f;
+                worldScene.setJoystickVector(dx, dy);
+                moveFromJoystick(dx, dy);
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 stopJoystick();
             }
@@ -992,12 +996,16 @@ public final class Mir2LoginCanvasView extends View {
         joystickActive = false;
         activeJoystickPointerId = MotionEvent.INVALID_POINTER_ID;
         joystickDirection = -1;
-        if (worldScene != null) worldScene.stop();
+        if (worldScene != null) {
+            worldScene.setJoystickVector(0f, 0f);
+            worldScene.stop();
+        }
     }
 
     private void moveFromJoystick(float dx, float dy) throws IOException {
         if (dx * dx + dy * dy < 100f) {
             joystickDirection = -1;
+            worldScene.setJoystickVector(0f, 0f);
             worldScene.stop();
             return;
         }
@@ -1030,6 +1038,7 @@ public final class Mir2LoginCanvasView extends View {
         activeJoystickPointerId = MotionEvent.INVALID_POINTER_ID;
         joystickDirection = -1;
         lastMovementTick = 0;
+        if (worldScene != null) worldScene.setJoystickVector(0f, 0f);
     }
 
     private synchronized void closeAssets() {
