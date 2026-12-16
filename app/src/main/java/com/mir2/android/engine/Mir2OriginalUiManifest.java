@@ -34,22 +34,22 @@ public final class Mir2OriginalUiManifest {
     }
 
     public static Rect accountField() {
-        // Delphi IntroScn.pas: OpenScene places the two edits at absolute client coordinates.
-        return scaled(255, 511, 112, 19);
+        // Child coordinates from the original DLogin panel; parent is centered on 800x600.
+        return scaled(panelReferenceX() + 96, panelReferenceY() + 85, 140, 17);
     }
 
     public static Rect passwordField() {
-        return scaled(495, 511, 112, 19);
+        return scaled(panelReferenceX() + 96, panelReferenceY() + 117, 141, 17);
     }
 
     /** Login buttons are hit regions over the original baked panel artwork. */
     public static List<Rect> loginButtonHitZones() {
-        // Delphi FState.pas: DLoginOk / DLoginChgPw / DLoginNew / DLoginClose.
+        // Original login panel child hit areas, matching the reference scene's loginBtnOffsets.
         return Collections.unmodifiableList(Arrays.asList(
-                scaled(90, 558, 73, 32),
-                scaled(268, 558, 73, 32),
-                scaled(447, 558, 73, 32),
-                scaled(613, 558, 16, 23)));
+                scaled(panelReferenceX() + 168, panelReferenceY() + 165, 73, 32),
+                scaled(panelReferenceX() + 131, panelReferenceY() + 204, 117, 32),
+                scaled(panelReferenceX() + 26, panelReferenceY() + 204, 102, 32),
+                scaled(panelReferenceX() + 252, panelReferenceY() + 28, 16, 23)));
     }
 
     private static float panelReferenceX() { return (REFERENCE_WIDTH - 296f) / 2f; }
