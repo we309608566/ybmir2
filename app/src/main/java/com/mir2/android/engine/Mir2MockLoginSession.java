@@ -104,7 +104,7 @@ public final class Mir2MockLoginSession {
         public final String name;
         public final Job job;
         public final Gender gender;
-        private CharacterInfo(String id, String name, Job job, Gender gender) {
+        CharacterInfo(String id, String name, Job job, Gender gender) {
             this.id = id;
             this.name = name;
             this.job = job;
