@@ -53,7 +53,7 @@ public final class Mir2LocalProtocolServer {
             System.arraycopy(encodedBody, 0, combined, payload.length, encodedBody.length);
             payload = combined;
         }
-        int sequence = clientSequence++;
+        int sequence = nextClientSequence();
         byte[] clientFrame = Mir2ProtocolCodec.clientFrame(payload, sequence);
         byte[] requestPayload = Mir2ProtocolCodec.framePayload(clientFrame, true);
         if (requestPayload.length < 16) throw new IllegalArgumentException("truncated client request");
@@ -85,7 +85,7 @@ public final class Mir2LocalProtocolServer {
             throw new IllegalStateException("RunLogin must follow successful character selection");
         }
         byte[] encodedRaw = Mir2ProtocolCodec.encodeString(raw);
-        int sequence = clientSequence++;
+        int sequence = nextClientSequence();
         byte[] framedRaw = Mir2ProtocolCodec.clientFrame(encodedRaw, sequence);
         String decodedRaw = Mir2ProtocolCodec.decodeString(Mir2ProtocolCodec.framePayload(framedRaw, true));
         String expected = "**" + account + "/" + selectedCharacter + "/" + certification + "/120040918/9";
@@ -108,7 +108,7 @@ public final class Mir2LocalProtocolServer {
     public synchronized Response[] acknowledgeLoginNotice() {
         if (state != State.IN_WORLD) throw new IllegalStateException("login notice is not active");
         byte[] request = Mir2ProtocolCodec.encodeMessage(CM_LOGIN_NOTICE_OK, 0, 0, 0, 0);
-        int sequence = clientSequence++;
+        int sequence = nextClientSequence();
         byte[] framed = Mir2ProtocolCodec.clientFrame(request, sequence);
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
         if (decoded[1] != CM_LOGIN_NOTICE_OK) throw new IllegalStateException("invalid notice acknowledgement");
@@ -152,7 +152,7 @@ public final class Mir2LocalProtocolServer {
         int cm = run ? CM_RUN : CM_WALK;
         int sm = run ? SM_RUN : SM_WALK;
         byte[] request = Mir2ProtocolCodec.encodeMessage(cm, 0, direction, 0, 0);
-        int sequence = clientSequence++;
+        int sequence = nextClientSequence();
         byte[] framed = Mir2ProtocolCodec.clientFrame(request, sequence);
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
         if (decoded[1] != cm || decoded[2] != direction) throw new IllegalStateException("invalid movement request frame");
