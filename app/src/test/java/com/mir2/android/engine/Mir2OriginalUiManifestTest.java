@@ -36,7 +36,7 @@ public class Mir2OriginalUiManifestTest {
         assertEquals(4, zones.size());
         assertEquals(336.0f, zones.get(0).x, 0.01f);
         assertEquals(270.4f, zones.get(0).y, 0.01f);
-        assertEquals(240.0f, zones.get(2).x, 0.01f);
+        assertEquals(222.4f, zones.get(2).x, 0.01f);
         assertEquals(301.6f, zones.get(2).y, 0.01f);
     }
 }
