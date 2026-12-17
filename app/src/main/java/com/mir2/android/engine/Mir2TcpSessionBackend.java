@@ -272,6 +272,13 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         trace.add("CM_PICKUP -> nearby server-owned ground item");
     }
 
+    /** Sends Delphi's one-way CM_CLICKNPC request for a nearby server-owned NPC. */
+    @Override public synchronized void clickNpc(int npcId) throws IOException {
+        if (npcId <= 0) throw new IllegalArgumentException("NPC ID must be positive");
+        transport.sendRequest(Mir2LocalProtocolServer.CM_CLICK_NPC, npcId, 0, 0, 0, new byte[0]);
+        trace.add("CM_CLICKNPC id=" + npcId + " -> awaiting SM_MERCHANTSAY");
+    }
+
     @Override public boolean supportsRegistrationProfile() { return true; }
 
     @Override public synchronized Mir2SessionResponse registerAccountProfile(String[] fields) {
