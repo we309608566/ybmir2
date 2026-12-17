@@ -231,15 +231,16 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_OPEN_DOOR_OK) {
-            worldScene.updateServerDoor(event.param, event.tag, true);
+            worldScene.updateServerDoor(event.recog, event.param, event.tag, true, false);
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_CLOSE_DOOR) {
-            worldScene.updateServerDoor(event.param, event.tag, false);
+            worldScene.updateServerDoor(event.recog, event.param, event.tag, false, false);
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_OPEN_DOOR_LOCK) {
-            Toast.makeText(getContext(), "门已上锁", Toast.LENGTH_SHORT).show();
+            worldScene.updateServerDoor(event.recog, event.param, event.tag, false, true);
+            post(() -> Toast.makeText(getContext(), "门已上锁", Toast.LENGTH_SHORT).show());
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_GOLD_CHANGED) {
