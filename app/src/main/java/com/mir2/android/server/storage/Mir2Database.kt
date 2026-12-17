@@ -8,10 +8,12 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import com.mir2.core.storage.DatabaseExecutorClosedException
 import com.mir2.core.storage.SerialDatabaseExecutor
+import com.mir2.core.protocol.legacy.LegacyRegistrationData
 import java.util.concurrent.Callable
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.Locale
 
 /**
  * Private app-database schema based on the documented account/character model
@@ -416,6 +418,27 @@ class Mir2DatabaseWriter(
 
     fun findAccount(username: String): CompletableFuture<Mir2AccountRecord?> = submit {
         it.findAccount(username)
+    }
+
+    fun createAccountFromLegacyRegistration(
+        registration: LegacyRegistrationData,
+        passwordHash: String
+    ): CompletableFuture<Long> {
+        val username = registration.entry.account.lowercase(Locale.ROOT)
+        return createAccount(username, passwordHash, registration.toAccountRegistrationFields())
+    }
+
+    fun updateAccountFromLegacyRegistration(
+        username: String,
+        registration: LegacyRegistrationData,
+        passwordHash: String
+    ): CompletableFuture<Boolean> {
+        if (!registration.entry.account.equals(username, ignoreCase = true)) {
+            return CompletableFuture<Boolean>().also {
+                it.completeExceptionally(IllegalArgumentException("registration account does not match authenticated account"))
+            }
+        }
+        return updateAccountInfo(username, passwordHash, registration.toAccountRegistrationFields())
     }
 
     fun updateAccountPassword(
