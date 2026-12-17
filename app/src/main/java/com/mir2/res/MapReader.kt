@@ -54,5 +54,10 @@ object MapReader {
         }
     }
 
+    fun readMap(file: File): MapData {
+        val header = MapHeaderReader.read(file)
+        return readTiles(file, header.width, header.height, MapHeaderReader.HEADER_BYTES.toLong())
+    }
+
     companion object { private const val TAG = "Mir2MapReader" }
 }
