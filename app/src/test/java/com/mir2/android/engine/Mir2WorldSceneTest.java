@@ -129,6 +129,30 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void appliesServerConfirmedLocalPlayerAttackStruckAndDeathActions()
+            throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            world.applyServerPlayerAttack(Mir2ProtocolMessageIds.SM_HIT, 2);
+            assertEquals(Mir2PlayerController.Motion.ATTACK, world.playerMotion());
+            assertEquals(2, world.playerDirection());
+
+            world.applyServerPlayerAttack(Mir2ProtocolMessageIds.SM_HEAVY_HIT, 3);
+            assertEquals(Mir2PlayerController.Motion.HEAVY_HIT, world.playerMotion());
+            world.applyServerPlayerAttack(Mir2ProtocolMessageIds.SM_BIG_HIT, 4);
+            assertEquals(Mir2PlayerController.Motion.BIG_HIT, world.playerMotion());
+
+            world.applyServerPlayerStruck(45, 100);
+            assertEquals(Mir2PlayerController.Motion.STRUCK, world.playerMotion());
+            assertEquals(45, world.combatWorld().player().hp);
+
+            world.applyServerPlayerDeath();
+            assertEquals(Mir2PlayerController.Motion.DIE, world.playerMotion());
+            assertEquals(0, world.combatWorld().player().hp);
+        }
+    }
+
     @Test public void keepsBoundedServerMagicFireEventsAndClearsFailedCaster() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
