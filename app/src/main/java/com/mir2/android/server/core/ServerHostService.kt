@@ -35,6 +35,11 @@ class ServerHostService : Service() {
         fun connectLocalClient() = checkNotNull(localSocketHost) {
             "local transport is not ready"
         }.connectClient()
+
+        /** Core-facing stream API; call from a dedicated IO worker. */
+        fun connectTransport() = AuthenticatedLocalSocketTransport(checkNotNull(localSocketHost) {
+            "local transport is not ready"
+        }).connect()
     }
 
     override fun onCreate() {
