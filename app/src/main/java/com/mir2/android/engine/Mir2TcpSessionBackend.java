@@ -350,7 +350,9 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
 
     private static Mir2SessionResponse adapt(Mir2ProtocolPacket packet) {
         // SM_LOGON carries a packed binary feature block, not UTF-8 text.
-        String body = packet.ident == Mir2LocalProtocolServer.SM_LOGON
+        boolean binaryBody = packet.ident == Mir2LocalProtocolServer.SM_LOGON
+                || Mir2ProtocolMessageIds.hasBinaryBody(packet.ident);
+        String body = binaryBody
                 ? new String(packet.bodyBytes(), java.nio.charset.StandardCharsets.ISO_8859_1)
                 : packet.bodyUtf8();
         return response(packet.ident, packet.recog, packet.param, packet.tag, packet.series, body);
