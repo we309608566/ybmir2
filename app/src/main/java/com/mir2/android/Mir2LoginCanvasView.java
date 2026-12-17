@@ -298,11 +298,11 @@ public final class Mir2LoginCanvasView extends View {
             selectedServerName = session.selectedServer();
             characterScene = null;
             if (showingServerSelect) {
-                loginCommands = serverScene.buildCommands();
+                rebuildServerCommands();
             } else if (showingCharacterSelect) {
                 characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                         selectedServerName, session.characters());
-                loginCommands = characterScene.buildCommands();
+                rebuildCharacterCommands();
             } else if (session.stage() == Mir2MockLoginSession.Stage.WORLD) {
                 Mir2MockLoginSession.CharacterInfo selected = null;
                 for (Mir2MockLoginSession.CharacterInfo item : session.characters()) {
@@ -1296,6 +1296,24 @@ public final class Mir2LoginCanvasView extends View {
 
     private boolean blank(int index) {
         return registerFields[index] == null || registerFields[index].trim().isEmpty();
+    }
+
+    private void rebuildCharacterCommands() {
+        if (characterScene == null) return;
+        try {
+            loginCommands = characterScene.buildCommands();
+        } catch (IOException | RuntimeException failure) {
+            loadError = "角色选择界面刷新失败：" + failure.getMessage();
+        }
+    }
+
+    private void rebuildServerCommands() {
+        if (serverScene == null) return;
+        try {
+            loginCommands = serverScene.buildCommands();
+        } catch (IOException | RuntimeException failure) {
+            loadError = "区服选择界面刷新失败：" + failure.getMessage();
+        }
     }
 
     private void refreshLoginCommands() {
