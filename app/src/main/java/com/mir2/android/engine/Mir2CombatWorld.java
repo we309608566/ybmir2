@@ -55,8 +55,11 @@ public final class Mir2CombatWorld {
         public final int count;
         public final int tileX;
         public final int tileY;
+        /** Original Items library frame index, or -1 when the mock item has no sprite identity. */
+        public final int lookIndex;
         private GroundItem(Item item) {
             id = item.id; name = item.name; count = item.count; tileX = item.x; tileY = item.y;
+            lookIndex = item.lookIndex;
         }
     }
 
@@ -71,10 +74,12 @@ public final class Mir2CombatWorld {
         public final String name;
         public final int tileX;
         public final int tileY;
+        /** Original Npc library appearance index, or -1 when unavailable. */
+        public final int appearance;
         public final String greeting;
         public final List<String> options;
-        private Npc(int id, String name, int x, int y, String greeting, List<String> options) {
-            this.id = id; this.name = name; tileX = x; tileY = y;
+        private Npc(int id, String name, int x, int y, int appearance, String greeting, List<String> options) {
+            this.id = id; this.name = name; tileX = x; tileY = y; this.appearance = appearance;
             this.greeting = greeting; this.options = Collections.unmodifiableList(new ArrayList<>(options));
         }
     }
@@ -110,9 +115,9 @@ public final class Mir2CombatWorld {
     }
 
     private static final class Item {
-        final int id; final String name; final int x; final int y; int count;
-        Item(int id, String name, int count, int x, int y) {
-            this.id=id; this.name=name; this.count=count; this.x=x; this.y=y;
+        final int id; final String name; final int x; final int y; final int lookIndex; int count;
+        Item(int id, String name, int count, int x, int y, int lookIndex) {
+            this.id=id; this.name=name; this.count=count; this.x=x; this.y=y; this.lookIndex=lookIndex;
         }
     }
 
@@ -197,20 +202,33 @@ public final class Mir2CombatWorld {
     }
 
     public synchronized int dropItem(String name, int count, int tileX, int tileY) {
-        if (name == null || name.trim().isEmpty() || count <= 0) {
+        return dropItem(name, count, tileX, tileY, -1);
+    }
+
+    /** Drops an item with its original Items library look index when supplied by the server. */
+    public synchronized int dropItem(String name, int count, int tileX, int tileY, int lookIndex) {
+        if (name == null || name.trim().isEmpty() || count <= 0 || lookIndex < -1) {
             throw new IllegalArgumentException("invalid ground item");
         }
         requireValidTile(tileX, tileY);
         if (items.size() >= MAX_ITEMS) throw new IllegalStateException("mock ground item capacity reached");
         int id=nextEntityId(false);
-        items.put(id, new Item(id, name.trim(), count, tileX, tileY));
+        items.put(id, new Item(id, name.trim(), count, tileX, tileY, lookIndex));
         return id;
     }
 
     public synchronized void addNpc(int id, String name, int tileX, int tileY,
                                     String greeting, List<String> options) {
+        addNpc(id, name, tileX, tileY, -1, greeting, options);
+    }
+
+    /** Adds an NPC with its original Npc library appearance when supplied by the server. */
+    public synchronized void addNpc(int id, String name, int tileX, int tileY, int appearance,
+                                    String greeting, List<String> options) {
         if (id <= 0 || name == null || name.trim().isEmpty()
-                || greeting == null || options == null) throw new IllegalArgumentException("invalid NPC");
+                || appearance < -1 || greeting == null || options == null) {
+            throw new IllegalArgumentException("invalid NPC");
+        }
         requireValidTile(tileX, tileY);
         List<String> clean = new ArrayList<>();
         for (String option : options) {
@@ -220,7 +238,7 @@ public final class Mir2CombatWorld {
         if (!npcs.containsKey(id) && npcs.size() >= MAX_NPCS) {
             throw new IllegalStateException("mock NPC capacity reached");
         }
-        npcs.put(id, new Npc(id, name.trim(), tileX, tileY, greeting, clean));
+        npcs.put(id, new Npc(id, name.trim(), tileX, tileY, appearance, greeting, clean));
     }
 
     /** Selects the nearest living monster at the supplied map tile within the requested radius. */
