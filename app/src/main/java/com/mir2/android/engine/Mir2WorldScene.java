@@ -481,20 +481,36 @@ public final class Mir2WorldScene implements Closeable {
                         target.tileX, target.tileY, player.direction());
     }
 
-    /** Sends a basic attack CM and starts the matching original human animation on acceptance. */
-    public synchronized boolean attack(int messageId, int direction, Mir2MockLoginSession session) throws IOException {
-        ensureOpen();
-        if (session == null) throw new IllegalArgumentException("mock session is required");
-        return applyAttackResponse(session.attack(messageId, direction), messageId, direction,
-                !session.hasRemoteWorldEventStream());
+    /** Sends a basic attack without holding the scene monitor during gate I/O. */
+    public boolean attack(int messageId, int direction, Mir2MockLoginSession session) throws IOException {
+        final boolean applyMockDamage;
+        synchronized (this) {
+            ensureOpen();
+            if (session == null) throw new IllegalArgumentException("session is required");
+            if (player.motion() != Mir2PlayerController.Motion.STAND) return false;
+            applyMockDamage = !session.hasRemoteWorldEventStream();
+        }
+        Mir2SessionResponse response = session.attack(messageId, direction);
+        synchronized (this) {
+            ensureOpen();
+            return applyAttackResponse(response, messageId, direction, applyMockDamage);
+        }
     }
 
-    /** Backend-oriented attack entry point for local or future RunGate implementations. */
-    public synchronized boolean attack(int messageId, int direction, Mir2SessionBackend backend) throws IOException {
-        ensureOpen();
-        if (backend == null) throw new IllegalArgumentException("session backend is required");
-        return applyAttackResponse(backend.attack(messageId, direction), messageId, direction,
-                backend instanceof Mir2LocalProtocolServer);
+    /** Backend-oriented attack entry point; network waits never block scene rendering. */
+    public boolean attack(int messageId, int direction, Mir2SessionBackend backend) throws IOException {
+        final boolean applyMockDamage;
+        synchronized (this) {
+            ensureOpen();
+            if (backend == null) throw new IllegalArgumentException("session backend is required");
+            if (player.motion() != Mir2PlayerController.Motion.STAND) return false;
+            applyMockDamage = backend instanceof Mir2LocalProtocolServer;
+        }
+        Mir2SessionResponse response = backend.attack(messageId, direction);
+        synchronized (this) {
+            ensureOpen();
+            return applyAttackResponse(response, messageId, direction, applyMockDamage);
+        }
     }
 
     private boolean applyAttackResponse(Mir2SessionResponse response, int messageId, int direction,
