@@ -42,6 +42,7 @@ class MapSceneRenderer(
         for (layer in 0..2) {
             for (y in startY..endY) {
                 for (x in startX..endX) {
+                    if (layer == 0 && (x % 2 != 0 || y % 2 != 0)) continue
                     val tile = map.tile(x, y) ?: continue
                     val id = layerId(tile, layer)
                     if (id < 0) continue
