@@ -1,0 +1,81 @@
+package com.mir2.net
+
+import android.util.Log
+import com.mir2.shared.Protocol
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+class LoginFlow(
+    private val gate: GateClient,
+    private val onState: (State) -> Unit
+) {
+    enum class State { DISCONNECTED, CONNECTING, LOGIN, SERVER_SELECT, CHARACTER_SELECT, ENTERING, IN_GAME, ERROR }
+
+    @Volatile var state: State = State.DISCONNECTED
+        private set
+
+    fun connectAndLogin(account: String = "123456", password: String = "123456") {
+        state = State.CONNECTING
+        onState(state)
+        gate.connect()
+        Thread({
+            try {
+                Thread.sleep(250)
+                val payload = ByteArrayOutputStream().also { bytes ->
+                    DataOutputStream(bytes).use { out ->
+                        writeString(out, account)
+                        writeString(out, password)
+                        writeString(out, "mir2-android-kotlin-v4")
+                    }
+                }.toByteArray()
+                gate.send(Protocol.Command.LOGIN, payload)
+                state = State.LOGIN
+                onState(state)
+            } catch (t: Throwable) {
+                Log.e(TAG, "Login send failed", t)
+                state = State.ERROR
+                onState(state)
+            }
+        }, "mir2-login-flow").start()
+    }
+
+    fun onFrame(frame: Protocol.Frame) {
+        when (frame.command) {
+            Protocol.Command.LOGIN_OK -> { state = State.SERVER_SELECT; onState(state) }
+            Protocol.Command.SELECT_CHAR -> { state = State.CHARACTER_SELECT; onState(state) }
+            Protocol.Command.ENTER_MAP, Protocol.Command.LOGIN_OK -> Unit
+            Protocol.Command.MAP_INFO -> { state = State.ENTERING; onState(state) }
+            Protocol.Command.PLAYER_LIST -> { state = State.IN_GAME; onState(state) }
+            Protocol.Command.ERROR -> { state = State.ERROR; onState(state) }
+            else -> Unit
+        }
+    }
+
+    fun selectServer(serverId: Int = 1) {
+        gate.send(Protocol.Command.SELECT_SERVER, ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(serverId).array())
+    }
+
+    fun selectCharacter(name: String = "测试勇者") {
+        val bytes = name.toByteArray(Charsets.UTF_8)
+        gate.send(Protocol.Command.SELECT_CHAR, ByteBuffer.allocate(2 + bytes.size).order(ByteOrder.BIG_ENDIAN).putShort(bytes.size.toShort()).put(bytes).array())
+    }
+
+    fun enterMap() { gate.send(Protocol.Command.ENTER_MAP) }
+
+    fun walk(direction: Int, targetX: Int, targetY: Int, running: Boolean) {
+        val payload = ByteBuffer.allocate(9).order(ByteOrder.BIG_ENDIAN)
+            .put(direction.toByte()).putShort(targetX.toShort()).putShort(targetY.toShort()).put(if (running) 1 else 0).putShort(0).array()
+        gate.send(Protocol.Command.MOVE, payload)
+    }
+
+    private fun writeString(out: DataOutputStream, value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= 65535)
+        out.writeShort(bytes.size)
+        out.write(bytes)
+    }
+
+    companion object { private const val TAG = "Mir2LoginFlow" }
+}
