@@ -25,6 +25,7 @@ public final class Mir2WorldScene implements Closeable {
     private final Mir2MapEventManager mapEvents = new Mir2MapEventManager();
     private final Deque<Mir2MagicFireEventDecoder.Event> pendingServerMagicFire = new ArrayDeque<>();
     private final Map<Long, DoorState> serverDoors = new HashMap<>();
+    private long pendingDoorKey = Long.MIN_VALUE;
 
     public static final class DoorState {
         public final int id;
@@ -505,6 +506,7 @@ public final class Mir2WorldScene implements Closeable {
                 if (currentCollision.canWalkAt(worldX, worldY)) continue;
                 int doorId = mapRuntime.doorGroupIdAt(tileX, tileY);
                 if (doorId > 0 && !mapRuntime.isDoorOpenAt(tileX, tileY)) {
+                    noteDoorOpenRequest(new DoorState(doorId, tileX, tileY, false, false));
                     session.openDoor(doorId, tileX, tileY);
                     synchronized (this) {
                         if (!closed) {
@@ -906,10 +908,32 @@ public final class Mir2WorldScene implements Closeable {
         int doorId = mapRuntime.doorGroupIdAt(tileX, tileY);
         collision.setDoorOpen(tileX, tileY, open);
         mapRuntime.setDoorOpen(tileX, tileY, open);
+        long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
+        if (pendingDoorKey == key) pendingDoorKey = Long.MIN_VALUE;
         if (doorId > 0) {
-            long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
             serverDoors.put(key, new DoorState(doorId, tileX, tileY, open, false));
         }
+    }
+
+    /** Records the last door request so a coordinate-less lock response can be attributed. */
+    public synchronized void noteDoorOpenRequest(DoorState door) throws IOException {
+        ensureOpen();
+        if (door == null) return;
+        long key = ((long) door.tileX << 32) | (door.tileY & 0xffffffffL);
+        pendingDoorKey = key;
+        serverDoors.put(key, door);
+    }
+
+    /** SM_OPEN_DOOR_LOCK carries no coordinates; apply it to the last requested door. */
+    public synchronized void markPendingDoorLocked() throws IOException {
+        ensureOpen();
+        if (pendingDoorKey == Long.MIN_VALUE) return;
+        DoorState pending = serverDoors.get(pendingDoorKey);
+        if (pending != null) {
+            serverDoors.put(pendingDoorKey,
+                    new DoorState(pending.id, pending.tileX, pending.tileY, false, true));
+        }
+        pendingDoorKey = Long.MIN_VALUE;
     }
 
     /** Test/server adapter for an explicitly identified door when a caller has its ID. */

@@ -931,10 +931,13 @@ public class Mir2WorldSceneTest {
             assertNotNull(nearest);
             assertEquals(1, nearest.id);
             assertEquals(x, nearest.tileX);
-            world.updateServerDoor(1, x, y, false, true);
+            world.noteDoorOpenRequest(nearest);
+            world.markPendingDoorLocked();
             assertNull(world.nearestServerDoor(1));
             world.updateServerDoor(1, x, y, true, false);
             assertNull(world.nearestServerDoor(1));
+            world.updateServerDoor(1, x, y, false, false);
+            assertNotNull(world.nearestServerDoor(1));
         }
     }
 

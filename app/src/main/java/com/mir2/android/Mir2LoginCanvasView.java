@@ -239,6 +239,7 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_OPEN_DOOR_LOCK) {
+            worldScene.markPendingDoorLocked();
             post(() -> Toast.makeText(getContext(), "门已上锁", Toast.LENGTH_SHORT).show());
             return;
         }
@@ -2421,6 +2422,7 @@ public final class Mir2LoginCanvasView extends View {
                         com.mir2.android.engine.Mir2WorldScene.DoorState door =
                                 scene.nearestServerDoor(2);
                         if (door != null) {
+                            scene.noteDoorOpenRequest(door);
                             executeSessionCommand(() -> {
                                 session.openDoor(door.id, door.tileX, door.tileY);
                                 return Boolean.TRUE;
