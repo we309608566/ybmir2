@@ -33,7 +33,7 @@ class MirAssetStore(private val root: File = File("/sdcard/mir2")) {
             root.walkTopDown().filter { it.isFile && it.extension.equals("wzl", true) }.toList()
         }.distinctBy { it.absolutePath }
         if (files.isEmpty()) Log.e(TAG, "No WZL libraries found under ${data.absolutePath} or ${map.absolutePath}")
-        files.sortedBy { it.absolutePath.lowercase() }.forEach { file ->
+        files.sortedWith(compareBy<File> { if (it.absolutePath.contains("WemadeMir2", true)) 0 else 1 }.thenBy { it.absolutePath.lowercase() }).forEach { file ->
             try {
                 val indexFile = file.parentFile?.listFiles()?.firstOrNull {
                     it.isFile && it.nameWithoutExtension.equals(file.nameWithoutExtension, true) &&
