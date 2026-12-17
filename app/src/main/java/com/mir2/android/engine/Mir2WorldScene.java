@@ -13,6 +13,7 @@ public final class Mir2WorldScene implements Closeable {
     private final Mir2MapFile collisionMapFile;
     private final Mir2MapCollision collision;
     private final Mir2PlayerController player;
+    private final String mapName;
     private Mir2CombatWorld combatWorld;
     private final CameraSystem camera;
     private boolean runMode;
@@ -23,13 +24,14 @@ public final class Mir2WorldScene implements Closeable {
     private boolean closed;
 
     private Mir2WorldScene(Mir2WorldMapRuntime mapRuntime, Mir2MapFile collisionMapFile,
-                           Mir2PlayerController player) {
+                           Mir2PlayerController player, String mapName) {
         this.mapRuntime = mapRuntime;
         this.collisionMapFile = collisionMapFile;
         this.collision = new Mir2MapCollision(collisionMapFile);
         this.player = player;
+        this.mapName = mapName.trim();
         this.combatWorld = new Mir2CombatWorld(player.tileX(), player.tileY(), 100, 50,
-                mapRuntime.mapWidth(), mapRuntime.mapHeight());
+                mapRuntime.mapWidth(), mapRuntime.mapHeight(), this.mapName);
         this.combatWorld.movePlayer(player.tileX(), player.tileY(), player.direction());
         this.camera = new CameraSystem(player.worldX(), player.worldY());
     }
@@ -114,7 +116,7 @@ public final class Mir2WorldScene implements Closeable {
             }
             Mir2PlayerController player = new Mir2PlayerController(
                     spawnX, spawnY, serverDirection, serverDress, serverWeapon, serverHair, serverGender);
-            return new Mir2WorldScene(runtime, collisionFile, player);
+            return new Mir2WorldScene(runtime, collisionFile, player, serverMapName);
         } catch (Throwable error) {
             if (collisionFile != null) {
                 try { collisionFile.close(); } catch (IOException ignored) { }
@@ -482,11 +484,23 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld;
     }
 
+    /** Checks whether a saved local world belongs to this exact MAP and a walkable player tile. */
+    public synchronized boolean canRestoreCombatWorld(Mir2CombatWorld saved) throws IOException {
+        ensureOpen();
+        if (saved == null || !saved.matchesMap(mapName, mapRuntime.mapWidth(), mapRuntime.mapHeight())) {
+            return false;
+        }
+        Mir2CombatWorld.PlayerState state = saved.player();
+        float worldX = state.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+        float worldY = state.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+        return collision.canWalkAt(worldX, worldY);
+    }
+
     /** Reuses a saved mock world after Android temporarily destroys this View's file-backed scene. */
     public synchronized void restoreCombatWorld(Mir2CombatWorld saved) throws IOException {
         ensureOpen();
-        if (saved == null || !saved.matchesMap(mapRuntime.mapWidth(), mapRuntime.mapHeight())) {
-            throw new IllegalArgumentException("saved combat world does not match the loaded MAP");
+        if (!canRestoreCombatWorld(saved)) {
+            throw new IllegalArgumentException("saved combat world does not match the loaded MAP or a walkable tile");
         }
         Mir2CombatWorld.PlayerState savedPlayer = saved.player();
         player.restorePosition(savedPlayer.tileX, savedPlayer.tileY, savedPlayer.direction, collision);
