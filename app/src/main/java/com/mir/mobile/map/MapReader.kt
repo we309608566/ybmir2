@@ -106,14 +106,14 @@ object MapReader {
         require(bytes.size>=54)
         val b=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val offset=21
-        val encodedW=b.getShort(offset).toInt();val xor=b.getShort(offset+2).toInt();val encodedH=b.getShort(offset+4).toInt()
-        val w=encodedW xor xor;val h=encodedH xor xor
+        val encodedW=b.getShort(offset).toInt();val xorKey=b.getShort(offset+2).toInt();val encodedH=b.getShort(offset+4).toInt()
+        val w=encodedW xor xorKey;val h=encodedH xor xorKey
         require(w in 1..4096&&h in 1..4096&&bytes.size.toLong()>=54+w.toLong()*h*16L) { "Invalid or truncated 2010 map" }
         b.position(54)
         val cells=Array(h){Array(w){CellInfo()} }
         for(x in 0 until w)for(y in 0 until h) {
             val back=(b.int xor 0xAA38AA38)
-            val middle=(b.short.toInt() xor xor) and 0xffff
+            val middle=(b.short.toInt() xor xorKey) and 0xffff
             val front=(b.short.toInt() xor xor) and 0xffff
             val door=b.get().toInt() and 0x7f;val doorOffset=b.get().toInt() and 255
             val frontFrame=b.get().toInt() and 255;val frontTick=b.get().toInt() and 255
