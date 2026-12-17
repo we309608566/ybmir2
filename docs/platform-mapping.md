@@ -69,14 +69,14 @@ Resource Workers
 | # | PC 假设 → Android 映射 | 当前状态 | 缺口 / 落地要求 |
 |---|---|---|---|
 | 1 | 单进程多线程 → 单 APK；前台 Service + HandlerThread；Activity/渲染线程；LocalSocket 字节通信 | 部分实现 | Service 与 LocalSocket 骨架存在；六服务仅逻辑注册。补充真正消息分发、客户端连接管理及线程池限额；不得共享堆对象。 |
-| 2 | 无生命周期 → Service 启停、事务回滚；ViewModel + SavedState 保持会话 | 待实现 | onDestroy 当前异步 post 后立即 quit，清理不保证完成；无持久化事务回滚；Activity 重建接管未实现。 |
+| 2 | 无生命周期 → Service 启停、事务回滚；ViewModel + SavedState 保持会话 | 部分实现 | onDestroy 已等待 HandlerThread 完成 socket/逻辑服务清理并等待线程退出；仍无持久化事务回滚；Activity 重建接管未实现。 |
 | 3 | Windows 消息泵 → 服务端 Looper + elapsedRealtime tick；客户端 Choreographer | 部分实现 | HandlerThread 已有；固定 tick、elapsedRealtime 时钟、Choreographer 渲染循环均未落地。 |
 | 4 | 直接 bind 固定端口 → 随机 TCP 端口 + 一次性票据 + 来源校验；同机 LocalSocket | 部分实现 | LocalSocket 随机名称、UID 校验、一次性票据骨架存在；TCP/WebSocket、随机端口公告/发现、完整 Transport 接口、来源校验策略未实现。 |
 | 5 | PC 路径/注册表 → PathResolver；素材只读 /sdcard/mir2，写数据仅私有目录 | 部分实现 | 存储权限检查存在；多个类仍硬编码路径；私有目录持久化与统一 PathResolver 未实现。 |
 | 6 | ANSI/GBK → 内部 UTF-8，边界集中转换 | 待实现 | 未发现集中编码边界适配器；新增协议和配置一律 UTF-8，旧数据 GBK 转换需单独封装。 |
 | 7 | x86 小端 → 所有协议/素材显式 LE 读写 | 部分实现 | WIX/WIL 使用显式字节读取；完整网络协议编码/解码器及字段长度校验未实现。 |
 | 8 | 混合 tick/秒 → int64 单调毫秒；服务端 tick 权威、客户端插值 | 部分实现 | 票据原先使用 wall clock（本提交改为 monotonic）；游戏 tick、快照时间戳、插值缓冲未实现。 |
-| 9 | 全局变量/临界区 → World 单线程、DB 单写、快照只读 | 部分实现 | 有界消息队列骨架存在；World 串行状态机、DB Worker、不可变快照契约未实现。 |
+| 9 | 全局变量/临界区 → World 单线程、DB 单写、快照只读 | 部分实现 | 有界消息队列与单调时钟令牌桶已实现基础类；World 串行状态机、DB Worker、不可变快照契约未实现；限流器尚未接入网络入口。 |
 | 10 | GDI/DirectDraw → SurfaceView + GLES/Canvas 双后端 IRenderer | 待实现 | 当前无游戏场景渲染器、SurfaceView、GLES/Canvas 后端或 IRenderer。 |
 | 11 | 鼠标键盘 → 触摸映射到 320×200 热区和 PC 点击/拖拽/右键语义 | 部分实现 | 320×200 坐标转换及热区表骨架存在；触摸事件接入、语义转换、三分辨率验收未实现。 |
 | 12 | 内部 UTF-8、UI 文案资源表 | 待实现 | MainActivity 仍硬编码中文；需 strings 资源表和统一文本入口。 |
@@ -114,7 +114,7 @@ adb logcat -d -s Mir2Server Mir2Client Mir2Transport Mir2Config
 |---|---|---|---|
 | T2 | 进场景 | 登录/选角流程成功后进入测试地图；服务端创建唯一会话与角色快照；客户端绘制首帧并记录 sceneId/tick | 未实现 |
 | T4 | 重连接管（Activity 重建不重连） | 记录连接 ID；旋转/折叠触发 Activity 重建；连接 ID 不变、LocalSocket 不重新握手、SavedState 恢复 UI；真正断线后才执行接管 | 未实现 |
-| T5 | 令牌桶限流 | 配置容量/补充速率；突发不超过桶容量，持续速率符合配置；超限拒绝并计数，逻辑线程不卡顿 | 未实现 |
+| T5 | 令牌桶限流 | 配置容量/补充速率；突发不超过桶容量，持续速率符合配置；超限拒绝并计数，逻辑线程不卡顿 | 部分实现（单调时钟 TokenBucketRateLimiter 与单元测试已提交；尚未接入网络入口/日志计数） |
 | T8 | 三分辨率热区一致 | 对 320×200 逻辑表，在三种屏幕尺寸/密度下使用同一逻辑点命中同一 action；黑边点击必须返回 miss | 部分实现（坐标换算有单测；三档完整验收未执行） |
 | T10 | 配置热更 | 原子替换 JSON 配置；版本号递增并广播；客户端收到版本后重建受影响缓存；非法配置保留 last-known-good | 部分实现（热区 JSON reload 骨架存在；版本广播/缓存重建未实现） |
 
