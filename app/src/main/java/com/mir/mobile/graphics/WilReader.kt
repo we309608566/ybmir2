@@ -110,7 +110,7 @@ class WilReader private constructor(
             require(wixFile.isFile) { "Missing WIX file: ${wixFile.absolutePath}" }
             RandomAccessFile(wilFile, "r").use { input ->
                 require(input.length() >= 56L) { "WIL header is truncated" }
-                input.seek(40L)
+                input.seek(44L)
                 val imageCount = readIntLE(input)
                 val colorCount = readIntLE(input)
                 val paletteSize = readIntLE(input)
