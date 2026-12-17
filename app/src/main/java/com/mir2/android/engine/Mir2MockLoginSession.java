@@ -342,6 +342,11 @@ public final class Mir2MockLoginSession {
         return protocolServer.pollServerEvents(timeoutMs);
     }
 
+    /** True only for a live TCP session; local mock sessions have no background event stream. */
+    public synchronized boolean hasRemoteWorldEventStream() {
+        return protocolServer instanceof Mir2TcpSessionBackend;
+    }
+
     public synchronized List<String> protocolTrace() { return protocolServer.trace(); }
 
     /**
