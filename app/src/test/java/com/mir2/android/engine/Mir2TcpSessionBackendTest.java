@@ -16,7 +16,7 @@ public class Mir2TcpSessionBackendTest {
         byte[] rawBody = new byte[] { 0x01, (byte) 0x80, 0x00, 0x7f,
                 (byte) 0xfe, 0x11, 0x22, 0x33 };
         byte[] header = Mir2ProtocolCodec.encodeMessage(
-                77, Mir2ProtocolMessageIds.SM_WALK, 12, 34, 4);
+                Mir2ProtocolMessageIds.SM_WALK, 77, 12, 34, 4);
         byte[] encodedBody = Mir2ProtocolCodec.encode6Bit(rawBody);
         byte[] payload = new byte[header.length + encodedBody.length];
         System.arraycopy(header, 0, payload, 0, header.length);
