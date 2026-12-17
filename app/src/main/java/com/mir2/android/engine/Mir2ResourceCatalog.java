@@ -98,7 +98,27 @@ public final class Mir2ResourceCatalog {
         for (File sibling : siblings) {
             if (sibling.getName().equalsIgnoreCase(wanted)) return sibling;
         }
+
+        // Some original WIX sets contain a doubled dot (for example Deco..wix
+        // paired with Deco.wil). Match the normalized base name only as a fallback.
+        String sourceBase = trimTrailingDots(name.substring(0, dot));
+        java.util.Arrays.sort(siblings, Comparator.comparing(File::getName,
+                String.CASE_INSENSITIVE_ORDER));
+        for (File sibling : siblings) {
+            String siblingName = sibling.getName();
+            int siblingDot = siblingName.lastIndexOf('.');
+            if (siblingDot < 0 || !siblingName.substring(siblingDot + 1)
+                    .equalsIgnoreCase(extension)) continue;
+            if (trimTrailingDots(siblingName.substring(0, siblingDot))
+                    .equalsIgnoreCase(sourceBase)) return sibling;
+        }
         return null;
+    }
+
+    private static String trimTrailingDots(String value) {
+        int end = value.length();
+        while (end > 0 && value.charAt(end - 1) == '.') end--;
+        return value.substring(0, end);
     }
 
     public enum Format {
