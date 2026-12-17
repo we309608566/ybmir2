@@ -572,15 +572,29 @@ public final class Mir2LoginCanvasView extends View {
                 .setItems(labels, (dialog, which) -> {
                     if (which < 0 || which >= goods.size()) return;
                     com.mir2.android.engine.Mir2MerchantGoodsDecoder.Good good = goods.get(which);
-                    executeSessionCommand(() -> {
-                        session.getMerchantDetailItems(npcId, good.subMenu, good.name);
-                        return Boolean.TRUE;
-                    }, (sent, failure) -> {
-                        if (failure != null) loadError = "请求商品详情失败：" + failure.getMessage();
-                        else Toast.makeText(getContext(), "正在读取 " + good.name + " 的商品详情",
-                                Toast.LENGTH_SHORT).show();
-                        invalidate();
-                    });
+                    if (good.subMenu > 0) {
+                        executeSessionCommand(() -> {
+                            session.getMerchantDetailItems(npcId, 0, good.name);
+                            return Boolean.TRUE;
+                        }, (sent, failure) -> {
+                            if (failure != null) loadError = "请求商品详情失败：" + failure.getMessage();
+                            else Toast.makeText(getContext(), "正在读取 " + good.name + " 的商品详情",
+                                    Toast.LENGTH_SHORT).show();
+                            invalidate();
+                        });
+                    } else {
+                        // Delphi buySelected: main-list stock field is forwarded as MakeIndex;
+                        // detailed-list entries use the actual MakeIndex from TClientItem.
+                        executeSessionCommand(() -> {
+                            session.buyMerchantItem(npcId, good.stock, good.name);
+                            return Boolean.TRUE;
+                        }, (sent, failure) -> {
+                            if (failure != null) loadError = "购买请求失败：" + failure.getMessage();
+                            else Toast.makeText(getContext(), "已提交购买请求：" + good.name,
+                                    Toast.LENGTH_SHORT).show();
+                            invalidate();
+                        });
+                    }
                 })
                 .setNegativeButton("关闭", null)
                 .create();
