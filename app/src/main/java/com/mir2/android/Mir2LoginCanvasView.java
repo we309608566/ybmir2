@@ -185,6 +185,7 @@ public final class Mir2LoginCanvasView extends View {
                 worldScene.seedLocalMockScenario();
                 lastWorldFrameTime = SystemClock.uptimeMillis();
                 stopOriginalBgm();
+                onServerMapDescription(session.worldMapMusicId());
             } else if (accountDialogMode != null) {
                 // Preserve an in-progress register/change-password panel when Android
                 // temporarily detaches and reattaches this View (e.g. window recreation).
@@ -589,6 +590,7 @@ public final class Mir2LoginCanvasView extends View {
                                 worldScene.seedLocalMockScenario();
                                 lastWorldFrameTime = SystemClock.uptimeMillis();
                                 stopOriginalBgm();
+                                onServerMapDescription(session.worldMapMusicId());
                                 characterScene = null;
                             }
                         }
