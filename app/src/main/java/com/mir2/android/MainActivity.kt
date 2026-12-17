@@ -101,6 +101,11 @@ class MainActivity : Activity() {
         }, matchWidth())
 
         setContentView(scroll)
+
+        // M0 acceptance: starting the client screen also starts the local server host.
+        startForegroundService(Intent(this, ServerHostService::class.java))
+        serviceStatus.text = "服务状态：启动请求已提交（查看 Mir2Server 日志）"
+        Log.i(CLIENT_TAG, "server host auto-start requested")
     }
 
     private fun label(value: String) = TextView(this).apply {
