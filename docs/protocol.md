@@ -1,61 +1,84 @@
-# 协议与服务间消息契约（草案）
+# 协议与服务间消息契约
 
-状态：PROVISIONAL。没有参考仓库或抓包证据前，不得称为原版 Mir2 协议。
+状态：双协议分层。内部 LocalSocket PacketFrame 为工程内协议草案；外部经典 Mir2 TCP wire format 已按参考源码建立独立 legacy codec。登录/游戏业务字段仍需逐条核验。
 
-## 1. 初始包头候选
+## 1. 外部经典 Mir2 TCP 封包（源码证据）
 
-| 字段 | 长度 | 暂定字节序 | 备注 |
-|---|---:|---|---|
-| length | 2 | LE | 暂定整个包总长度；待核实 |
-| opcode | 2 | LE | 工程内部操作码 |
-| sequence | 2 | LE | 请求序号/去重候选语义，待核实 |
-| checksum | 1 | byte | 算法未定 |
-| payload | 可变 | — | 消息体 |
+参考实现：
+- [Delphi EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/EDcode.pas)
+- [Delphi JSocket.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/JSocket.pas)
+- [VC Protocol.h](https://github.com/we309608566/LegendOfMir2_VC/blob/HEAD/LegendOfMir2_Client/Common/Protocol.h)
+- [VC ClientSocket.cpp](https://github.com/we309608566/LegendOfMir2_VC/blob/HEAD/LegendOfMir2_Client/Common/ClientSocket.cpp)
+- [Go EDcode port](https://github.com/pyq0109/mirgo/blob/HEAD/internal/protocol/edcode.go)
+- [Go frame scanner](https://github.com/pyq0109/mirgo/blob/HEAD/internal/protocol/frame.go)
 
-固定头候选长度 7 bytes。正式冻结前必须核验长度含义、字节序、校验算法、序号回绕、最大包长、压缩/加密和不同 Gate 的封包差异。
+已由上述源码交叉确认的结构：
+- TCP 是字节流，不能把一次 read 当成一条消息。
+- 外层帧以 ASCII `#` 开始、`!` 结束。
+- 客户端帧在 payload 前带一个 ASCII 同步数字；参考实现使用 1..9 循环。服务端帧没有这个数字。
+- `*` 是 keepalive 字节。
+- `TDefaultMessage` 原始结构为 12 字节：LE int32 Recog + 四个 LE uint16（Ident、Param、Tag、Series）。
+- 12 字节消息经旧版 6-bit 编码后为 16 个 ASCII 字符；Delphi 源码当前选择 `OLDMODE`，不应用 NEWMODE 的掩码变换。
+- 消息体可继续拼接在 16 字符 DefaultMessage 后，再整体 6-bit 编码；具体消息的 body schema 仍需逐 opcode 核验。
 
-## 2. Opcode 分配原则
+登录/选角相关 opcode（参考 VC Protocol.h 与 mirgo internal/protocol/message.go）：
+| 方向 | 名称 | 值 |
+|---|---|---:|
+| C→S | CM_QUERYCHR | 100 |
+| C→S | CM_NEWCHR | 101 |
+| C→S | CM_DELCHR | 102 |
+| C→S | CM_SELCHR | 103 |
+| C→S | CM_SELECTSERVER | 104 |
+| C→S | CM_PROTOCOL | 2000 |
+| C→S | CM_IDPASSWORD | 2001 |
+| C→S | CM_ADDNEWUSER | 2002 |
+| C→S | CM_CHANGEPASSWORD | 2003 |
+| C→S | CM_UPDATEUSER | 2004 |
+| S→C | SM_CERTIFICATION_FAIL | 501 |
+| S→C | SM_ID_NOTFOUND | 502 |
+| S→C | SM_PASSWD_FAIL | 503 |
+| S→C | SM_QUERYCHR | 520 |
+| S→C | SM_NEWCHR_SUCCESS / FAIL | 521 / 522 |
+| S→C | SM_DELCHR_SUCCESS / FAIL | 523 / 524 |
+| S→C | SM_STARTPLAY / FAIL | 525 / 526 |
+| S→C | SM_PASSOK_SELECTSERVER | 529 |
+| S→C | SM_SELECTSERVER_OK | 530 |
 
-- 只追加，不复用已发布编号。
-- 请求与响应方向明确。
-- 未知 opcode 按协议错误计数并断开，不崩溃。
-- 具体字段布局必须以参考仓库或抓包确认。
-- 当前编号是新工程临时编号，不代表原版编号。
+上述值只确认常量名/数值；不同服务端分支的握手先后、Recog/Param/Tag/Series 含义、body 字段、账号认证与票据流程，不能仅凭 opcode 表推定。
 
-见同目录 opcode.csv。
+## 2. Android 工程内部 LocalSocket 协议（非原版 wire format）
 
-## 3. 服务间消息枚举
+`PacketFrameCodec` 当前采用 7 字节候选头：
+| 偏移 | 字节数 | 字段 |
+|---:|---:|---|
+| 0 | 2 | length（LE，候选定义为整个包总长度） |
+| 2 | 2 | opcode（LE，工程内部编号） |
+| 4 | 2 | sequence（LE） |
+| 6 | 1 | checksum（算法尚未冻结） |
+| 7 | N | payload |
 
-| 名称 | 生产者 | 消费者 | 语义 |
-|---|---|---|---|
-| CLIENT_CONNECTED | Gate | LoginSrv | 连接建立 |
-| CLIENT_DISCONNECTED | Gate | LoginSrv/GameSrv | 连接关闭 |
-| AUTH_REQUEST | LogGate | LoginSrv | 认证命令 |
-| AUTH_RESULT | LoginSrv | LogGate | 认证结果 |
-| TICKET_ISSUED | LoginSrv | SelGate | 票据签发事件 |
-| CHARACTER_LIST_REQUEST | SelGate | DBSrv | 角色列表查询 |
-| CHARACTER_SELECTED | SelGate | GameSrv | 角色选择结果 |
-| SCENE_ENTER_REQUEST | SelGate | GameSrv | 请求进入场景 |
-| PLAYER_MOVE_INTENT | GameGate | GameSrv | 移动意图 |
-| WORLD_STATE_CHANGED | GameSrv | GameGate | 权威状态变化 |
-| PERSIST_REQUEST | GameSrv | DBSrv | 持久化命令 |
-| PERSIST_RESULT | DBSrv | GameSrv | 持久化结果 |
-| SERVER_SHUTDOWN | ServerRuntime | All Services | 停服通知 |
+该格式仅为 Android 进程内 LocalSocket session 的工程内部传输层，不是经典 Mir2 外部 TCP 协议。禁止把该 7 字节头直接发送给原版 Gate/客户端，也不得将内部 opcode 说成原版 opcode。正式 checksum、length 语义与版本兼容策略尚未冻结。
 
-服务间消息通过有界队列传递。队列容量、可靠性等级、超时和背压策略在阶段 B 实现时写入配置与测试。
+## 3. 当前代码映射
 
-## 4. 错误处理类别
+- `com.mir2.core.protocol.legacy.LegacySixBitCodec`：旧版 6-bit 编解码。
+- `LegacyDefaultMessage`：12 字节小端 TDefaultMessage 与 16 字符编码。
+- `LegacyFrameDecoder`：`#...!` 流式切帧、客户端同步数字与 keepalive。
+- `PacketFrameCodec` / `PacketStreamSession`：Android 内部 PacketFrame 通道，不替代 legacy codec。
+- 外部 TCP listener、Gate 分流、登录业务处理器尚未接入；当前 LocalSocket packet dispatcher 仍只记录收到的内部 PacketFrame。
 
-- MALFORMED_PACKET：包头/长度不合法。
-- UNSUPPORTED_PROTOCOL：协议版本不支持。
-- UNKNOWN_OPCODE：未知操作码。
-- AUTH_FAILED：认证失败。
-- TICKET_EXPIRED：票据过期。
-- TICKET_REPLAYED：票据重复使用。
-- RATE_LIMITED：限频拒绝。
-- QUEUE_FULL：可靠命令无法入队。
-- RESOURCE_MISSING：关键资源缺失。
-- RESOURCE_CORRUPT：资源损坏。
-- RESOURCE_VERSION_MISMATCH：资源版本不兼容。
+## 4. 尚待核实
 
-错误码数值与 wire 编码留待协议实现轮确定。
+1. 目标十周年客户端与参考 Delphi 源码的版本差异及具体 Gate 连接顺序。
+2. 每个登录 opcode 的 DefaultMessage 字段值、附加 body 的分隔符/编码和最大长度。
+3. 客户端同步数字校验/回绕规则在目标服务器分支中的精确语义。
+4. `**runlogin` 等 raw login payload 的处理位置、认证码生命周期与加密/版本检查。
+5. 服务端响应是否存在额外封包、压缩或版本分支。
+6. 需要用真实抓包或目标客户端/服务端配对测试验证，不得以单一参考实现替代目标素材/服务端版本。
+
+## 5. 错误处理原则
+
+- 不完整帧保留到后续 TCP read；超出 64 KiB 接收缓冲上限时断开并记录。
+- 未知/非法消息不得导致进程崩溃。
+- 未核实的 opcode/body 不得进入业务 handler。
+- LocalSocket 的同 UID + 一次性票据只用于同机进程间鉴权，不可复用为远端 TCP 安全方案。
