@@ -46,7 +46,7 @@ The host, port, and server-selection name must match the actual server configura
 - Verify the exact original login/selection/creation artwork and hit areas against those assets.
 - Move gate operations to a background worker, wire the prepared `server.cfg` and TCP backend into the interactive session, then validate the handshake against the actual server; no real host/port is assumed or embedded in the APK.
 - Compare WIL/WIX fallback output and palette/origin behavior against any older real resource archives if those sets are required.
-- Compare source-derived MA9–MA47 and race-50 monster frame offsets against the actual 10th-anniversary archives before treating them as visually verified. Unsupported races, NPCs, and item appearances still use diagnostic markers.
+- Compare source-derived MA9–MA47 and race-50 monster frame offsets plus NPC/item appearance indexes against the actual 10th-anniversary archives before treating them as visually verified. NPC and ground-item frame lookup is implemented when the server supplies appearance/look indexes; mock entities without those indexes retain diagnostic markers.
 - Connect real RunGate combat messages and asynchronous world-entity updates through a persistent TCP event pump; current combat, skills, loot, and NPC dialogue are local mock simulation only.
 
 See [docs/canvas-contract.md](docs/canvas-contract.md), [docs/resource-loading.md](docs/resource-loading.md), and [docs/server-config.md](docs/server-config.md).
