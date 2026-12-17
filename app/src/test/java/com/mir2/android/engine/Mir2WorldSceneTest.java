@@ -47,6 +47,7 @@ public class Mir2WorldSceneTest {
         for (int i = 0; i < 20; i++) npcFrames[4 + i] = 2580 + i;
         writeLibrary(data, "Npc", 5000, npcFrames);
         writeLibrary(data, "DnItems", 128, 42);
+        writeLibrary(data, "Magic", 171, 170);
         ByteBuffer mapData = ByteBuffer.allocate(52 + 4 * 4 * 12).order(ByteOrder.LITTLE_ENDIAN);
         mapData.putShort((short) 4).putShort((short) 4);
         byte[] title = "Biqi".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
@@ -174,6 +175,33 @@ public class Mir2WorldSceneTest {
             assertEquals(1, world.activeMagicEffectCount());
             world.advanceAnimation(1000);
             assertEquals(0, world.activeMagicEffectCount());
+        }
+    }
+
+    @Test public void rendersServerMagicFireFrameFromExternalMagicWzl() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+
+            byte[] targetId = new byte[] { 1, 0, 0, 0 };
+            world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
+                    new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                            1, 1, 1, 0x0100,
+                            new String(targetId, java.nio.charset.StandardCharsets.ISO_8859_1))));
+            world.advanceAnimation(16);
+
+            CountingRenderTarget withMagic = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), withMagic);
+            assertEquals("SM_MAGICFIRE explosion must draw Magic.wzl frame 170",
+                    baseline.frameDraws + 1, withMagic.frameDraws);
+
+            world.advanceAnimation(500);
+            CountingRenderTarget expired = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), expired);
+            assertEquals(baseline.frameDraws, expired.frameDraws);
         }
     }
 
