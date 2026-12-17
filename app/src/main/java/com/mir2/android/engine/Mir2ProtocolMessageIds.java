@@ -67,6 +67,17 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_USER_REPAIR_ITEM_OK = 669;
     public static final int SM_USER_REPAIR_ITEM_FAIL = 670;
     public static final int SM_SEND_REPAIR_COST = 671;
+    public static final int SM_SEND_GOODS_LIST = 645;
+    public static final int SM_SEND_USER_SELL = 646;
+    public static final int SM_SEND_BUY_PRICE = 647;
+    public static final int SM_USER_SELL_ITEM_OK = 648;
+    public static final int SM_USER_SELL_ITEM_FAIL = 649;
+    public static final int SM_BUY_ITEM_SUCCESS = 650;
+    public static final int SM_BUY_ITEM_FAIL = 651;
+    public static final int SM_SEND_DETAIL_GOODS_LIST = 652;
+    public static final int SM_USER_REPAIR_ITEM_OK = 669;
+    public static final int SM_USER_REPAIR_ITEM_FAIL = 670;
+    public static final int SM_SEND_REPAIR_COST = 671;
     public static final int SM_MERCHANT_SAY = 643;
     public static final int SM_MERCHANT_DIALOG_CLOSE = 644;
     public static final int SM_SPACE_MOVE_HIDE = 800;
