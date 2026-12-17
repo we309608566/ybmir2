@@ -41,6 +41,11 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_MAGIC_FIRE = 638;
     public static final int SM_MERCHANT_SAY = 643;
     public static final int SM_MERCHANT_DIALOG_CLOSE = 644;
+    public static final int SM_SPACE_MOVE_HIDE = 800;
+    public static final int SM_SPACE_MOVE_SHOW = 801;
+    public static final int SM_GHOST = 803;
+    public static final int SM_SPACE_MOVE_HIDE_2 = 806;
+    public static final int SM_SPACE_MOVE_SHOW_2 = 807;
     public static final int SM_ITEM_SHOW = 610;
     public static final int SM_ITEM_HIDE = 611;
     public static final int SM_CLEAR_OBJECTS = 633;
@@ -79,6 +84,8 @@ public final class Mir2ProtocolMessageIds {
             case SM_DIG_UP:
             case SM_MAGIC_FIRE:
             case SM_SHOW_EVENT:
+            case SM_SPACE_MOVE_SHOW:
+            case SM_SPACE_MOVE_SHOW_2:
             case SM_CHANGE_FACE:
             case SM_HORSE_RUN:
                 return true;
