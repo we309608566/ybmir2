@@ -249,6 +249,20 @@ class Mir2DatabaseRepository(private val helper: Mir2DatabaseHelper) : AutoClose
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
+            val belongsToAccount = db.query(
+                "characters",
+                arrayOf("id"),
+                "id = ? AND account_id = ?",
+                arrayOf(characterId.toString(), accountId.toString()),
+                null,
+                null,
+                null,
+                "1"
+            ).use { it.moveToFirst() }
+            if (!belongsToAccount) {
+                db.setTransactionSuccessful()
+                return false
+            }
             db.delete(
                 "character_items",
                 "character_id = ?",
@@ -259,8 +273,9 @@ class Mir2DatabaseRepository(private val helper: Mir2DatabaseHelper) : AutoClose
                 "id = ? AND account_id = ?",
                 arrayOf(characterId.toString(), accountId.toString())
             )
+            check(deleted == 1) { "owned character disappeared during delete transaction" }
             db.setTransactionSuccessful()
-            return deleted == 1
+            return true
         } finally {
             db.endTransaction()
         }
