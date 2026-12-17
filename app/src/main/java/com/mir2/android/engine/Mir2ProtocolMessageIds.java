@@ -33,6 +33,7 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_SKELETON = 33;
     public static final int SM_NOW_DEATH = 34;
     public static final int SM_ABILITY = 52;
+    public static final int SM_SEND_MY_MAGIC = 211;
     public static final int SM_HEALTH_SPELL_CHANGED = 53;
     public static final int SM_MAP_DESCRIPTION = 54;
     public static final int SM_FEATURE_CHANGED = 41;
@@ -98,6 +99,7 @@ public final class Mir2ProtocolMessageIds {
             case SM_TWIN_HIT:
             case SM_MOVE_FAIL:
             case SM_ALIVE:
+            case SM_SEND_MY_MAGIC:
             case SM_ABILITY:
             case SM_STRUCK:
             case SM_DEATH:
