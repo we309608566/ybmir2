@@ -350,8 +350,9 @@ public final class Mir2LoginCanvasView extends View {
             com.mir2.android.engine.Mir2CombatWorld.Npc npc =
                     worldScene.combatWorld().npc(actorId);
             if (npc != null && event.ident == Mir2ProtocolMessageIds.SM_ALIVE) {
-                worldScene.upsertServerNpc(actorId, update.tileX, update.tileY,
-                        update.direction, update.appearance);
+                // SM_ALIVE stores HP/maxHP in Param/Tag; retain the NPC's known map tile.
+                worldScene.upsertServerNpc(actorId, npc.tileX, npc.tileY,
+                        npc.direction, update.appearance);
             }
             return;
         }
