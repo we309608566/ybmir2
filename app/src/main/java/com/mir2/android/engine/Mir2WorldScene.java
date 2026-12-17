@@ -487,20 +487,32 @@ public final class Mir2WorldScene implements Closeable {
             targetY = player.nextTileY(direction, requestedRunMode);
             currentCollision = collision;
         }
-        if (session.hasRemoteWorldEventStream()
-                && !currentCollision.canWalkAt(
-                        targetX * (float) Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f,
-                        targetY * (float) Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f)) {
-            int doorId = mapRuntime.doorGroupIdAt(targetX, targetY);
-            if (doorId > 0 && !mapRuntime.isDoorOpenAt(targetX, targetY)) {
-                session.openDoor(doorId, targetX, targetY);
-                synchronized (this) {
-                    if (!closed) {
-                        player.turn(direction);
-                        combatWorld.movePlayer(player.tileX(), player.tileY(), player.direction());
+        if (session.hasRemoteWorldEventStream()) {
+            int originX = player.tileX();
+            int originY = player.tileY();
+            int steps = requestedRunMode ? 2 : 1;
+            int stepX = (targetX - originX) / steps;
+            int stepY = (targetY - originY) / steps;
+            for (int step = 1; step <= steps; step++) {
+                int tileX = originX + stepX * step;
+                int tileY = originY + stepY * step;
+                float worldX = tileX * (float) Mir2MapScene.CELL_WIDTH
+                        + Mir2MapScene.CELL_WIDTH / 2f;
+                float worldY = tileY * (float) Mir2MapScene.CELL_HEIGHT
+                        + Mir2MapScene.CELL_HEIGHT / 2f;
+                if (currentCollision.canWalkAt(worldX, worldY)) continue;
+                int doorId = mapRuntime.doorGroupIdAt(tileX, tileY);
+                if (doorId > 0 && !mapRuntime.isDoorOpenAt(tileX, tileY)) {
+                    session.openDoor(doorId, tileX, tileY);
+                    synchronized (this) {
+                        if (!closed) {
+                            player.turn(direction);
+                            combatWorld.movePlayer(player.tileX(), player.tileY(), player.direction());
+                        }
                     }
+                    return false;
                 }
-                return false;
+                break;
             }
         }
         Mir2SessionResponse response = session.move(
