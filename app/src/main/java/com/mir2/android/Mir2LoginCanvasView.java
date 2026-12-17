@@ -231,7 +231,7 @@ public final class Mir2LoginCanvasView extends View {
         }
         if (actorId == session.worldActorId()) {
             if (event.ident == Mir2ProtocolMessageIds.SM_ALIVE) {
-                worldScene.applyServerHitPoints(event.param, event.tag);
+                worldScene.applyServerPlayerAlive(event.param, event.tag);
             } else if (event.ident == Mir2ProtocolMessageIds.SM_STRUCK) {
                 worldScene.applyServerPlayerStruck(event.param, event.tag);
             } else if (event.ident == Mir2ProtocolMessageIds.SM_DEATH
