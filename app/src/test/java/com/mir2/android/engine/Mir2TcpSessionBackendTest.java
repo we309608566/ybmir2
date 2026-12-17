@@ -445,6 +445,13 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals("buy", requestBody(choice));
                         writeResponse(peer.getOutputStream(),
                                 Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE, 8200, "");
+                        byte[] spell = readClientFrame(peer.getInputStream());
+                        int[] spellHeader = requestHeader(spell);
+                        assertEquals(Mir2LocalProtocolServer.CM_SPELL, spellHeader[1]);
+                        assertEquals(0, spellHeader[0]);
+                        assertEquals(26, spellHeader[2]);
+                        assertEquals(129, spellHeader[3]);
+                        assertEquals(130, spellHeader[4]);
                         while (peer.getInputStream().read() != -1) { }
                     }
                 } catch (Throwable failure) {
@@ -580,6 +587,7 @@ public class Mir2TcpSessionBackendTest {
                             closeEvents.stream().anyMatch(event ->
                                     event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE
                                             && event.recog == 8200));
+                    backend.castSpell(26, 129, 130);
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
