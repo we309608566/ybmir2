@@ -10,6 +10,8 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
@@ -145,6 +147,67 @@ public class Mir2TcpProtocolTransportTest {
                 assertEquals(3002, reply.get(0).ident);
                 assertEquals("EXCHANGE_OK", reply.get(0).bodyUtf8());
                 assertEquals(1500, transport.getReadTimeoutMs());
+            } finally {
+                transport.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
+    @Test public void eventPollTimeoutCannotStealRequestAckOrChangeItsDeadline() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            CountDownLatch requestReceived = new CountDownLatch(1);
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    readUntilTerminator(peer.getInputStream());
+                    requestReceived.countDown();
+                    Thread.sleep(120L);
+                    OutputStream out = peer.getOutputStream();
+                    out.write(Mir2ProtocolCodec.serverFrame(
+                            Mir2ProtocolCodec.encodeMessage(3005, 0x12345678, 0, 0, 0)));
+                    out.flush();
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+            AtomicReference<List<Mir2ProtocolPacket>> reply = new AtomicReference<>();
+            AtomicReference<Throwable> requestFailure = new AtomicReference<>();
+            AtomicReference<Throwable> pollResult = new AtomicReference<>();
+            try {
+                transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 1000);
+                Thread request = new Thread(() -> {
+                    try {
+                        reply.set(transport.exchangeRequest(
+                                2005, 0x12345678, 0, 0, 0, new byte[0], 800));
+                    } catch (Throwable failure) {
+                        requestFailure.set(failure);
+                    }
+                });
+                request.start();
+                assertTrue("server should receive request", requestReceived.await(2, TimeUnit.SECONDS));
+                Thread poll = new Thread(() -> {
+                    try {
+                        pollResult.set(transport.readPackets(40));
+                    } catch (Throwable failure) {
+                        pollResult.set(failure);
+                    }
+                });
+                poll.start();
+                request.join(2000);
+                poll.join(2000);
+                assertFalse("request worker should finish", request.isAlive());
+                assertFalse("poll worker should finish", poll.isAlive());
+                assertEquals(null, requestFailure.get());
+                assertEquals(1, reply.get().size());
+                assertEquals(3005, reply.get().get(0).ident);
+                assertTrue("idle poll should time out after the request releases the stream",
+                        pollResult.get() instanceof java.net.SocketTimeoutException);
+                assertEquals(1000, transport.getReadTimeoutMs());
+                assertTrue(transport.isConnected());
             } finally {
                 transport.close();
                 server.join(2000);
