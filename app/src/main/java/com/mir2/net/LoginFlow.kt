@@ -2,6 +2,7 @@ package com.mir2.net
 
 import android.util.Log
 import com.mir2.shared.Protocol
+import com.mir2.shared.MovementCodec
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
@@ -58,8 +59,8 @@ class LoginFlow(
             Protocol.Command.PLAYER_LIST -> { parsePlayerInfo(frame.payload)?.let(onPlayerInfo); state = State.IN_GAME; onState(state) }
             Protocol.Command.MAGIC_LIST -> onMagicList(parseMagicList(frame.payload))
             Protocol.Command.MOVE -> if (frame.payload.size >= 8) {
-                val position = ByteBuffer.wrap(frame.payload).order(ByteOrder.BIG_ENDIAN)
-                onMovement(position.int, position.int)
+                val position = MovementCodec.decodePosition(frame.payload)
+                onMovement(position.x, position.y)
             }
             Protocol.Command.ERROR -> { state = State.ERROR; onState(state) }
             else -> Unit
@@ -78,9 +79,9 @@ class LoginFlow(
     fun enterMap() { gate.send(Protocol.Command.ENTER_MAP) }
 
     fun walk(direction: Int, targetX: Int, targetY: Int, running: Boolean) {
-        val payload = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)
-            .put(direction.toByte()).putShort(targetX.toShort()).putShort(targetY.toShort()).put(if (running) 1 else 0).putShort(0).array()
-        gate.send(Protocol.Command.MOVE, payload)
+        gate.send(Protocol.Command.MOVE, MovementCodec.encodeRequest(
+            MovementCodec.Request(direction, targetX, targetY, running)
+        ))
     }
 
     private fun parsePlayerInfo(payload: ByteArray): PlayerInfo? {
