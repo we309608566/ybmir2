@@ -88,9 +88,14 @@ public final class Mir2LoginCanvasView extends View {
     public synchronized void setAudioEngine(Mir2AudioEngine engine) {
         audioEngine = engine;
         if (engine == null) return;
-        if (worldScene != null) stopOriginalBgm();
-        else if (showingCharacterSelect) playOriginalBgm("sellect-loop2.wav");
-        else playOriginalBgm("log-in-long2.wav");
+        if (worldScene != null) {
+            engine.stopBgm();
+            onServerMapDescription(session == null ? -1 : session.worldMapMusicId());
+        } else if (showingCharacterSelect) {
+            playOriginalBgm("sellect-loop2.wav");
+        } else {
+            playOriginalBgm("log-in-long2.wav");
+        }
     }
 
     private void playOriginalSound(int index) {
