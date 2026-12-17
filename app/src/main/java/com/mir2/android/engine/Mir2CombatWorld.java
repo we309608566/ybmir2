@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * Deterministic local combat/world model used until a real RunGate entity stream is connected.
@@ -128,6 +129,7 @@ public final class Mir2CombatWorld {
     private int playerDirection = 4;
     private final int mapWidth;
     private final int mapHeight;
+    private final String mapKey;
     private int hp;
     private final int maxHp;
     private int mp;
@@ -137,11 +139,17 @@ public final class Mir2CombatWorld {
     private int selectedMonsterId;
 
     public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp) {
-        this(tileX, tileY, maxHp, maxMp, 0, 0);
+        this(tileX, tileY, maxHp, maxMp, 0, 0, "");
     }
 
     /** Optional map bounds prevent local mock entities from being placed outside the loaded MAP. */
     public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp, int mapWidth, int mapHeight) {
+        this(tileX, tileY, maxHp, maxMp, mapWidth, mapHeight, "");
+    }
+
+    /** Map identity prevents same-sized but unrelated MAPs from reusing a saved local world. */
+    public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp,
+                           int mapWidth, int mapHeight, String mapName) {
         if (maxHp <= 0 || maxMp < 0 || mapWidth < 0 || mapHeight < 0
                 || (mapWidth == 0) != (mapHeight == 0)
                 || (mapWidth > 0 && (tileX >= mapWidth || tileY >= mapHeight))
@@ -150,6 +158,7 @@ public final class Mir2CombatWorld {
         }
         playerX=tileX; playerY=tileY; hp=maxHp; this.maxHp=maxHp; mp=maxMp; this.maxMp=maxMp;
         this.mapWidth=mapWidth; this.mapHeight=mapHeight;
+        this.mapKey = mapName == null ? "" : mapName.trim().toLowerCase(Locale.ROOT);
     }
 
     private void requireValidTile(int tileX, int tileY) {
@@ -311,9 +320,11 @@ public final class Mir2CombatWorld {
         return npc;
     }
 
-    /** True when a saved local world belongs to the same loaded MAP dimensions. */
-    public synchronized boolean matchesMap(int width, int height) {
-        return width > 0 && height > 0 && mapWidth == width && mapHeight == height;
+    /** True only when map identity and dimensions both match the saved local world. */
+    public synchronized boolean matchesMap(String mapName, int width, int height) {
+        if (mapName == null || mapName.trim().isEmpty() || mapKey.isEmpty()) return false;
+        return width > 0 && height > 0 && mapWidth == width && mapHeight == height
+                && mapKey.equals(mapName.trim().toLowerCase(Locale.ROOT));
     }
 
     public synchronized void movePlayer(int tileX, int tileY) {
