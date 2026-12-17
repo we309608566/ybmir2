@@ -35,8 +35,9 @@ object MImage {
     }
     private fun gzip(src:ByteArray,off:Int,len:Int):ByteArray = GZIPInputStream(ByteArrayInputStream(src,off,len)).use { it.readBytes() }
     private fun toBitmap(raw:ByteArray,w:Int,h:Int):Bitmap {
-        require(raw.size>=w*h*4) { "Decompressed pixel buffer too short" }
-        val pixels=IntArray(w*h)
+        val pixelCount=w.toLong()*h.toLong()
+        require(pixelCount>0 && pixelCount<=Int.MAX_VALUE/4 && raw.size.toLong()>=pixelCount*4L) { "Decompressed pixel buffer too short or image too large" }
+        val pixels=IntArray(pixelCount.toInt())
         for(i in pixels.indices) {
             val p=i*4
             val blue=raw[p].toInt() and 255; val green=raw[p+1].toInt() and 255
