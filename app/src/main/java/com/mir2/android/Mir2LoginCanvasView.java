@@ -233,6 +233,14 @@ public final class Mir2LoginCanvasView extends View {
             post(() -> showMerchantDetailGoodsDialog(event.recog, goods));
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_SEND_USER_SELL) {
+            post(() -> showMerchantBagSelectionDialog(false));
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_SEND_USER_REPAIR) {
+            post(() -> showMerchantBagSelectionDialog(true));
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_BUY_ITEM_SUCCESS
                 || event.ident == Mir2ProtocolMessageIds.SM_USER_SELL_ITEM_OK
                 || event.ident == Mir2ProtocolMessageIds.SM_USER_REPAIR_ITEM_OK) {
