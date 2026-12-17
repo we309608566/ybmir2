@@ -113,7 +113,7 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
     }
 
     private fun findManifest(name: String): File? {
-        val relative = if (name.contains('/') || name.contains('\\')) {
+        val relative = if (name.contains('/')) {
             listOf("$name.atlas.json")
         } else {
             listOf("Data/$name.atlas.json", "$name.atlas.json")
