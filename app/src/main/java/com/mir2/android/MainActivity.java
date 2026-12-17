@@ -7,6 +7,9 @@ import android.view.View;
 import android.widget.Toast;
 
 import com.mir2.android.engine.Mir2ResourcePaths;
+import com.mir2.android.engine.Mir2MockLoginSession;
+import com.mir2.android.engine.Mir2ServerConfig;
+import com.mir2.android.engine.Mir2TcpSessionBackend;
 
 import java.io.File;
 import java.io.IOException;
@@ -31,6 +34,7 @@ public final class MainActivity extends Activity {
             returningFromStorageSettings = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
             Mir2StorageAccess.request(this);
         } else {
+            configureSessionBackend();
             initializeAudioEngine();
         }
     }
@@ -49,6 +53,7 @@ public final class MainActivity extends Activity {
             returningFromStorageSettings = false;
             if (Mir2StorageAccess.hasAccess(this)) {
                 loginView.reloadResources();
+                configureSessionBackend();
                 initializeAudioEngine();
             } else {
                 Toast.makeText(this, "需要允许访问所有文件，才能读取 /storage/emulated/0/mir2 原始资源。",
@@ -68,6 +73,21 @@ public final class MainActivity extends Activity {
             } else {
                 Toast.makeText(this, "需要存储读取权限，才能加载 mir2 原始资源。", Toast.LENGTH_LONG).show();
             }
+        }
+    }
+
+    /** Optional /mir2/server.cfg enables the real TCP login gate; absent config keeps the mock server. */
+    private void configureSessionBackend() {
+        File configFile = new File(Mir2ResourcePaths.defaultLocation().root(), "server.cfg");
+        if (!configFile.isFile()) return;
+        try {
+            Mir2ServerConfig config = Mir2ServerConfig.read(configFile);
+            Mir2TcpSessionBackend backend = new Mir2TcpSessionBackend(
+                    config.host, config.port, config.connectTimeoutMs, config.responseTimeoutMs);
+            loginView.setSession(new Mir2MockLoginSession(backend, config.serverName));
+            Toast.makeText(this, "已加载远程区服：" + config.serverName, Toast.LENGTH_SHORT).show();
+        } catch (IOException | RuntimeException invalidConfig) {
+            Toast.makeText(this, "server.cfg 无效，继续使用本地模拟区服。", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -93,7 +113,10 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (loginView != null) loginView.setAudioEngine(null);
+        if (loginView != null) {
+            loginView.setAudioEngine(null);
+            loginView.closeSession();
+        }
         if (audioEngine != null) {
             audioEngine.close();
             audioEngine = null;
