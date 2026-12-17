@@ -895,20 +895,21 @@ public final class Mir2WorldScene implements Closeable {
                         targetY = targetNpc.tileY * Mir2MapScene.CELL_HEIGHT
                                 + Mir2MapScene.CELL_HEIGHT / 2f;
                     } else {
-                        // The local player is not stored in the remote actor collections.
-                        targetX = player.worldX();
-                        targetY = player.worldY();
+                        int targetTileX = event.targetX;
+                        int targetTileY = event.targetY;
+                        if ((event.targetX >>> 16) != 0) {
+                            targetTileX = event.targetX & 0xffff;
+                            targetTileY = (event.targetX >>> 16) & 0xffff;
+                        }
+                        targetX = targetTileX * Mir2MapScene.CELL_WIDTH
+                                + Mir2MapScene.CELL_WIDTH / 2f;
+                        targetY = targetTileY * Mir2MapScene.CELL_HEIGHT
+                                + Mir2MapScene.CELL_HEIGHT / 2f;
                     }
                 } else {
-                    int targetTileX = event.targetX;
-                    int targetTileY = event.targetY;
-                    if (event.delphiBodyLayout && (event.targetX >>> 16) != 0) {
-                        targetTileX = event.targetX & 0xffff;
-                        targetTileY = (event.targetX >>> 16) & 0xffff;
-                    }
-                    targetX = targetTileX * Mir2MapScene.CELL_WIDTH
+                    targetX = event.targetX * Mir2MapScene.CELL_WIDTH
                             + Mir2MapScene.CELL_WIDTH / 2f;
-                    targetY = targetTileY * Mir2MapScene.CELL_HEIGHT
+                    targetY = event.targetY * Mir2MapScene.CELL_HEIGHT
                             + Mir2MapScene.CELL_HEIGHT / 2f;
                 }
                 magicEffects.add(event, sourceX, sourceY, targetX, targetY);
