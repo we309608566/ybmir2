@@ -1,0 +1,58 @@
+package com.mir2.res
+
+import android.util.Log
+import java.io.File
+import java.io.RandomAccessFile
+
+data class SmTile(
+    val background: Int,
+    val middle: Int,
+    val foreground: Int,
+    val door: Int,
+    val passability: Int,
+    val area: Int,
+    val light: Int
+)
+
+data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
+    fun tile(x: Int, y: Int): SmTile? =
+        if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
+}
+
+object MapReader {
+    private const val TILE_BYTES = 10
+
+    /**
+     * headerBytes and map dimensions are supplied by the verified MapInfo/original header reader.
+     * The tile parser itself always advances by exactly ten bytes.
+     */
+    fun readTiles(file: File, width: Int, height: Int, headerBytes: Long): MapData {
+        require(file.isFile) { "Map file missing: ${file.absolutePath}" }
+        require(width > 0 && height > 0 && width.toLong() * height <= 4_000_000L) {
+            "Invalid map dimensions ${width}x$height file=${file.name}"
+        }
+        val count = width * height
+        RandomAccessFile(file, "r").use { raf ->
+            val requiredEnd = headerBytes + count.toLong() * TILE_BYTES
+            require(headerBytes >= 0 && requiredEnd <= raf.length()) {
+                "Map tile data truncated file=${file.name} header=$headerBytes dimensions=${width}x$height"
+            }
+            raf.seek(headerBytes)
+            val tiles = Array(count) {
+                val background = Wix.readU16LE(raf)
+                val middle = Wix.readU16LE(raf)
+                val foreground = Wix.readU16LE(raf)
+                val door = raf.read()
+                val passability = raf.read()
+                val area = raf.read()
+                val light = raf.read()
+                require(light >= 0) { "Unexpected EOF in SmTile file=${file.name} tile=$it" }
+                SmTile(background, middle, foreground, door, passability, area, light)
+            }
+            Log.i(TAG, "Loaded map tile data file=${file.name} dimensions=${width}x$height tiles=$count")
+            return MapData(width, height, tiles)
+        }
+    }
+
+    companion object { private const val TAG = "Mir2MapReader" }
+}
