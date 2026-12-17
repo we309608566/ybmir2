@@ -77,7 +77,7 @@ public final class Mir2CombatWorld {
         /** Original Npc library appearance index, or -1 when unavailable. */
         public final int appearance;
         /** Eight-way Delphi map direction used to select the original NPC body frame. */
-        public final int direction;
+        public int direction;
         public final String greeting;
         public final List<String> options;
         private int animationFrame;
@@ -267,6 +267,20 @@ public final class Mir2CombatWorld {
             throw new IllegalStateException("mock NPC capacity reached");
         }
         npcs.put(id, new Npc(id, name.trim(), tileX, tileY, appearance, direction, greeting, clean));
+    }
+
+    /**
+     * Applies an authoritative eight-way facing update for an existing NPC.
+     * Returns false when the server references an NPC that is not in this map.
+     */
+    public synchronized boolean setNpcDirection(int id, int direction) {
+        if (direction < 0 || direction > 7) {
+            throw new IllegalArgumentException("NPC direction must be in the eight-way range");
+        }
+        Npc npc = npcs.get(id);
+        if (npc == null) return false;
+        npc.direction = direction;
+        return true;
     }
 
     /** Selects the nearest living monster at the supplied map tile within the requested radius. */
