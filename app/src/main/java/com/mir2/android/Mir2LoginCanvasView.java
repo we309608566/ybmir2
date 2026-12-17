@@ -139,6 +139,16 @@ public final class Mir2LoginCanvasView extends View {
         }
     }
 
+    /** Original ClientGetMapDescription stores Msg.Recog in g_nMapMusic and calls PlayMapMusic(True). */
+    private void onServerMapDescription(int mapMusicId) {
+        Mir2AudioEngine engine = audioEngine;
+        if (engine == null) return;
+        try { engine.playMapMusic(mapMusicId); }
+        catch (IOException | RuntimeException ignored) {
+            // Missing optional Music/<id>.mp3 files must not block map entry.
+        }
+    }
+
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (frameCache == null || frameCache.isClosed()) {
@@ -194,6 +204,7 @@ public final class Mir2LoginCanvasView extends View {
                 worldScene.seedLocalMockScenario();
                 lastWorldFrameTime = SystemClock.uptimeMillis();
                 stopOriginalBgm();
+                onServerMapDescription(session.worldMapMusicId());
             } else if (accountDialogMode != null) {
                 // Preserve an in-progress register/change-password panel when Android
                 // temporarily detaches and reattaches this View (e.g. window recreation).
