@@ -5,8 +5,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 
-class SceneLogin(private val onLogin: () -> Unit) : Scene {
+class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> Unit = {}) : Scene {
     private val button = RectF(405f, 350f, 555f, 405f)
+    private val settings = RectF(680f, 450f, 920f, 510f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun update(deltaNanos: Long) = Unit
@@ -29,9 +30,15 @@ class SceneLogin(private val onLogin: () -> Unit) : Scene {
         paint.textAlign = Paint.Align.CENTER
         canvas.drawText("登录", button.centerX(), button.centerY() + 7f, paint)
         paint.textAlign = Paint.Align.LEFT
+        paint.color = Color.rgb(170, 150, 112)
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = 15f
+        canvas.drawText("服务器设置", settings.centerX(), settings.centerY() + 5f, paint)
+        paint.textAlign = Paint.Align.LEFT
     }
 
     override fun onTap(x: Float, y: Float): Boolean {
+        if (settings.contains(x, y)) { onSettings(); return true }
         if (!button.contains(x, y)) return false
         onLogin()
         return true
