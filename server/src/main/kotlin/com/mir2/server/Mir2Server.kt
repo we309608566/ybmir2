@@ -27,28 +27,31 @@ private fun handle(client: SocketChannel, gate: Gate, world: World) {
     val sessionId = client.remoteAddress.toString()
     val session = world.session(sessionId)
     world.attach(sessionId, client)
-    client.use { channel ->
-        val header = ByteBuffer.allocate(Protocol.HEADER_SIZE)
-        while (channel.isOpen) {
-            header.clear()
-            if (!readFully(channel, header)) return
-            val (length, commandId, sequence) = Protocol.decodeHeader(header.array())
-            val payload = ByteBuffer.allocate(length - Protocol.HEADER_SIZE)
-            if (!readFully(channel, payload)) return
-            val command = Protocol.Command.fromId(commandId)
-            if (command == null) {
-                System.err.println("Unknown command id=$commandId sequence=$sequence from=${channel.remoteAddress}")
-                return
-            }
-            try {
-                gate.handle(channel, session, Protocol.Frame(command, sequence, payload.array()))
-            } catch (t: Throwable) {
-                System.err.println("Gate handler failed command=$command sequence=$sequence from=${channel.remoteAddress}: ${t.message}")
-                t.printStackTrace()
+    try {
+        client.use { channel ->
+            val header = ByteBuffer.allocate(Protocol.HEADER_SIZE)
+            while (channel.isOpen) {
+                header.clear()
+                if (!readFully(channel, header)) return
+                val (length, commandId, sequence) = Protocol.decodeHeader(header.array())
+                val payload = ByteBuffer.allocate(length - Protocol.HEADER_SIZE)
+                if (!readFully(channel, payload)) return
+                val command = Protocol.Command.fromId(commandId)
+                if (command == null) {
+                    System.err.println("Unknown command id=$commandId sequence=$sequence from=${channel.remoteAddress}")
+                    return
+                }
+                try {
+                    gate.handle(channel, session, Protocol.Frame(command, sequence, payload.array()))
+                } catch (t: Throwable) {
+                    System.err.println("Gate handler failed command=$command sequence=$sequence from=${channel.remoteAddress}: ${t.message}")
+                    t.printStackTrace()
+                }
             }
         }
+    } finally {
+        world.detach(sessionId)
     }
-    world.detach(sessionId)
 }
 
 private fun readFully(channel: SocketChannel, buffer: ByteBuffer): Boolean {
