@@ -5,7 +5,7 @@ import java.nio.ByteOrder
 
 enum class WixError(val code: Int) {
     INVALID_INDEX_LENGTH(1101), OFFSET_OUT_OF_RANGE(1102),
-    INVALID_HEADER(1103), INVALID_ENTRY_COUNT(1104)
+    INVALID_HEADER(1103), INVALID_ENTRY_COUNT(1104), OFFSET_ORDER_INVALID(1105)
 }
 
 class WixIndexException(val error: WixError, message: String) : Exception(message)
@@ -50,8 +50,14 @@ class WixIndex private constructor(private val offsets: LongArray, private val w
             val entries = LongArray(count.toInt())
             for (i in entries.indices) {
                 val value = buffer.int.toLong() and 0xffff_ffffL
-                if (value != 0L && value > wilLength) {
+                if (value != 0L && value >= wilLength) {
                     throw WixIndexException(WixError.OFFSET_OUT_OF_RANGE, "WIX entry $i offset $value exceeds WIL length $wilLength")
+                }
+                if (value != 0L) {
+                    val previous = entries.take(i).lastOrNull { it != 0L }
+                    if (previous != null && value <= previous) {
+                        throw WixIndexException(WixError.OFFSET_ORDER_INVALID, "WIX entry $i offset $value is not after previous offset $previous")
+                    }
                 }
                 entries[i] = value
             }
