@@ -1771,11 +1771,42 @@ public final class Mir2LoginCanvasView extends View {
 
     private void performWorldSkill() {
         if (worldScene == null) return;
-        // Do not apply local-only MP, cooldown, damage or animation as if a
-        // live RunGate had accepted a spell. Remote spell request encoding is
-        // kept separate until the full Delphi CM_SPELL payload is wired.
         if (session.hasRemoteWorldEventStream()) {
-            Toast.makeText(getContext(), "当前远程连接尚未接通施法请求", Toast.LENGTH_SHORT).show();
+            final Mir2WorldScene scene = worldScene;
+            int targetId = scene.combatWorld().selectedMonsterId();
+            if (targetId <= 0) targetId = scene.combatWorld().nearestMonsterId(5);
+            final int magicId;
+            final int targetX;
+            final int targetY;
+            if (targetId > 0) {
+                com.mir2.android.engine.Mir2CombatWorld.Actor target =
+                        scene.combatWorld().monster(targetId);
+                if (target == null || !target.alive) {
+                    Toast.makeText(getContext(), "没有有效的施法目标", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                magicId = com.mir2.android.engine.Mir2CombatWorld.SKILL_FIREBALL;
+                targetX = target.tileX;
+                targetY = target.tileY;
+            } else {
+                com.mir2.android.engine.Mir2CombatWorld.PlayerState player =
+                        scene.combatWorld().player();
+                magicId = com.mir2.android.engine.Mir2CombatWorld.SKILL_HEAL;
+                targetX = player.tileX;
+                targetY = player.tileY;
+            }
+            executeSessionCommand(() -> {
+                session.castSpell(magicId, targetX, targetY);
+                return Boolean.TRUE;
+            }, (sent, failure) -> {
+                if (worldScene != scene) return;
+                if (failure != null) {
+                    loadError = "施法请求失败：" + failure.getMessage();
+                } else if (Boolean.TRUE.equals(sent)) {
+                    Toast.makeText(getContext(), "施法请求已发送，等待服务器效果事件",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
             return;
         }
         try {
