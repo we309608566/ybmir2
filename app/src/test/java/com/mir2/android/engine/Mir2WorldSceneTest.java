@@ -270,8 +270,10 @@ public class Mir2WorldSceneTest {
             assertEquals(target, world.combatWorld().selectMonsterAt(
                     world.playerTileX(), world.playerTileY(), 1));
             assertEquals(2, world.attackDirection());
-
-            world.combatWorld().clearSelectedMonster();
+        }
+        // Use a fresh world for the opposite direction so target selection cannot
+        // be affected by another living actor retained in the combat-world table.
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128, 2, 2, 4)) {
             int westernTarget = world.combatWorld().spawnMonster("西侧目标", 28,
                     world.playerTileX() - 1, world.playerTileY(), 10);
             assertEquals(westernTarget, world.combatWorld().selectMonsterAt(
