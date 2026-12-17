@@ -256,9 +256,12 @@ public final class Mir2MockLoginSession {
     }
 
     /** Sends an attack action to the local/selected RunGate backend. */
-    public synchronized Mir2SessionResponse attack(int messageId, int direction) throws java.io.IOException {
-        requireStage(Stage.WORLD);
+    public Mir2SessionResponse attack(int messageId, int direction) throws java.io.IOException {
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+        }
         if (direction < 0 || direction > 7) throw new IllegalArgumentException("direction must be 0..7");
+        // Do not hold the session monitor while waiting for a remote RunGate attack ACK.
         return protocolServer.attack(messageId, direction);
     }
 
