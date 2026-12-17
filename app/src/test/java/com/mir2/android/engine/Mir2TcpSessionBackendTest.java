@@ -413,8 +413,6 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(0, runHeader[2]);
                         assertEquals(2, runHeader[3]);
                         assertEquals(0, runHeader[4]);
-                        writeResponseWithPosition(peer.getOutputStream(),
-                                Mir2LocalProtocolServer.SM_RUN, 2, 131, 128, 2);
                         byte[] blocked = readClientFrame(peer.getInputStream());
                         int[] blockedHeader = requestHeader(blocked);
                         assertEquals(Mir2LocalProtocolServer.CM_WALK, blockedHeader[1]);
