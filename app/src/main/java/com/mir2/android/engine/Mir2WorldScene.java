@@ -242,7 +242,7 @@ public final class Mir2WorldScene implements Closeable {
                     context.surface().text(remote.name(), remoteX + 12, remoteY - 24, 10, 0xffe0f2f1);
                 }
             });
-            if (remote.maxHp() > 1) {
+            if (remote.hasServerVitals()) {
                 commands.add(remoteHumanHealthCommand(remote, remoteSortY));
             }
         }
@@ -343,7 +343,7 @@ public final class Mir2WorldScene implements Closeable {
                     }
                 });
             }
-            if (npc.maxHp() > 1) {
+            if (npc.hasServerVitals()) {
                 commands.add(npcHealthCommand(npc));
             }
         }
