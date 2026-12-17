@@ -596,6 +596,27 @@ public final class Mir2WorldScene implements Closeable {
         combatWorld.applyServerVitals(hp, mp, maxHp);
     }
 
+    public synchronized boolean upsertServerHuman(int id, int tileX, int tileY, int direction,
+                                                    int feature, Mir2PlayerController.Motion motion) throws IOException {
+        ensureOpen();
+        return combatWorld.upsertServerHuman(id, tileX, tileY, direction, feature, motion);
+    }
+
+    public synchronized boolean renameServerHuman(int id, String name) throws IOException {
+        ensureOpen();
+        return combatWorld.renameServerHuman(id, name);
+    }
+
+    public synchronized boolean removeServerHuman(int id) throws IOException {
+        ensureOpen();
+        return combatWorld.removeServerHuman(id);
+    }
+
+    public synchronized boolean updateServerHumanFeature(int id, int feature) throws IOException {
+        ensureOpen();
+        return combatWorld.updateServerHumanFeature(id, feature);
+    }
+
     /** Applies a decoded non-human TCharDesc actor update from the live RunGate stream. */
     public synchronized boolean upsertServerMonster(int id, int tileX, int tileY,
                                                     int direction, int feature,
