@@ -57,6 +57,9 @@ public interface Mir2SessionBackend {
     default void dropGold(int amount) throws IOException {
         throw new UnsupportedOperationException("gold drop is not supported by this backend");
     }
+    default void openDoor(int doorId, int tileX, int tileY) throws IOException {
+        throw new UnsupportedOperationException("door interaction is not supported by this backend");
+    }
     default void pickup() throws IOException {
         throw new UnsupportedOperationException("ground-item pickup is not supported by this backend");
     }
