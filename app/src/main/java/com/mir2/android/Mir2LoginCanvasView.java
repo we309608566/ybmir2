@@ -230,6 +230,15 @@ public final class Mir2LoginCanvasView extends View {
             worldScene.updateServerStandardItems(definitions);
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_GOLD_CHANGED) {
+            int previousGold = worldScene.updateServerGold(event.recog);
+            int delta = event.recog - previousGold;
+            if (delta != 0) {
+                Toast.makeText(getContext(), (delta > 0 ? "+" : "") + delta + " 金币",
+                        Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_BAG_ITEMS) {
             java.util.List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> items =
                     com.mir2.android.engine.Mir2BagItemsDecoder.decode(event);
