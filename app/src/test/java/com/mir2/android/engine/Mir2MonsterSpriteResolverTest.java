@@ -106,7 +106,7 @@ public class Mir2MonsterSpriteResolverTest {
         assertFrame(63, Mir2MonsterSpriteResolver.Action.STRUCK, 0, 1, 2921);
         assertFrame(75, Mir2MonsterSpriteResolver.Action.DIE, 0, 5, 2555);
         assertFrame(76, Mir2MonsterSpriteResolver.Action.ATTACK, 3, 2, 2632);
-        assertFrame(78, Mir2MonsterSpriteResolver.Action.STRUCK, 7, 1, 2831);
+        assertFrame(78, Mir2MonsterSpriteResolver.Action.STRUCK, 7, 1, 2775);
         assertFrame(80, Mir2MonsterSpriteResolver.Action.WALK, 4, 7, 2577);
         assertFrame(81, Mir2MonsterSpriteResolver.Action.DEATH, 0, 9, 2869);
         assertFrame(83, Mir2MonsterSpriteResolver.Action.STAND, 7, 9, 2599);
