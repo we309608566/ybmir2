@@ -52,6 +52,46 @@ public class Mir2SessionCommandExecutorTest {
         commands.close();
     }
 
+    @Test public void preservesSubmissionOrderForProtocolStreamCommands() throws Exception {
+        Mir2SessionCommandExecutor commands = new Mir2SessionCommandExecutor();
+        java.util.List<Integer> order = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        CountDownLatch completed = new CountDownLatch(3);
+        for (int i = 1; i <= 3; i++) {
+            final int value = i;
+            commands.submit(() -> {
+                if (value == 1) Thread.sleep(40);
+                order.add(value);
+                return value;
+            }, Runnable::run, (result, failure) -> {
+                assertNull(failure);
+                completed.countDown();
+            });
+        }
+        assertTrue(completed.await(2, TimeUnit.SECONDS));
+        assertEquals(java.util.Arrays.asList(1, 2, 3), order);
+        commands.close();
+    }
+
+    @Test public void closeSuppressesCallbackForAnInterruptedInFlightCommand() throws Exception {
+        Mir2SessionCommandExecutor commands = new Mir2SessionCommandExecutor();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch exited = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean callbackCalled = new java.util.concurrent.atomic.AtomicBoolean();
+        commands.submit(() -> {
+            started.countDown();
+            try {
+                new CountDownLatch(1).await();
+            } finally {
+                exited.countDown();
+            }
+            return "late";
+        }, Runnable::run, (value, failure) -> callbackCalled.set(true));
+        assertTrue(started.await(2, TimeUnit.SECONDS));
+        commands.close();
+        assertTrue(exited.await(2, TimeUnit.SECONDS));
+        assertFalse("closed view must not receive a late session callback", callbackCalled.get());
+    }
+
     @Test public void closePreventsFurtherSubmissions() {
         Mir2SessionCommandExecutor commands = new Mir2SessionCommandExecutor();
         commands.close();
