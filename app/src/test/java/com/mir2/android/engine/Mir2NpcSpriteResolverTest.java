@@ -32,10 +32,16 @@ public class Mir2NpcSpriteResolverTest {
         assertEquals(4150, Mir2NpcSpriteResolver.resolve(83, 0, 0).frameIndex);
     }
 
-    @Test public void returnsNoBodyForEffectOnlyNpcAppearancesAndInvalidFrames() {
-        for (int appearance = 42; appearance <= 47; appearance++) {
-            assertNull(Mir2NpcSpriteResolver.resolve(appearance, 0, 0));
-        }
+    @Test public void resolvesOriginalMa46TwentyFrameNonDirectionalStandBand() {
+        assertEquals(20, Mir2NpcSpriteResolver.animationFrameCount(42));
+        assertEquals(100, Mir2NpcSpriteResolver.animationFrameDurationMs(42));
+        assertEquals(2580, Mir2NpcSpriteResolver.resolve(42, 0, 0).frameIndex);
+        assertEquals(2599, Mir2NpcSpriteResolver.resolve(42, 2, 19).frameIndex);
+        assertEquals(2640, Mir2NpcSpriteResolver.resolve(44, 1, 0).frameIndex);
+        assertNull(Mir2NpcSpriteResolver.resolve(42, 0, 20));
+    }
+
+    @Test public void returnsNoBodyForInvalidNpcAppearancesAndFrames() {
         assertNull(Mir2NpcSpriteResolver.resolve(-1, 0, 0));
         assertNull(Mir2NpcSpriteResolver.resolve(1, 8, 0));
         assertNull(Mir2NpcSpriteResolver.resolve(1, 0, 4));
