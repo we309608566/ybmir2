@@ -13,7 +13,8 @@ import com.mir2.objects.Drawable
 class SceneGame(
     private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> },
     mapRenderer: MapSceneRenderer? = null,
-    playerInfo: com.mir2.net.PlayerInfo? = null
+    playerInfo: com.mir2.net.PlayerInfo? = null,
+    frameForHandle: (Int) -> android.graphics.Bitmap? = { null }
 ) : Scene {
     @Volatile private var mapRenderer: MapSceneRenderer? = mapRenderer
     @Volatile private var miniMap: MiniMap? = mapRenderer?.map?.let { MiniMap(it) }
@@ -21,7 +22,7 @@ class SceneGame(
 
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
-    val skillBar = SkillBar()
+    val skillBar = SkillBar(bitmapFor = frameForHandle)
     val inventory = InventoryGrid()
     val objectLayer = ObjectLayer()
     val doorLayer = DoorLayer()
