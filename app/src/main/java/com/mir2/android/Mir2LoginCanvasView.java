@@ -258,6 +258,10 @@ public final class Mir2LoginCanvasView extends View {
                     Toast.LENGTH_LONG).show());
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_WEIGHT_CHANGED) {
+            worldScene.updateServerWeight(event.recog, event.param, event.tag);
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_GOLD_CHANGED) {
             int previousGold = worldScene.updateServerGold(event.recog);
             int delta = event.recog - previousGold;
