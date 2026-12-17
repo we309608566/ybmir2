@@ -9,7 +9,7 @@ public class Mir2MonsterSpriteResolverTest {
         Mir2MonsterSpriteResolver.FrameRef stand = Mir2MonsterSpriteResolver.resolve(
                 18, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0);
         assertNotNull(stand);
-        assertEquals("Mon2.wzl", stand.libraryPath);
+        assertEquals("Mon3.wzl", stand.libraryPath);
         assertEquals(2520, stand.frameIndex);
     }
 
