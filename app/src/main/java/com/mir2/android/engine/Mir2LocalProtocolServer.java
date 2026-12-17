@@ -269,11 +269,12 @@ public final class Mir2LocalProtocolServer {
             throw new IllegalArgumentException("unsupported attack message, tile, or direction");
         }
         int sequence = nextClientSequence();
-        byte[] request = Mir2ProtocolCodec.encodeMessage(messageId, 0, tileX, tileY, direction);
+        int packedTile = (tileY << 16) | (tileX & 0xffff);
+        byte[] request = Mir2ProtocolCodec.encodeMessage(messageId, packedTile, 0, direction, 0);
         byte[] framed = Mir2ProtocolCodec.clientFrame(request, sequence);
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
-        if (decoded[1] != messageId || decoded[2] != tileX
-                || decoded[3] != tileY || decoded[4] != direction) {
+        if (decoded[0] != packedTile || decoded[1] != messageId
+                || decoded[2] != 0 || decoded[3] != direction || decoded[4] != 0) {
             throw new IllegalStateException("invalid attack request frame");
         }
         worldDirection = direction;
