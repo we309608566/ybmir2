@@ -208,32 +208,63 @@ public final class Mir2WorldScene implements Closeable {
             }
         }
         for (Mir2CombatWorld.GroundItem item : combatWorld.groundItems()) {
-            commands.add(new SceneRenderer.DrawCommand() {
-                @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
-                @Override public float worldY() { return item.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT; }
-                @Override public void draw(SceneRenderer.RenderContext context) {
-                    float x = item.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
-                    float y = item.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
-                    SceneRenderer.DrawSurface surface = context.surface();
-                    surface.fillRect(x - 5, y - 5, x + 5, y + 5, 0xffffd54f);
-                    surface.strokeRect(x - 5, y - 5, x + 5, y + 5, 0xff5d4037, 1);
-                    surface.text(item.name + (item.count > 1 ? " x" + item.count : ""),
-                            x + 8, y - 4, 10, 0xfffff59d);
+            WzlWzxLibrary.Frame itemFrame = null;
+            if (item.lookIndex >= 0) {
+                try {
+                    itemFrame = mapRuntime.readFrame("Items.wzl", item.lookIndex);
+                } catch (IOException | IndexOutOfBoundsException missingOriginalItemFrame) {
+                    // Keep the local marker when this resource set lacks the requested item look.
                 }
-            });
+            }
+            if (itemFrame != null) {
+                float x = item.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                float y = item.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                commands.add(frameCommand(itemFrame, x, y,
+                        item.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT));
+            } else {
+                commands.add(new SceneRenderer.DrawCommand() {
+                    @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+                    @Override public float worldY() { return item.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT; }
+                    @Override public void draw(SceneRenderer.RenderContext context) {
+                        float x = item.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                        float y = item.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                        SceneRenderer.DrawSurface surface = context.surface();
+                        surface.fillRect(x - 5, y - 5, x + 5, y + 5, 0xffffd54f);
+                        surface.strokeRect(x - 5, y - 5, x + 5, y + 5, 0xff5d4037, 1);
+                        surface.text(item.name + (item.count > 1 ? " x" + item.count : ""),
+                                x + 8, y - 4, 10, 0xfffff59d);
+                    }
+                });
+            }
         }
         for (Mir2CombatWorld.Npc npc : combatWorld.npcs()) {
-            commands.add(new SceneRenderer.DrawCommand() {
-                @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
-                @Override public float worldY() { return npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT; }
-                @Override public void draw(SceneRenderer.RenderContext context) {
-                    float x = npc.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
-                    float y = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
-                    SceneRenderer.DrawSurface surface = context.surface();
-                    surface.circle(x, y, 9, 0xff42a5f5, 2);
-                    surface.text(npc.name, x + 12, y - 8, 11, 0xff90caf9);
+            WzlWzxLibrary.Frame npcFrame = null;
+            Mir2NpcSpriteResolver.FrameRef npcSprite = Mir2NpcSpriteResolver.resolve(npc.appearance, 0, 0);
+            if (npcSprite != null) {
+                try {
+                    npcFrame = mapRuntime.readFrame(npcSprite.libraryPath, npcSprite.frameIndex);
+                } catch (IOException | IndexOutOfBoundsException missingOriginalNpcFrame) {
+                    // Keep the local marker when this resource set lacks the requested NPC appearance.
                 }
-            });
+            }
+            if (npcFrame != null) {
+                float x = npc.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                float y = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                commands.add(frameCommand(npcFrame, x, y,
+                        npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT));
+            } else {
+                commands.add(new SceneRenderer.DrawCommand() {
+                    @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+                    @Override public float worldY() { return npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT; }
+                    @Override public void draw(SceneRenderer.RenderContext context) {
+                        float x = npc.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                        float y = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                        SceneRenderer.DrawSurface surface = context.surface();
+                        surface.circle(x, y, 9, 0xff42a5f5, 2);
+                        surface.text(npc.name, x + 12, y - 8, 11, 0xff90caf9);
+                    }
+                });
+            }
         }
         final Mir2CombatWorld.Actor selectedMonster = combatWorld.selectedMonster();
         commands.add(new SceneRenderer.DrawCommand() {
