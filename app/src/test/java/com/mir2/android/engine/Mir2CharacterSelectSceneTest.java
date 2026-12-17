@@ -296,15 +296,17 @@ public class Mir2CharacterSelectSceneTest {
         assertEquals((int) ((Long.MAX_VALUE / 300L) % 16L), scene.createPreviewFrame());
     }
 
-    @Test public void hugeFrameDeltaCompletesFreezeTransition() {
-        Mir2MockLoginSession.CharacterInfo hero = new Mir2MockLoginSession.CharacterInfo(
-                "c1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+    @Test public void hugeFrameDeltaCompletesFreezeAndUnfreezeTransitions() {
+        Mir2MockLoginSession.CharacterInfo first = new Mir2MockLoginSession.CharacterInfo(
+                "c1", "Hero1", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        Mir2MockLoginSession.CharacterInfo second = new Mir2MockLoginSession.CharacterInfo(
+                "c2", "Hero2", Mir2MockLoginSession.Job.MAGE, Mir2MockLoginSession.Gender.FEMALE);
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
-                Collections.singletonList(hero));
-        assertTrue(scene.select(0));
-        scene.select(0);
+                Arrays.asList(first, second));
+        assertTrue(scene.select(1));
         scene.advanceAnimation(Long.MAX_VALUE);
-        assertTrue(scene.characters().size() == 1);
+        assertEquals(1, scene.selectedIndex());
+        assertEquals(2, scene.characters().size());
     }
 
     @Test public void hitZonesUseOriginal800By600CoordinatesMappedToLogicalCanvas() throws Exception {
