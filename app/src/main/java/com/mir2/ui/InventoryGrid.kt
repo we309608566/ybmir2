@@ -1,6 +1,7 @@
 package com.mir2.ui
 
 import android.graphics.Canvas
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
@@ -12,7 +13,8 @@ class InventoryGrid(
     private val columns: Int = 5,
     private val rows: Int = 6,
     private val cellSize: Float = 42f,
-    private val gap: Float = 4f
+    private val gap: Float = 4f,
+    private val bitmapFor: (Int) -> Bitmap? = { null }
 ) {
     private val items = MutableList<InventoryItem?>(columns * rows) { null }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -42,6 +44,10 @@ class InventoryGrid(
             canvas.drawRect(cell, paint)
             paint.style = Paint.Style.FILL
             items[i]?.let { item ->
+                val bitmap = bitmapFor(item.iconHandle)
+                if (bitmap != null) {
+                    canvas.drawBitmap(bitmap, null, RectF(cell.left + 3f, cell.top + 3f, cell.right - 3f, cell.bottom - 3f), paint)
+                }
                 paint.color = Color.WHITE
                 paint.textSize = 12f
                 canvas.drawText(item.count.toString(), cell.left + 4f, cell.bottom - 4f, paint)
