@@ -280,6 +280,10 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(2, requestHeader(run)[2]);
                         writeResponseWithPosition(peer.getOutputStream(),
                                 Mir2LocalProtocolServer.SM_RUN, 2, 130, 128, 2);
+                        byte[] blocked = readClientFrame(peer.getInputStream());
+                        assertEquals(Mir2LocalProtocolServer.CM_WALK, requestHeader(blocked)[1]);
+                        writeResponse(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_MOVE_FAIL, 0, "blocked");
                     }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
@@ -341,6 +345,9 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(130, ran.param);
                     assertEquals(128, ran.tag);
                     assertEquals(2, ran.series);
+                    Mir2SessionResponse blocked = backend.move(2, false, new Mir2MapCollision(map));
+                    assertEquals("blocked movement must be a normal server response, not a protocol timeout",
+                            Mir2LocalProtocolServer.SM_MOVE_FAIL, blocked.ident);
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
