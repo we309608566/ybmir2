@@ -1,6 +1,7 @@
 package com.mir2.ui
 
 import android.graphics.Canvas
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
@@ -11,7 +12,8 @@ class SkillBar(
     private val left: Float = 385f,
     private val top: Float = 480f,
     private val slotSize: Float = 42f,
-    private val gap: Float = 4f
+    private val gap: Float = 4f,
+    private val bitmapFor: (Int) -> Bitmap? = { null }
 ) {
     private val slots = MutableList<MagicSlot?>(6) { null }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -45,9 +47,14 @@ class SkillBar(
                 paint.color = Color.argb(100, 120, 120, 120)
                 canvas.drawRect(rect.left + 4, rect.top + 4, rect.right - 4, rect.bottom - 4, paint)
             } else {
-                paint.color = Color.WHITE
-                paint.textSize = 12f
-                canvas.drawText(slot.magicId.toString(), rect.left + 5, rect.bottom - 5, paint)
+                val bitmap = bitmapFor(slot.iconHandle)
+                if (bitmap != null) {
+                    canvas.drawBitmap(bitmap, null, RectF(rect.left + 4f, rect.top + 4f, rect.right - 4f, rect.bottom - 4f), paint)
+                } else {
+                    paint.color = Color.WHITE
+                    paint.textSize = 12f
+                    canvas.drawText(slot.magicId.toString(), rect.left + 5, rect.bottom - 5, paint)
+                }
             }
         }
     }
