@@ -1795,7 +1795,7 @@ public final class Mir2LoginCanvasView extends View {
                     })
                     .setNegativeButton("取消", null)
                     .show();
-            } catch (IOException | RuntimeException error) {
+            } catch (RuntimeException error) {
                 loadError = "读取服务器魔法列表失败：" + error.getMessage();
                 invalidate();
             }
