@@ -24,6 +24,7 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
 
     private final RandomAccessFile imageFile;
     private final WilWixIndexReader.Index index;
+    private final WilWixLibrary legacyCompatibleLibrary;
     private final long imageLength;
     // Sorted once at open: readFrame is on the render path and must not clone/scan the full index.
     private final long[] occupiedFrameOffsets;
@@ -32,6 +33,7 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
     private WzlWzxLibrary(RandomAccessFile imageFile, WilWixIndexReader.Index index, long imageLength) {
         this.imageFile = imageFile;
         this.index = index;
+        this.legacyCompatibleLibrary = null;
         this.imageLength = imageLength;
         long[] positions = index.positions();
         int occupied = 0;
@@ -42,9 +44,25 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
         Arrays.sort(this.occupiedFrameOffsets);
     }
 
+    private WzlWzxLibrary(WilWixLibrary legacyCompatibleLibrary) {
+        this.imageFile = null;
+        this.index = null;
+        this.legacyCompatibleLibrary = legacyCompatibleLibrary;
+        this.imageLength = 0;
+        this.occupiedFrameOffsets = new long[0];
+    }
+
     public static WzlWzxLibrary open(File wzlFile, File wzxFile) throws IOException {
         if (wzlFile == null || wzxFile == null) throw new IllegalArgumentException("WZL and WZX files are required");
         if (!wzlFile.isFile() || !wzxFile.isFile()) throw new IOException("WZL/WZX file pair is missing");
+
+        // A large set of official Mir2 WZL archives keeps the classic WIL
+        // image payload layout and changes only the archive/index extensions.
+        // Detect that profile by the paired file signatures, not by extension.
+        if (hasClassicImageSignature(wzlFile) && hasClassicIndexSignature(wzxFile)) {
+            return new WzlWzxLibrary(WilWixLibrary.open(wzlFile, wzxFile));
+        }
+
         long length = wzlFile.length();
         if (length < WZL_HEADER_BYTES) throw new IOException("WZL header is truncated");
         if (wzxFile.length() < WilWixIndexReader.HEADER_BYTES || wzxFile.length() > MAX_INDEX_BYTES) {
@@ -94,11 +112,53 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
         return data;
     }
 
-    public int frameCount() { return index.size(); }
+    public int frameCount() {
+        return legacyCompatibleLibrary != null ? legacyCompatibleLibrary.frameCount() : index.size();
+    }
+
+    private static boolean hasClassicImageSignature(File file) throws IOException {
+        byte[] prefix = readPrefix(file, 44);
+        String firstFive = new String(prefix, 0, Math.min(5, prefix.length),
+                java.nio.charset.StandardCharsets.US_ASCII);
+        if ("#ILIB".equals(firstFive) || "WMAGC".equals(firstFive)) return true;
+        return isWemaDEPascalTitle(prefix);
+    }
+
+    private static boolean hasClassicIndexSignature(File file) throws IOException {
+        byte[] prefix = readPrefix(file, 44);
+        String firstFive = new String(prefix, 0, Math.min(5, prefix.length),
+                java.nio.charset.StandardCharsets.US_ASCII);
+        if ("#INDX".equals(firstFive) || "WIMAG".equals(firstFive)) return true;
+        return isWemaDEPascalTitle(prefix);
+    }
+
+    private static byte[] readPrefix(File file, int maximum) throws IOException {
+        try (FileInputStream input = new FileInputStream(file)) {
+            byte[] bytes = new byte[maximum];
+            int count = 0;
+            while (count < bytes.length) {
+                int read = input.read(bytes, count, bytes.length - count);
+                if (read < 0) break;
+                if (read == 0) continue;
+                count += read;
+            }
+            return count == bytes.length ? bytes : Arrays.copyOf(bytes, count);
+        }
+    }
+
+    private static boolean isWemaDEPascalTitle(byte[] prefix) {
+        if (prefix.length < 2) return false;
+        int length = prefix[0] & 0xff;
+        if (length <= 0 || length > 40 || length + 1 > prefix.length) return false;
+        String title = new String(prefix, 1, length, java.nio.charset.StandardCharsets.US_ASCII)
+                .toUpperCase(java.util.Locale.ROOT);
+        return title.startsWith("WEMADE");
+    }
 
     /** Returns null for a zero-offset (empty) frame. */
     public synchronized Frame readFrame(int frameIndex) throws IOException {
         ensureOpen();
+        if (legacyCompatibleLibrary != null) return legacyCompatibleLibrary.readFrame(frameIndex);
         if (frameIndex < 0 || frameIndex >= index.size()) throw new IndexOutOfBoundsException("frame " + frameIndex);
         long offset = index.position(frameIndex);
         if (offset == 0) return null;
@@ -253,7 +313,8 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
     @Override public synchronized void close() throws IOException {
         if (!closed) {
             closed = true;
-            imageFile.close();
+            if (legacyCompatibleLibrary != null) legacyCompatibleLibrary.close();
+            else imageFile.close();
         }
     }
 
