@@ -65,6 +65,7 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2WorldScene worldScene;
     private Mir2WorldEventPump worldEventPump;
     private android.app.AlertDialog merchantDialog;
+    private volatile boolean bagSyncPending;
     private volatile List<com.mir2.android.engine.Mir2LearnedMagicDecoder.Magic> learnedMagics = Collections.emptyList();
     private final Mir2SessionCommandExecutor sessionCommands = new Mir2SessionCommandExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -209,6 +210,20 @@ public final class Mir2LoginCanvasView extends View {
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_HIDE_EVENT) {
             worldScene.hideServerMapEvent(event.recog);
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_BAG_ITEMS) {
+            java.util.List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> items =
+                    com.mir2.android.engine.Mir2BagItemsDecoder.decode(event);
+            worldScene.updateServerBagItems(items);
+            bagSyncPending = false;
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_ADD_ITEM
+                || event.ident == Mir2ProtocolMessageIds.SM_DEL_ITEM
+                || event.ident == Mir2ProtocolMessageIds.SM_UPDATE_ITEM
+                || event.ident == Mir2ProtocolMessageIds.SM_DEL_ITEMS) {
+            requestRemoteBagSync();
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_SAY) {
@@ -481,6 +496,22 @@ public final class Mir2LoginCanvasView extends View {
 
     /** Starts the bounded RunGate receiver only for a real TCP world session. */
     /** Shows Delphi tagged merchant links and forwards the selected server tag unchanged. */
+    /** Coalesces inventory refresh requests while a server snapshot is outstanding. */
+    private void requestRemoteBagSync() {
+        if (!session.hasRemoteWorldEventStream() || bagSyncPending) return;
+        bagSyncPending = true;
+        executeSessionCommand(() -> {
+            session.queryBagItems();
+            return Boolean.TRUE;
+        }, (sent, failure) -> {
+            if (failure != null) {
+                bagSyncPending = false;
+                loadError = "背包同步请求失败：" + failure.getMessage();
+                invalidate();
+            }
+        });
+    }
+
     private void showMerchantDialog(com.mir2.android.engine.Mir2MerchantDialog dialog) {
         if (dialog == null) return;
         if (merchantDialog != null) {
@@ -1117,6 +1148,9 @@ public final class Mir2LoginCanvasView extends View {
                                                     session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                                                     session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
                                             startWorldEventPump();
+                                            if (session.hasRemoteWorldEventStream()) {
+                                                requestRemoteBagSync();
+                                            }
                                             if (!session.hasRemoteWorldEventStream()) {
                                                 worldScene.seedLocalMockScenario();
                                             }
