@@ -27,23 +27,34 @@ class MirAssetStore(private val root: File = File("/sdcard/mir2")) {
     fun openLibraries(): Map<String, WzlLibrary> {
         val data = dataDirectory()
         if (!data.isDirectory) throw FileNotFoundException("Mir2 data directory missing: ${data.absolutePath}")
-        val files = data.listFiles()?.filter { it.isFile && it.extension.equals("wzl", true) }.orEmpty()
-        val indexes = data.listFiles()?.filter { it.isFile && it.extension.equals("wzx", true) }
-            .orEmpty().associateBy { it.nameWithoutExtension.lowercase() }
-        if (files.isEmpty()) Log.e(TAG, "No WZL libraries found under ${data.absolutePath}")
-        files.sortedBy { it.name.lowercase() }.forEach { file ->
+        val map = mapDirectory()
+        val roots = listOf(map, data).filter { it.isDirectory }
+        val files = roots.flatMap { root ->
+            root.walkTopDown().filter { it.isFile && it.extension.equals("wzl", true) }.toList()
+        }.distinctBy { it.absolutePath }
+        if (files.isEmpty()) Log.e(TAG, "No WZL libraries found under ${data.absolutePath} or ${map.absolutePath}")
+        files.sortedBy { it.absolutePath.lowercase() }.forEach { file ->
             try {
-                val indexFile = indexes[file.nameWithoutExtension.lowercase()]
-                    ?: throw FileNotFoundException("Companion WZX missing for ${file.name}")
+                val indexFile = file.parentFile?.listFiles()?.firstOrNull {
+                    it.isFile && it.nameWithoutExtension.equals(file.nameWithoutExtension, true) &&
+                        it.extension.equals("wzx", true)
+                } ?: throw FileNotFoundException("Companion WZX missing for ${file.absolutePath}")
                 val index = Wzx.read(indexFile)
                 val library = Wzl.open(file, index)
-                opened[file.nameWithoutExtension] = library
-                Log.i(TAG, "Opened WZL/WZX data=${file.name} index=${indexFile.name} frames=${library.entries.size} title=${index.title}")
+                val key = file.nameWithoutExtension
+                if (opened.keys.any { it.equals(key, true) }) {
+                    Log.w(TAG, "Duplicate WZL library name=$key path=${file.absolutePath}; keeping first loaded library")
+                } else {
+                    opened[key] = library
+                    Log.i(TAG, "Opened WZL/WZX name=$key data=${file.absolutePath} frames=${library.entries.size} title=${index.title}")
+                }
             } catch (t: Throwable) {
-                Log.e(TAG, "Unable to open WZL/WZX pair data=${file.name}", t)
+                Log.e(TAG, "Unable to open WZL/WZX pair data=${file.absolutePath}", t)
             }
         }
-        val legacyIndexes = data.listFiles()?.filter { it.isFile && it.extension.equals("wix", true) }.orEmpty()
+        val legacyIndexes = roots.flatMap { root ->
+            root.walkTopDown().filter { it.isFile && it.extension.equals("wix", true) }.toList()
+        }
         if (legacyIndexes.isNotEmpty()) {
             Log.w(TAG, "Legacy WIX indexes detected count=${legacyIndexes.size}; primary WZL path requires WZX")
         }
