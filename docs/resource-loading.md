@@ -19,23 +19,21 @@ The application requests the Android storage access required to read this fixed 
 
 Matching is case-insensitive. Missing indexes and orphan indexes are reported separately. Empty index files are not considered usable pairs. Symbolic links resolving outside the data directory are ignored.
 
-## Implemented WZL/WZX profile
+## WZL/WZX profile detection
 
-`WzlWzxLibrary` currently supports the observed Shanda-style profile:
+`WzlWzxLibrary` now selects a decoder by the paired binary signatures rather than assuming every `.wzl` file uses one frame layout:
 
-- WZL header: minimum 64 bytes; frame data begins no earlier than byte 64. Header metadata at byte offset 44 is not used as a mandatory frame-count gate because this field is not yet confirmed across the target client's archive variants.
-- WZX index: current supported profile is a 44-byte title area, little-endian 32-bit count at offset 44, then one little-endian 32-bit WZL offset per frame from offset 48. The validated WZX table is authoritative for frame count; each offset and decoded frame payload is still checked against WZL file bounds.
-- Frame header: 16 bytes: bit depth, compression flag, reserved bytes, width, height, signed X/Y origin offsets, and payload size.
-- Pixel depths implemented: 5 (RGB565), 6 (BGR888), and 7 (BGRA8888).
-- Compression flag 1 uses zlib; flag 0 reads raw pixel bytes.
-- Scanlines are converted from bottom-up file order into top-down frame pixels.
-- Frame origin offsets are preserved and exposed to the renderer.
+- Classic WIL-compatible WZL/WZX archives: image signatures `WMAGC`, `#ILIB`, or the Pascal `WEMADE` title; index signatures `WIMAG`, `#INDX`, or the Pascal `WEMADE` title. These are decoded by the existing bounded palette/RGB565 reader while retaining the original `.wzl` + `.wzx` pair.
+- Alternate Shanda-style profile: a 64-byte WZL header, a WZX index with a 44-byte title area and count at offset 44, and 16-byte frame headers. The WZX table is authoritative for frame count; the DWORD at WZL byte offset 44 is not treated as a mandatory count field.
+- Alternate-profile frame headers contain bit depth, compression flag, reserved bytes, width, height, signed X/Y origin offsets, and payload size. Pixel depths implemented are 5 (RGB565), 6 (BGR888), and 7 (BGRA8888); compression flag 1 uses zlib and flag 0 reads raw pixels.
+- Scanlines are converted from bottom-up file order into top-down frame pixels. Frame origin offsets are preserved and exposed to the renderer.
 
-The reader validates counts, dimensions, payload sizes, offsets, decompressed lengths, and file bounds before returning pixel data. Empty frames use a zero index offset. Unsupported depths or malformed frames fail explicitly.
+Both paths validate frame offsets, dimensions, payload boundaries, decompressed lengths, and file bounds. Empty frames use a zero index offset. Unsupported signatures, depths, or malformed frames fail explicitly rather than being guessed.
 
 Format research references:
-- [WZL/WZX Java format example](https://gist.github.com/gudqs7/6c0a585a740bd1ea30201e1d80db7397) shows the 44-byte WZX header area, count followed by offsets, 64-byte WZL header, 16-byte frame header, origin fields, pixel-depth variants, and zlib payloads. Its own read path is marked incomplete, so it is used as a format clue and not treated as a complete decoder specification.
-- [WIX legacy parser](https://github.com/XadillaX/wix-parser) independently documents the 44-byte title area, 32-bit count, and 32-bit image-offset array for the legacy index layout.
+- [WZL/WZX Java format example](https://gist.github.com/gudqs7/6c0a585a740bd1ea30201e1d80db7397) describes the alternate 64-byte/16-byte profile, but its own read path is marked incomplete and is not treated as a complete decoder specification.
+- [WIX legacy parser](https://github.com/XadillaX/wix-parser) documents the 44-byte title area, 32-bit count, and 32-bit image-offset array.
+- Public Mir2 resource references describe official WZL archives that retain the WIL-style image payload and pair with WZX offset indexes; therefore the extension alone is insufficient to choose a decoder.
 
 ## Legacy WIL/WIX
 
