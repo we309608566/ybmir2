@@ -501,6 +501,20 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(8200, detailHeader[0]);
                         assertEquals(0, detailHeader[2]);
                         assertEquals("武器", requestBody(detail));
+                        byte[] takeOn = readClientFrame(peer.getInputStream());
+                        int[] takeOnHeader = requestHeader(takeOn);
+                        assertEquals(Mir2LocalProtocolServer.CM_TAKE_ON_ITEM, takeOnHeader[1]);
+                        assertEquals(5001, takeOnHeader[0]);
+                        assertEquals(3, takeOnHeader[2]);
+                        assertEquals(0, takeOnHeader[3]);
+                        assertEquals(0, takeOnHeader[4]);
+                        byte[] takeOff = readClientFrame(peer.getInputStream());
+                        int[] takeOffHeader = requestHeader(takeOff);
+                        assertEquals(Mir2LocalProtocolServer.CM_TAKE_OFF_ITEM, takeOffHeader[1]);
+                        assertEquals(0, takeOffHeader[0]);
+                        assertEquals(3, takeOffHeader[2]);
+                        assertEquals(0, takeOffHeader[3]);
+                        assertEquals(0, takeOffHeader[4]);
                         while (peer.getInputStream().read() != -1) { }
                     }
                 } catch (Throwable failure) {
@@ -641,6 +655,8 @@ public class Mir2TcpSessionBackendTest {
                     backend.repairMerchantItem(5001);
                     backend.buyMerchantItem(8200, 0x11223344, "斩马刀");
                     backend.getMerchantDetailItems(8200, 0, "武器");
+                    backend.takeOnItem(5001, 3);
+                    backend.takeOffItem(3);
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
