@@ -217,9 +217,6 @@ public final class Mir2LoginCanvasView extends View {
         if (event.ident == Mir2ProtocolMessageIds.SM_SEND_USE_ITEMS) {
             java.util.List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> equipment =
                     com.mir2.android.engine.Mir2UseItemsDecoder.decode(event);
-            // Keep both public snapshots in sync: the newer equipment panel and
-            // the compatibility accessor must observe the same server response.
-            worldScene.updateServerEquipmentItems(equipment);
             worldScene.updateServerEquippedItems(equipment);
             return;
         }
