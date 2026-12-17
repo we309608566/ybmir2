@@ -157,6 +157,16 @@ public final class Mir2PlayerController {
         motion = nextMotion;
     }
 
+    /** Applies a server turn without inventing a movement step. */
+    public synchronized void face(int newDirection) {
+        if (newDirection < 0 || newDirection > 7) {
+            throw new IllegalArgumentException("direction must be 0..7");
+        }
+        direction = newDirection;
+        motion = Motion.STAND;
+        resetAnimation();
+    }
+
     public synchronized void stop() {
         motion = Motion.STAND;
         resetAnimation();
