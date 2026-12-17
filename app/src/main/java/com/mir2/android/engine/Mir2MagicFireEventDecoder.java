@@ -59,18 +59,13 @@ public final class Mir2MagicFireEventDecoder {
         if (message.ident != Mir2ProtocolMessageIds.SM_MAGIC_FIRE) return null;
         byte[] body = message.body.getBytes(StandardCharsets.ISO_8859_1);
         if (body.length >= 4) {
-            int bodyValue = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN).getInt();
-            // Delphi TActor.ProcHurryMsg uses Tag as TMagicType and Series as
-            // EffectNumber. The body-less/packed RunGate dialect instead packs
-            // type/number into Series and uses Param/Tag as target coordinates.
-            boolean packedSeries = (message.series >>> 8) != 0 || message.tag > 16;
-            if (packedSeries) {
-                return new Event(message.recog, message.series & 0xff,
-                        (message.series >>> 8) & 0xff,
-                        message.param, message.tag, bodyValue, false);
-            }
-            return new Event(message.recog, message.tag, message.series,
-                    bodyValue, 0, message.param, true);
+            // Raw Delphi ClMain SM_MAGICFIRE handler:
+            // Series LOBYTE=EffectType, HIBYTE=EffectNumber;
+            // Param/Tag=target tile X/Y; the packed body integer=target actor ID.
+            int targetId = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN).getInt();
+            return new Event(message.recog, message.series & 0xff,
+                    (message.series >>> 8) & 0xff,
+                    message.param, message.tag, targetId, true);
         }
         if (body.length != 0) {
             throw new IllegalArgumentException(
