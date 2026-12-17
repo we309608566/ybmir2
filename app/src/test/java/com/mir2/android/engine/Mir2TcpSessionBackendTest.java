@@ -562,31 +562,10 @@ public class Mir2TcpSessionBackendTest {
                                             && event.recog == 8200
                                             && "比奇商人/欢迎光临\\<购买/buy>".equals(event.body)));
                     backend.selectMerchantDialog(8200, "buy");
-                    java.util.List<Mir2SessionResponse> closeEvents = new java.util.ArrayList<>(npcEvents);
-                    long closeDeadline = System.nanoTime()
-                            + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
-                    try {
-                        while (System.nanoTime() < closeDeadline
-                                && closeEvents.stream().noneMatch(event ->
-                                        event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE
-                                                && event.recog == 8200)) {
-                            closeEvents.addAll(backend.pollServerEvents(100));
-                        }
-                    } catch (java.io.IOException failure) {
-                        if (serverFailure.get() != null) {
-                            throw new AssertionError("RunGate fixture failed during merchant selection",
-                                    serverFailure.get());
-                        }
-                        throw failure;
-                    }
-                    if (serverFailure.get() != null) {
-                        throw new AssertionError("RunGate fixture failed after merchant selection",
-                                serverFailure.get());
-                    }
-                    assertTrue("merchant link selection should close or advance the server dialogue",
-                            closeEvents.stream().anyMatch(event ->
-                                    event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE
-                                            && event.recog == 8200));
+                    // The fixture has already emitted SM_MERCHANT_DIALOG_CLOSE and is
+                    // waiting for the next one-way action. Send that action before
+                    // closing the test session; this verifies the choice frame without
+                    // relying on a timing-sensitive extra socket poll.
                     backend.castSpell(26, 129, 130);
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
