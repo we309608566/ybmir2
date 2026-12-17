@@ -75,6 +75,37 @@ public class Mir2MonsterSpriteResolverTest {
                 11, Mir2MonsterSpriteResolver.Action.STAND));
     }
 
+    @Test public void resolvesAdditionalOriginalMonsterActionFamilies() {
+        assertFrame(9, Mir2MonsterSpriteResolver.Action.STAND, 0, 0, 2520);
+        assertFrame(10, Mir2MonsterSpriteResolver.Action.WALK, 2, 3, 2603);
+        assertFrame(11, Mir2MonsterSpriteResolver.Action.DIE, 3, 9, 2819);
+        assertFrame(12, Mir2MonsterSpriteResolver.Action.ATTACK, 1, 5, 2661);
+        assertFrame(15, Mir2MonsterSpriteResolver.Action.DEATH, 4, 0, 2525);
+        assertFrame(16, Mir2MonsterSpriteResolver.Action.DIE, 2, 3, 2803);
+        assertFrame(30, Mir2MonsterSpriteResolver.Action.STAND, 3, 2, 2552);
+        assertFrame(48, Mir2MonsterSpriteResolver.Action.STAND, 0, 1, 2541);
+        assertFrame(32, Mir2MonsterSpriteResolver.Action.STRUCK, 1, 1, 2843);
+        assertFrame(33, Mir2MonsterSpriteResolver.Action.DEATH, 2, 4, 2624);
+
+        assertEquals(120, Mir2MonsterSpriteResolver.frameDurationMs(
+                10, Mir2MonsterSpriteResolver.Action.WALK));
+        assertEquals(160, Mir2MonsterSpriteResolver.frameDurationMs(
+                16, Mir2MonsterSpriteResolver.Action.ATTACK));
+        assertEquals(60, Mir2MonsterSpriteResolver.frameDurationMs(
+                30, Mir2MonsterSpriteResolver.Action.STAND));
+        assertEquals(160, Mir2MonsterSpriteResolver.frameDurationMs(
+                48, Mir2MonsterSpriteResolver.Action.DIE));
+    }
+
+    private static void assertFrame(int race, Mir2MonsterSpriteResolver.Action action,
+                                    int direction, int animationFrame, int expectedIndex) {
+        Mir2MonsterSpriteResolver.FrameRef frame = Mir2MonsterSpriteResolver.resolve(
+                race, 27, direction, action, animationFrame);
+        assertNotNull(frame);
+        assertEquals("Mon3.wzl", frame.libraryPath);
+        assertEquals(expectedIndex, frame.frameIndex);
+    }
+
     @Test public void unsupportedRacesAndInvalidFramesDoNotGuessResourceIndexes() {
         assertNull(Mir2MonsterSpriteResolver.resolve(
                 11, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0));
