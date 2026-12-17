@@ -554,6 +554,29 @@ public class Mir2CombatWorldTest {
         assertTrue(world.eventLog().get(0).startsWith("damage:"));
     }
 
+    @Test public void serverNpcAppearanceAndMovementUpdatesPreserveIdentityAndVitals() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
+        world.addNpc(77, "比奇城守卫", 3, 2, 35, 4, "欢迎。", Collections.singletonList("离开"));
+        assertTrue(world.updateServerNpcVitals(77, 23, 40));
+
+        assertTrue(world.upsertServerNpc(77, 5, 6, 7, 42));
+        Mir2CombatWorld.Npc npc = world.npc(77);
+        assertNotNull(npc);
+        assertEquals("比奇城守卫", npc.name);
+        assertEquals(23, npc.hp);
+        assertEquals(40, npc.maxHp);
+        assertEquals(5, npc.tileX);
+        assertEquals(6, npc.tileY);
+        assertEquals(7, npc.direction);
+        assertEquals(42, npc.appearance);
+
+        assertTrue(world.updateServerNpcAppearance(77, 50 | (43 << 16)));
+        assertEquals("比奇城守卫", npc.name);
+        assertEquals(23, npc.hp);
+        assertEquals(40, npc.maxHp);
+        assertEquals(43, npc.appearance);
+    }
+
     @Test public void rejectsNegativeTimeAndUnknownSkillOrAttack() {
         Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 10, 20);
         int monster = world.spawnMonster("怪物", 10, 0, 0, 0);
