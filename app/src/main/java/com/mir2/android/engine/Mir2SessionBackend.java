@@ -54,6 +54,25 @@ public interface Mir2SessionBackend {
     default void selectMerchantDialog(int npcId, String tag) throws IOException {
         throw new UnsupportedOperationException("merchant dialog selection is not supported by this backend");
     }
+
+    default void queryMerchantSellPrice(int makeIndex) throws IOException {
+        throw new UnsupportedOperationException("merchant sell-price query is not supported by this backend");
+    }
+    default void sellMerchantItem(int makeIndex) throws IOException {
+        throw new UnsupportedOperationException("merchant item selling is not supported by this backend");
+    }
+    default void buyMerchantItem(int npcId, int makeIndex, String itemName) throws IOException {
+        throw new UnsupportedOperationException("merchant item buying is not supported by this backend");
+    }
+    default void getMerchantDetailItems(int npcId, int offset, String menuName) throws IOException {
+        throw new UnsupportedOperationException("merchant detail list is not supported by this backend");
+    }
+    default void queryMerchantRepairCost(int makeIndex) throws IOException {
+        throw new UnsupportedOperationException("merchant repair-cost query is not supported by this backend");
+    }
+    default void repairMerchantItem(int makeIndex) throws IOException {
+        throw new UnsupportedOperationException("merchant item repair is not supported by this backend");
+    }
     /** True when the backend can submit the original fixed-layout registration payload. */
     default boolean supportsRegistrationProfile() { return false; }
     /** Sends CM_ADDNEWUSER with the original TUserEntry + TUserEntryAdd buffers. */
