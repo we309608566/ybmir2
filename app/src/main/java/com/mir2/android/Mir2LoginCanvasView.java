@@ -193,6 +193,21 @@ public final class Mir2LoginCanvasView extends View {
             worldScene.clearServerActors();
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_SHOW_EVENT) {
+            byte[] body = event.body.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+            if (body.length < 4) {
+                throw new IOException("SM_SHOWEVENT requires a 4-byte TShortMessage body");
+            }
+            int eventParameter = java.nio.ByteBuffer.wrap(body)
+                    .order(java.nio.ByteOrder.LITTLE_ENDIAN).getShort() & 0xffff;
+            worldScene.showServerMapEvent(event.recog, event.tag & 0xffff,
+                    event.series, event.param, eventParameter);
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_HIDE_EVENT) {
+            worldScene.hideServerMapEvent(event.recog);
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_SAY) {
             String message = event.body == null ? "" : event.body.trim();
             if (!message.isEmpty()) {
