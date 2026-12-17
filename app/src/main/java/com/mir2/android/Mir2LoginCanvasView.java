@@ -606,20 +606,27 @@ public final class Mir2LoginCanvasView extends View {
                     Toast.makeText(getContext(), "正在同步服务器背包", Toast.LENGTH_SHORT).show();
                     return;
                 }
-                String[] labels = new String[items.size()];
+                String[] labels = new String[items.size() + 1];
+                labels[0] = "丢弃金币";
                 for (int i = 0; i < items.size(); i++) {
                     com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(i);
                     com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
                             scene.combatWorld().serverItemDefinition(item.itemIndex);
                     String name = definition == null || definition.name.isEmpty()
                             ? "物品 #" + item.itemIndex : definition.name;
-                    labels[i] = name + "  " + item.durability + "/" + item.maxDurability;
+                    labels[i + 1] = name + "  " + item.durability + "/" + item.maxDurability;
                 }
+                int currentGold = scene.combatWorld().player().gold;
                 merchantDialog = new android.app.AlertDialog.Builder(getContext())
-                        .setTitle("背包")
+                        .setTitle("背包  金币：" + currentGold)
                         .setItems(labels, (dialog, which) -> {
-                            if (which < 0 || which >= items.size()) return;
-                            com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(which);
+                            if (which == 0) {
+                                showDropGoldDialog();
+                                return;
+                            }
+                            int itemIndex = which - 1;
+                            if (itemIndex < 0 || itemIndex >= items.size()) return;
+                            com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(itemIndex);
                             String name;
                             int stdMode;
                             try {
@@ -709,6 +716,43 @@ public final class Mir2LoginCanvasView extends View {
             loadError = "打开背包失败：" + error.getMessage();
             invalidate();
         }
+    }
+
+    private void showDropGoldDialog() {
+        android.widget.EditText amount = new android.widget.EditText(getContext());
+        amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        amount.setText("1");
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle("丢弃金币")
+                .setMessage("请输入要丢弃的金币数量")
+                .setView(amount)
+                .setPositiveButton("丢弃", (dialog, which) -> {
+                    int value;
+                    try {
+                        value = Integer.parseInt(amount.getText().toString().trim());
+                    } catch (NumberFormatException error) {
+                        Toast.makeText(getContext(), "金币数量无效", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (value <= 0) {
+                        Toast.makeText(getContext(), "金币数量必须大于 0", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    executeSessionCommand(() -> {
+                        session.dropGold(value);
+                        return Boolean.TRUE;
+                    }, (sent, failure) -> {
+                        if (failure != null) {
+                            loadError = "丢弃金币失败：" + failure.getMessage();
+                        } else {
+                            Toast.makeText(getContext(), "已提交丢弃金币请求",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                        invalidate();
+                    });
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void showEquipmentDialog() {
