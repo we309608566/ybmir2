@@ -27,7 +27,7 @@ public class Mir2MagicEffectManagerTest {
         byte[] target = new byte[] { 8, 0, 0, 0 };
         Mir2MagicFireEventDecoder.Event explosion = Mir2MagicFireEventDecoder.decode(
                 new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                        10, 77, 2, 1,
+                        10, 77, 2, 0x0102,
                         new String(target, java.nio.charset.StandardCharsets.ISO_8859_1)));
         assertTrue(explosion.delphiBodyLayout);
         assertEquals(0, explosion.renderEffectType());
@@ -35,7 +35,7 @@ public class Mir2MagicEffectManagerTest {
 
         Mir2MagicFireEventDecoder.Event monsterMagic = Mir2MagicFireEventDecoder.decode(
                 new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                        10, 77, 13, 32,
+                        10, 77, 2, 0x200d,
                         new String(target, java.nio.charset.StandardCharsets.ISO_8859_1)));
         assertEquals(15, monsterMagic.renderEffectType());
         assertTrue(manager.add(monsterMagic, 24, 16, 40, 32));
@@ -47,14 +47,14 @@ public class Mir2MagicEffectManagerTest {
         byte[] targetX = new byte[] { 5, 0, 0, 0 };
         Mir2MagicFireEventDecoder.Event explosion = Mir2MagicFireEventDecoder.decode(
                 new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                        20, 9001, 2, 1,
+                        20, 2, 1, 0x0102,
                         new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1)));
         assertTrue(manager.add(explosion, 24, 16));
         assertEquals(1, manager.activeCount());
 
         Mir2MagicFireEventDecoder.Event dedicatedWMon21 = Mir2MagicFireEventDecoder.decode(
                 new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                        21, 9002, 13, 31,
+                        21, 2, 1, 0x1f0d,
                         new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1)));
         assertFalse("WMon21 effect must not be substituted with a generic Magic.wzl explosion",
                 manager.add(dedicatedWMon21, 24, 16));
