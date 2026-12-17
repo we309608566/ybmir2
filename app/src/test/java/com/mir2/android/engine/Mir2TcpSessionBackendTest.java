@@ -128,7 +128,9 @@ public class Mir2TcpSessionBackendTest {
                     byte[] attack = readClientFrame(in);
                     int[] header = requestHeader(attack);
                     assertEquals(Mir2LocalProtocolServer.CM_HIT, header[1]);
-                    assertEquals(3, header[2]);
+                    assertEquals(120, header[2]);
+                    assertEquals(121, header[3]);
+                    assertEquals(3, header[4]);
 
                     writeResponse(out, Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, 0, "Biqi");
                     writeResponseWithPosition(out, Mir2LocalProtocolServer.SM_HIT,
@@ -137,7 +139,9 @@ public class Mir2TcpSessionBackendTest {
                     byte[] heavyAttack = readClientFrame(in);
                     int[] heavyHeader = requestHeader(heavyAttack);
                     assertEquals(Mir2LocalProtocolServer.CM_HEAVY_HIT, heavyHeader[1]);
-                    assertEquals(5, heavyHeader[2]);
+                    assertEquals(122, heavyHeader[2]);
+                    assertEquals(123, heavyHeader[3]);
+                    assertEquals(5, heavyHeader[4]);
                     writeResponseWithPosition(out, Mir2LocalProtocolServer.SM_HEAVY_HIT,
                             0, 0, 0, 5);
                     while (in.read() != -1) { }
@@ -151,7 +155,7 @@ public class Mir2TcpSessionBackendTest {
             try {
                 backend.exchange(Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
                 Mir2SessionResponse response = backend.attack(
-                        Mir2LocalProtocolServer.CM_HIT, 3);
+                        Mir2LocalProtocolServer.CM_HIT, 120, 121, 3);
                 assertEquals(Mir2LocalProtocolServer.SM_HIT, response.ident);
                 assertEquals(3, response.series);
                 java.util.List<Mir2SessionResponse> queued = backend.pollServerEvents(10);
@@ -159,7 +163,7 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, queued.get(0).ident);
                 assertEquals("Biqi", queued.get(0).body);
                 Mir2SessionResponse heavy = backend.attack(
-                        Mir2LocalProtocolServer.CM_HEAVY_HIT, 5);
+                        Mir2LocalProtocolServer.CM_HEAVY_HIT, 122, 123, 5);
                 assertEquals(Mir2LocalProtocolServer.SM_HEAVY_HIT, heavy.ident);
                 assertEquals(5, heavy.series);
             } finally {
