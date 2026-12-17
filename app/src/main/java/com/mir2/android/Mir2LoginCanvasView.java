@@ -1775,6 +1775,7 @@ public final class Mir2LoginCanvasView extends View {
     private void performWorldSkill() {
         if (worldScene == null) return;
         if (session.hasRemoteWorldEventStream()) {
+            try {
             List<com.mir2.android.engine.Mir2LearnedMagicDecoder.Magic> available = learnedMagics;
             if (available.isEmpty()) {
                 Toast.makeText(getContext(), "服务器尚未下发已学习的魔法列表", Toast.LENGTH_SHORT).show();
@@ -1794,6 +1795,10 @@ public final class Mir2LoginCanvasView extends View {
                     })
                     .setNegativeButton("取消", null)
                     .show();
+            } catch (IOException | RuntimeException error) {
+                loadError = "读取服务器魔法列表失败：" + error.getMessage();
+                invalidate();
+            }
             return;
         }
         try {
