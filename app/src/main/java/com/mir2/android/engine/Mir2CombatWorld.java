@@ -325,6 +325,15 @@ public final class Mir2CombatWorld {
             case SPELL:
                 human.controller.beginSpell();
                 break;
+            case STRUCK:
+                human.controller.beginStruck();
+                break;
+            case DIE:
+                human.controller.beginDeath();
+                break;
+            case SIT_DOWN:
+                human.controller.beginSitDown();
+                break;
             case STAND:
             default:
                 human.controller.face(direction);
