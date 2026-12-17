@@ -2,6 +2,8 @@
 
 Native Android client project for the Mir2 10th-anniversary resource and protocol profile.
 
+Current Android app version: **0.0.1** (versionCode 25).
+
 ## Runtime contract
 
 - Landscape, fullscreen Android activity; startup opens the login canvas directly.
