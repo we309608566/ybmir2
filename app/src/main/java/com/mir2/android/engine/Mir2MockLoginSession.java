@@ -21,6 +21,7 @@ public final class Mir2MockLoginSession {
     private final List<CharacterInfo> characters = new ArrayList<>();
     private int nextCharacterId = 1;
     private String worldMapName;
+    private int worldActorId = -1;
     private int worldSpawnX = -1, worldSpawnY = -1, worldDirection = 4;
     private String worldMapDescription = "";
     private int worldMapMusicId = -1;
@@ -74,6 +75,7 @@ public final class Mir2MockLoginSession {
     public synchronized String selectedServer() { return selectedServer; }
     public synchronized String selectedCharacterId() { return selectedCharacterId; }
     public synchronized String worldMapName() { return worldMapName; }
+    public synchronized int worldActorId() { return worldActorId; }
     public synchronized String worldMapDescription() { return worldMapDescription; }
     public synchronized int worldMapMusicId() { return worldMapMusicId; }
     public synchronized int worldSpawnX() { return worldSpawnX; }
@@ -316,6 +318,7 @@ public final class Mir2MockLoginSession {
         // Commit world state only after the complete map/logon pair and its
         // packed appearance block have passed validation.
         worldMapName = startMessages[0].body;
+        worldActorId = startMessages[1].recog;
         worldMapDescription = mapDescription;
         worldMapMusicId = mapMusicId;
         worldSpawnX = startMessages[1].param;
