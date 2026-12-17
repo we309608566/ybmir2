@@ -132,11 +132,8 @@ public class Mir2WorldSceneTest {
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
         try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
             for (int id = 1; id <= 65; id++) {
-                byte[] target = java.nio.ByteBuffer.allocate(4)
-                        .order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(id).array();
                 Mir2SessionResponse message = new Mir2SessionResponse(
-                        Mir2ProtocolMessageIds.SM_MAGIC_FIRE, id, 2, 3, 0x0605,
-                        new String(target, java.nio.charset.StandardCharsets.ISO_8859_1));
+                        Mir2ProtocolMessageIds.SM_MAGIC_FIRE, id, 2, 3, 0x0605, "");
                 world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(message));
             }
             java.util.List<Mir2MagicFireEventDecoder.Event> pending =
@@ -147,12 +144,10 @@ public class Mir2WorldSceneTest {
 
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                            700, 1, 1, 0x0101,
-                            "")));
+                            700, 1, 1, 0x0101, "")));
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                            701, 1, 2, 1,
-                            new String(target, java.nio.charset.StandardCharsets.ISO_8859_1))));
+                            701, 1, 2, 0x0101, "")));
             world.clearServerMagicFireEventsForCaster(700);
             pending = world.drainServerMagicFireEvents();
             assertEquals(1, pending.size());
@@ -160,14 +155,12 @@ public class Mir2WorldSceneTest {
 
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                            700, 1, 2, 1,
-                            new String(target, java.nio.charset.StandardCharsets.ISO_8859_1))));
+                            700, 1, 2, 0x0101, "")));
             world.advanceAnimation(16);
             assertEquals(1, world.activeMagicEffectCount());
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                            701, 1, 1, 0x0101,
-                            new String(target, java.nio.charset.StandardCharsets.ISO_8859_1))));
+                            701, 1, 1, 0x0101, "")));
             world.advanceAnimation(16);
             assertEquals(2, world.activeMagicEffectCount());
             world.clearServerMagicFireEventsForCaster(700);
