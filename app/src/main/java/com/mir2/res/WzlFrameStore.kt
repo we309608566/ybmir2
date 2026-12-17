@@ -7,6 +7,7 @@ class WzlFrameStore(
     libraries: Map<String, WzlLibrary>,
     cacheBytes: Int = (Runtime.getRuntime().maxMemory() / 8L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 ) {
+    private val librariesByName = libraries
     private val names = libraries.keys.sortedBy { it.lowercase() }
     private val byName = names.associateBy { it.lowercase() }
     private val bitmapPool = BitmapPool((cacheBytes / 4).coerceAtLeast(1024))
@@ -37,7 +38,7 @@ class WzlFrameStore(
     fun frame(libraryName: String, frameIndex: Int): Bitmap? {
         val canonical = byName[libraryName.lowercase()] ?: return fallback.resolve(libraryName, frameIndex) { library, index ->
             val entry = library.entries.getOrNull(index) ?: return@resolve null
-            PicDecoder.decode(library.file, entry.dataOffset.toLong(), bitmapPool)?.bitmap
+            PicDecoder.decode(library.file, entry.header, bitmapPool)?.bitmap
         }
         val libraryIndex = names.indexOf(canonical)
         val handle = (libraryIndex shl 24) or (frameIndex and 0x00ffffff)
@@ -48,6 +49,12 @@ class WzlFrameStore(
         }
         if (bitmap != null) handles.putBitmap(handle, bitmap)
         return bitmap
+    }
+
+    fun frameOffset(libraryName: String, frameIndex: Int): Pair<Int, Int>? {
+        val canonical = byName[libraryName.lowercase()] ?: return null
+        val header = librariesByName[canonical]?.entries?.getOrNull(frameIndex)?.header ?: return null
+        return header.offsetX to header.offsetY
     }
 
     fun clearDecoded() = handles.clearDecoded()
