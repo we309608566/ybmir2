@@ -65,6 +65,24 @@ public class Mir2AssetStoreTest {
         }
     }
 
+    @Test public void cachesEmptySparseFramesToAvoidRepeatedLibraryReads() throws Exception {
+        Path root = Files.createTempDirectory("mir2-store-empty-frame");
+        Path data = Files.createDirectories(root.resolve("data"));
+        Path image = data.resolve("empty.wzl");
+        byte[] wzl = new byte[64];
+        ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN).putInt(44, 1);
+        Files.write(image, wzl);
+        ByteBuffer index = ByteBuffer.allocate(52).order(ByteOrder.LITTLE_ENDIAN);
+        index.position(44);
+        index.putInt(1).putInt(0);
+        Files.write(data.resolve("empty.wzx"), index.array());
+        try (Mir2AssetStore store = new Mir2AssetStore(new Mir2ResourcePaths(root.toFile()), 1, 2)) {
+            assertNull(store.readFrame("empty.wzl", 0));
+            assertNull(store.readFrame("empty.wzl", 0));
+            assertEquals(0, store.cachedFrameCount());
+        }
+    }
+
     @Test public void doesNotCacheAFrameThatExceedsTheDecodedPixelBudget() throws Exception {
         Path root = Files.createTempDirectory("mir2-store-pixel-budget");
         Path data = Files.createDirectories(root.resolve("data"));
