@@ -584,7 +584,7 @@ public final class Mir2LoginCanvasView extends View {
     /** Coalesces inventory refresh requests while a server snapshot is outstanding. */
     private void requestRemoteBagSync() {
         if (session == null || !session.hasRemoteWorldEventStream()
-                || !bagSyncGate.begin() || sessionCommands.isClosed()) return;
+                || sessionCommands.isClosed() || !bagSyncGate.begin()) return;
         // Queue this refresh even while another command is active. The single
         // worker preserves wire order; executeSessionCommand intentionally
         // rejects concurrent UI actions and must not be used for sync traffic.
