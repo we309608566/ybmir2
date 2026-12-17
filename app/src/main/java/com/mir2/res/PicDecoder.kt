@@ -16,7 +16,7 @@ object PicDecoder {
     fun decode(file: File, dataOffset: Long): DecodedPic? {
         try {
             RandomAccessFile(file, "r").use { raf ->
-                require(dataOffset >= 0 && dataOffset + 10 <= raf.length()) {
+                require(dataOffset >= 0 && dataOffset + 6 <= raf.length()) {
                     "Frame header outside file: ${file.name} offset=$dataOffset"
                 }
                 raf.seek(dataOffset)
