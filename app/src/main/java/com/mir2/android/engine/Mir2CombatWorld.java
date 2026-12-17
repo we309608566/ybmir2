@@ -55,7 +55,7 @@ public final class Mir2CombatWorld {
         public final int count;
         public final int tileX;
         public final int tileY;
-        /** Original Items library frame index, or -1 when the mock item has no sprite identity. */
+        /** Original DnItems library frame index from the server's Looks field, or -1 when absent. */
         public final int lookIndex;
         private GroundItem(Item item) {
             id = item.id; name = item.name; count = item.count; tileX = item.x; tileY = item.y;
