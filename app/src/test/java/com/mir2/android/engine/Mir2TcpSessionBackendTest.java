@@ -484,6 +484,10 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(2, ran.series);
                     Mir2SessionResponse blocked = backend.move(2, false, 132, 128, new Mir2MapCollision(map));
                     assertEquals(11, blocked.ident);
+                    java.util.List<Mir2SessionResponse> later = backend.pollServerEvents(50);
+                    assertTrue(later.stream().anyMatch(event ->
+                            event.ident == 28 && event.param == 131
+                                    && event.tag == 128 && event.series == 2));
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
