@@ -17,14 +17,15 @@ data class WilFrame(
     val anchorX: Int,
     val anchorY: Int,
     val shadow: Int,
-    /** ARGB_8888 pixels; palette index zero is always transparent. */
     val argb: IntArray
 )
 
 /**
- * Decoder for the explicitly specified 12-byte WIL frame header and row RLE.
- * The caller must pass exactly one WIX-bounded frame slice; this decoder never
- * reads beyond [offset, offset + length).
+ * Decodes one WIX-bounded WIL frame.
+ * Frame header: int16 width/height/anchorX/anchorY, uint8 shadow, uint8 paletteCount.
+ * Palette: 256 BGRA entries (4 bytes each); palette index zero is transparent.
+ * RLE is row-bounded: high bit clear skips transparent pixels, high bit set repeats
+ * the following palette index. No read may cross the supplied frame slice.
  */
 object WilFrameDecoder {
     fun decode(
@@ -36,7 +37,9 @@ object WilFrameDecoder {
         if (offset < 0 || length < 0 || offset.toLong() + length > bytes.size) {
             fail(WilDecodeError.INVALID_SLICE, "invalid frame slice")
         }
-        if (length < 14) fail(WilDecodeError.HEADER_TOO_SHORT, "frame header requires 14 bytes")
+        if (length < FRAME_HEADER_BYTES) {
+            fail(WilDecodeError.HEADER_TOO_SHORT, "frame header requires $FRAME_HEADER_BYTES bytes")
+        }
 
         val input = ByteBuffer.wrap(bytes, offset, length).slice().order(ByteOrder.LITTLE_ENDIAN)
         val width = input.short.toInt()
@@ -45,68 +48,69 @@ object WilFrameDecoder {
         val anchorY = input.short.toInt()
         val shadow = input.get().toInt() and 0xff
         val paletteCount = input.get().toInt() and 0xff
+
         if (width <= 0 || height <= 0 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             fail(WilDecodeError.INVALID_DIMENSIONS, "invalid dimensions ${width}x${height}")
         }
-        val pixelCount = width.toLong() * height.toLong()
-        if (pixelCount > MAX_PIXELS) fail(WilDecodeError.INVALID_DIMENSIONS, "frame too large")
+        val pixelCountLong = width.toLong() * height.toLong()
+        if (pixelCountLong > MAX_PIXELS) fail(WilDecodeError.INVALID_DIMENSIONS, "frame too large")
+        val pixelCount = pixelCountLong.toInt()
 
-        val paletteSize = if (paletteCount == 0) 256 else paletteCount
-        val palette = if (paletteCount == 0) {
-            externalPalette ?: DEFAULT_PALETTE
+        // paletteCount is retained as header metadata. The original frame palette
+        // occupies a fixed 256-entry BGRA table; an external table is only a fallback
+        // for legacy frames whose paletteCount is zero and whose slice omits the table.
+        val paletteBytes = PALETTE_ENTRIES * PALETTE_ENTRY_BYTES
+        val palette: IntArray
+        if (input.remaining() >= paletteBytes) {
+            palette = IntArray(PALETTE_ENTRIES)
+            for (i in 0 until PALETTE_ENTRIES) {
+                val b = input.get().toInt() and 0xff
+                val g = input.get().toInt() and 0xff
+                val r = input.get().toInt() and 0xff
+                val a = input.get().toInt() and 0xff
+                palette[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
+            palette[0] = 0
+        } else if (paletteCount == 0 && externalPalette != null && externalPalette.size >= PALETTE_ENTRIES) {
+            palette = externalPalette.copyOf(PALETTE_ENTRIES)
+            palette[0] = 0
         } else {
-            if (paletteCount > 256 || input.remaining() < paletteCount * 3) {
-                fail(WilDecodeError.PALETTE_TRUNCATED, "palette bytes missing")
-            }
-            IntArray(256).also { colors ->
-                for (i in 0 until paletteCount) {
-                    val r = input.get().toInt() and 0xff
-                    val g = input.get().toInt() and 0xff
-                    val b = input.get().toInt() and 0xff
-                    colors[i] = (0xff shl 24) or (r shl 16) or (g shl 8) or b
-                }
-            }
+            fail(WilDecodeError.PALETTE_TRUNCATED, "256-entry BGRA palette missing")
         }
-        if (palette.size < 256) fail(WilDecodeError.INVALID_PALETTE, "palette must contain 256 entries")
 
-        val pixels = IntArray(pixelCount.toInt())
-        var sourcePixels = 0
-        var cursor = 0
-        while (sourcePixels < pixelCount.toInt()) {
+        val pixels = IntArray(pixelCount)
+        var position = 0
+        while (position < pixelCount) {
             if (!input.hasRemaining()) fail(WilDecodeError.RLE_TRUNCATED, "RLE ended before image was filled")
             val ctrl = input.get().toInt() and 0xff
             val run = (ctrl and 0x7f) + 1
-            if (run > width - (sourcePixels % width)) {
-                fail(WilDecodeError.RLE_OVERRUN, "RLE run crosses row boundary")
+            val remainingInRow = width - (position % width)
+            if (run > remainingInRow || run > pixelCount - position) {
+                fail(WilDecodeError.RLE_OVERRUN, "RLE run crosses row or image boundary")
             }
             if ((ctrl and 0x80) == 0) {
-                sourcePixels += run // transparent skip; IntArray is initially zero
+                // Transparent run: IntArray is zero-initialized.
+                position += run
             } else {
-                if (!input.hasRemaining()) fail(WilDecodeError.RLE_TRUNCATED, "repeat value missing")
+                if (!input.hasRemaining()) fail(WilDecodeError.RLE_TRUNCATED, "repeat palette index missing")
                 val index = input.get().toInt() and 0xff
-                if (index >= paletteSize) fail(WilDecodeError.INVALID_PALETTE, "pixel index $index exceeds palette size $paletteSize")
-                val color = if (index == 0) 0 else palette[index] or (0xff shl 24)
-                repeat(run) { pixels[cursor++] = color }
-                sourcePixels += run
+                val color = if (index == 0) 0 else palette[index]
+                java.util.Arrays.fill(pixels, position, position + run, color)
+                position += run
             }
-            if (cursor < sourcePixels) cursor = sourcePixels
         }
-        if (sourcePixels != pixelCount.toInt()) {
-            fail(WilDecodeError.PIXEL_COUNT_MISMATCH, "decoded $sourcePixels pixels, expected $pixelCount")
+        if (position != pixelCount) {
+            fail(WilDecodeError.PIXEL_COUNT_MISMATCH, "decoded $position pixels, expected $pixelCount")
         }
-        // The specified shadow flag is retained as metadata. Its visual outline
-        // algorithm is intentionally left to the renderer; no undocumented effect is invented.
         return WilFrame(width, height, anchorX, anchorY, shadow, pixels)
     }
 
     private fun fail(error: WilDecodeError, message: String): Nothing =
         throw WilDecodeException(error, "${error.name}: $message")
 
+    private const val FRAME_HEADER_BYTES = 10
+    private const val PALETTE_ENTRIES = 256
+    private const val PALETTE_ENTRY_BYTES = 4
     private const val MAX_DIMENSION = 8192
     private const val MAX_PIXELS = 16L * 1024L * 1024L
-
-    /** Safe neutral fallback palette; index zero remains transparent. */
-    val DEFAULT_PALETTE: IntArray = IntArray(256) { i ->
-        if (i == 0) 0 else (0xff shl 24) or (i shl 16) or (i shl 8) or i
-    }
 }
