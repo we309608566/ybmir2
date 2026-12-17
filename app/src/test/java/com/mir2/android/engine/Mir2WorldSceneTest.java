@@ -86,8 +86,9 @@ public class Mir2WorldSceneTest {
         int frameDraws;
         int circleDraws;
         int additiveFrameDraws;
+        int fillRectDraws;
         private final SceneRenderer.DrawSurface surface = new SceneRenderer.DrawSurface() {
-            @Override public void fillRect(float l, float t, float r, float b, int c) { }
+            @Override public void fillRect(float l, float t, float r, float b, int c) { fillRectDraws++; }
             @Override public void strokeRect(float l, float t, float r, float b, int c, float w) { }
             @Override public void line(float x1, float y1, float x2, float y2, int c, float w) { }
             @Override public void text(String value, float x, float y, float size, int color) { }
@@ -143,6 +144,44 @@ public class Mir2WorldSceneTest {
             assertEquals(1, withEntities.additiveFrameDraws);
             assertEquals("NPC appearances including MA46 and ground drops should use original sprites, not diagnostic circles",
                     baseline.circleDraws, withEntities.circleDraws);
+        }
+    }
+
+    @Test public void rendersRemoteHumanHealthBarAfterServerVitalsArrive() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+
+            assertTrue(world.upsertServerHuman(8100, 2, 2, 4, 0,
+                    Mir2PlayerController.Motion.STAND));
+            assertTrue(world.updateServerHumanVitals(8100, 40, 100));
+
+            CountingRenderTarget withRemoteHuman = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), withRemoteHuman);
+            assertEquals("remote player HP bar should draw background and current HP fill",
+                    baseline.fillRectDraws + 2, withRemoteHuman.fillRectDraws);
+        }
+    }
+
+    @Test public void rendersNpcHealthBarAfterServerVitalsArrive() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+
+            world.combatWorld().addNpc(7, "比奇城守卫", 1, 1, 1, "欢迎。",
+                    java.util.Collections.singletonList("离开"));
+            assertTrue(world.updateServerNpcVitals(7, 40, 100));
+
+            CountingRenderTarget withVitals = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), withVitals);
+            assertEquals("NPC HP background and current-health fill should be drawn",
+                    baseline.fillRectDraws + 2, withVitals.fillRectDraws);
         }
     }
 

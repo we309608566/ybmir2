@@ -242,6 +242,9 @@ public final class Mir2WorldScene implements Closeable {
                     context.surface().text(remote.name(), remoteX + 12, remoteY - 24, 10, 0xffe0f2f1);
                 }
             });
+            if (remote.maxHp() > 1) {
+                commands.add(remoteHumanHealthCommand(remote, remoteSortY));
+            }
         }
         for (Mir2CombatWorld.Actor monster : combatWorld.monsters()) {
             Mir2MonsterSpriteResolver.FrameRef sprite = Mir2MonsterSpriteResolver.resolve(
@@ -340,6 +343,9 @@ public final class Mir2WorldScene implements Closeable {
                     }
                 });
             }
+            if (npc.maxHp() > 1) {
+                commands.add(npcHealthCommand(npc));
+            }
         }
         final Mir2CombatWorld.Actor selectedMonster = combatWorld.selectedMonster();
         commands.add(new SceneRenderer.DrawCommand() {
@@ -395,6 +401,46 @@ public final class Mir2WorldScene implements Closeable {
         magicEffects.appendDrawCommands(commands, mapRuntime);
         mapEvents.appendDrawCommands(commands, mapRuntime);
         return commands;
+    }
+
+    private SceneRenderer.DrawCommand npcHealthCommand(Mir2CombatWorld.Npc npc) {
+        final float x = npc.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+        final float y = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+        final int hp = npc.hp();
+        final int maxHp = Math.max(1, npc.maxHp());
+        final float sortY = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT;
+        return new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+            @Override public float worldY() { return sortY; }
+            @Override public void draw(SceneRenderer.RenderContext context) {
+                float ratio = Math.max(0f, Math.min(1f, hp / (float) maxHp));
+                SceneRenderer.DrawSurface surface = context.surface();
+                surface.fillRect(x - 12, y - 22, x + 12, y - 19, 0xff5d2020);
+                if (ratio > 0f) {
+                    surface.fillRect(x - 12, y - 22, x - 12 + 24f * ratio, y - 19, 0xff66bb6a);
+                }
+            }
+        };
+    }
+
+    private SceneRenderer.DrawCommand remoteHumanHealthCommand(
+            Mir2CombatWorld.RemoteHuman human, float sortY) {
+        final float x = human.controller().worldX();
+        final float y = human.controller().worldY();
+        final int hp = human.hp();
+        final int maxHp = Math.max(1, human.maxHp());
+        return new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+            @Override public float worldY() { return sortY; }
+            @Override public void draw(SceneRenderer.RenderContext context) {
+                float ratio = Math.max(0f, Math.min(1f, hp / (float) maxHp));
+                SceneRenderer.DrawSurface surface = context.surface();
+                surface.fillRect(x - 12, y - 22, x + 12, y - 19, 0xff5d2020);
+                if (ratio > 0f) {
+                    surface.fillRect(x - 12, y - 22, x - 12 + 24f * ratio, y - 19, 0xff66bb6a);
+                }
+            }
+        };
     }
 
     private SceneRenderer.DrawCommand monsterHealthCommand(Mir2CombatWorld.Actor monster) {
