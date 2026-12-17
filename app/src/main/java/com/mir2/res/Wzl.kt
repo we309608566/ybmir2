@@ -46,6 +46,24 @@ object Wzl {
                 }
                 result += WzlEntry(index, next, flags, data)
             }
+            if (count > 0) {
+                val byOffset = starts.indices.associateBy { starts[it] }
+                val visited = BooleanArray(count)
+                var cursor = starts[0]
+                var traversed = 0
+                while (cursor != 0) {
+                    val index = byOffset[cursor]
+                        ?: throw IllegalArgumentException("WZL next pointer not in index table offset=$cursor file=${file.name}")
+                    require(!visited[index]) { "WZL directory chain cycle at index=$index file=${file.name}" }
+                    visited[index] = true
+                    traversed++
+                    cursor = result[index].nextOffset
+                    require(traversed <= count) { "WZL directory chain overflow file=${file.name}" }
+                }
+                require(traversed == count) {
+                    "WZL directory chain incomplete traversed=$traversed count=$count file=${file.name}"
+                }
+            }
             return WzlLibrary(file, tag, result)
         }
     }
