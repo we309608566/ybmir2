@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
 
     /** Optional /mir2/server.cfg enables the real TCP login gate; absent config keeps the mock server. */
     private void configureSessionBackend() {
-        File configFile = new File(Mir2ResourcePaths.defaultLocation().root(), "server.cfg");
+        File configFile = Mir2ResourcePaths.defaultLocation().resolve("server.cfg");
         if (!configFile.isFile()) return;
         try {
             Mir2ServerConfig config = Mir2ServerConfig.read(configFile);
