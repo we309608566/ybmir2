@@ -24,7 +24,7 @@ class HotZoneConfigRepository(
     fun startWatching() {
         reload()
         val parent = file.parentFile ?: return
-        observer = object : FileObserver(parent.absolutePath, CLOSE_WRITE or MOVED_TO or CREATE or DELETE) {
+        observer = object : FileObserver(parent.absolutePath, FileObserver.CLOSE_WRITE or FileObserver.MOVED_TO or FileObserver.CREATE or FileObserver.DELETE) {
             override fun onEvent(event: Int, path: String?) {
                 if (path == file.name || path == null) reload()
             }
