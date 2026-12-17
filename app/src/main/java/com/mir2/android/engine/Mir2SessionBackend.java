@@ -12,6 +12,13 @@ public interface Mir2SessionBackend {
     void setSpawn(int x, int y);
     Mir2SessionResponse runLogin(String raw);
     Mir2SessionResponse[] acknowledgeLoginNotice();
+    /** Receives unsolicited server messages on a worker thread; local backends have no event stream. */
+    default List<Mir2SessionResponse> pollServerEvents(int timeoutMs) throws IOException {
+        if (timeoutMs < 1 || timeoutMs > 60000) {
+            throw new IllegalArgumentException("event poll timeout must be in 1..60000 ms");
+        }
+        return java.util.Collections.emptyList();
+    }
     Mir2SessionResponse move(int direction, boolean run, Mir2MapCollision collision) throws IOException;
     /** Sends a basic attack action; unsupported backends return null. */
     default Mir2SessionResponse attack(int messageId, int direction) throws IOException { return null; }
