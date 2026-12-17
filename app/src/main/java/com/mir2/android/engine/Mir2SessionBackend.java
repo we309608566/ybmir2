@@ -49,6 +49,10 @@ public interface Mir2SessionBackend {
     default void useItem(int makeIndex) throws IOException {
         throw new UnsupportedOperationException("item use is not supported by this backend");
     }
+    /** Drops a quantity from the server-owned bag item. */
+    default void dropItem(int makeIndex, int quantity) throws IOException {
+        throw new UnsupportedOperationException("item drop is not supported by this backend");
+    }
     default void pickup() throws IOException {
         throw new UnsupportedOperationException("ground-item pickup is not supported by this backend");
     }
