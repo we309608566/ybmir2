@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 
 /** BiQi world scene joining the original MAP renderer, human sprites and local movement. */
@@ -22,6 +24,19 @@ public final class Mir2WorldScene implements Closeable {
     private final Mir2MagicEffectManager magicEffects = new Mir2MagicEffectManager();
     private final Mir2MapEventManager mapEvents = new Mir2MapEventManager();
     private final Deque<Mir2MagicFireEventDecoder.Event> pendingServerMagicFire = new ArrayDeque<>();
+    private final Map<Integer, DoorState> serverDoors = new HashMap<>();
+
+    public static final class DoorState {
+        public final int id;
+        public final int tileX;
+        public final int tileY;
+        public final boolean open;
+        public final boolean locked;
+        private DoorState(int id, int tileX, int tileY, boolean open, boolean locked) {
+            this.id = id; this.tileX = tileX; this.tileY = tileY;
+            this.open = open; this.locked = locked;
+        }
+    }
     private boolean runMode;
     private int lastFootstepSoundIndex = -1;
     private boolean nextFootstepLeft = true;
@@ -857,9 +872,32 @@ public final class Mir2WorldScene implements Closeable {
     }
 
     public synchronized void updateServerDoor(int tileX, int tileY, boolean open) throws IOException {
+        updateServerDoor(-1, tileX, tileY, open, false);
+    }
+
+    public synchronized void updateServerDoor(int doorId, int tileX, int tileY,
+            boolean open, boolean locked) throws IOException {
         ensureOpen();
         collision.setDoorOpen(tileX, tileY, open);
         mapRuntime.setDoorOpen(tileX, tileY, open);
+        if (doorId >= 0) serverDoors.put(doorId, new DoorState(doorId, tileX, tileY, open, locked));
+    }
+
+    public synchronized DoorState nearestServerDoor(int maxDistance) throws IOException {
+        ensureOpen();
+        if (maxDistance < 0) return null;
+        Mir2CombatWorld.PlayerState state = combatWorld.player();
+        DoorState nearest = null;
+        int nearestDistance = Integer.MAX_VALUE;
+        for (DoorState door : serverDoors.values()) {
+            if (door.locked || door.open) continue;
+            int distance = Math.abs(door.tileX - state.tileX) + Math.abs(door.tileY - state.tileY);
+            if (distance <= maxDistance && distance < nearestDistance) {
+                nearest = door;
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
     }
 
     public synchronized void updateServerBagItems(java.util.List<Mir2BagItemsDecoder.Item> items)
