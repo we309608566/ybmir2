@@ -227,7 +227,6 @@ public final class Mir2LoginCanvasView extends View {
                     com.mir2.android.engine.Mir2StandardItemDecoder.decode(event);
             // Item actions use serverItemDefs while legacy name rendering reads
             // serverStandardItems. Both are views of this same authoritative table.
-            worldScene.updateServerItemDefs(definitions);
             worldScene.updateServerStandardItems(definitions);
             return;
         }
@@ -602,7 +601,7 @@ public final class Mir2LoginCanvasView extends View {
                 for (int i = 0; i < items.size(); i++) {
                     com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(i);
                     com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
-                            scene.combatWorld().serverItemDefinition(item.itemIndex);
+                            scene.combatWorld().serverStandardItem(item.itemIndex);
                     String name = definition == null || definition.name.isEmpty()
                             ? "物品 #" + item.itemIndex : definition.name;
                     labels[i] = name + "  " + item.durability + "/" + item.maxDurability;
@@ -616,7 +615,7 @@ public final class Mir2LoginCanvasView extends View {
                             int stdMode;
                             try {
                                 com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
-                                        scene.combatWorld().serverItemDefinition(item.itemIndex);
+                                        scene.combatWorld().serverStandardItem(item.itemIndex);
                                 name = definition == null ? "物品 #" + item.itemIndex : definition.name;
                                 stdMode = definition == null ? -1 : definition.stdMode;
                             } catch (IOException | RuntimeException error) {
@@ -731,7 +730,7 @@ public final class Mir2LoginCanvasView extends View {
             for (int i = 0; i < items.size(); i++) {
                 com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(i);
                 com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
-                        scene.combatWorld().serverItemDefinition(item.itemIndex);
+                        scene.combatWorld().serverStandardItem(item.itemIndex);
                 String name = definition == null ? "物品 #" + item.itemIndex : definition.name;
                 labels[i] = equipmentSlotName(item.slot) + "  " + name + "  "
                         + item.durability + "/" + item.maxDurability;
@@ -798,7 +797,7 @@ public final class Mir2LoginCanvasView extends View {
             for (int i = 0; i < items.size(); i++) {
                 com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(i);
                 com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
-                        worldScene.combatWorld().serverItemDefinition(item.itemIndex);
+                        worldScene.combatWorld().serverStandardItem(item.itemIndex);
                 String name = definition == null || definition.name.isEmpty()
                         ? "物品 #" + item.itemIndex : definition.name;
                 labels[i] = name + "  耐久 " + item.durability + "/" + item.maxDurability;
