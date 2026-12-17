@@ -193,7 +193,9 @@ public final class Mir2WorldScene implements Closeable {
             try {
                 WzlWzxLibrary.Frame remoteBody = mapRuntime.readFrame(
                         "Hum.wzl", controller.bodyFrameIndex());
-                commands.add(frameCommand(remoteBody, remoteX, remoteY, remoteSortY));
+                if (remoteBody != null) {
+                    commands.add(frameCommand(remoteBody, remoteX, remoteY, remoteSortY));
+                }
             } catch (IOException | IndexOutOfBoundsException missingRemoteBody) {
                 // Preserve other actors if this archive lacks the selected human frame.
             }
