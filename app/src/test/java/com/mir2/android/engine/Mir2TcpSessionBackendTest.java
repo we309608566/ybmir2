@@ -583,6 +583,12 @@ public class Mir2TcpSessionBackendTest {
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
+            } catch (IOException transportFailure) {
+                if (serverFailure.get() != null) {
+                    throw new AssertionError("RunGate fixture failed before the client transport closed",
+                            serverFailure.get());
+                }
+                throw transportFailure;
             } finally {
                 backend.close();
                 server.join(4000);
