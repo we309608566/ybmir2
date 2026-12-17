@@ -184,7 +184,7 @@ public final class Mir2WorldScene implements Closeable {
         }
         for (Mir2CombatWorld.Actor monster : combatWorld.monsters()) {
             Mir2MonsterSpriteResolver.FrameRef sprite = Mir2MonsterSpriteResolver.resolve(
-                    monster.race, monster.appearance, 0, Mir2MonsterSpriteResolver.Action.STAND, 0);
+                    monster.race, monster.appearance, monster.direction, monster.action, monster.animationFrame);
             WzlWzxLibrary.Frame monsterFrame = null;
             if (sprite != null) {
                 try {
@@ -528,7 +528,9 @@ public final class Mir2WorldScene implements Closeable {
     }
 
     public synchronized void advanceAnimation(long elapsedMs) {
-        if (!closed) player.advanceAnimation(elapsedMs);
+        if (closed) return;
+        player.advanceAnimation(elapsedMs);
+        combatWorld.advanceAnimation(elapsedMs);
     }
 
     /** Updates the visible mobile joystick knob, clamped to its original touch radius. */
