@@ -8,6 +8,14 @@ import java.util.Collections;
 import static org.junit.Assert.*;
 
 public class Mir2CombatWorldTest {
+    @Test public void preservesMonsterRaceAndAppearanceForOriginalSpriteResolution() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        int id = world.spawnMonster("稻草人", 28, 3, 2, 25, 18, 27);
+        Mir2CombatWorld.Actor monster = world.monster(id);
+        assertEquals(18, monster.race);
+        assertEquals(27, monster.appearance);
+    }
+
     @Test public void normalAndHeavyAttacksDamageNearbyMonstersAndAwardExperienceOnce() {
         Mir2CombatWorld world = new Mir2CombatWorld(10, 10, 100, 40);
         int monster = world.spawnMonster("稻草人", 28, 11, 10, 25);
