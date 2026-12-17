@@ -19,7 +19,8 @@ class WilReader private constructor(
     private val wilFile: File,
     val wix: WixReader,
     val palette: IntArray,
-    private val compressed: Boolean
+    private val compressed: Boolean,
+    private val dataStart: Long
 ) {
     data class Frame(
         val bitmap: Bitmap,
@@ -34,6 +35,9 @@ class WilReader private constructor(
         require(index in 0 until wix.imageCount) { "WIL frame index out of range: $index" }
         RandomAccessFile(wilFile, "r").use { input ->
             val offset = wix.offsetOf(index)
+            require(offset >= dataStart) {
+                "WIL frame $index has an empty or invalid offset: $offset (data starts at $dataStart)"
+            }
             require(offset + 8L <= input.length()) { "WIL frame header outside file at $offset" }
             input.seek(offset)
             val header = ByteArray(8)
@@ -151,7 +155,15 @@ class WilReader private constructor(
                     val blue = bytes[p + 2].toInt() and 0xff
                     palette[i] = (0xff shl 24) or (red shl 16) or (green shl 8) or blue
                 }
-                return WilReader(wilFile, wix, palette, compressed)
+                val dataStart = 56L + actualPaletteBytes
+                // Reject corrupt non-empty offsets before any frame is requested. Zero
+                // entries are retained as empty slots and fail locally when decoded.
+                wix.offsets().forEachIndexed { index, offset ->
+                    if (offset != 0L) require(offset >= dataStart && offset < input.length()) {
+                        "WIX image $index points into WIL header/palette or beyond file: $offset"
+                    }
+                }
+                return WilReader(wilFile, wix, palette, compressed, dataStart)
             }
         }
 
