@@ -14,9 +14,11 @@ class LegacyFrameDecoder(
 
     fun feed(bytes: ByteArray): List<LegacyFrame> {
         if (bytes.isEmpty()) return emptyList()
-        require(pending.size.toLong() + bytes.size.toLong() <= MAX_RECV_BUFFER.toLong()) {
-            pending = ByteArray(0)
-            "legacy receive buffer exceeded $MAX_RECV_BUFFER bytes"
+        if (pending.size.toLong() + bytes.size.toLong() > MAX_RECV_BUFFER.toLong()) {
+            reset()
+            throw LegacyFrameOverflowException(
+                "legacy receive buffer exceeded $MAX_RECV_BUFFER bytes"
+            )
         }
 
         val combined = ByteArray(pending.size + bytes.size)
