@@ -32,7 +32,7 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
 - Verify the exact original login/selection/creation artwork and hit areas against those assets.
 - Wire the TCP session backend into the interactive UI when the real server endpoint/protocol configuration is supplied; the current UI uses the local mock backend.
 - Compare WIL/WIX fallback output and palette/origin behavior against any older real resource archives if those sets are required.
-- Compare the implemented MA9–MA25 monster frame layouts against the actual 10th-anniversary archives; NPC and item appearances still use diagnostic markers.
+- Port MA9–MA47 monster action-family layouts and explicit race/appearance selection from the reference client; compare all mapped frame offsets against the actual 10th-anniversary archives before treating them as visually verified. NPC and item appearances still use diagnostic markers.
 - Connect real RunGate combat messages and asynchronous world-entity updates after the TCP session event pump and server endpoint/protocol configuration are available.
 
 See [docs/canvas-contract.md](docs/canvas-contract.md) and [docs/resource-loading.md](docs/resource-loading.md).
