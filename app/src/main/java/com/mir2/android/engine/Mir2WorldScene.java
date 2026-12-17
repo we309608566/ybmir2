@@ -241,7 +241,7 @@ public final class Mir2WorldScene implements Closeable {
         }
         for (Mir2CombatWorld.Npc npc : combatWorld.npcs()) {
             WzlWzxLibrary.Frame npcFrame = null;
-            Mir2NpcSpriteResolver.FrameRef npcSprite = Mir2NpcSpriteResolver.resolve(npc.appearance, 0, npc.animationFrame());
+            Mir2NpcSpriteResolver.FrameRef npcSprite = Mir2NpcSpriteResolver.resolve(npc.appearance, npc.direction, npc.animationFrame());
             if (npcSprite != null) {
                 try {
                     npcFrame = mapRuntime.readFrame(npcSprite.libraryPath, npcSprite.frameIndex);
