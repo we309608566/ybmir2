@@ -330,11 +330,13 @@ public final class Mir2CombatWorld {
             String previousName = human == null ? "玩家#" + id : human.name;
             int previousHp = human == null ? 1 : human.hp;
             int previousMaxHp = human == null ? 1 : human.maxHp;
+            boolean previousServerVitalsKnown = human != null && human.serverVitalsKnown;
             Mir2PlayerController controller = new Mir2PlayerController(
                     tileX, tileY, direction, dress, weapon, hair, sex);
             human = new RemoteHuman(id, previousName, feature, controller);
             human.hp = previousHp;
             human.maxHp = previousMaxHp;
+            human.serverVitalsKnown = previousServerVitalsKnown;
             remoteHumans.put(id, human);
         }
         switch (motion) {
