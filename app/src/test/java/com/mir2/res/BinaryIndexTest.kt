@@ -16,6 +16,7 @@ class BinaryIndexTest {
                 writeIntLE(raf, 7)
                 writeIntLE(raf, 52)
                 writeIntLE(raf, 60)
+                raf.write(byteArrayOf(0, 0, 0, 0))
             }
             val index = Wix.read(file)
             assertEquals(2, index.size)
