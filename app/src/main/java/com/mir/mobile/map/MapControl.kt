@@ -6,8 +6,16 @@ import com.mir.mobile.objects.PlayerObject
 import com.mir.mobile.objects.delta
 
 /** World map state. Draw pass order mirrors Crystal Client/MirObjects/MapControl.cs. */
-class MapControl(val width:Int,val height:Int) {
-    val cells=Array(height){Array(width){CellInfo()} }
+class MapControl(width:Int,height:Int) {
+    var width:Int=width
+        private set
+    var height:Int=height
+        private set
+    var cells=Array(height){Array(width){CellInfo()} }
+        private set
+    fun loadMap(data:MapReader.MapData) {
+        width=data.width;height=data.height;cells=data.cells;floorValid=false
+    }
     var floorValid=false
     var mapName=""
     var backgroundIndex=10
