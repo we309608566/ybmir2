@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.util.Log
+import com.mir2.android.server.transport.AuthenticatedLocalSocketTransport
 import com.mir2.android.server.transport.LocalSocketHost
 import com.mir2.core.server.LogicalServiceRegistry
 import com.mir2.core.server.LogicalServiceState
