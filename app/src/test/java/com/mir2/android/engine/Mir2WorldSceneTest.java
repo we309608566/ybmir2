@@ -47,7 +47,14 @@ public class Mir2WorldSceneTest {
         for (int i = 0; i < 20; i++) npcFrames[4 + i] = 2580 + i;
         writeLibrary(data, "Npc", 5000, npcFrames);
         writeLibrary(data, "DnItems", 128, 42);
-        writeLibrary(data, "Magic", 171, 170);
+        int[] magicFrames = new int[21];
+        magicFrames[0] = 170;
+        for (int i = 0; i < 10; i++) magicFrames[i + 1] = 1390 + i;
+        for (int i = 0; i < 6; i++) magicFrames[i + 11] = 1630 + i;
+        writeLibrary(data, "Magic", 1640, magicFrames);
+        writeLibrary(data, "WMon6", 421, 420);
+        writeLibrary(data, "WEffect", 69, 64, 65, 66, 67, 68);
+        writeLibrary(data, "WMon7", 1350, 1349);
         writeLibrary(data, "Mon21", 202, 201);
         writeLibrary(data, "Mon22", 207, 206);
         ByteBuffer mapData = ByteBuffer.allocate(52 + 4 * 4 * 12).order(ByteOrder.LITTLE_ENDIAN);
@@ -154,6 +161,41 @@ public class Mir2WorldSceneTest {
             world.applyServerPlayerAlive(80, 100);
             assertEquals(Mir2PlayerController.Motion.STAND, world.playerMotion());
             assertEquals(80, world.combatWorld().player().hp);
+        }
+    }
+
+    @Test public void rendersAndRemovesSourceMappedServerMapEvents() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+
+            assertTrue(world.showServerMapEvent(5001, 1, 1, 1, 0)); // ET_DIGOUTZOMBI / WMon6
+            assertTrue(world.showServerMapEvent(5002, 1, 2, 3, 3)); // ET_PILESTONES / WEffect
+            assertTrue(world.showServerMapEvent(5003, 2, 1, 4, 0)); // ET_HOLYCURTAIN / Magic
+            assertTrue(world.showServerMapEvent(5004, 2, 2, 5, 0)); // ET_FIRE / Magic
+            assertTrue(world.showServerMapEvent(5005, 3, 2, 6, 0)); // ET_SCULPEICE / WMon7
+            assertFalse("duplicate server event IDs must not create duplicate effects",
+                    world.showServerMapEvent(5001, 1, 1, 1, 0));
+            assertEquals(5, world.serverMapEventCount());
+
+            CountingRenderTarget shown = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), shown);
+            assertEquals(baseline.frameDraws + 5, shown.frameDraws);
+            assertEquals(2, shown.additiveFrameDraws);
+
+            world.advanceAnimation(200);
+            CountingRenderTarget animated = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), animated);
+            assertEquals(baseline.frameDraws + 5, animated.frameDraws);
+
+            assertTrue(world.hideServerMapEvent(5003));
+            assertFalse(world.hideServerMapEvent(5003));
+            assertEquals(4, world.serverMapEventCount());
+            world.clearServerActors();
+            assertEquals(0, world.serverMapEventCount());
         }
     }
 
