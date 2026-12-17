@@ -2,25 +2,19 @@
 
 ## Included
 
-- Native Android startup directly to the account login canvas.
-- Local mock account flow: login, registration, password change, server/zone selection, character create/delete/select, and BiQi entry.
-- 640×480 logical scene, WZL/WZX primary resource loading, legacy WIL/WIX fallback, MAP parsing/collision, camera, joystick, and walk/run.
-- RunGate one-way CM_WALK / CM_RUN with asynchronous SM_MOVEFAIL correction.
-- Remote ground-item pickup (CM_PICKUP) and NPC click (CM_CLICKNPC).
-- Delphi SM_MERCHANTSAY parsing: NPC name, line breaks, centered text, and clickable tagged links; selected link tags are submitted with CM_MERCHANTDLGSELECT.
-- Server learned-magic list (SM_SENDMYMAGIC) and source-layout CM_SPELL requests.
-- SM_STRUCK 16-byte Delphi body decoding, monster HP update, and struck reaction; remote-human struck updates.
-- Bounded event processing and background network command execution.
+- Native Android startup directly into the account login canvas.
+- Local mock account flow: login, registration, password change, server selection, character create/delete/select, and entry to BiQi.
+- External 10th-anniversary resource loading using WZL/WZX as primary and legacy WIL/WIX fallback; MAP parsing, collision, layered scene rendering, camera, joystick and walk/run toggle.
+- TCP RunGate movement, basic attack, pickup, NPC click, source-layout merchant dialogue link selection, and learned-magic selection with source-layout CM_SPELL requests.
+- Asynchronous server event handling for map music, actors, ground drops, struck HP, merchant dialogue and spell effects.
+- Unit-test suite and Android debug APK assembly must pass before release publication.
 
-## Verification
+## Install / runtime requirements
 
-- Full Gradle unit-test suite passed.
-- Android debug APK assembly passed.
-- The APK is debug-signed for sideload installation.
+- Debug-signed APK for sideload testing.
+- Copy the original game resources to `/storage/emulated/0/mir2/data`, `/storage/emulated/0/mir2/map`, and `/storage/emulated/0/mir2/wav`.
+- Optional remote server settings belong in `/storage/emulated/0/mir2/server.cfg`; use values supplied by the server operator. Without a valid file the app uses the local mock session.
 
-## Runtime requirements and remaining integration
+## Validation boundary
 
-- Place the original 10th-anniversary archives on the device under /storage/emulated/0/mir2/data, /map, and /wav; the APK does not bundle these user-owned archives.
-- Configure /storage/emulated/0/mir2/server.cfg with the actual server operator's login-gate host, port, and server selection name to use a live server. No public server endpoint is embedded.
-- Visual comparison of frame offsets and original UI hit areas still requires the actual device archives and user-side testing.
-- Live merchant buy/sell/repair transactions, complete authoritative inventory/loot synchronization, and remaining server-authoritative skill/effect families are not claimed complete by this release.
+The CI suite validates code contracts and synthetic fixtures. Exact visual output against the user's actual 10th-anniversary archives, device-specific storage access, and the full live-server handshake still require installation and testing with the user's real assets and server configuration. Full merchant buy/sell/repair, complete inventory synchronization, and remaining authoritative combat/effect families are not claimed as complete in this release.
