@@ -238,15 +238,16 @@ public final class Mir2MagicEffectManager {
             case 15: // Delphi mt13: WMon21/WMon22 special animation
                 if (number == 31) {
                     effect.library = "Mon21.wzl";
-                    effect.baseIndex = 3580;
                 } else if (number == 36) {
                     effect.library = "Mon22.wzl";
-                    effect.baseIndex = 3520;
                 } else {
                     return null;
                 }
+                // TMagicEff.Create assigns EffectBase=effnum and then
+                // MagExplosionBase=EffectBase+EXPLOSIONBASE (170).
+                effect.baseIndex = number + 170;
                 effect.maxFrames = 20;
-                effect.frameTimeMs = 20;
+                effect.frameTimeMs = 50;
                 break;
             default: // Unknown effect types follow Delphi's explosion fallback.
                 effect.baseIndex = effectBase(number - 1) + 170;
