@@ -323,11 +323,12 @@ public final class Mir2CombatWorld {
             throw new IllegalStateException("remote human actor capacity reached");
         }
         if (human == null || human.feature != feature) {
+            String previousName = human == null ? "玩家#" + id : human.name;
             int previousHp = human == null ? 1 : human.hp;
             int previousMaxHp = human == null ? 1 : human.maxHp;
             Mir2PlayerController controller = new Mir2PlayerController(
                     tileX, tileY, direction, dress, weapon, hair, sex);
-            human = new RemoteHuman(id, "玩家#" + id, feature, controller);
+            human = new RemoteHuman(id, previousName, feature, controller);
             human.hp = previousHp;
             human.maxHp = previousMaxHp;
             remoteHumans.put(id, human);
