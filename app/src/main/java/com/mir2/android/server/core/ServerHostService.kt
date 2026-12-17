@@ -15,17 +15,21 @@ import com.mir2.android.server.transport.AuthenticatedLocalSocketTransport
 import com.mir2.android.server.transport.LocalSocketHost
 import com.mir2.core.server.LogicalServiceRegistry
 import com.mir2.core.server.LogicalServiceState
+import com.mir2.core.transport.ByteStreamConnection
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * M0 host lifecycle plus the authenticated local transport bootstrap.
+ * M0 host lifecycle plus authenticated local stream dispatch.
+ * The bounded handoff queue transfers accepted streams to the protocol/session owner.
  * The six entries remain logical registrations, not game business services.
  */
 class ServerHostService : Service() {
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
     @Volatile private var localSocketHost: LocalSocketHost? = null
+    private val authenticatedConnections = ArrayBlockingQueue<ByteStreamConnection>(AUTHENTICATED_CONNECTION_CAPACITY)
     private val localBinder = HostBinder()
     private val serviceRegistry = LogicalServiceRegistry { event ->
         val state = if (event.state == LogicalServiceState.READY) "SKELETON_READY" else "SKELETON_STOPPED"
@@ -33,15 +37,25 @@ class ServerHostService : Service() {
     }
 
     inner class HostBinder : Binder() {
-        /** Returns an authenticated socket for an in-process client component. */
+        /** Returns an authenticated socket for an in-process local client component. */
         fun connectLocalClient() = checkNotNull(localSocketHost) {
             "local transport is not ready"
         }.connectClient()
 
-        /** Core-facing stream API; call from a dedicated IO worker. */
+        /** Core-facing client stream API; call from a dedicated IO worker. */
         fun connectTransport() = AuthenticatedLocalSocketTransport(checkNotNull(localSocketHost) {
             "local transport is not ready"
         }).connect()
+
+        /**
+         * Transfers one authenticated server-side stream to the protocol/session layer.
+         * This is blocking up to timeoutMillis and must never be called on the UI thread.
+         */
+        @Throws(InterruptedException::class)
+        fun takeAuthenticatedConnection(timeoutMillis: Long): ByteStreamConnection? {
+            require(timeoutMillis >= 0) { "timeoutMillis must not be negative" }
+            return authenticatedConnections.poll(timeoutMillis, TimeUnit.MILLISECONDS)
+        }
     }
 
     override fun onCreate() {
@@ -54,10 +68,21 @@ class ServerHostService : Service() {
         checkNotNull(handler).post {
             serviceRegistry.startAll()
             try {
-                localSocketHost = LocalSocketHost().also { it.start() }
+                localSocketHost = LocalSocketHost(
+                    onAuthenticatedConnection = ::enqueueAuthenticatedConnection
+                ).also { it.start() }
             } catch (error: Exception) {
                 Log.e(TAG, "LOCAL_TRANSPORT_START_FAILED", error)
             }
+        }
+    }
+
+    private fun enqueueAuthenticatedConnection(connection: ByteStreamConnection) {
+        if (!authenticatedConnections.offer(connection)) {
+            Log.w(TAG, "LOCAL_SOCKET_SESSION_QUEUE_FULL")
+            connection.close()
+        } else {
+            Log.i(TAG, "LOCAL_SOCKET_SESSION_QUEUED")
         }
     }
 
@@ -73,6 +98,12 @@ class ServerHostService : Service() {
             try {
                 localSocketHost?.close()
                 localSocketHost = null
+                while (true) {
+                    val connection = authenticatedConnections.poll() ?: break
+                    try { connection.close() } catch (error: Exception) {
+                        Log.w(TAG, "LOCAL_SOCKET_QUEUED_CONNECTION_CLOSE_FAILED", error)
+                    }
+                }
                 serviceRegistry.stopAll()
             } catch (error: Exception) {
                 Log.e(TAG, "HOST_CLEANUP_FAILED", error)
@@ -124,6 +155,7 @@ class ServerHostService : Service() {
         private const val TAG = "Mir2Server"
         private const val CHANNEL_ID = "mir2_local_server"
         private const val NOTIFICATION_ID = 27001
+        private const val AUTHENTICATED_CONNECTION_CAPACITY = 16
         private const val CLEANUP_TIMEOUT_SECONDS = 3L
         private const val WORKER_JOIN_TIMEOUT_MILLIS = 2_000L
     }
