@@ -113,9 +113,13 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
     }
 
     private fun findManifest(name: String): File? {
-        val relative = listOf("Data/$name.atlas.json", "data/$name.atlas.json", "$name.atlas.json")
-        return relative.asSequence().map { runCatching { root.resolve(it) }.getOrNull() }
-            .filterNotNull().firstOrNull { it.isFile }
+        val relative = if (name.contains('/') || name.contains('\\\\')) {
+            listOf("$name.atlas.json")
+        } else {
+            listOf("Data/$name.atlas.json", "$name.atlas.json")
+        }
+        return relative.asSequence().mapNotNull { runCatching { root.find(it) }.getOrNull() }
+            .firstOrNull()
     }
 
     private fun frameKey(action: Int, frame: Int): Long =
