@@ -290,6 +290,13 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         trace.add("CM_TAKEOFFITEM slot=" + slot);
     }
 
+    /** Sends Delphi CMEAT: Recog=MakeIndex. */
+    @Override public synchronized void useItem(int makeIndex) throws IOException {
+        if (makeIndex <= 0) throw new IllegalArgumentException("invalid item MakeIndex");
+        transport.sendRequest(Mir2LocalProtocolServer.CM_EAT, makeIndex, 0, 0, 0, new byte[0]);
+        trace.add("CMEAT makeIndex=" + makeIndex);
+    }
+
     /** Sends Delphi's one-way CM_PICKUP; inventory/drop changes arrive as later SM events. */
     @Override public synchronized void pickup() throws IOException {
         transport.sendRequest(Mir2LocalProtocolServer.CM_PICKUP, 0, 0, 0, 0, new byte[0]);
