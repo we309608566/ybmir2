@@ -651,7 +651,7 @@ public final class Mir2LoginCanvasView extends View {
                             details.setNeutralButton("丢弃", (ignored, result) ->
                                     new android.app.AlertDialog.Builder(getContext())
                                             .setMessage("确认丢弃 1 个 " + name + "？")
-                                            .setPositiveButton("丢弃", (confirm, which) ->
+                                            .setPositiveButton("丢弃", (confirm, selected) ->
                                                     executeSessionCommand(() -> {
                                                         session.dropItem(item.makeIndex, 1);
                                                         return Boolean.TRUE;
