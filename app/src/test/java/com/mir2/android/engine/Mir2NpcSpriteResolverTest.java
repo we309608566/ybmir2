@@ -35,9 +35,17 @@ public class Mir2NpcSpriteResolverTest {
     @Test public void resolvesOriginalMa46TwentyFrameNonDirectionalStandBand() {
         assertEquals(20, Mir2NpcSpriteResolver.animationFrameCount(42));
         assertEquals(100, Mir2NpcSpriteResolver.animationFrameDurationMs(42));
-        assertEquals(2580, Mir2NpcSpriteResolver.resolve(42, 0, 0).frameIndex);
+        Mir2NpcSpriteResolver.FrameRef effect42 = Mir2NpcSpriteResolver.resolve(42, 0, 0);
+        assertEquals(2580, effect42.frameIndex);
+        assertTrue(effect42.additive);
+        assertEquals(71f, effect42.anchorOffsetX, 0f);
+        assertEquals(5f, effect42.anchorOffsetY, 0f);
         assertEquals(2599, Mir2NpcSpriteResolver.resolve(42, 2, 19).frameIndex);
-        assertEquals(2640, Mir2NpcSpriteResolver.resolve(44, 1, 0).frameIndex);
+        Mir2NpcSpriteResolver.FrameRef effect44 = Mir2NpcSpriteResolver.resolve(44, 1, 0);
+        assertEquals(2640, effect44.frameIndex);
+        assertEquals(7f, effect44.anchorOffsetX, 0f);
+        assertEquals(12f, effect44.anchorOffsetY, 0f);
+        assertFalse(Mir2NpcSpriteResolver.resolve(41, 0, 0).additive);
         assertNull(Mir2NpcSpriteResolver.resolve(42, 0, 20));
     }
 
