@@ -20,6 +20,7 @@ public final class Mir2MagicEffectManager {
     };
 
     private static final class Effect {
+        int casterId;
         int baseIndex;
         int maxFrames;
         long frameTimeMs;
@@ -72,6 +73,7 @@ public final class Mir2MagicEffectManager {
         float targetY = event.targetY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
         Effect effect = create(event.effectType, number, sourceX, sourceY, targetX, targetY);
         if (effect == null) return false;
+        effect.casterId = event.casterId;
         effects.add(effect);
         return true;
     }
@@ -102,6 +104,11 @@ public final class Mir2MagicEffectManager {
     public synchronized int activeCount() { return effects.size(); }
 
     public synchronized void clear() { effects.clear(); }
+
+    public synchronized void clearForCaster(int casterId) {
+        Iterator<Effect> iterator = effects.iterator();
+        while (iterator.hasNext()) if (iterator.next().casterId == casterId) iterator.remove();
+    }
 
     /** Appends effect frames to the same Y-sorted world-object pass as actors. */
     public synchronized void appendDrawCommands(List<SceneRenderer.DrawCommand> commands,
