@@ -41,6 +41,26 @@ public class WilWixLibraryTest {
         }
     }
 
+    @Test public void decodesOriginalDelphiPascalTitleHeadersForBothVersions() throws Exception {
+        for (int bitVersion : new int[]{0, 1}) {
+            PairFiles files = writeDelphiPair(
+                    Files.createTempDirectory("delphi-wil-v" + bitVersion), bitVersion);
+            try (WilWixLibrary library = WilWixLibrary.open(files.wil, files.wix)) {
+                assertEquals(1, library.frameCount());
+                WzlWzxLibrary.Frame frame = library.readFrame(0);
+                assertNotNull(frame);
+                assertEquals(2, frame.width);
+                assertEquals(2, frame.height);
+                assertEquals(5, frame.offsetX);
+                assertEquals(-3, frame.offsetY);
+                assertEquals(0xffff0000, frame.pixel(0, 0));
+                assertEquals(0xff00ff00, frame.pixel(1, 0));
+                assertEquals(0xff0000ff, frame.pixel(0, 1));
+                assertEquals(0x00000000, frame.pixel(1, 1));
+            }
+        }
+    }
+
     @Test public void supportsILibAndIndxHeaderVariants() throws Exception {
         for (int bitVersion : new int[]{0, 1}) {
             PairFiles files = writeILibPair(Files.createTempDirectory("ilib-wil-v" + bitVersion), bitVersion);
@@ -193,6 +213,44 @@ public class WilWixLibraryTest {
         Files.write(wilFile.toPath(), wil.toByteArray());
         Files.write(wixFile.toPath(), wix.toByteArray());
         return new PairFiles(wilFile, wixFile);
+    }
+
+    private static PairFiles writeDelphiPair(Path directory, int bitVersion) throws Exception {
+        ByteArrayOutputStream wil = new ByteArrayOutputStream();
+        writePascalTitle(wil, "WEMADE Entertainment inc.");
+        writeInt(wil, 1);
+        writeInt(wil, 256);
+        writeInt(wil, 1024);
+        if (bitVersion == 0) writeInt(wil, 1); // Old Delphi header includes VerFlag.
+        byte[] palette = new byte[1024];
+        setPalette(palette, 1, 0, 0, 255);
+        setPalette(palette, 2, 0, 255, 0);
+        setPalette(palette, 3, 255, 0, 0);
+        wil.write(palette);
+        int frameOffset = wil.size();
+        writeFrameHeader(wil, 2, 2, 5, -3, bitVersion);
+        wil.write(new byte[]{3, 0, 0, 0, 1, 2, 0, 0});
+
+        ByteArrayOutputStream wix = new ByteArrayOutputStream();
+        writePascalTitle(wix, "WEMADE Entertainment inc.");
+        writeInt(wix, 1);
+        if (bitVersion == 0) writeInt(wix, 1); // Old Delphi index header includes VerFlag.
+        writeInt(wix, frameOffset);
+
+        File wilFile = directory.resolve("Delphi.wil").toFile();
+        File wixFile = directory.resolve("Delphi.wix").toFile();
+        Files.write(wilFile.toPath(), wil.toByteArray());
+        Files.write(wixFile.toPath(), wix.toByteArray());
+        return new PairFiles(wilFile, wixFile);
+    }
+
+    private static void writePascalTitle(ByteArrayOutputStream out, String title) {
+        byte[] bytes = title.getBytes(StandardCharsets.US_ASCII);
+        if (bytes.length > 40) throw new IllegalArgumentException("Delphi shortstring title is too long");
+        out.write(bytes.length);
+        out.write(bytes, 0, bytes.length);
+        for (int i = bytes.length; i < 40; i++) out.write(0);
+        out.write(0); out.write(0); out.write(0); // Delphi record alignment to DWORD at byte 44.
     }
 
     private static PairFiles writeRgb565Pair(Path directory, int bitVersion) throws Exception {
