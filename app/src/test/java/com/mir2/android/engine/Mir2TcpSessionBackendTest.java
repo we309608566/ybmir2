@@ -466,6 +466,41 @@ public class Mir2TcpSessionBackendTest {
                                 .putShort((short) 100).putInt(5001);
                         writeBinaryResponse(peer.getOutputStream(), Mir2ProtocolMessageIds.SM_BAG_ITEMS,
                                 1, 0, 0, 0, bag.array());
+
+                        byte[] sellPrice = readClientFrame(peer.getInputStream());
+                        int[] sellPriceHeader = requestHeader(sellPrice);
+                        assertEquals(Mir2ProtocolMessageIds.CM_MERCHANT_QUERY_SELL_PRICE, sellPriceHeader[1]);
+                        assertEquals(5001, sellPriceHeader[0]);
+
+                        byte[] sell = readClientFrame(peer.getInputStream());
+                        int[] sellHeader = requestHeader(sell);
+                        assertEquals(Mir2ProtocolMessageIds.CM_USER_SELL_ITEM, sellHeader[1]);
+                        assertEquals(5001, sellHeader[0]);
+
+                        byte[] repairCost = readClientFrame(peer.getInputStream());
+                        int[] repairCostHeader = requestHeader(repairCost);
+                        assertEquals(Mir2ProtocolMessageIds.CM_MERCHANT_QUERY_REPAIR_COST, repairCostHeader[1]);
+                        assertEquals(5001, repairCostHeader[0]);
+
+                        byte[] repair = readClientFrame(peer.getInputStream());
+                        int[] repairHeader = requestHeader(repair);
+                        assertEquals(Mir2ProtocolMessageIds.CM_USER_REPAIR_ITEM, repairHeader[1]);
+                        assertEquals(5001, repairHeader[0]);
+
+                        byte[] buy = readClientFrame(peer.getInputStream());
+                        int[] buyHeader = requestHeader(buy);
+                        assertEquals(Mir2ProtocolMessageIds.CM_USER_BUY_ITEM, buyHeader[1]);
+                        assertEquals(8200, buyHeader[0]);
+                        assertEquals(0x3344, buyHeader[2]);
+                        assertEquals(0x1122, buyHeader[3]);
+                        assertEquals("斩马刀", requestBody(buy));
+
+                        byte[] detail = readClientFrame(peer.getInputStream());
+                        int[] detailHeader = requestHeader(detail);
+                        assertEquals(Mir2ProtocolMessageIds.CM_USER_GET_DETAIL_ITEM, detailHeader[1]);
+                        assertEquals(8200, detailHeader[0]);
+                        assertEquals(0, detailHeader[2]);
+                        assertEquals("武器", requestBody(detail));
                         while (peer.getInputStream().read() != -1) { }
                     }
                 } catch (Throwable failure) {
@@ -600,6 +635,12 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(1, bagItems.size());
                     assertEquals(17, bagItems.get(0).itemIndex);
                     assertEquals(5001, bagItems.get(0).makeIndex);
+                    backend.queryMerchantSellPrice(5001);
+                    backend.sellMerchantItem(5001);
+                    backend.queryMerchantRepairCost(5001);
+                    backend.repairMerchantItem(5001);
+                    backend.buyMerchantItem(8200, 0x11223344, "斩马刀");
+                    backend.getMerchantDetailItems(8200, 0, "武器");
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
