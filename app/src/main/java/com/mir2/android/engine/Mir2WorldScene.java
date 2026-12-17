@@ -541,6 +541,16 @@ public final class Mir2WorldScene implements Closeable {
         }
     }
 
+    /**
+     * Applies a server-authoritative NPC facing update to the live scene.
+     * Packet decoding stays in the session/event adapter; this method only mutates
+     * an existing scene entity and deliberately does not invent wire identifiers.
+     */
+    public synchronized boolean updateNpcFacing(int npcId, int direction) throws IOException {
+        ensureOpen();
+        return combatWorld.setNpcDirection(npcId, direction);
+    }
+
     /** Local mock world state for monsters, skills, inventory, pickups, and NPC dialogue. */
     public synchronized Mir2CombatWorld combatWorld() throws IOException {
         ensureOpen();
