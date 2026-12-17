@@ -627,6 +627,7 @@ public final class Mir2WorldScene implements Closeable {
 
     public synchronized void stop() { if (!closed) player.stop(); }
     public synchronized void toggleRunMode() { runMode = !runMode; }
+    public synchronized void setRunMode(boolean enabled) { runMode = enabled; }
     public synchronized boolean isRunMode() { return runMode; }
     public synchronized int playerTileX() { return player.tileX(); }
     public synchronized int playerTileY() { return player.tileY(); }
