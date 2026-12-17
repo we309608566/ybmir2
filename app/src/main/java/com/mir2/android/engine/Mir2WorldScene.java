@@ -653,6 +653,33 @@ public final class Mir2WorldScene implements Closeable {
         magicEffects.clearForCaster(casterId);
     }
 
+    /** Applies confirmed server attack animation to the local player. */
+    public synchronized void applyServerPlayerAttack(int messageId, int direction)
+            throws IOException {
+        ensureOpen();
+        if (messageId == Mir2ProtocolMessageIds.SM_HIT) {
+            player.beginAttack(Mir2LocalProtocolServer.CM_HIT, direction);
+        } else if (messageId == Mir2ProtocolMessageIds.SM_HEAVY_HIT) {
+            player.beginAttack(Mir2LocalProtocolServer.CM_HEAVY_HIT, direction);
+        } else if (messageId == Mir2ProtocolMessageIds.SM_BIG_HIT) {
+            player.beginBigHit(direction);
+        }
+    }
+
+    /** Applies server struck reaction and the HP/MaxHP values carried by SM_STRUCK. */
+    public synchronized void applyServerPlayerStruck(int hp, int maxHp) throws IOException {
+        ensureOpen();
+        player.beginStruck();
+        combatWorld.applyServerHitPoints(hp, maxHp);
+    }
+
+    /** Applies server death animation and zeroes the local player's HP. */
+    public synchronized void applyServerPlayerDeath() throws IOException {
+        ensureOpen();
+        player.beginDeath();
+        combatWorld.applyServerDeath();
+    }
+
     /** Applies SM_STRUCK HP/MaxHP fields to the current player. */
     public synchronized void applyServerHitPoints(int hp, int maxHp) throws IOException {
         ensureOpen();
