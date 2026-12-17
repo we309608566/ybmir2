@@ -84,7 +84,7 @@ object PicDecoder {
                     val red = (value and 0xF800) ushr 8
                     val green = (value and 0x07E0) ushr 3
                     val blue = (value and 0x001F) shl 3
-                    android.graphics.Color.rgb(red, green, blue)
+                    (0xFF000000.toInt() or (red shl 16) or (green shl 8) or blue)
                 } else palette[raw[rowStart + x].toInt() and 0xff]
                 pixels[targetY * header.width + x] = color
             }
