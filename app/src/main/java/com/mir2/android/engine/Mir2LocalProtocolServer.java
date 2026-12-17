@@ -21,6 +21,7 @@ public final class Mir2LocalProtocolServer {
     public static final int CM_PICKUP = 1001, CM_OPEN_DOOR = 1002;
     public static final int CM_TAKE_ON_ITEM = 1003, CM_TAKE_OFF_ITEM = 1004;
     public static final int CM_EAT = 1006, CM_BUTCH = 1007;
+    public static final int CM_DROP_GOLD = 1016;
     public static final int CM_SPELL = 3017;
     public static final int CM_CLICK_NPC = 1010, CM_MERCHANT_DIALOG_SELECT = 1011;
     public static final int CM_WALK = 3011, CM_RUN = 3013;
