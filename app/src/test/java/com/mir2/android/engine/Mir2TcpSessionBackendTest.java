@@ -257,6 +257,8 @@ public class Mir2TcpSessionBackendTest {
                                 .putInt(0x01020300).putInt(0).putInt(1).putInt(0);
                         writeBinaryResponse(peer.getOutputStream(),
                                 Mir2LocalProtocolServer.SM_LOGON, 1, 128, 128, 4, logonBody);
+                        writeResponse(peer.getOutputStream(),
+                                Mir2LocalProtocolServer.SM_MAP_DESCRIPTION, 42, "");
                         byte[] move = readClientFrame(peer.getInputStream());
                         assertEquals(Mir2LocalProtocolServer.CM_WALK, requestHeader(move)[1]);
                         assertEquals(2, requestHeader(move)[2]);
@@ -290,12 +292,14 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(Mir2LocalProtocolServer.SM_SEND_NOTICE,
                         backend.runLogin("**tester/Hero/24680/120040918/9").ident);
                 Mir2SessionResponse[] start = backend.acknowledgeLoginNotice();
-                assertEquals(2, start.length);
+                assertEquals(3, start.length);
                 assertEquals(Mir2LocalProtocolServer.SM_NEW_MAP, start[0].ident);
                 assertEquals("Biqi", start[0].body);
                 assertEquals(Mir2LocalProtocolServer.SM_LOGON, start[1].ident);
                 assertEquals(128, start[1].param);
                 assertEquals(4, start[1].series);
+                assertEquals(Mir2LocalProtocolServer.SM_MAP_DESCRIPTION, start[2].ident);
+                assertEquals(42, start[2].recog);
                 assertEquals("SM_LOGON binary feature block must retain all 16 bytes",
                         16, start[1].body.length());
                 java.nio.file.Path collisionPath = createCollisionMap();
