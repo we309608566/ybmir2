@@ -346,6 +346,42 @@ public class Mir2TcpSessionBackendTest {
         }
     }
 
+    @Test public void pollsUnsolicitedRunGateEventsAndTreatsIdleTimeoutAsNormal() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    readClientFrame(peer.getInputStream()); // CM_PROTOCOL
+                    writeResponse(peer.getOutputStream(), 203, 7, "world-object");
+                    Thread.sleep(500);
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpSessionBackend backend = new Mir2TcpSessionBackend(
+                    "127.0.0.1", listener.getLocalPort(), 2000, 1500);
+            try {
+                backend.exchange(Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
+                java.util.List<Mir2SessionResponse> events = backend.pollServerEvents(300);
+                assertEquals(1, events.size());
+                assertEquals(203, events.get(0).ident);
+                assertEquals(7, events.get(0).recog);
+                assertEquals("world-object", events.get(0).body);
+
+                long start = System.nanoTime();
+                assertTrue(backend.pollServerEvents(100).isEmpty());
+                long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+                assertTrue("idle poll should wait for its timeout", elapsedMs >= 50);
+                assertTrue(backend.pollServerEvents(100).isEmpty());
+            } finally {
+                backend.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
     private static int[] requestHeader(byte[] frame) {
         return Mir2ProtocolCodec.decodeMessage(java.util.Arrays.copyOfRange(
                 Mir2ProtocolCodec.framePayload(frame, true), 0, 16));
