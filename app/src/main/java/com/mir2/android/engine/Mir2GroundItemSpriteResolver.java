@@ -14,6 +14,6 @@ public final class Mir2GroundItemSpriteResolver {
     private Mir2GroundItemSpriteResolver() { }
 
     public static FrameRef resolve(int looks) {
-        return looks < 0 || looks >= WzlWzxLibrary.MAX_FRAMES ? null : new FrameRef(looks);
+        return looks < 0 || looks > 0xffff ? null : new FrameRef(looks);
     }
 }
