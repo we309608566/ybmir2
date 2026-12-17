@@ -48,6 +48,7 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_DIG_UP = 20;
     public static final int SM_MAGIC_FIRE = 638;
     public static final int SM_MAGIC_FIRE_FAIL = 639;
+    public static final int CM_OPEN_DOOR = 1002;
     public static final int CM_MERCHANT_QUERY_SELL_PRICE = 1012;
     public static final int CM_USER_SELL_ITEM = 1013;
     public static final int CM_USER_BUY_ITEM = 1014;
