@@ -279,6 +279,18 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         trace.add("CM_CLICKNPC id=" + npcId + " -> awaiting SM_MERCHANTSAY");
     }
 
+    /** Delphi TMerchant.UserSelect: Param1 is NPC object ID and Msg is the clicked link tag. */
+    @Override public synchronized void selectMerchantDialog(int npcId, String tag)
+            throws IOException {
+        if (npcId <= 0) throw new IllegalArgumentException("NPC ID must be positive");
+        if (tag == null || tag.trim().isEmpty() || tag.length() > 1024) {
+            throw new IllegalArgumentException("merchant dialog tag must be 1..1024 characters");
+        }
+        transport.sendRequest(Mir2ProtocolMessageIds.CM_MERCHANT_DIALOG_SELECT,
+                npcId, 0, 0, 0, tag.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        trace.add("CM_MERCHANTDLGSELECT npc=" + npcId + " tag=" + tag);
+    }
+
     /** Sends Delphi's CMMERCHANTDLGSELECT request using the exact link tag from SM_MERCHANTSAY. */
     @Override public synchronized void merchantDialogSelect(int npcId, String tag) throws IOException {
         if (npcId <= 0 || tag == null || tag.isEmpty() || tag.length() > 256) {
