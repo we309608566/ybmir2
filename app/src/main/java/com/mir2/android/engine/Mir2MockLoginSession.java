@@ -332,6 +332,15 @@ public final class Mir2MockLoginSession {
         current.dropGold(amount);
     }
 
+    public void openDoor(int doorId, int tileX, int tileY) throws java.io.IOException {
+        Mir2SessionBackend current;
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+            current = protocolServer;
+        }
+        current.openDoor(doorId, tileX, tileY);
+    }
+
     public void pickup() throws java.io.IOException {
         Mir2SessionBackend current;
         synchronized (this) {
