@@ -35,14 +35,19 @@ public class Mir2MagicEffectManagerTest {
 
         Mir2MagicFireEventDecoder.Event monsterMagic = Mir2MagicFireEventDecoder.decode(
                 new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                        10, 77, 2, 0x200d,
+                        10, 77, 2, 0x1f0d,
                         new String(target, java.nio.charset.StandardCharsets.ISO_8859_1)));
         assertEquals(15, monsterMagic.renderEffectType());
         assertTrue(manager.add(monsterMagic, 24, 16, 40, 32));
-        assertEquals(2, manager.activeCount());
+        Mir2MagicFireEventDecoder.Event monsterMagic22 = Mir2MagicFireEventDecoder.decode(
+                new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                        11, 77, 2, 0x240d,
+                        new String(target, java.nio.charset.StandardCharsets.ISO_8859_1)));
+        assertTrue(manager.add(monsterMagic22, 24, 16, 40, 32));
+        assertEquals(3, manager.activeCount());
     }
 
-    @Test public void rendersSourceMappedDelphiExplosionAndSkipsDedicatedUnmappedWMon21() {
+    @Test public void rendersSourceMappedDelphiExplosionAndSkipsUnknownWMon21Number() {
         Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
         byte[] targetX = new byte[] { 5, 0, 0, 0 };
         Mir2MagicFireEventDecoder.Event explosion = Mir2MagicFireEventDecoder.decode(
@@ -54,7 +59,7 @@ public class Mir2MagicEffectManagerTest {
 
         Mir2MagicFireEventDecoder.Event dedicatedWMon21 = Mir2MagicFireEventDecoder.decode(
                 new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                        21, 2, 1, 0x1f0d,
+                        21, 2, 1, 0x200d,
                         new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1)));
         assertFalse("WMon21 effect must not be substituted with a generic Magic.wzl explosion",
                 manager.add(dedicatedWMon21, 24, 16));
