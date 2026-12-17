@@ -1,0 +1,31 @@
+package com.mir2.android.engine;
+
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+public class Mir2MonsterSpriteResolverTest {
+    @Test public void resolvesOriginalStrawmanLibraryAndAppearanceOffset() {
+        Mir2MonsterSpriteResolver.FrameRef stand = Mir2MonsterSpriteResolver.resolve(
+                18, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0);
+        assertNotNull(stand);
+        assertEquals("Mon2.wzl", stand.libraryPath);
+        assertEquals(2520, stand.frameIndex);
+    }
+
+    @Test public void resolvesOriginalDirectionAndWalkFrameStride() {
+        Mir2MonsterSpriteResolver.FrameRef walk = Mir2MonsterSpriteResolver.resolve(
+                18, 27, 3, Mir2MonsterSpriteResolver.Action.WALK, 2);
+        assertNotNull(walk);
+        assertEquals(2520 + 80 + 3 * 10 + 2, walk.frameIndex);
+    }
+
+    @Test public void unsupportedRacesAndInvalidFramesDoNotGuessResourceIndexes() {
+        assertNull(Mir2MonsterSpriteResolver.resolve(
+                19, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0));
+        assertNull(Mir2MonsterSpriteResolver.resolve(
+                18, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 4));
+        assertNull(Mir2MonsterSpriteResolver.resolve(
+                18, 27, 8, Mir2MonsterSpriteResolver.Action.STAND, 0));
+    }
+}
