@@ -954,6 +954,16 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.updateServerMonsterVitals(id, hp, maxHp);
     }
 
+    public synchronized void updateServerExperience(int experience) throws IOException {
+        ensureOpen();
+        combatWorld.applyServerExperience(experience);
+    }
+
+    public synchronized void updateServerLevelUp(int experience, int level) throws IOException {
+        ensureOpen();
+        combatWorld.applyServerLevelUp(experience, level);
+    }
+
     public synchronized int updateServerGold(int gold) throws IOException {
         ensureOpen();
         return combatWorld.updateServerGold(gold);

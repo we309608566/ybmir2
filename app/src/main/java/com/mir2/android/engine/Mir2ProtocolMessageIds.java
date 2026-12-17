@@ -32,6 +32,8 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_DEATH = 32;
     public static final int SM_SKELETON = 33;
     public static final int SM_NOW_DEATH = 34;
+    public static final int SM_WIN_EXP = 44;
+    public static final int SM_LEVEL_UP = 45;
     public static final int SM_ABILITY = 52;
     public static final int SM_ADD_ITEM = 200;
     public static final int SM_BAG_ITEMS = 201;

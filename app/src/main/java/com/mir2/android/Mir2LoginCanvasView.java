@@ -244,6 +244,20 @@ public final class Mir2LoginCanvasView extends View {
             post(() -> Toast.makeText(getContext(), "门已上锁", Toast.LENGTH_SHORT).show());
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_WIN_EXP) {
+            worldScene.updateServerExperience(event.recog);
+            if (event.param > 0) {
+                post(() -> Toast.makeText(getContext(), "获得经验 +" + event.param,
+                        Toast.LENGTH_SHORT).show());
+            }
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_LEVEL_UP) {
+            worldScene.updateServerLevelUp(event.recog, event.param);
+            post(() -> Toast.makeText(getContext(), "升级成功，当前等级 " + event.param,
+                    Toast.LENGTH_LONG).show());
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_GOLD_CHANGED) {
             int previousGold = worldScene.updateServerGold(event.recog);
             int delta = event.recog - previousGold;

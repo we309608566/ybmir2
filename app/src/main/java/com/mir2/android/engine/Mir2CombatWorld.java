@@ -259,6 +259,23 @@ public final class Mir2CombatWorld {
         experience = (int) Math.min(Integer.MAX_VALUE, newExperience);
     }
 
+    /** Applies the absolute experience value carried by SM_WINEXP. */
+    public synchronized void applyServerExperience(int newExperience) {
+        if (newExperience < 0) {
+            throw new IllegalArgumentException("SM_WINEXP contains negative experience");
+        }
+        experience = newExperience;
+    }
+
+    /** Applies the authoritative experience and level carried by SM_LEVELUP. */
+    public synchronized void applyServerLevelUp(int newExperience, int newLevel) {
+        if (newExperience < 0 || newLevel < 1 || newLevel > 255) {
+            throw new IllegalArgumentException("SM_LEVELUP contains invalid experience or level");
+        }
+        experience = newExperience;
+        level = newLevel;
+    }
+
     /** Applies the HP/MaxHP fields carried by a server SM_STRUCK message. */
     public synchronized void applyServerHitPoints(int newHp, int newMaxHp) {
         if (newHp < 0 || newMaxHp <= 0 || newHp > newMaxHp) {
