@@ -6,6 +6,7 @@ import android.net.LocalSocketAddress
 import android.os.Process
 import android.util.Log
 import com.mir2.core.security.OneTimeTicketAuthority
+import com.mir2.core.transport.ByteStreamConnection
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -20,10 +21,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Same-process local transport endpoint with per-start abstract socket naming.
  * Each peer must match this app's UID and consume a live one-time ticket.
- * Handshake workers are bounded; the accept loop never creates unbounded threads.
+ * Authenticated streams are transferred to a non-blocking dispatcher callback.
  */
 class LocalSocketHost(
-    private val tickets: OneTimeTicketAuthority = OneTimeTicketAuthority()
+    private val tickets: OneTimeTicketAuthority = OneTimeTicketAuthority(),
+    private val onAuthenticatedConnection: (ByteStreamConnection) -> Unit = { it.close() }
 ) : AutoCloseable {
     private val running = AtomicBoolean(false)
     private val clients = ConcurrentHashMap.newKeySet<LocalSocket>()
@@ -74,7 +76,6 @@ class LocalSocketHost(
         try {
             socket.connect(LocalSocketAddress(name, LocalSocketAddress.Namespace.ABSTRACT))
             socket.setSoTimeout(HANDSHAKE_TIMEOUT_MILLIS)
-            // Ticket length is one byte: no platform-dependent DataOutputStream int encoding.
             DataOutputStream(socket.outputStream).apply {
                 writeByte(ticketBytes.size)
                 write(ticketBytes)
@@ -156,11 +157,22 @@ class LocalSocketHost(
                 }
                 clients.add(socket)
             }
-            Log.i(TAG, "LOCAL_SOCKET_CLIENT_AUTHENTICATED uid=${credentials.uid}")
-            // Authenticated socket remains open for the session/message dispatcher.
+
+            val connection = LocalSocketByteStreamConnection(socket) {
+                clients.remove(socket)
+            }
+            try {
+                // The callback must only enqueue/dispatch; blocking stream IO belongs to session workers.
+                onAuthenticatedConnection(connection)
+                Log.i(TAG, "LOCAL_SOCKET_CLIENT_AUTHENTICATED uid=${credentials.uid}")
+            } catch (dispatchError: Throwable) {
+                Log.e(TAG, "LOCAL_SOCKET_SESSION_DISPATCH_FAILED", dispatchError)
+                connection.close()
+            }
         } catch (error: Exception) {
             Log.w(TAG, "LOCAL_SOCKET_HANDSHAKE_FAILED", error)
             try { socket.close() } catch (_: IOException) { }
+            clients.remove(socket)
         } finally {
             pendingSockets.remove(socket)
         }
@@ -205,5 +217,21 @@ class LocalSocketHost(
         private const val HANDSHAKE_TIMEOUT_MILLIS = 3_000
         private const val HANDSHAKE_THREADS = 2
         private const val HANDSHAKE_QUEUE_CAPACITY = 16
+    }
+}
+
+private class LocalSocketByteStreamConnection(
+    private val socket: LocalSocket,
+    private val onClose: () -> Unit
+) : ByteStreamConnection {
+    private val closed = AtomicBoolean(false)
+
+    override val input get() = socket.inputStream
+    override val output get() = socket.outputStream
+    override val isOpen get() = !closed.get() && socket.isConnected && !socket.isClosed
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        try { socket.close() } finally { onClose() }
     }
 }
