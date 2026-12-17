@@ -49,8 +49,15 @@ public final class Mir2MonsterSpriteResolver {
         if (race < 0 || appearance < 0 || direction < 0 || direction > 7
                 || action == null || animationFrame < 0) return null;
 
-        // pyq0109/mirgo GetRaceByPM: race 13,14,17,18,23 use MA14.
-        if (race != 13 && race != 14 && race != 17 && race != 18 && race != 23) return null;
+        // Ported from pyq0109/mirgo GetRaceByPM and actor.go.
+        // MA14: 13/14/17/18/23; MA19: 19/20/21/37/40/45/52/53/64-69/73/74/79;
+        // MA20: 41/42. Unsupported race families deliberately retain the marker.
+        boolean ma14 = race == 13 || race == 14 || race == 17 || race == 18 || race == 23;
+        boolean ma19 = race == 19 || race == 20 || race == 21 || race == 37 || race == 40
+                || race == 45 || race == 52 || race == 53 || (race >= 64 && race <= 69)
+                || race == 73 || race == 74 || race == 79;
+        boolean ma20 = race == 41 || race == 42;
+        if (!ma14 && !ma19 && !ma20) return null;
         ActionInfo info;
         switch (action) {
             case STAND: info = MA14_STAND; break;
@@ -58,7 +65,9 @@ public final class Mir2MonsterSpriteResolver {
             case ATTACK: info = MA14_ATTACK; break;
             case STRUCK: info = MA14_STRUCK; break;
             case DIE: info = MA14_DIE; break;
-            case DEATH: info = MA14_DEATH; break;
+            case DEATH:
+                info = ma19 ? new ActionInfo(340, 1, 0) : MA14_DEATH;
+                break;
             default: return null;
         }
         if (animationFrame >= info.frames) return null;
