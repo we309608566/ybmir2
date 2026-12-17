@@ -25,7 +25,7 @@ object MapInfoReader {
             val mapFile = sequenceOf(File(mapDirectory, "$id.map"), File(mapDirectory, "$id.MAP"))
                 .firstOrNull { it.isFile } ?: File(mapDirectory, "$id.map")
             MapInfoEntry(id, name, safe, mapFile, parts.getOrNull(3)?.takeIf { it.isNotBlank() })
-        }
+        }.toList()
     }
 
     private fun decodeText(file: File): String {
