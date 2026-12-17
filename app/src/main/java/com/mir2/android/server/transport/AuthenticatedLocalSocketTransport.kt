@@ -5,9 +5,10 @@ import com.mir2.core.transport.ByteStreamConnection
 import com.mir2.core.transport.ByteStreamTransport
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Adapts the authenticated Android local socket endpoint to the core byte-stream API.
+ * Adapts the authenticated Android local socket client endpoint to the core byte-stream API.
  * No game packet framing is added here.
  */
 class AuthenticatedLocalSocketTransport(
@@ -17,12 +18,14 @@ class AuthenticatedLocalSocketTransport(
         get() = host.isRunning()
 
     override fun connect(): ByteStreamConnection =
-        LocalSocketByteStreamConnection(host.connectClient())
+        ClientLocalSocketByteStreamConnection(host.connectClient())
 }
 
-private class LocalSocketByteStreamConnection(
+private class ClientLocalSocketByteStreamConnection(
     private val socket: LocalSocket
 ) : ByteStreamConnection {
+    private val closed = AtomicBoolean(false)
+
     override val input: InputStream
         get() = socket.inputStream
 
@@ -30,9 +33,10 @@ private class LocalSocketByteStreamConnection(
         get() = socket.outputStream
 
     override val isOpen: Boolean
-        get() = socket.isConnected && !socket.isClosed
+        get() = !closed.get() && socket.isConnected && !socket.isClosed
 
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
         socket.close()
     }
 }
