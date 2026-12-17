@@ -451,7 +451,7 @@ public final class Mir2WorldScene implements Closeable {
                 direction, requestedRunMode, targetX, targetY, currentCollision);
         synchronized (this) {
             ensureOpen();
-            return applyMovementResponse(response, direction);
+            return applyMovementResponse(response, direction, requestedRunMode);
         }
     }
 
@@ -560,9 +560,10 @@ public final class Mir2WorldScene implements Closeable {
         return true;
     }
 
-    private boolean applyMovementResponse(Mir2SessionResponse response, int requestedDirection) throws IOException {
+    private boolean applyMovementResponse(Mir2SessionResponse response, int requestedDirection,
+                                          boolean requestedRunMode) throws IOException {
         if (response == null) throw new IOException("movement backend returned no response");
-        int expected = runMode ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
+        int expected = requestedRunMode ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
         if (response.ident == Mir2LocalProtocolServer.SM_MOVE_FAIL) {
             player.stop();
             return false;
@@ -575,16 +576,16 @@ public final class Mir2WorldScene implements Closeable {
         // Reject malformed acknowledgements and blocked intermediate run cells
         // before changing either the player or the camera.
         if (!player.isValidServerPosition(response.param, response.tag, response.series,
-                runMode, collision)) {
+                requestedRunMode, collision)) {
             throw new IOException("movement response does not match a walkable gate path: "
                     + player.tileX() + "," + player.tileY() + " -> "
                     + response.param + "," + response.tag + " direction=" + response.series);
         }
         Mir2MapFile.MapCell stepCell = collisionMapFile.readCell(response.param, response.tag);
         lastFootstepSoundIndex = Mir2FootstepSoundSelector.soundIndex(
-                Mir2FootstepSoundSelector.baseIndex(stepCell), runMode, nextFootstepLeft);
+                Mir2FootstepSoundSelector.baseIndex(stepCell), requestedRunMode, nextFootstepLeft);
         nextFootstepLeft = !nextFootstepLeft;
-        player.applyServerPosition(response.param, response.tag, response.series, runMode);
+        player.applyServerPosition(response.param, response.tag, response.series, requestedRunMode);
         combatWorld.movePlayer(player.tileX(), player.tileY(), player.direction());
         camera.setCenter(player.worldX(), player.worldY());
         return true;
