@@ -558,11 +558,23 @@ public class Mir2TcpSessionBackendTest {
                     java.util.List<Mir2SessionResponse> closeEvents = new java.util.ArrayList<>(npcEvents);
                     long closeDeadline = System.nanoTime()
                             + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
-                    while (System.nanoTime() < closeDeadline
-                            && closeEvents.stream().noneMatch(event ->
-                                    event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE
-                                            && event.recog == 8200)) {
-                        closeEvents.addAll(backend.pollServerEvents(100));
+                    try {
+                        while (System.nanoTime() < closeDeadline
+                                && closeEvents.stream().noneMatch(event ->
+                                        event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE
+                                                && event.recog == 8200)) {
+                            closeEvents.addAll(backend.pollServerEvents(100));
+                        }
+                    } catch (java.io.IOException failure) {
+                        if (serverFailure.get() != null) {
+                            throw new AssertionError("RunGate fixture failed during merchant selection",
+                                    serverFailure.get());
+                        }
+                        throw failure;
+                    }
+                    if (serverFailure.get() != null) {
+                        throw new AssertionError("RunGate fixture failed after merchant selection",
+                                serverFailure.get());
                     }
                     assertTrue("merchant link selection should close or advance the server dialogue",
                             closeEvents.stream().anyMatch(event ->
