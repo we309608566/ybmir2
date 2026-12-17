@@ -166,6 +166,8 @@ public final class Mir2CombatWorld {
     private final Map<Integer, Npc> npcs = new LinkedHashMap<>();
     private final Map<String, Integer> inventory = new LinkedHashMap<>();
     private final List<Mir2BagItemsDecoder.Item> serverBagItems = new ArrayList<>();
+    private final List<Mir2MerchantGoodsDecoder.Good> serverMerchantGoods = new ArrayList<>();
+    private int serverMerchantNpcId;
     private final Map<Integer, Long> cooldownUntil = new LinkedHashMap<>();
     private final List<String> eventLog = new ArrayList<>();
     private int nextMonsterId = 1;
@@ -925,6 +927,20 @@ public final class Mir2CombatWorld {
 
     public synchronized List<Mir2BagItemsDecoder.Item> serverBagItems() {
         return Collections.unmodifiableList(new ArrayList<>(serverBagItems));
+    }
+
+    /** Replaces the latest server-owned merchant goods menu. */
+    public synchronized void updateServerMerchantGoods(int npcId,
+            List<Mir2MerchantGoodsDecoder.Good> goods) {
+        serverMerchantNpcId = npcId;
+        serverMerchantGoods.clear();
+        if (goods != null) serverMerchantGoods.addAll(goods);
+    }
+
+    public synchronized int serverMerchantNpcId() { return serverMerchantNpcId; }
+
+    public synchronized List<Mir2MerchantGoodsDecoder.Good> serverMerchantGoods() {
+        return Collections.unmodifiableList(new ArrayList<>(serverMerchantGoods));
     }
 
     public synchronized List<String> eventLog() {
