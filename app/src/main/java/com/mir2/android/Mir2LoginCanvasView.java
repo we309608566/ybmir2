@@ -704,6 +704,10 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private void showEquipmentDialog() {
+        if (merchantDialog != null) {
+            merchantDialog.dismiss();
+            merchantDialog = null;
+        }
         final Mir2WorldScene scene = worldScene;
         if (scene == null) return;
         try {
