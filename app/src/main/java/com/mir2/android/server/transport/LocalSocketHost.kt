@@ -23,6 +23,7 @@ class LocalSocketHost(
 ) : AutoCloseable {
     private val running = AtomicBoolean(false)
     private val clients = ConcurrentHashMap.newKeySet<LocalSocket>()
+    private val pendingSockets = ConcurrentHashMap.newKeySet<LocalSocket>()
     @Volatile private var server: LocalServerSocket? = null
     @Volatile private var acceptThread: Thread? = null
     @Volatile private var socketName: String? = null
@@ -82,6 +83,13 @@ class LocalSocketHost(
                 if (running.get()) Log.e(TAG, "LOCAL_SOCKET_ACCEPT_FAILED", error)
                 break
             }
+            synchronized(this) {
+                if (!running.get()) {
+                    try { peer.close() } catch (_: IOException) { }
+                    return
+                }
+                pendingSockets.add(peer)
+            }
             Thread({ authenticate(peer) }, "Mir2LocalSocketHandshake").apply {
                 isDaemon = true
                 start()
@@ -121,12 +129,20 @@ class LocalSocketHost(
                 flush()
             }
             socket.setSoTimeout(0)
-            clients.add(socket)
+            synchronized(this) {
+                if (!running.get()) {
+                    try { socket.close() } catch (_: IOException) { }
+                    return
+                }
+                clients.add(socket)
+            }
             Log.i(TAG, "LOCAL_SOCKET_CLIENT_AUTHENTICATED uid=${credentials.uid}")
             // Authenticated socket remains open for the session/message dispatcher.
         } catch (error: Exception) {
             Log.w(TAG, "LOCAL_SOCKET_HANDSHAKE_FAILED", error)
             try { socket.close() } catch (_: IOException) { }
+        } finally {
+            pendingSockets.remove(socket)
         }
     }
 
@@ -139,6 +155,8 @@ class LocalSocketHost(
     override fun close() {
         if (!running.getAndSet(false)) return
         tickets.clear()
+        pendingSockets.forEach { try { it.close() } catch (_: IOException) { } }
+        pendingSockets.clear()
         clients.forEach { try { it.close() } catch (_: IOException) { } }
         clients.clear()
         try { server?.close() } catch (_: IOException) { }
