@@ -9,7 +9,7 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
     private val button = RectF(405f, 350f, 555f, 405f)
     private val settings = RectF(680f, 450f, 920f, 510f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var statusText: String = ""
+    @Volatile private var statusText: String = ""
 
     fun showStatus(value: String) { statusText = value }
 
