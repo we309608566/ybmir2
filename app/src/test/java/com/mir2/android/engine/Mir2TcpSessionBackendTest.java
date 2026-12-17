@@ -402,7 +402,7 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(2, walkHeader[3]);
                         assertEquals(0, walkHeader[4]);
                         java.io.ByteArrayOutputStream walkResponses = new java.io.ByteArrayOutputStream();
-                        writeResponse(walkResponses, 203, 0, "nearby-object");
+                        writeResponse(walkResponses, Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, 42, "Biqi");
 
                         peer.getOutputStream().write(walkResponses.toByteArray());
                         peer.getOutputStream().flush();
@@ -470,13 +470,10 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(128, moved.tag);
                     assertEquals(2, moved.series);
                     java.util.List<Mir2SessionResponse> movementEvents = backend.pollServerEvents(1000);
-                    assertTrue(movementEvents.stream().anyMatch(event -> event.ident == 203
-                            && "nearby-object".equals(event.body)));
-                    boolean lateMapDescription = movementEvents.stream().anyMatch(event ->
-                            event.ident == Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
-                                    && event.recog == 42 && "Biqi".equals(event.body));
-                    assertTrue("a late map description must remain an event, not consume the walk reply",
-                            mapDescriptionInStart || lateMapDescription);
+                    assertTrue("map description arriving after a one-way move must remain a world event",
+                            movementEvents.stream().anyMatch(event ->
+                                    event.ident == Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
+                                            && event.recog == 42 && "Biqi".equals(event.body)));
                     Mir2SessionResponse ran = backend.move(2, true, 131, 128, new Mir2MapCollision(map));
                     assertEquals(Mir2LocalProtocolServer.SM_RUN, ran.ident);
                     assertEquals(131, ran.param);
