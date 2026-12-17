@@ -340,6 +340,10 @@ public final class Mir2CombatWorld {
         return remoteHumans.remove(id) != null;
     }
 
+    public synchronized RemoteHuman remoteHuman(int id) {
+        return remoteHumans.get(id);
+    }
+
     public synchronized List<RemoteHuman> remoteHumans() {
         return Collections.unmodifiableList(new ArrayList<>(remoteHumans.values()));
     }
