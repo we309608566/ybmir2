@@ -3,22 +3,30 @@ package com.mir.mobile.graphics
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Rect
+import android.util.Log
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
  * Optional PNG atlas fallback.
- *
  * Manifest: <library>.atlas.json with {"image":"<png path>","frames":[
  * {"action":0,"frame":0,"x":0,"y":0,"w":32,"h":32}]}
- * Paths are resolved beneath filesDir/mir2 by AssetRoot.
+ *
+ * Manifest metadata is read on lookup; PNG decoding and frame cropping always run on
+ * the provider worker, never on the GL/render thread. The first lookup schedules work
+ * and returns null; the next render lookup can use the completed cached frame.
  */
 class PngAtlasProvider(private val root: AssetRoot) : AssetProvider {
     override val providerName: String = "PNG atlas"
     private data class Atlas(val imageFile: File, val frames: Map<Long, Rect>)
     private val atlases = ConcurrentHashMap<String, Atlas>()
     private val bitmaps = ConcurrentHashMap<String, Bitmap>()
+    private val pending = ConcurrentHashMap.newKeySet<String>()
+    private val worker = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "MirPngAtlasDecode").apply { isDaemon = true }
+    }
 
     override fun lib(id: String): AssetLibrary? {
         val name = id.substringBeforeLast('.', id).trim()
@@ -45,8 +53,11 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider {
                 frames[frameKey(action, frame)] = Rect(x, y, x + w, y + h)
             }
             Atlas(image, frames)
-        }.getOrNull() ?: return null
-        atlases[key] = atlas
+        }.getOrElse {
+            Log.w(TAG, "PNG atlas manifest failed: lib=$name reason=${it.message}")
+            return null
+        }
+        atlases.putIfAbsent(key, atlas)
         return AssetLibrary(name)
     }
 
@@ -54,24 +65,37 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider {
         val atlas = atlases[lib.id.lowercase()] ?: return null
         val rect = atlas.frames[frameKey(action, frame)] ?: return null
         val key = "${lib.id.lowercase()}:$action:$frame"
-        if (!bitmaps.containsKey(key)) {
-            val source = BitmapFactory.decodeFile(atlas.imageFile.absolutePath) ?: return null
-            val crop = try {
-                require(rect.right <= source.width && rect.bottom <= source.height) {
-                    "Atlas frame outside image bounds"
-                }
-                Bitmap.createBitmap(source, rect.left, rect.top, rect.width(), rect.height())
-            } catch (_: Throwable) {
-                null
-            } finally {
-                source.recycle()
-            } ?: return null
-            bitmaps[key] = crop
+        val cached = bitmaps[key]
+        if (cached != null && !cached.isRecycled) {
+            return SpriteFrame(0, 0, rect.width(), rect.height(), null, key)
         }
-        return SpriteFrame(0, 0, rect.width(), rect.height(), null, key)
+        if (pending.add(key)) {
+            worker.execute {
+                try {
+                    val source = BitmapFactory.decodeFile(atlas.imageFile.absolutePath)
+                        ?: error("Unable to decode atlas PNG")
+                    try {
+                        require(rect.right <= source.width && rect.bottom <= source.height) {
+                            "Atlas frame outside image bounds"
+                        }
+                        val crop = Bitmap.createBitmap(source, rect.left, rect.top, rect.width(), rect.height())
+                        bitmaps.put(key, crop)?.let { previous ->
+                            if (previous !== crop && !previous.isRecycled) previous.recycle()
+                        }
+                    } finally {
+                        if (!source.isRecycled) source.recycle()
+                    }
+                } catch (failure: Throwable) {
+                    Log.w(TAG, "PNG atlas frame failed: lib=${lib.id} action=$action frame=$frame reason=${failure.message}")
+                } finally {
+                    pending.remove(key)
+                }
+            }
+        }
+        return null
     }
 
-    fun bitmap(textureKey: String): Bitmap? = bitmaps[textureKey]
+    fun bitmap(textureKey: String): Bitmap? = bitmaps[textureKey]?.takeUnless { it.isRecycled }
 
     override fun palette(id: String): IntArray? = null
 
@@ -79,6 +103,13 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider {
         val values = bitmaps.values.toList()
         bitmaps.clear()
         if (recycle) values.distinct().forEach { if (!it.isRecycled) it.recycle() }
+    }
+
+    fun close() {
+        worker.shutdownNow()
+        clearDecoded()
+        atlases.clear()
+        pending.clear()
     }
 
     private fun findManifest(name: String): File? {
@@ -89,4 +120,6 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider {
 
     private fun frameKey(action: Int, frame: Int): Long =
         (action.toLong() shl 32) or (frame.toLong() and 0xffff_ffffL)
+
+    private companion object { const val TAG = "MirPngAtlas" }
 }
