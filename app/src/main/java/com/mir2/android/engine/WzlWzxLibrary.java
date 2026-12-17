@@ -121,8 +121,6 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
         String firstFive = new String(prefix, 0, Math.min(5, prefix.length),
                 java.nio.charset.StandardCharsets.US_ASCII);
         if ("#ILIB".equals(firstFive) || "WMAGC".equals(firstFive)) return true;
-        if (isDelphiPascalTitle(prefix)) return true;
-
         // The original Delphi client also accepts a plain 5+36 byte title.
         // Its metadata starts at byte 41 (count, colors, palette size, version),
         // followed by the 1024-byte palette. Only route to that decoder when
@@ -144,8 +142,6 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
         String firstFive = new String(prefix, 0, Math.min(5, prefix.length),
                 java.nio.charset.StandardCharsets.US_ASCII);
         if ("#INDX".equals(firstFive) || "WIMAG".equals(firstFive)) return true;
-        if (isDelphiPascalTitle(prefix)) return true;
-
         // Plain-title legacy WIX stores count/version at 41/45 and offsets at
         // 49. Require an exact offset-table length before selecting this path.
         if (prefix.length < 49) return false;
