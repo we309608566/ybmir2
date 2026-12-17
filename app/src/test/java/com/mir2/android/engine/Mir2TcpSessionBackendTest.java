@@ -554,7 +554,7 @@ public class Mir2TcpSessionBackendTest {
                                     event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_SAY
                                             && event.recog == 8200
                                             && "比奇商人/欢迎光临\\<购买/buy>".equals(event.body)));
-                    backend.merchantDialogSelect(8200, "buy");
+                    backend.selectMerchantDialog(8200, "buy");
                     java.util.List<Mir2SessionResponse> closeEvents = new java.util.ArrayList<>();
                     long closeDeadline = System.nanoTime()
                             + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
