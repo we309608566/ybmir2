@@ -5,7 +5,7 @@ This repository contains the pure-Kotlin Android client, shared protocol module,
 ## Local resources
 
 - Android client reads the original resources from `/sdcard/mir2/`.
-- Expected directories are `Data/`, `Map/`, `Sound/`, and `Music/`.
+- The client resolves `data/`, `map/`, and `wav/` directories case-insensitively; `music/` is optional.
 - The app does not download, repack, or bundle game assets.
 - The server reads its collision map from the project-relative `mir2/Map/0.map` or `../mir2/Map/0.map`.
 
@@ -24,6 +24,7 @@ The server listens on TCP port 7100 and initializes the test account `123456 / 1
 - Emulator default endpoint: `10.0.2.2:7100`.
 - A physical device can use the login screen's server settings to enter the PC's LAN IP and port.
 - The app requests access to `/sdcard/mir2/` before loading local resources.
+- The in-game HUD includes an eight-direction virtual joystick and a WALK/RUN toggle; touch pointers are tracked independently for multi-touch.
 
 ## Build
 
