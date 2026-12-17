@@ -254,10 +254,9 @@ public final class Mir2WorldScene implements Closeable {
                 float x = npc.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
                 float y = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
                 final float npcSortY = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT;
-                // Original PlayScene draws the NPC body first, then a separate
-                // additive DrawNpcEffect overlay for appearances 42..47.
-                commands.add(frameCommand(resolvedNpcFrame, x, y, npcSortY));
                 if (npcSprite.additive) {
+                    // Delphi TNpcActor.GetNPCBodyImage returns nil for appearances
+                    // 42..47; these are effect-only actors, not a body plus overlay.
                     final float drawX = x + npcSprite.anchorOffsetX;
                     final float drawY = y + npcSprite.anchorOffsetY;
                     commands.add(new SceneRenderer.DrawCommand() {
@@ -267,6 +266,8 @@ public final class Mir2WorldScene implements Closeable {
                             context.surface().drawFrameAdditiveScaled(resolvedNpcFrame, drawX, drawY, 1f, 1f);
                         }
                     });
+                } else {
+                    commands.add(frameCommand(resolvedNpcFrame, x, y, npcSortY));
                 }
             } else {
                 commands.add(new SceneRenderer.DrawCommand() {
