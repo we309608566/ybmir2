@@ -403,8 +403,7 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(0, walkHeader[4]);
                         java.io.ByteArrayOutputStream walkResponses = new java.io.ByteArrayOutputStream();
                         writeResponse(walkResponses, 203, 0, "nearby-object");
-                        writeResponseWithPosition(walkResponses,
-                                Mir2LocalProtocolServer.SM_WALK, 1, 129, 128, 2);
+
                         peer.getOutputStream().write(walkResponses.toByteArray());
                         peer.getOutputStream().flush();
                         byte[] run = readClientFrame(peer.getInputStream());
