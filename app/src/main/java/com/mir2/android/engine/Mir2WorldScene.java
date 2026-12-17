@@ -473,7 +473,7 @@ public final class Mir2WorldScene implements Closeable {
                 direction, requestedRunMode, targetX, targetY, currentCollision);
         synchronized (this) {
             ensureOpen();
-            return applyMovementResponse(response, direction);
+            return applyMovementResponse(response, direction, requestedRunMode);
         }
     }
 
