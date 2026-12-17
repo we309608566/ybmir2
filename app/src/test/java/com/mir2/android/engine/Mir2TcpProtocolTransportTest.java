@@ -168,6 +168,9 @@ public class Mir2TcpProtocolTransportTest {
                     out.write(Mir2ProtocolCodec.serverFrame(
                             Mir2ProtocolCodec.encodeMessage(3005, 0x12345678, 0, 0, 0)));
                     out.flush();
+                    // Keep the stream open so the queued poll observes its own timeout,
+                    // not EOF from the short-lived test server.
+                    Thread.sleep(250L);
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
                 }
