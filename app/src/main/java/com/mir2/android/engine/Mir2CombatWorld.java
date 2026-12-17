@@ -277,6 +277,30 @@ public final class Mir2CombatWorld {
         return true;
     }
 
+    public synchronized boolean updateServerMonsterAction(int id, int direction,
+                                                                Mir2MonsterSpriteResolver.Action action) {
+        Monster monster = monsters.get(id);
+        if (monster == null) return false;
+        if (direction < 0 || direction > 7 || action == null) {
+            throw new IllegalArgumentException("invalid server monster action");
+        }
+        monster.direction = direction;
+        monster.action = action;
+        monster.animationFrame = 0;
+        monster.animationElapsedMs = 0;
+        return true;
+    }
+
+    public synchronized boolean updateServerMonsterFeature(int id, int feature) {
+        Monster monster = monsters.get(id);
+        if (monster == null) return false;
+        int race = feature & 0xff;
+        if (race == 0) return false;
+        monster.race = race;
+        monster.appearance = (feature >>> 16) & 0xffff;
+        return true;
+    }
+
     public synchronized boolean updateServerMonsterVitals(int id, int hp, int maxHp) {
         Monster monster = monsters.get(id);
         if (monster == null) return false;
