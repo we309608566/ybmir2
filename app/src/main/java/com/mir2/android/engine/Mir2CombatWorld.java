@@ -904,6 +904,10 @@ public final class Mir2CombatWorld {
         return npcs.get(id);
     }
 
+    public synchronized Npc npc(int id) {
+        return npcs.get(id);
+    }
+
     public synchronized List<Npc> npcs() {
         return Collections.unmodifiableList(new ArrayList<>(npcs.values()));
     }
