@@ -1,6 +1,8 @@
 package com.mir.mobile.graphics
 
 import java.io.File
+import android.graphics.Bitmap
+import android.content.ComponentCallbacks2
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -11,6 +13,41 @@ import java.util.concurrent.atomic.AtomicInteger
  * Catalogue ordering follows Crystal Client/MirGraphics/Libraries.cs.
  */
 class Libraries(private val root:File) {
+    private val assetRoot = AssetRoot.fromDirectory(root)
+    private val wilProvider = WilWixProvider(assetRoot)
+    private val crystalProvider = CrystalLibProvider(assetRoot)
+    private val pngProvider = PngAtlasProvider(assetRoot)
+    val providerChain = ProviderChain(wilProvider, crystalProvider, pngProvider)
+    private val frameCache = FrameCache()
+
+    /** Resolves a frame through WIL/WIX -> Crystal Lib -> PNG fallback. */
+    fun resolveSprite(libId:String, action:Int, frame:Int):ResolvedSprite? =
+        providerChain.resolve(libId, action, frame)
+
+    /** Returns a decoded CPU bitmap; GPU upload remains the renderer's responsibility. */
+    fun bitmap(libId:String, action:Int, frame:Int):Bitmap? {
+        val key=AssetKey(libId, action, frame)
+        frameCache.get(key)?.let { return it }
+        val resolved=providerChain.resolve(libId, action, frame) ?: return null
+        val bitmap=providerChain.bitmap(resolved) ?: return null
+        frameCache.put(key, bitmap, takeOwnership=false)
+        return bitmap
+    }
+
+    fun shadowBitmap(libId:String, action:Int, frame:Int):Bitmap? {
+        val resolved=providerChain.resolve(libId, action, frame) ?: return null
+        return providerChain.shadowBitmap(resolved)
+    }
+
+    fun palette(libId:String):IntArray? = providerChain.palette(libId)
+
+    /** Called by the host Activity from lifecycle/memory callbacks; no GL calls occur here. */
+    fun onPauseAssets() { frameCache.onPause(recycleOwned=true) }
+
+    fun onTrimMemoryAssets(level:Int) {
+        frameCache.onTrimMemory(level)
+        if(level>=ComponentCallbacks2.TRIM_MEMORY_MODERATE) providerChain.clearDecoded(recycle=true)
+    }
     private data class LoadTask(val name:String,val file:File,val mapSlot:Int=-1)
 
     val login=linkedMapOf<String,MirLibrary>()
@@ -127,6 +164,8 @@ class Libraries(private val root:File) {
     }
     fun close() {
         executor.shutdownNow()
+        frameCache.clear(recycleOwned=true)
+        providerChain.close()
         (named.values+login.values).distinct().forEach { it.disposeAll() }
         named.clear(); login.clear(); mapLibs.fill(null)
     }
