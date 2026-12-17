@@ -35,7 +35,7 @@ public class Mir2MagicFireEventDecoderTest {
     }
 
     @Test public void mapsDelphiMagicTypesToRendererTypes() {
-        int[] expected = {12, 1, 0, 3, 4, 5, 6, 7, 8, 9, 4, 11, 4, 15, 13, 14};
+        int[] expected = {12, 1, 0, 3, 4, 5, 6, 7, 8, 9, 4, 11, 4, 15, 13, 14, 4};
         for (int type = 0; type < expected.length; type++) {
             byte[] targetX = new byte[] { 1, 0, 0, 0 };
             Mir2SessionResponse message = new Mir2SessionResponse(
