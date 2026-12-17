@@ -193,6 +193,15 @@ public class Mir2CombatWorldTest {
         assertEquals(item, world.groundItems().get(0).id);
     }
 
+    @Test public void npcAnimationClockHandlesHugeElapsedIntervalsWithoutOverflow() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
+        world.addNpc(1, "特效守卫", 3, 2, 42, "你好", Collections.singletonList("离开"));
+        Mir2CombatWorld.Npc npc = world.npcs().get(0);
+        world.advanceAnimation(Long.MAX_VALUE);
+        assertEquals((int) ((Long.MAX_VALUE / 100L) % 20L), npc.animationFrame());
+        assertTrue(npc.animationFrame() >= 0 && npc.animationFrame() < 20);
+    }
+
     @Test public void ma46NpcAnimationUsesTwentyFramesAtOneHundredMilliseconds() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
         world.addNpc(1, "特效守卫", 3, 2, 42, "你好", Collections.singletonList("离开"));
