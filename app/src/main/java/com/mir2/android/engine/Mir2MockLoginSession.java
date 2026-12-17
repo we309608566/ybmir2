@@ -329,9 +329,14 @@ public final class Mir2MockLoginSession {
     }
 
     /** Sends movement through the same local CM/SM protocol adapter used by login. */
-    public synchronized Mir2SessionResponse move(
+    public Mir2SessionResponse move(
             int direction, boolean run, Mir2MapCollision collision) throws java.io.IOException {
-        requireStage(Stage.WORLD);
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+        }
+        // A movement request can wait on a remote RunGate socket. Do not retain
+        // the session monitor while waiting; scene teardown and status reads
+        // must remain responsive during that network round trip.
         return protocolServer.move(direction, run, collision);
     }
 
