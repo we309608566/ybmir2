@@ -95,10 +95,30 @@ public final class Mir2WorldMapRuntime implements Closeable {
         return scene.buildCommands(block);
     }
 
+    /** Returns the source MAP door-group ID, or zero when the cell has no door. */
+    public synchronized int doorGroupIdAt(int tileX, int tileY) throws IOException {
+        ensureOpen();
+        if (tileX < 0 || tileY < 0 || tileX >= map.width() || tileY >= map.height()) return 0;
+        Mir2MapFile.MapCell cell = map.readCell(tileX, tileY);
+        return cell.isDoor() ? (cell.doorIndex & 0x7f) : 0;
+    }
+
+    /** Returns the current open bit, including a server override received after map load. */
+    public synchronized boolean isDoorOpenAt(int tileX, int tileY) throws IOException {
+        ensureOpen();
+        if (tileX < 0 || tileY < 0 || tileX >= map.width() || tileY >= map.height()) return false;
+        Mir2MapFile.MapCell cell = map.readCell(tileX, tileY);
+        if (!cell.isDoor()) return false;
+        long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
+        Boolean override = doorOverrides.get(key);
+        return override != null ? override : cell.isDoorOpen();
+    }
+
     /** Stores a server door state for both collision and subsequent visible MAP blocks. */
     public synchronized void setDoorOpen(int tileX, int tileY, boolean open) throws IOException {
         ensureOpen();
         if (tileX < 0 || tileY < 0 || tileX >= map.width() || tileY >= map.height()) return;
+        if (doorGroupIdAt(tileX, tileY) == 0) return;
         long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
         doorOverrides.put(key, open);
     }

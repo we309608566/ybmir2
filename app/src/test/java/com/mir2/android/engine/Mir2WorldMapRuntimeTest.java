@@ -72,7 +72,7 @@ public class Mir2WorldMapRuntimeTest {
         mapData.putShort((short) 1).putShort((short) 1);
         mapData.position(52);
         mapData.putShort((short) 0).putShort((short) 0).putShort((short) 1);
-        mapData.put((byte) 0x80).put((byte) 0x01).put(new byte[4]);
+        mapData.put((byte) 0x85).put((byte) 0x01).put(new byte[4]);
         Files.write(maps.resolve("door.map"), mapData.array());
 
         java.util.concurrent.atomic.AtomicBoolean observedOpen =
@@ -83,9 +83,12 @@ public class Mir2WorldMapRuntimeTest {
         };
         try (Mir2WorldMapRuntime runtime = Mir2WorldMapRuntime.open(
                 new Mir2ResourcePaths(root.toFile()), "door", resolver, 1, 1)) {
+            assertEquals(5, runtime.doorGroupIdAt(0, 0));
+            assertFalse(runtime.isDoorOpenAt(0, 0));
             runtime.visibleCommands(new CameraSystem(24, 16));
             assertFalse(observedOpen.get());
             runtime.setDoorOpen(0, 0, true);
+            assertTrue(runtime.isDoorOpenAt(0, 0));
             runtime.visibleCommands(new CameraSystem(24, 16));
             assertTrue(observedOpen.get());
             runtime.setDoorOpen(0, 0, false);

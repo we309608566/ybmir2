@@ -142,6 +142,14 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(0, heavyHeader[2]);
                     assertEquals(5, heavyHeader[3]);
                     assertEquals(0, heavyHeader[4]);
+
+                    byte[] openDoor = readClientFrame(in);
+                    int[] doorHeader = requestHeader(openDoor);
+                    assertEquals(Mir2ProtocolMessageIds.CM_OPEN_DOOR, doorHeader[1]);
+                    assertEquals(5, doorHeader[0]);
+                    assertEquals(12, doorHeader[2]);
+                    assertEquals(34, doorHeader[3]);
+                    assertEquals(0, doorHeader[4]);
                     while (in.read() != -1) { }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
@@ -168,6 +176,7 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(122, heavy.param);
                 assertEquals(123, heavy.tag);
                 assertEquals(5, heavy.series);
+                backend.openDoor(5, 12, 34);
             } finally {
                 backend.close();
                 server.join(2000);
@@ -536,13 +545,6 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(0, goldHeader[2]);
                         assertEquals(0, goldHeader[3]);
                         assertEquals(0, goldHeader[4]);
-                        byte[] door = readClientFrame(peer.getInputStream());
-                        int[] doorHeader = requestHeader(door);
-                        assertEquals(Mir2ProtocolMessageIds.CM_OPEN_DOOR, doorHeader[1]);
-                        assertEquals(77, doorHeader[0]);
-                        assertEquals(12, doorHeader[2]);
-                        assertEquals(13, doorHeader[3]);
-                        assertEquals(0, doorHeader[4]);
                         while (peer.getInputStream().read() != -1) { }
                     }
                 } catch (Throwable failure) {
@@ -699,7 +701,6 @@ public class Mir2TcpSessionBackendTest {
                     backend.useItem(5001);
                     backend.dropItem(5001, 1);
                     backend.dropGold(500);
-                    backend.openDoor(77, 12, 13);
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }

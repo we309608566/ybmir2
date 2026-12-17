@@ -24,7 +24,7 @@ public final class Mir2WorldScene implements Closeable {
     private final Mir2MagicEffectManager magicEffects = new Mir2MagicEffectManager();
     private final Mir2MapEventManager mapEvents = new Mir2MapEventManager();
     private final Deque<Mir2MagicFireEventDecoder.Event> pendingServerMagicFire = new ArrayDeque<>();
-    private final Map<Integer, DoorState> serverDoors = new HashMap<>();
+    private final Map<Long, DoorState> serverDoors = new HashMap<>();
 
     public static final class DoorState {
         public final int id;
@@ -487,6 +487,22 @@ public final class Mir2WorldScene implements Closeable {
             targetY = player.nextTileY(direction, requestedRunMode);
             currentCollision = collision;
         }
+        if (session.hasRemoteWorldEventStream()
+                && !currentCollision.canWalkAt(
+                        targetX * (float) Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f,
+                        targetY * (float) Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f)) {
+            int doorId = mapRuntime.doorGroupIdAt(targetX, targetY);
+            if (doorId > 0 && !mapRuntime.isDoorOpenAt(targetX, targetY)) {
+                session.openDoor(doorId, targetX, targetY);
+                synchronized (this) {
+                    if (!closed) {
+                        player.turn(direction);
+                        combatWorld.movePlayer(player.tileX(), player.tileY(), player.direction());
+                    }
+                }
+                return false;
+            }
+        }
         Mir2SessionResponse response = session.move(
                 direction, requestedRunMode, targetX, targetY, currentCollision);
         synchronized (this) {
@@ -872,15 +888,14 @@ public final class Mir2WorldScene implements Closeable {
     }
 
     public synchronized void updateServerDoor(int tileX, int tileY, boolean open) throws IOException {
-        updateServerDoor(-1, tileX, tileY, open, false);
-    }
-
-    public synchronized void updateServerDoor(int doorId, int tileX, int tileY,
-            boolean open, boolean locked) throws IOException {
         ensureOpen();
+        int doorId = mapRuntime.doorGroupIdAt(tileX, tileY);
         collision.setDoorOpen(tileX, tileY, open);
         mapRuntime.setDoorOpen(tileX, tileY, open);
-        if (doorId >= 0) serverDoors.put(doorId, new DoorState(doorId, tileX, tileY, open, locked));
+        if (doorId > 0) {
+            long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
+            serverDoors.put(key, new DoorState(doorId, tileX, tileY, open, false));
+        }
     }
 
     public synchronized DoorState nearestServerDoor(int maxDistance) throws IOException {
@@ -889,12 +904,21 @@ public final class Mir2WorldScene implements Closeable {
         Mir2CombatWorld.PlayerState state = combatWorld.player();
         DoorState nearest = null;
         int nearestDistance = Integer.MAX_VALUE;
-        for (DoorState door : serverDoors.values()) {
-            if (door.locked || door.open) continue;
-            int distance = Math.abs(door.tileX - state.tileX) + Math.abs(door.tileY - state.tileY);
-            if (distance <= maxDistance && distance < nearestDistance) {
-                nearest = door;
-                nearestDistance = distance;
+        for (int dx = -maxDistance; dx <= maxDistance; dx++) {
+            for (int dy = -maxDistance; dy <= maxDistance; dy++) {
+                int distance = Math.abs(dx) + Math.abs(dy);
+                if (distance > maxDistance) continue;
+                int tileX = state.tileX + dx;
+                int tileY = state.tileY + dy;
+                int doorId = mapRuntime.doorGroupIdAt(tileX, tileY);
+                if (doorId <= 0 || mapRuntime.isDoorOpenAt(tileX, tileY)) continue;
+                long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
+                DoorState tracked = serverDoors.get(key);
+                if (tracked != null && tracked.locked) continue;
+                if (distance < nearestDistance) {
+                    nearest = new DoorState(doorId, tileX, tileY, false, false);
+                    nearestDistance = distance;
+                }
             }
         }
         return nearest;
