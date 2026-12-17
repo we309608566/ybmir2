@@ -94,7 +94,9 @@ class WilWixBitmapRepository(
             val diskWil = File(root, wilName)
             val diskWix = File(root, wixName)
             val diskZl = File(root, zlName)
-            if (diskWix.isFile && diskWix.canRead()) {
+            val diskAccess = Mir2StorageAccess.canReadFixedResourceDirectory()
+            if (!diskAccess) Log.w(TAG, "MIR2_STORAGE_PERMISSION_REQUIRED path=${root.absolutePath}")
+            if (diskAccess && diskWix.isFile && diskWix.canRead()) {
                 if (diskWil.isFile && diskWil.canRead()) return diskWil.readBytes() to diskWix.readBytes()
                 if (diskZl.isFile && diskZl.canRead()) {
                     return inflateZlib(diskZl.readBytes()) to diskWix.readBytes()
