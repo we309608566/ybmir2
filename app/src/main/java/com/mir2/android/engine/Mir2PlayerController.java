@@ -4,7 +4,7 @@ import java.io.IOException;
 
 /** Local player movement and Delphi human-frame selection for the mock world session. */
 public final class Mir2PlayerController {
-    public enum Motion { STAND, WALK, RUN, ATTACK, HEAVY_HIT, SPELL, SIT_DOWN, STRUCK, DIE }
+    public enum Motion { STAND, WALK, RUN, ATTACK, HEAVY_HIT, BIG_HIT, SPELL, SIT_DOWN, STRUCK, DIE }
 
     public static final int HUMAN_FRAME_STRIDE = 600;
     private static final int[] DX = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -138,6 +138,16 @@ public final class Mir2PlayerController {
         resetAnimation();
     }
 
+    /** Starts the original eight-frame human big-hit action (ActBigHit, frame base 328). */
+    public synchronized void beginBigHit(int newDirection) {
+        if (newDirection < 0 || newDirection > 7) {
+            throw new IllegalArgumentException("direction must be 0..7");
+        }
+        motion = Motion.BIG_HIT;
+        direction = newDirection;
+        resetAnimation();
+    }
+
     /** Starts the original six-frame human spell action (ActSpell, frame base 392). */
     public synchronized void beginSpell() {
         motion = Motion.SPELL;
@@ -208,6 +218,7 @@ public final class Mir2PlayerController {
             case RUN: frameDuration = 120; frameCount = 6; looping = true; break;
             case ATTACK: frameDuration = 85; frameCount = 6; looping = false; break;
             case HEAVY_HIT: frameDuration = 90; frameCount = 6; looping = false; break;
+            case BIG_HIT: frameDuration = 70; frameCount = 8; looping = false; break;
             case SPELL: frameDuration = 60; frameCount = 6; looping = false; break;
             case STRUCK: frameDuration = 70; frameCount = 3; looping = false; break;
             case DIE: frameDuration = 120; frameCount = 4; looping = false; break;
@@ -249,6 +260,7 @@ public final class Mir2PlayerController {
             case RUN: actionStart = 128; actionFrames = 6; actionSkip = 2; break;
             case ATTACK: actionStart = 200; actionFrames = 6; actionSkip = 2; break;
             case HEAVY_HIT: actionStart = 264; actionFrames = 6; actionSkip = 2; break;
+            case BIG_HIT: actionStart = 328; actionFrames = 8; actionSkip = 0; break;
             case SPELL: actionStart = 392; actionFrames = 6; actionSkip = 2; break;
             case SIT_DOWN: actionStart = 456; actionFrames = 2; actionSkip = 0; break;
             case STRUCK: actionStart = 472; actionFrames = 3; actionSkip = 5; break;
