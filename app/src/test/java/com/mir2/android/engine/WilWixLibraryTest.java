@@ -61,6 +61,20 @@ public class WilWixLibraryTest {
         }
     }
 
+    @Test public void acceptsCustomDelphiPascalTitlesWithoutVendorName() throws Exception {
+        for (int bitVersion : new int[]{0, 1}) {
+            PairFiles files = writeDelphiPair(
+                    Files.createTempDirectory("custom-delphi-wil-v" + bitVersion),
+                    bitVersion, "Custom Mir2 Client");
+            try (WilWixLibrary library = WilWixLibrary.open(files.wil, files.wix)) {
+                WzlWzxLibrary.Frame frame = library.readFrame(0);
+                assertNotNull(frame);
+                assertEquals(2, frame.width);
+                assertEquals(0xffff0000, frame.pixel(0, 0));
+            }
+        }
+    }
+
     @Test public void supportsILibAndIndxHeaderVariants() throws Exception {
         for (int bitVersion : new int[]{0, 1}) {
             PairFiles files = writeILibPair(Files.createTempDirectory("ilib-wil-v" + bitVersion), bitVersion);
@@ -236,8 +250,12 @@ public class WilWixLibraryTest {
     }
 
     private static PairFiles writeDelphiPair(Path directory, int bitVersion) throws Exception {
+        return writeDelphiPair(directory, bitVersion, "WEMADE Entertainment inc.");
+    }
+
+    private static PairFiles writeDelphiPair(Path directory, int bitVersion, String title) throws Exception {
         ByteArrayOutputStream wil = new ByteArrayOutputStream();
-        writePascalTitle(wil, "WEMADE Entertainment inc.");
+        writePascalTitle(wil, title);
         writeInt(wil, 1);
         writeInt(wil, 256);
         writeInt(wil, 1024);
@@ -252,7 +270,7 @@ public class WilWixLibraryTest {
         wil.write(new byte[]{3, 0, 0, 0, 1, 2, 0, 0});
 
         ByteArrayOutputStream wix = new ByteArrayOutputStream();
-        writePascalTitle(wix, "WEMADE Entertainment inc.");
+        writePascalTitle(wix, title);
         writeInt(wix, 1);
         if (bitVersion == 0) writeInt(wix, 1); // Old Delphi index header includes VerFlag.
         writeInt(wix, frameOffset);
