@@ -578,6 +578,18 @@ public final class Mir2WorldScene implements Closeable {
         combatWorld.applyServerAbility(body);
     }
 
+    /** Applies SM_STRUCK HP/MaxHP fields to the current player. */
+    public synchronized void applyServerHitPoints(int hp, int maxHp) throws IOException {
+        ensureOpen();
+        combatWorld.applyServerHitPoints(hp, maxHp);
+    }
+
+    /** Applies a confirmed server death event to the current player. */
+    public synchronized void applyServerDeath() throws IOException {
+        ensureOpen();
+        combatWorld.applyServerDeath();
+    }
+
     /** Applies SM_HEALTHSPELLCHANGED to the current player HUD state. */
     public synchronized void applyServerVitals(int hp, int mp, int maxHp) throws IOException {
         ensureOpen();
