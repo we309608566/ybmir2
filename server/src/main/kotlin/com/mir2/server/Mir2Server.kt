@@ -8,7 +8,8 @@ import java.nio.channels.SocketChannel
 
 fun main() {
     val db = Db()
-    val world = World(db)
+    val collisionMap = CollisionMap.load(java.io.File("mir2/Map/0.map"))
+    val world = World(db, collisionMap)
     val gate = Gate(world)
     val server = ServerSocketChannel.open()
     server.bind(InetSocketAddress("0.0.0.0", Protocol.DEFAULT_PORT))
