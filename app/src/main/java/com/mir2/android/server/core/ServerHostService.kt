@@ -15,6 +15,8 @@ import com.mir2.android.server.transport.AuthenticatedLocalSocketTransport
 import com.mir2.android.server.transport.LocalSocketHost
 import com.mir2.core.server.LogicalServiceRegistry
 import com.mir2.core.server.LogicalServiceState
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * M0 host lifecycle plus the authenticated local transport bootstrap.
@@ -23,7 +25,7 @@ import com.mir2.core.server.LogicalServiceState
 class ServerHostService : Service() {
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
-    private var localSocketHost: LocalSocketHost? = null
+    @Volatile private var localSocketHost: LocalSocketHost? = null
     private val localBinder = HostBinder()
     private val serviceRegistry = LogicalServiceRegistry { event ->
         val state = if (event.state == LogicalServiceState.READY) "SKELETON_READY" else "SKELETON_STOPPED"
@@ -47,9 +49,9 @@ class ServerHostService : Service() {
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
         worker = HandlerThread("Mir2ServerHost").also { it.start() }
-        handler = Handler(worker!!.looper)
+        handler = Handler(checkNotNull(worker).looper)
         Log.i(TAG, "HOST_STARTED")
-        handler?.post {
+        checkNotNull(handler).post {
             serviceRegistry.startAll()
             try {
                 localSocketHost = LocalSocketHost().also { it.start() }
@@ -66,12 +68,24 @@ class ServerHostService : Service() {
 
     override fun onDestroy() {
         Log.i(TAG, "HOST_STOPPING")
-        handler?.post {
-            localSocketHost?.close()
-            localSocketHost = null
-            serviceRegistry.stopAll()
+        val stopped = CountDownLatch(1)
+        val posted = handler?.post {
+            try {
+                localSocketHost?.close()
+                localSocketHost = null
+                serviceRegistry.stopAll()
+            } catch (error: Exception) {
+                Log.e(TAG, "HOST_CLEANUP_FAILED", error)
+            } finally {
+                stopped.countDown()
+            }
+        } ?: false
+
+        if (posted && !stopped.await(CLEANUP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            Log.e(TAG, "HOST_CLEANUP_TIMEOUT")
         }
         worker?.quitSafely()
+        worker?.join(WORKER_JOIN_TIMEOUT_MILLIS)
         worker = null
         handler = null
         Log.i(TAG, "HOST_STOPPED")
@@ -110,5 +124,7 @@ class ServerHostService : Service() {
         private const val TAG = "Mir2Server"
         private const val CHANNEL_ID = "mir2_local_server"
         private const val NOTIFICATION_ID = 27001
+        private const val CLEANUP_TIMEOUT_SECONDS = 3L
+        private const val WORKER_JOIN_TIMEOUT_MILLIS = 2_000L
     }
 }
