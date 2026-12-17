@@ -590,8 +590,7 @@ public final class Mir2LoginCanvasView extends View {
             if (action == MotionEvent.ACTION_CANCEL) {
                 pressedServerIndex = -1;
                 pressedServerClose = false;
-                try { rebuildServerCommands(); }
-                catch (IOException error) { loadError = "区服按钮素材加载失败：" + error.getMessage(); }
+                rebuildServerCommands();
                 invalidate();
                 return true;
             }
@@ -1330,8 +1329,7 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private void refreshCharacterCommands() {
-        try { rebuildCharacterCommands(); }
-        catch (IOException error) { loadError = "创角素材加载失败：" + error.getMessage(); }
+        rebuildCharacterCommands();
         invalidate();
     }
 
