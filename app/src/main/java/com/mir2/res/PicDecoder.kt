@@ -13,7 +13,7 @@ data class DecodedPic(val bitmap: Bitmap, val width: Int, val height: Int, val p
  * It fails loudly on malformed data; it never fabricates a successful empty frame.
  */
 object PicDecoder {
-    fun decode(file: File, dataOffset: Long): DecodedPic? {
+    fun decode(file: File, dataOffset: Long, bitmapPool: BitmapPool? = null): DecodedPic? {
         try {
             RandomAccessFile(file, "r").use { raf ->
                 require(dataOffset >= 0 && dataOffset + 6 <= raf.length()) {
@@ -60,7 +60,8 @@ object PicDecoder {
                     }
                 }
                 require(cursor == total) { "RLE pixel data incomplete cursor=$cursor total=$total file=${file.name}" }
-                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val bitmap = bitmapPool?.acquire(width, height, Bitmap.Config.ARGB_8888)
+                    ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                 bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
                 return DecodedPic(bitmap, width, height, palette)
             }
