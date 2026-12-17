@@ -2,21 +2,31 @@ package com.mir2
 
 import android.app.Activity
 import android.os.Bundle
+import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.content.pm.ActivityInfo
-import android.graphics.Color
-import android.graphics.Paint
 import android.view.MotionEvent
 import android.view.View
 import com.mir2.engine.Canvas2D
 import com.mir2.engine.Loop
+import com.mir2.net.GateClient
+import com.mir2.net.LoginFlow
+import com.mir2.scene.Scene
+import com.mir2.scene.SceneGame
+import com.mir2.scene.SceneLogin
+import com.mir2.scene.SceneManager
+import com.mir2.scene.SceneSelect
+import com.mir2.scene.SceneSelectChar
 
 class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var surface: SurfaceView
     private val canvas2D = Canvas2D()
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var loop: Loop? = null
+    private lateinit var gateClient: GateClient
+    private lateinit var loginFlow: LoginFlow
+    private lateinit var scenes: SceneManager
+    private var gameScene: SceneGame? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,21 +36,41 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         )
+
+        lateinit var flowRef: LoginFlow
+        gateClient = GateClient(
+            onFrame = { frame -> flowRef.onFrame(frame) },
+            onError = { error -> runOnUiThread { Log.e("Mir2", "服务器连接失败", error) } }
+        )
+        flowRef = LoginFlow(gateClient) { state ->
+            runOnUiThread { onLoginState(state) }
+        }
+        loginFlow = flowRef
+        scenes = SceneManager(SceneLogin { loginFlow.connectAndLogin() })
+
         surface = SurfaceView(this)
         surface.holder.addCallback(this)
+        surface.setOnTouchListener { _, event -> routeTouch(event) }
         setContentView(surface)
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        loop = Loop(holder, update = { /* P0 logic tick; gameplay systems attach in later milestones */ }) { canvas ->
-            canvas2D.begin(canvas) { logical, p ->
-                logical.drawColor(Color.BLACK)
-                p.color = Color.rgb(210, 190, 145)
-                p.textSize = 28f
-                logical.drawText("MIR2 · Kotlin Engine", 330f, 250f, p)
-                p.textSize = 16f
-                logical.drawText("P0 · 960×540 · SurfaceView / Canvas", 320f, 285f, p)
+    private fun onLoginState(state: LoginFlow.State) {
+        when (state) {
+            LoginFlow.State.SERVER_SELECT -> scenes.switchTo(SceneSelect { loginFlow.selectServer(1) })
+            LoginFlow.State.CHARACTER_SELECT -> scenes.switchTo(SceneSelectChar { loginFlow.enterMap() })
+            LoginFlow.State.IN_GAME -> {
+                gameScene = SceneGame()
+                scenes.switchTo(gameScene!!)
             }
+            LoginFlow.State.ERROR -> Log.e("Mir2", "Login flow failed")
+            else -> Unit
+        }
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        loop?.stop()
+        loop = Loop(holder, update = { delta -> scenes.update(delta) }) { canvas ->
+            canvas2D.begin(canvas) { logical, _ -> scenes.draw(logical) }
         }.also { it.start() }
     }
 
@@ -51,13 +81,35 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         loop = null
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        return event.action == MotionEvent.ACTION_DOWN || super.onTouchEvent(event)
+    private fun routeTouch(event: MotionEvent): Boolean {
+        val (x, y) = canvas2D.toLogical(event.x, event.y, surface.width, surface.height)
+        val game = gameScene
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                if (game != null && scenes.activeScene() === game) return game.pointerDown(x, y)
+                return scenes.onTap(x, y)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (game != null && scenes.activeScene() === game) game.pointerMove(x, y)
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+                game?.pointerUp()
+                return true
+            }
+        }
+        return true
     }
 
     override fun onPause() {
         loop?.stop()
         loop = null
+        gateClient.close()
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        gateClient.close()
+        super.onDestroy()
     }
 }
