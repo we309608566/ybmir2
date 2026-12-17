@@ -34,7 +34,7 @@ class WilFrameDecoderTest {
 
     @Test fun rejectsTruncatedPalette() {
         val bytes = ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN)
-            .putShort(1).putShort(1).putShort(0).putShort(0).put(0).put(1).array()
+            .putShort(1).putShort(1).putShort(0).putShort(0).put(0).put(0).array()
         try { WilFrameDecoder.decode(bytes); fail("expected failure") }
         catch (e: WilDecodeException) { assertEquals(WilDecodeError.PALETTE_TRUNCATED, e.error) }
     }
