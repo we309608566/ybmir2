@@ -50,14 +50,14 @@ object Wix {
         val b1 = raf.read()
         val b2 = raf.read()
         val b3 = raf.read()
-        require(b3 >= 0) { "Unexpected EOF reading int32" }
+        require(b0 >= 0 && b1 >= 0 && b2 >= 0 && b3 >= 0) { "Unexpected EOF reading int32" }
         return b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)
     }
 
     internal fun readU16LE(raf: RandomAccessFile): Int {
         val lo = raf.read()
         val hi = raf.read()
-        require(hi >= 0) { "Unexpected EOF reading uint16" }
+        require(lo >= 0 && hi >= 0) { "Unexpected EOF reading uint16" }
         return lo or (hi shl 8)
     }
 }
