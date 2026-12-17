@@ -62,6 +62,39 @@ public class Mir2CombatWorldTest {
         } catch (IllegalArgumentException expected) { }
     }
 
+    @Test public void appliesLiveServerMonsterMovementVitalsNamesAndRemoval() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        int feature = 18 | (27 << 16);
+        assertTrue(world.upsertServerMonster(7001, 4, 3, 6, feature,
+                Mir2MonsterSpriteResolver.Action.WALK));
+        Mir2CombatWorld.Actor actor = world.monster(7001);
+        assertNotNull(actor);
+        assertEquals(4, actor.tileX);
+        assertEquals(3, actor.tileY);
+        assertEquals(6, actor.direction);
+        assertEquals(18, actor.race);
+        assertEquals(27, actor.appearance);
+        assertTrue(world.updateServerMonsterVitals(7001, 17, 28));
+        assertTrue(world.renameServerMonster(7001, "稻草人"));
+        assertTrue(world.updateServerMonsterAction(7001, 2,
+                Mir2MonsterSpriteResolver.Action.STRUCK));
+        actor = world.monster(7001);
+        assertEquals("稻草人", actor.name);
+        assertEquals(17, actor.hp);
+        assertEquals(28, actor.maxHp);
+        assertEquals(2, actor.direction);
+        assertEquals(Mir2MonsterSpriteResolver.Action.STRUCK, actor.action);
+        assertTrue(world.removeServerMonster(7001));
+        assertNull(world.monster(7001));
+    }
+
+    @Test public void doesNotInsertHumanRaceIntoMonsterCollection() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        assertFalse(world.upsertServerMonster(9001, 3, 3, 4, 0,
+                Mir2MonsterSpriteResolver.Action.STAND));
+        assertNull(world.monster(9001));
+    }
+
     @Test public void preservesMonsterRaceAndAppearanceForOriginalSpriteResolution() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         int id = world.spawnMonster("稻草人", 28, 3, 2, 25, 18, 27);
