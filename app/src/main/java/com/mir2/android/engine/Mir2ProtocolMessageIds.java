@@ -41,6 +41,7 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_MAGIC_FIRE = 638;
     public static final int SM_ITEM_SHOW = 610;
     public static final int SM_ITEM_HIDE = 611;
+    public static final int SM_CLEAR_OBJECTS = 633;
     public static final int SM_SHOW_EVENT = 804;
     public static final int SM_CHANGE_FACE = 1104;
     public static final int SM_HORSE_RUN = 5010;
