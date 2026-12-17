@@ -65,11 +65,12 @@ public final class Mir2WorldEventPump implements AutoCloseable {
                     });
                 }
             }
-        } catch (IOException | RuntimeException failure) {
-            if (running.compareAndSet(true, false) && failure instanceof IOException) {
-                IOException io = (IOException) failure;
-                callbackExecutor.execute(() -> listener.onFailure(io));
-            } else if (running.getAndSet(false)) {
+        } catch (IOException failure) {
+            if (running.compareAndSet(true, false)) {
+                callbackExecutor.execute(() -> listener.onFailure(failure));
+            }
+        } catch (RuntimeException failure) {
+            if (running.compareAndSet(true, false)) {
                 IOException wrapped = new IOException("RunGate event receiver failed", failure);
                 callbackExecutor.execute(() -> listener.onFailure(wrapped));
             }
