@@ -224,7 +224,7 @@ public final class Mir2MagicEffectManager {
                 effect.direction16 = flyDirection16(sx, sy, tx, ty);
                 break;
             case 12: // mtReady
-                effect.baseIndex = effectBase(number - 1);
+                effect.baseIndex = effectBaseForNumber(number);
                 effect.maxFrames = 10;
                 effect.flying = false;
                 effect.targetX = sx;
@@ -258,7 +258,7 @@ public final class Mir2MagicEffectManager {
                 effect.frameTimeMs = 50;
                 break;
             default: // Unknown effect types follow Delphi's explosion fallback.
-                effect.baseIndex = effectBase(number - 1) + 170;
+                effect.baseIndex = effectBaseForNumber(number) + 170;
                 effect.maxFrames = 10;
                 applyExplosionOverride(effect, number);
                 break;
