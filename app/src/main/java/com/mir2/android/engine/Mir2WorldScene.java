@@ -852,6 +852,11 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.updateServerHumanFeature(id, feature);
     }
 
+    public synchronized boolean updateServerHumanVitals(int id, int hp, int maxHp) throws IOException {
+        ensureOpen();
+        return combatWorld.updateServerHumanVitals(id, hp, maxHp);
+    }
+
     /** Applies a server-discovered NPC actor to the original Npc.wzl renderer. */
     public synchronized boolean upsertServerNpc(int id, int tileX, int tileY,
                                                  int direction, int appearance) throws IOException {

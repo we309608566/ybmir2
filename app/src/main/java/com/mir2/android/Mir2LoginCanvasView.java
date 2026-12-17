@@ -441,6 +441,12 @@ public final class Mir2LoginCanvasView extends View {
             }
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_HEALTH_SPELL_CHANGED) {
+            if (!worldScene.updateServerHumanVitals(actorId, event.param, event.series)) {
+                worldScene.updateServerMonsterVitals(actorId, event.param, event.series);
+            }
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_STRUCK) {
             com.mir2.android.engine.Mir2StruckEventDecoder.Update struck =
                     com.mir2.android.engine.Mir2StruckEventDecoder.decode(event);
@@ -448,6 +454,7 @@ public final class Mir2LoginCanvasView extends View {
             com.mir2.android.engine.Mir2CombatWorld.RemoteHuman human =
                     worldScene.combatWorld().remoteHuman(actorId);
             if (human != null) {
+                worldScene.updateServerHumanVitals(actorId, struck.hp, struck.maxHp);
                 com.mir2.android.engine.Mir2PlayerController controller = human.controller();
                 worldScene.updateServerHumanFeature(actorId, struck.feature);
                 worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),

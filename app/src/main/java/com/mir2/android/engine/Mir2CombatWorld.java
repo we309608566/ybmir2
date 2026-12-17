@@ -55,6 +55,8 @@ public final class Mir2CombatWorld {
         public final int id;
         private String name;
         private int feature;
+        private int hp = 1;
+        private int maxHp = 1;
         private Mir2PlayerController controller;
         private RemoteHuman(int id, String name, int feature, Mir2PlayerController controller) {
             this.id = id;
@@ -64,6 +66,8 @@ public final class Mir2CombatWorld {
         }
         public String name() { return name; }
         public int feature() { return feature; }
+        public int hp() { return hp; }
+        public int maxHp() { return maxHp; }
         public Mir2PlayerController controller() { return controller; }
     }
 
@@ -315,9 +319,13 @@ public final class Mir2CombatWorld {
             throw new IllegalStateException("remote human actor capacity reached");
         }
         if (human == null || human.feature != feature) {
+            int previousHp = human == null ? 1 : human.hp;
+            int previousMaxHp = human == null ? 1 : human.maxHp;
             Mir2PlayerController controller = new Mir2PlayerController(
                     tileX, tileY, direction, dress, weapon, hair, sex);
             human = new RemoteHuman(id, "玩家#" + id, feature, controller);
+            human.hp = previousHp;
+            human.maxHp = previousMaxHp;
             remoteHumans.put(id, human);
         }
         switch (motion) {
@@ -389,6 +397,17 @@ public final class Mir2CombatWorld {
 
     public synchronized List<RemoteHuman> remoteHumans() {
         return Collections.unmodifiableList(new ArrayList<>(remoteHumans.values()));
+    }
+
+    public synchronized boolean updateServerHumanVitals(int id, int hp, int maxHp) {
+        if (hp < 0 || maxHp < 0 || hp > maxHp) {
+            throw new IllegalArgumentException("invalid remote human HP values");
+        }
+        RemoteHuman human = remoteHumans.get(id);
+        if (human == null) return false;
+        human.hp = hp;
+        human.maxHp = maxHp;
+        return true;
     }
 
     public synchronized boolean updateServerHumanFeature(int id, int feature) {
