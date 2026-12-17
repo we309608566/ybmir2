@@ -198,6 +198,12 @@ public final class Mir2LoginCanvasView extends View {
                             try {
                                 if (event.ident == Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION) {
                                     onServerMapDescription(event.recog);
+                                } else if (event.ident == Mir2ProtocolMessageIds.SM_ABILITY && worldScene != null) {
+                                    worldScene.applyServerAbility(event.body.getBytes(
+                                            java.nio.charset.StandardCharsets.ISO_8859_1));
+                                } else if (event.ident == Mir2ProtocolMessageIds.SM_HEALTH_SPELL_CHANGED
+                                        && worldScene != null && event.recog == session.worldActorId()) {
+                                    worldScene.applyServerVitals(event.param, event.tag, event.series);
                                 } else if (event.ident == Mir2ProtocolMessageIds.SM_ITEM_SHOW && worldScene != null) {
                                     worldScene.upsertServerGroundItem(event.recog,
                                             event.body.isEmpty() ? "地面物品" : event.body,
