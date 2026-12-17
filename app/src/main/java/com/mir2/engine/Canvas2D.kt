@@ -19,6 +19,13 @@ class Canvas2D {
         canvas.restore()
     }
 
+    fun toLogical(x: Float, y: Float, viewWidth: Int, viewHeight: Int): Pair<Float, Float> {
+        val scale = minOf(viewWidth / LOGICAL_WIDTH, viewHeight / LOGICAL_HEIGHT)
+        val offsetX = (viewWidth - LOGICAL_WIDTH * scale) / 2f
+        val offsetY = (viewHeight - LOGICAL_HEIGHT * scale) / 2f
+        return ((x - offsetX) / scale) to ((y - offsetY) / scale)
+    }
+
     companion object {
         const val LOGICAL_WIDTH = 960f
         const val LOGICAL_HEIGHT = 540f
