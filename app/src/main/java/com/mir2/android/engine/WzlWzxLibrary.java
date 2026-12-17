@@ -151,11 +151,13 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
         if (prefix.length < 49) return false;
         ByteBuffer fields = ByteBuffer.wrap(prefix).order(ByteOrder.LITTLE_ENDIAN);
         int count = fields.getInt(41);
-        int version = fields.getInt(45);
-        if (count <= 0 || count > WilWixLibrary.MAX_FRAMES
-                || (version != 0 && version != 1)) return false;
-        long tableStart = version == 0 ? 49L : 45L;
-        return file.length() == tableStart + (long) count * 4L;
+        if (count <= 0 || count > WilWixLibrary.MAX_FRAMES) return false;
+        // Depending on the paired image bit-version, the legacy reader starts
+        // the offset table at 45 or 49. The DWORD at 45 is an offset in the
+        // former profile, not a version field, so validate both exact lengths.
+        long compactLength = 45L + (long) count * 4L;
+        long versionedLength = 49L + (long) count * 4L;
+        return file.length() == compactLength || file.length() == versionedLength;
     }
 
     private static byte[] readPrefix(File file, int maximum) throws IOException {
