@@ -281,11 +281,11 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.enterWorld());
         assertEquals(Mir2MockLoginSession.Stage.WORLD, session.stage());
         assertEquals("Biqi", session.worldMapName());
-        assertEquals(-1, session.worldMapMusicId()); // No soundtrack is fabricated by the local mock server.
+        assertEquals("Biqi", session.worldMapDescription());
         assertEquals(2, session.worldSpawnX());
         assertEquals(2, session.worldSpawnY());
         assertTrue(session.protocolTrace().stream().anyMatch(line ->
-                line.contains("SM_MAPDESCRIPTION musicId=-1")));
+                line.contains("SM_MAPDESCRIPTION Biqi")));
     }
 
     @Test public void rejectsInvalidCharacterNamesWithoutMutatingCharacterList() {
