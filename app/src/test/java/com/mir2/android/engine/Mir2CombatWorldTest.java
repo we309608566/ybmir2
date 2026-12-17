@@ -19,23 +19,25 @@ public class Mir2CombatWorldTest {
     @Test public void monsterIdleHitAndDeathAnimationsAdvanceOnSceneClock() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 40);
         int id = world.spawnMonster("稻草人", 28, 3, 2, 25, 18, 27);
+        int secondId = world.spawnMonster("稻草人", 28, 4, 2, 25, 18, 27);
         assertEquals(Mir2MonsterSpriteResolver.Action.STAND, world.monster(id).action);
-        world.advanceAnimation(180);
+        world.advanceAnimation(200);
         assertEquals(1, world.monster(id).animationFrame);
+        assertEquals(1, world.monster(secondId).animationFrame);
 
         assertTrue(world.attack(id, Mir2CombatWorld.ATTACK_NORMAL));
         assertEquals(Mir2MonsterSpriteResolver.Action.STRUCK, world.monster(id).action);
         assertEquals(6, world.monster(id).direction);
-        world.advanceAnimation(180);
+        world.advanceAnimation(100);
         assertEquals(1, world.monster(id).animationFrame);
-        world.advanceAnimation(180);
+        world.advanceAnimation(100);
         assertEquals(Mir2MonsterSpriteResolver.Action.STAND, world.monster(id).action);
 
         assertTrue(world.attack(id, Mir2CombatWorld.ATTACK_HEAVY));
         assertEquals(Mir2MonsterSpriteResolver.Action.DIE, world.monster(id).action);
-        world.advanceAnimation(1800);
+        world.advanceAnimation(1200);
         assertEquals(Mir2MonsterSpriteResolver.Action.DEATH, world.monster(id).action);
-        world.advanceAnimation(1800);
+        world.advanceAnimation(900);
         assertEquals(9, world.monster(id).animationFrame);
     }
 
