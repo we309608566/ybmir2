@@ -27,12 +27,14 @@ import com.mir2.android.engine.Mir2ServerSelectScene;
 import com.mir2.android.engine.Mir2TouchZones;
 import com.mir2.android.engine.Mir2WorldScene;
 import com.mir2.android.engine.Mir2WorldEventPump;
+import com.mir2.android.engine.Mir2SessionCommandExecutor;
 import com.mir2.android.engine.SceneRenderer;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 /** Direct-start original-asset login canvas. No launcher or diagnostic shell is shown. */
 public final class Mir2LoginCanvasView extends View {
@@ -59,6 +61,8 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2WorldScene worldScene;
     private Mir2WorldEventPump worldEventPump;
+    private final Mir2SessionCommandExecutor sessionCommands = new Mir2SessionCommandExecutor();
+    private boolean sessionCommandPending;
     private Mir2CombatWorld savedCombatWorld;
     private boolean savedRunMode;
     private boolean joystickActive;
@@ -116,7 +120,32 @@ public final class Mir2LoginCanvasView extends View {
 
     public synchronized void closeSession() {
         stopWorldEventPump();
+        sessionCommands.close();
         if (session != null) session.close();
+    }
+
+    /**
+     * Runs blocking gate operations off the UI thread and returns their result
+     * to the view thread. The session executor serializes operations because a
+     * MIR2 gate connection is an ordered request/response stream.
+     */
+    private <T> void executeSessionCommand(Callable<T> command,
+                                           Mir2SessionCommandExecutor.Callback<T> callback) {
+        if (sessionCommandPending || sessionCommands.isClosed()) return;
+        sessionCommandPending = true;
+        invalidate();
+        try {
+            sessionCommands.submit(command, this::post, (value, failure) -> {
+                sessionCommandPending = false;
+                callback.onComplete(value, failure);
+                invalidate();
+            });
+        } catch (RuntimeException rejected) {
+            sessionCommandPending = false;
+            Toast.makeText(getContext(), "操作未能提交：" + rejected.getMessage(),
+                    Toast.LENGTH_SHORT).show();
+            invalidate();
+        }
     }
     /** Starts the bounded RunGate receiver only for a real TCP world session. */
     private synchronized void startWorldEventPump() {
@@ -404,7 +433,7 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        if (loadError != null) return true;
+        if (loadError != null || sessionCommandPending) return true;
         int motionAction = event.getActionMasked();
         // Reject touches that begin in the letterbox before converting them to
         // logical coordinates. Once a gesture starts inside the canvas, allow
@@ -837,12 +866,21 @@ public final class Mir2LoginCanvasView extends View {
                     if (!validProtocolCredential(loginAccount.trim())
                             || !validProtocolCredential(loginPassword)) {
                         Toast.makeText(getContext(), "账号和密码仅支持3至10位英文字母、数字或下划线", Toast.LENGTH_SHORT).show();
-                    } else if (session.submitLogin(loginAccount.trim().toLowerCase(java.util.Locale.ROOT), loginPassword)) {
-                        loginCommands = serverScene.buildCommands();
-                        showingServerSelect = true;
-                        invalidate();
                     } else {
-                        Toast.makeText(getContext(), "账号或密码错误", Toast.LENGTH_SHORT).show();
+                        final String account = loginAccount.trim().toLowerCase(java.util.Locale.ROOT);
+                        final String password = loginPassword;
+                        executeSessionCommand(() -> session.submitLogin(account, password),
+                                (success, failure) -> {
+                                    if (failure != null) {
+                                        Toast.makeText(getContext(), "登录通信失败：" + failure.getMessage(),
+                                                Toast.LENGTH_LONG).show();
+                                    } else if (Boolean.TRUE.equals(success)) {
+                                        loginCommands = serverScene.buildCommands();
+                                        showingServerSelect = true;
+                                    } else {
+                                        Toast.makeText(getContext(), "账号或密码错误", Toast.LENGTH_SHORT).show();
+                                    }
+                                });
                     }
                 }
             }
