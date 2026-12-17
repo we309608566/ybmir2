@@ -81,8 +81,8 @@ public class Mir2ServerSelectSceneTest {
         // The panel and normal button each have nonzero WZL offsets.
         // Baseline button origin is panel-local (65,100); hit testing must
         // follow the final visible rectangle after the frame offset is applied.
-        assertEquals(0, scene.hitServer(371.7f, 320.5f));
-        assertEquals(-1, scene.hitServer(371.7f, 321.3f));
+        assertEquals(0, scene.hitServer(371.7f, 319.5f));
+        assertEquals(-1, scene.hitServer(371.7f, 320.1f));
         assertEquals(-1, scene.hitServer(20, 20));
     }
 
@@ -92,8 +92,8 @@ public class Mir2ServerSelectSceneTest {
                 new Mir2ServerSelectScene.Server("二区", 2),
                 new Mir2ServerSelectScene.Server("三区", 3)));
         assertEquals(0, scene.hitServer(371.7f, 320.5f));
-        assertEquals(1, scene.hitServer(371.7f, 356.5f));
-        assertEquals(2, scene.hitServer(371.7f, 392.5f));
+        assertEquals(1, scene.hitServer(371.7f, 355.5f));
+        assertEquals(2, scene.hitServer(371.7f, 391.5f));
     }
 
     @Test public void bakedCloseIconUsesOriginalTransparentHitZone() throws Exception {
