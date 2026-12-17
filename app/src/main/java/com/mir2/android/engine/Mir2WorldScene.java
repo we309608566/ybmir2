@@ -506,7 +506,8 @@ public final class Mir2WorldScene implements Closeable {
         }
         if (nearby.size() > 2) {
             int[] npc = nearby.get(2);
-            combatWorld.addNpc(1, "比奇城卫兵", npc[0], npc[1],
+            // The local mock uses the original Npc.wzl base appearance until a server supplies a specific look index.
+            combatWorld.addNpc(1, "比奇城卫兵", npc[0], npc[1], 0,
                     "欢迎来到比奇城。", java.util.Arrays.asList("城市介绍", "离开"));
         }
     }
