@@ -447,45 +447,62 @@ public final class Mir2CharacterSelectScene {
     public void advanceAnimation(long elapsedMs) {
         if (elapsedMs < 0) throw new IllegalArgumentException("elapsed time cannot be negative");
         if (createMode) {
-            createPreviewElapsedMs += elapsedMs;
-            while (createPreviewElapsedMs >= 300L) {
-                createPreviewElapsedMs -= 300L;
-                createPreviewFrame = (createPreviewFrame + 1) % 16;
-            }
+            AnimationProgress progress = advancePeriodic(
+                    createPreviewFrame, createPreviewElapsedMs, elapsedMs, 300L, 16);
+            createPreviewFrame = progress.frame;
+            createPreviewElapsedMs = progress.remainderMs;
         }
         if (selected >= 0 && selected < characters.size()) {
-            selectedEffectElapsedMs += elapsedMs;
-            while (selectedEffectElapsedMs >= 50L) {
-                selectedEffectElapsedMs -= 50L;
-                selectedEffectFrame = (selectedEffectFrame + 1) % 14;
-            }
+            AnimationProgress progress = advancePeriodic(
+                    selectedEffectFrame, selectedEffectElapsedMs, elapsedMs, 50L, 14);
+            selectedEffectFrame = progress.frame;
+            selectedEffectElapsedMs = progress.remainderMs;
         }
         for (int slot = 0; slot < characters.size(); slot++) {
             if (unfreezing[slot] || freezing[slot]) {
-                transitionElapsedMs[slot] += elapsedMs;
-                while (transitionElapsedMs[slot] >= 50L) {
-                    transitionElapsedMs[slot] -= 50L;
-                    transitionFrame[slot]++;
-                    if (transitionFrame[slot] >= 13) {
-                        if (unfreezing[slot]) {
-                            unfreezing[slot] = false;
-                            freezeState[slot] = false;
-                        } else {
-                            freezing[slot] = false;
-                            freezeState[slot] = true;
-                        }
-                        transitionFrame[slot] = 0;
-                        transitionElapsedMs[slot] = 0;
-                        break;
+                long steps = elapsedMs / 50L;
+                long remainder = transitionElapsedMs[slot] + elapsedMs % 50L;
+                steps += remainder / 50L;
+                transitionElapsedMs[slot] = remainder % 50L;
+                int remainingFrames = 13 - transitionFrame[slot];
+                if (steps >= remainingFrames) {
+                    if (unfreezing[slot]) {
+                        unfreezing[slot] = false;
+                        freezeState[slot] = false;
+                    } else {
+                        freezing[slot] = false;
+                        freezeState[slot] = true;
                     }
+                    transitionFrame[slot] = 0;
+                    transitionElapsedMs[slot] = 0;
+                } else {
+                    transitionFrame[slot] += (int) steps;
                 }
             } else if (slot == selected && !freezeState[slot]) {
-                selectedAnimationElapsedMs += elapsedMs;
-                while (selectedAnimationElapsedMs >= 300L) {
-                    selectedAnimationElapsedMs -= 300L;
-                    selectedAnimationFrame = (selectedAnimationFrame + 1) % 16;
-                }
+                AnimationProgress progress = advancePeriodic(
+                        selectedAnimationFrame, selectedAnimationElapsedMs, elapsedMs, 300L, 16);
+                selectedAnimationFrame = progress.frame;
+                selectedAnimationElapsedMs = progress.remainderMs;
             }
+        }
+    }
+
+    private static AnimationProgress advancePeriodic(int frame, long remainderMs,
+                                                       long elapsedMs, long intervalMs, int frameCount) {
+        long steps = elapsedMs / intervalMs;
+        long remainder = remainderMs + elapsedMs % intervalMs;
+        steps += remainder / intervalMs;
+        remainder %= intervalMs;
+        int nextFrame = (frame + (int) (steps % frameCount)) % frameCount;
+        return new AnimationProgress(nextFrame, remainder);
+    }
+
+    private static final class AnimationProgress {
+        final int frame;
+        final long remainderMs;
+        AnimationProgress(int frame, long remainderMs) {
+            this.frame = frame;
+            this.remainderMs = remainderMs;
         }
     }
 
