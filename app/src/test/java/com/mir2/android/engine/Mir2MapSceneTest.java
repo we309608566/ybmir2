@@ -106,6 +106,7 @@ public class Mir2MapSceneTest {
             List<SceneRenderer.DrawCommand> commands = scene.buildCommands(map.readBlock(0, 0, 1, 1));
             final int[] normal = {0};
             final int[] additive = {0};
+            final float[] additiveAnchor = {Float.NaN, Float.NaN};
             SceneRenderer.DrawSurface surface = new SceneRenderer.DrawSurface() {
                 @Override public void fillRect(float l,float t,float r,float b,int color) { }
                 @Override public void strokeRect(float l,float t,float r,float b,int color,float width) { }
@@ -114,7 +115,11 @@ public class Mir2MapSceneTest {
                 @Override public void circle(float x,float y,float radius,int color,float width) { }
                 @Override public void drawFrame(WzlWzxLibrary.Frame f,float x,float y) { normal[0]++; }
                 @Override public void drawFrameScaled(WzlWzxLibrary.Frame f,float x,float y,float sx,float sy) { normal[0]++; }
-                @Override public void drawFrameAdditiveScaled(WzlWzxLibrary.Frame f,float x,float y,float sx,float sy) { additive[0]++; }
+                @Override public void drawFrameAdditiveScaled(WzlWzxLibrary.Frame f,float x,float y,float sx,float sy) {
+                    additive[0]++;
+                    additiveAnchor[0] = x;
+                    additiveAnchor[1] = y;
+                }
             };
             SceneRenderer.RenderTarget target = new SceneRenderer.RenderTarget() {
                 @Override public void beginPass(SceneRenderer.Pass pass) { }
@@ -126,6 +131,8 @@ public class Mir2MapSceneTest {
             new SceneRenderer().render(commands, new CameraSystem(0, 0), target);
             assertEquals(0, normal[0]);
             assertEquals(1, additive[0]);
+            assertEquals(-2f, additiveAnchor[0], 0.001f);
+            assertEquals(-68f, additiveAnchor[1], 0.001f);
         }
     }
 
