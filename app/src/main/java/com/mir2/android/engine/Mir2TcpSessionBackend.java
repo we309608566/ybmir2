@@ -299,7 +299,8 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
             throw new IllegalArgumentException("merchant dialog tag must be 1..1024 characters");
         }
         transport.sendRequest(Mir2ProtocolMessageIds.CM_MERCHANT_DIALOG_SELECT,
-                npcId, 0, 0, 0, tag.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                npcId, 0, 0, 0, Mir2ProtocolCodec.encode6Bit(
+                        tag.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         trace.add("CM_MERCHANTDLGSELECT npc=" + npcId + " tag=" + tag);
     }
 
