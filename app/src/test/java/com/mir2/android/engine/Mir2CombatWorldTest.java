@@ -241,6 +241,24 @@ public class Mir2CombatWorldTest {
         } catch (IllegalArgumentException expected) { }
     }
 
+    @Test public void npcFacingCanBeUpdatedWithoutRecreatingTheNpc() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
+        world.addNpc(9, "守卫", 3, 2, 1, 1, "你好", Collections.singletonList("离开"));
+        Mir2CombatWorld.Npc npc = world.npcs().get(0);
+
+        assertTrue(world.setNpcDirection(9, 6));
+        assertEquals(6, npc.direction);
+        assertEquals(Mir2NpcSpriteResolver.resolve(1, 6, 0).frameIndex,
+                Mir2NpcSpriteResolver.resolve(npc.appearance, npc.direction, npc.animationFrame()).frameIndex);
+        assertFalse(world.setNpcDirection(99, 2));
+        assertEquals(6, npc.direction);
+        try {
+            world.setNpcDirection(9, -1);
+            fail("NPC direction must be in the eight-way range");
+        } catch (IllegalArgumentException expected) { }
+        assertEquals(6, npc.direction);
+    }
+
     @Test public void preservesOriginalLooksAndAppearancesForWorldEntityRendering() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
         int itemId = world.dropItem("疗伤药", 2, 2, 3, 417);
