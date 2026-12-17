@@ -1155,10 +1155,13 @@ public final class Mir2LoginCanvasView extends View {
                 int selectedTarget = worldScene.combatWorld().selectedMonsterId();
                 if (worldScene.attack(com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
                         worldScene.playerDirection(), session)) {
-                    int target = selectedTarget > 0
-                            ? selectedTarget : worldScene.combatWorld().nearestMonsterId(1);
-                    if (target >= 0) {
-                        worldScene.attackMonster(target, com.mir2.android.engine.Mir2CombatWorld.ATTACK_NORMAL);
+                    // The acknowledgement path already damages a selected target.
+                    // Apply the nearest-target fallback only when no target was selected.
+                    if (selectedTarget == 0) {
+                        int target = worldScene.combatWorld().nearestMonsterId(1);
+                        if (target >= 0) {
+                            worldScene.attackMonster(target, com.mir2.android.engine.Mir2CombatWorld.ATTACK_NORMAL);
+                        }
                     }
                     playOriginalSound(50); // Delphi SoundUtil: sHitShort.
                 }
