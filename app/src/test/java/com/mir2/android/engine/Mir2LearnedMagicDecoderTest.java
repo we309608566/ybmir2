@@ -37,7 +37,7 @@ public class Mir2LearnedMagicDecoderTest {
         assertThrows(IllegalArgumentException.class, () ->
                 Mir2LearnedMagicDecoder.decode(new String(new byte[] {(byte) 129, 0},
                         StandardCharsets.ISO_8859_1)));
-        byte[] truncated = ByteBuffer.allocate(13).order(ByteOrder.LITTLE_ENDIAN)
+        byte[] truncated = ByteBuffer.allocate(14).order(ByteOrder.LITTLE_ENDIAN)
                 .putShort((short) 1).putShort((short) 26).put((byte) 1).put((byte) 0)
                 .putShort((short) 2).putShort((short) 0).putShort((short) 0).put((byte) 3)
                 .put((byte) 65).array();
