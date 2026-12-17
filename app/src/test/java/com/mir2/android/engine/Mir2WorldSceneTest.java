@@ -42,7 +42,7 @@ public class Mir2WorldSceneTest {
         writeLibrary(data, "SmTiles", 1, 0);
         writeLibrary(data, "Objects", 1, 0);
         writeLibrary(data, "Hum", 600, 32, 96, 160, 232, 296);
-        writeLibrary(data, "Npc", 5000, 60);
+        writeLibrary(data, "Npc", 5000, 60, 61, 62, 63);
         writeLibrary(data, "Items", 128, 42);
         ByteBuffer mapData = ByteBuffer.allocate(52 + 4 * 4 * 12).order(ByteOrder.LITTLE_ENDIAN);
         mapData.putShort((short) 4).putShort((short) 4);
@@ -61,12 +61,13 @@ public class Mir2WorldSceneTest {
 
     private static final class CountingRenderTarget implements SceneRenderer.RenderTarget {
         int frameDraws;
+        int circleDraws;
         private final SceneRenderer.DrawSurface surface = new SceneRenderer.DrawSurface() {
             @Override public void fillRect(float l, float t, float r, float b, int c) { }
             @Override public void strokeRect(float l, float t, float r, float b, int c, float w) { }
             @Override public void line(float x1, float y1, float x2, float y2, int c, float w) { }
             @Override public void text(String value, float x, float y, float size, int color) { }
-            @Override public void circle(float x, float y, float radius, int color, float stroke) { }
+            @Override public void circle(float x, float y, float radius, int color, float stroke) { circleDraws++; }
             @Override public void drawFrame(WzlWzxLibrary.Frame frame, float x, float y) { frameDraws++; }
             @Override public void drawFrameScaled(WzlWzxLibrary.Frame frame, float x, float y,
                                                   float scaleX, float scaleY) { frameDraws++; }
@@ -90,10 +91,13 @@ public class Mir2WorldSceneTest {
             combat.addNpc(7, "比奇城守卫", 1, 1, 1, "欢迎来到比奇城。",
                     java.util.Collections.singletonList("离开"));
             combat.dropItem("疗伤药", 1, 1, 2, 42);
+            combat.advanceAnimation(200);
 
             CountingRenderTarget withEntities = new CountingRenderTarget();
             renderer.render(world.buildCommands(), world.camera(), withEntities);
             assertEquals(baseline.frameDraws + 2, withEntities.frameDraws);
+            assertEquals("NPC appearance should use its original sprite, not a diagnostic circle",
+                    baseline.circleDraws, withEntities.circleDraws);
         }
     }
 
