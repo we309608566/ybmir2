@@ -272,6 +272,18 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         trace.add("CM_PICKUP -> nearby server-owned ground item");
     }
 
+    /** Delphi CM_SPELL wire layout: Param=magic ID, Tag=target X, Series=target Y. */
+    @Override public synchronized void castSpell(int magicId, int targetX, int targetY)
+            throws IOException {
+        if (magicId <= 0 || magicId > 0xffff || targetX < 0 || targetX > 0xffff
+                || targetY < 0 || targetY > 0xffff) {
+            throw new IllegalArgumentException("spell ID and target coordinates must fit unsigned 16-bit fields");
+        }
+        transport.sendRequest(Mir2LocalProtocolServer.CM_SPELL,
+                0, magicId, targetX, targetY, new byte[0]);
+        trace.add("CM_SPELL id=" + magicId + " target=" + targetX + "," + targetY);
+    }
+
     /** Sends Delphi's one-way CM_CLICKNPC request for a nearby server-owned NPC. */
     @Override public synchronized void clickNpc(int npcId) throws IOException {
         if (npcId <= 0) throw new IllegalArgumentException("NPC ID must be positive");
