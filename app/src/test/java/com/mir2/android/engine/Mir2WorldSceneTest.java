@@ -581,6 +581,20 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void serverMoveFailRestoresAuthoritativePlayerTileAndFacing() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            assertTrue(world.move(2));
+            assertEquals(3, world.playerTileX());
+            world.applyServerMoveFail(2, 2, 4);
+            assertEquals(2, world.playerTileX());
+            assertEquals(2, world.playerTileY());
+            assertEquals(4, world.playerDirection());
+            assertEquals(Mir2PlayerController.Motion.STAND, world.playerMotion());
+        }
+    }
+
     @Test public void movementAcknowledgementUsesRunModeCapturedWhenRequestWasSent() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
