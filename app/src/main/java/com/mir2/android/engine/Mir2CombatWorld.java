@@ -88,11 +88,11 @@ public final class Mir2CombatWorld {
 
     public static final class Npc {
         public final int id;
-        public final String name;
-        public final int tileX;
-        public final int tileY;
+        public String name;
+        public int tileX;
+        public int tileY;
         /** Original Npc library appearance index, or -1 when unavailable. */
-        public final int appearance;
+        public int appearance;
         /** Eight-way Delphi map direction used to select the original NPC body frame. */
         public int direction;
         public final String greeting;
@@ -485,6 +485,57 @@ public final class Mir2CombatWorld {
     /** Removes the exact server-owned ground item referenced by SM_ITEM_HIDE. */
     public synchronized boolean removeGroundItem(int id) {
         return items.remove(id) != null;
+    }
+
+    /** Creates or updates an NPC discovered through a Delphi TCharDesc actor message. */
+    public synchronized boolean upsertServerNpc(int id, int tileX, int tileY,
+                                                 int direction, int appearance) {
+        if (id <= 0 || direction < 0 || direction > 7 || appearance < 0 || appearance > 0xffff) {
+            throw new IllegalArgumentException("invalid server NPC update");
+        }
+        requireValidTile(tileX, tileY);
+        Npc npc = npcs.get(id);
+        if (npc == null) {
+            if (npcs.size() >= MAX_NPCS) throw new IllegalStateException("server NPC capacity reached");
+            addNpc(id, "NPC#" + id, tileX, tileY, appearance, direction, "", Collections.emptyList());
+        } else {
+            npc.tileX = tileX;
+            npc.tileY = tileY;
+            npc.direction = direction;
+            npc.appearance = appearance;
+            npc.animationFrame = 0;
+            npc.animationElapsedMs = 0;
+        }
+        return true;
+    }
+
+    public synchronized boolean updateServerNpcAppearance(int id, int feature) {
+        Npc npc = npcs.get(id);
+        if (npc == null) return false;
+        int race = feature & 0xff;
+        if (!isNpcRace(race)) {
+            npcs.remove(id);
+            return false;
+        }
+        npc.appearance = (feature >>> 16) & 0xffff;
+        npc.animationFrame = 0;
+        npc.animationElapsedMs = 0;
+        return true;
+    }
+
+    public synchronized boolean renameServerNpc(int id, String name) {
+        Npc npc = npcs.get(id);
+        if (npc == null || name == null || name.trim().isEmpty()) return false;
+        npc.name = name.trim();
+        return true;
+    }
+
+    public synchronized boolean removeServerNpc(int id) {
+        return npcs.remove(id) != null;
+    }
+
+    public static boolean isNpcRace(int race) {
+        return race == 10 || race == 12 || race == 15 || race == 50;
     }
 
     public synchronized void addNpc(int id, String name, int tileX, int tileY,
