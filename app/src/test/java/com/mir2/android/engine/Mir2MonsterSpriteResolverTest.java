@@ -123,6 +123,9 @@ public class Mir2MonsterSpriteResolverTest {
         assertEquals(1129, ma36.frameIndex);
         assertEquals(150, Mir2MonsterSpriteResolver.frameDurationMs(
                 50, 23, Mir2MonsterSpriteResolver.Action.ATTACK));
+        assertEquals(20, Mir2MonsterSpriteResolver.frameCount(
+                50, 23, Mir2MonsterSpriteResolver.Action.ATTACK));
+
 
         Mir2MonsterSpriteResolver.FrameRef ma46 = Mir2MonsterSpriteResolver.resolve(
                 50, 42, 0, Mir2MonsterSpriteResolver.Action.STAND, 19);
@@ -131,6 +134,9 @@ public class Mir2MonsterSpriteResolverTest {
         assertEquals(739, ma46.frameIndex);
         assertEquals(100, Mir2MonsterSpriteResolver.frameDurationMs(
                 50, 42, Mir2MonsterSpriteResolver.Action.STAND));
+        assertEquals(4, Mir2MonsterSpriteResolver.frameCount(
+                50, 42, Mir2MonsterSpriteResolver.Action.STAND));
+
 
         Mir2MonsterSpriteResolver.FrameRef ma41 = Mir2MonsterSpriteResolver.resolve(
                 50, 35, 0, Mir2MonsterSpriteResolver.Action.STAND, 3);
