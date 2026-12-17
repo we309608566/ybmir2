@@ -167,7 +167,7 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
             if (result[0].ident != Mir2LocalProtocolServer.SM_NEW_MAP
                     || result[1].ident != Mir2LocalProtocolServer.SM_LOGON
                     || result[2].ident != Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
-                    || result[2].recog < -1) {
+                    || result[2].body.trim().isEmpty()) {
                 throw new IOException("RunGate start packet order or map music description is invalid");
             }
             trace.add("CM_LOGIN_NOTICE_OK -> SM_" + result[0].ident + "+SM_" + result[1].ident
