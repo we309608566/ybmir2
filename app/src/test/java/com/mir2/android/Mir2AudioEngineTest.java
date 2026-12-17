@@ -55,13 +55,13 @@ public class Mir2AudioEngineTest {
     @Test public void resolvesOriginalMapMusicOutsideWavDirectory() throws Exception {
         Path root = Files.createTempDirectory("mir2-map-music");
         Path wav = Files.createDirectories(root.resolve("wav"));
-        Path music = Files.createDirectories(root.resolve("Music/zone"));
+        Path music = Files.createDirectories(root.resolve("Music"));
         Path track = Files.createFile(music.resolve("23.mp3"));
         assertEquals(track.toFile().getCanonicalPath(),
-                Mir2AudioEngine.resolveMapMusicFile(wav.toFile(), "zone/23.mp3").getCanonicalPath());
+                Mir2AudioEngine.resolveMapMusicFile(wav.toFile(), 23).getCanonicalPath());
         try {
-            Mir2AudioEngine.resolveMapMusicFile(wav.toFile(), "../wav/sound.wav");
-            fail("map music paths must remain below the Music directory");
+            Mir2AudioEngine.resolveMapMusicFile(wav.toFile(), -1);
+            fail("negative music IDs are stop commands, not file paths");
         } catch (IllegalArgumentException expected) { }
     }
 
