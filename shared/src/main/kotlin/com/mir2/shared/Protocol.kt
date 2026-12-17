@@ -1,5 +1,8 @@
 package com.mir2.shared
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 /**
  * Shared wire contract. Length includes the six-byte header.
  * This is the v4 custom client/server protocol, not a claim of legacy wire compatibility.
@@ -40,5 +43,44 @@ object Protocol {
         val length = u16(0)
         require(length >= HEADER_SIZE) { "Invalid frame length: $length" }
         return Triple(length, u16(2), u16(4))
+    }
+}
+
+/** Shared movement payload layout used identically by Android client and JVM server. */
+object MovementCodec {
+    data class Request(val direction: Int, val x: Int, val y: Int, val running: Boolean)
+    data class Position(val x: Int, val y: Int)
+
+    fun encodeRequest(value: Request): ByteArray {
+        require(value.direction in 0..7)
+        require(value.x in Short.MIN_VALUE..Short.MAX_VALUE && value.y in Short.MIN_VALUE..Short.MAX_VALUE)
+        return ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)
+            .put(value.direction.toByte())
+            .putShort(value.x.toShort())
+            .putShort(value.y.toShort())
+            .put(if (value.running) 1 else 0)
+            .putShort(0)
+            .array()
+    }
+
+    fun decodeRequest(payload: ByteArray): Request {
+        require(payload.size == 8) { "MOVE request must be exactly 8 bytes, got ${payload.size}" }
+        val buffer = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN)
+        val direction = buffer.get().toInt() and 0xff
+        val x = buffer.short.toInt()
+        val y = buffer.short.toInt()
+        val running = buffer.get().toInt() != 0
+        buffer.short
+        require(direction in 0..7) { "Invalid movement direction=$direction" }
+        return Request(direction, x, y, running)
+    }
+
+    fun encodePosition(value: Position): ByteArray =
+        ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putInt(value.x).putInt(value.y).array()
+
+    fun decodePosition(payload: ByteArray): Position {
+        require(payload.size == 8) { "MOVE position must be exactly 8 bytes, got ${payload.size}" }
+        val buffer = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN)
+        return Position(buffer.int, buffer.int)
     }
 }
