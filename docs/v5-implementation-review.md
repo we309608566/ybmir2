@@ -34,15 +34,15 @@ v5 规定 Compose 三页（客户端设置、M2 服务器设置、服务运行�
 
 | 模块 | 状态 | 说明 |
 |---|---|---|
-| WIX/WIL Kotlin 解析 | 部分实现 | 显式小端、44 字节头、256 BGRA、行内 RLE 与边界校验已有；真实素材抽样未执行；WIX count 偏移需核对 |
+| WIX/WIL Kotlin 解析 | 部分实现 | WIX 小端索引、44 字节固定头、count/offset 表、256 BGRA 调色板、行内 RLE 与边界校验已实现；真实素材抽样/帧图比对未执行，count 偏移冲突仍待按用户最终口径冻结 |
 | .zl 分支 | 已禁用 | 只走 WIX + WIL |
-| LocalSocket | 部分实现 | 随机 abstract name、UID、一次性票据、有限握手线程；还没有 Packet/opcode dispatcher |
+| LocalSocket | 部分实现 | 随机 abstract name、UID、一次性票据、有限握手线程、认证连接队列及 PacketSessionRegistry 分发已实现；业务 opcode handler 未接入 |
 | TCP | 未实现 | 无随机端口监听、来源校验与 TCP ticket handshake |
 | Transport 抽象 | 部分实现 | 当前是 byte-stream transport/connect；尚无统一 send/onRecv/close 消息接口 |
-| Packet/LE framing | 未实现 | 需要长度前缀、校验和、opcode 与 origin；协议字段不可凭空声称原版兼容 |
-| Token bucket | 部分实现 | 核心限流器存在；尚未挂到 LocalSocket/TCP ingress |
+| Packet/LE framing | 部分实现 | 内部 7 字节 PacketFrame 编解码/流解码已实现但 checksum 未验证；另有独立 legacy 6-bit、TDefaultMessage、`#...!` 帧与 LegacyStreamSession，均未接入业务 handler |
+| Token bucket | 部分实现 | PacketStreamSession 与 LegacyStreamSession 已按完整入站包/帧挂限流；TCP listener 尚未实现 |
 | Service 生命周期 | 部分实现 | HandlerThread 和清理等待已加；持久化事务回滚、数据库尚未实现 |
-| PathResolver | 未实现 | 资源代码仍有硬编码路径 |
+| PathResolver | 已实现 | Mir2PathResolver 统一外部只读 `/sdcard/mir2`、APK assets 兜底和应用私有数据路径；Bitmap 仓库已有成对 WIL/WIX 读取 |
 | 配置热更 | 部分实现 | 热区 JSON reload 有骨架；统一 app.json、版本广播和缓存失效未闭环 |
 | Compose 三页 | 未实现 | 当前 MainActivity 仍为原生 View 设置页 |
 | Choreographer/IRenderer | 未实现 | 尚无游戏场景渲染后端 |
@@ -50,11 +50,11 @@ v5 规定 Compose 三页（客户端设置、M2 服务器设置、服务运行�
 | JNI | 未实现 | 当前只有 Kotlin 资源解析；没有 CMake/so 导出实现 |
 
 ## 4. 下一步严格顺序
-1. 冻结 WIX count offset，并用真实 WIX/WIL 样本建立解析回归夹具。
-2. 实现统一 Packet codec（LE 长度、opcode、origin、checksum；校验算法必须先冻结）。
-3. 完成 Transport 接口及 LocalSocket/TCP 双实现；限流与来源校验在 ingress 生效。
-4. PathResolver + 私有数据目录 + 单一 app.json 配置快照。
-5. Service/World tick、数据库单写线程、事务恢复。
+1. 按用户最终确认口径冻结 WIX count 偏移，并用真实 WIX/WIL 样本建立解析回归夹具。
+2. 冻结内部 Packet checksum/length 语义；legacy codec 与内部 PacketFrame 必须保持双轨隔离。
+3. 实现 TCP listener、远端认证/TLS 和统一 TransportFactory；LocalSocket 已有认证会话分发。
+4. 将 app.json 扩展为服务器、客户端、DB、资源、TCP 的单一版本化配置快照。
+5. 在 SerialDatabaseExecutor 上接入 SQLite schema/迁移/repository 与事务恢复；实现 World Tick 和服务业务线程。
 6. ViewModel/SavedState 与 Compose 三页框架 UI。
-7. Choreographer/IRenderer、素材异步解码、320×200 热区。
-8. 登录、场景、移动，再逐模块补业务。
+7. Choreographer/IRenderer、真实素材抽样、场景渲染与 320×200 热区。
+8. LoginSrv/SelGate/GameGate 登录选角业务、进地图和移动，再逐模块补齐玩法。
