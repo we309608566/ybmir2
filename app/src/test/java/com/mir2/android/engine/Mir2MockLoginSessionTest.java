@@ -258,6 +258,13 @@ public class Mir2MockLoginSessionTest {
         assertEquals(Mir2MockLoginSession.Stage.SERVER_SELECT, session.stage());
     }
 
+    @Test public void configuredRemoteServerNameIsExposedToServerSelectionUi() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession(
+                new Mir2LocalSessionBackend(new Mir2LocalProtocolServer()), "测试远程区");
+        assertEquals(1, session.servers().size());
+        assertEquals("测试远程区", session.servers().get(0).name);
+    }
+
     @Test public void defaultCredentialsAdvanceThroughServerSelection() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertEquals(Mir2MockLoginSession.Stage.LOGIN, session.stage());
