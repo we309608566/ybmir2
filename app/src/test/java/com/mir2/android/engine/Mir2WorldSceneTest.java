@@ -196,6 +196,24 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void clearServerActorsAlsoClearsQueuedAndActiveMagicEffects() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
+                    new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                            1, 1, 2, 0x0102, "")));
+            world.advanceAnimation(16);
+            assertEquals(1, world.activeMagicEffectCount());
+            world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
+                    new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                            2, 1, 2, 0x0102, "")));
+            world.clearServerActors();
+            assertEquals(0, world.activeMagicEffectCount());
+            assertTrue(world.drainServerMagicFireEvents().isEmpty());
+        }
+    }
+
     @Test public void rendersServerMagicFireFrameFromExternalMagicWzl() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
