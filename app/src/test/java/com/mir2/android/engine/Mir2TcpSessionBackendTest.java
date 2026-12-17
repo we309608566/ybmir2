@@ -429,6 +429,15 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(0, pickupHeader[3]);
                         assertEquals(0, pickupHeader[4]);
                         writeResponse(peer.getOutputStream(), Mir2ProtocolMessageIds.SM_ITEM_HIDE, 7001, "");
+                        byte[] npcClick = readClientFrame(peer.getInputStream());
+                        int[] npcHeader = requestHeader(npcClick);
+                        assertEquals(Mir2LocalProtocolServer.CM_CLICK_NPC, npcHeader[1]);
+                        assertEquals(8200, npcHeader[0]);
+                        assertEquals(0, npcHeader[2]);
+                        assertEquals(0, npcHeader[3]);
+                        assertEquals(0, npcHeader[4]);
+                        writeResponse(peer.getOutputStream(), Mir2ProtocolMessageIds.SM_MERCHANT_SAY,
+                                8200, "你好，勇士");
                         while (peer.getInputStream().read() != -1) { }
                     }
                 } catch (Throwable failure) {
@@ -523,6 +532,20 @@ public class Mir2TcpSessionBackendTest {
                             itemEvents.stream().anyMatch(event ->
                                     event.ident == Mir2ProtocolMessageIds.SM_ITEM_HIDE
                                             && event.recog == 7001));
+                    backend.clickNpc(8200);
+                    java.util.List<Mir2SessionResponse> npcEvents = new java.util.ArrayList<>();
+                    long npcDeadline = System.nanoTime()
+                            + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+                    while (System.nanoTime() < npcDeadline
+                            && npcEvents.stream().noneMatch(event ->
+                                    event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_SAY
+                                            && event.recog == 8200)) {
+                        npcEvents.addAll(backend.pollServerEvents(100));
+                    }
+                    assertTrue("CM_CLICKNPC should receive the server merchant dialogue",
+                            npcEvents.stream().anyMatch(event ->
+                                    event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_SAY
+                                            && event.recog == 8200 && "你好，勇士".equals(event.body)));
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
