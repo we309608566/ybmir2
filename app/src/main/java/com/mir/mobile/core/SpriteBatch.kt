@@ -7,7 +7,7 @@ import java.nio.FloatBuffer
 
 /**
  * GLES2 textured quad renderer. Logical coordinates are top-left-origin; the
- * 640×480 logical canvas is letterboxed by LogicalViewport before draw calls.
+ * 1024×600 logical canvas is letterboxed by LogicalViewport before draw calls.
  */
 class SpriteBatch {
     private var program=0
