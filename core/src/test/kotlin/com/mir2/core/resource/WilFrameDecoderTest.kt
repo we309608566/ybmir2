@@ -12,8 +12,8 @@ class WilFrameDecoderTest {
             .putShort(7).putShort(9).put(1).put(256.toByte())
         repeat(256) { i ->
             // BGRA palette: index 1 is opaque RGB(10,20,30).
-            if (i == 1) b.put(30).put(20).put(10).put(255)
-            else b.put(0).put(0).put(0).put(0)
+            if (i == 1) b.put(30.toByte()).put(20.toByte()).put(10.toByte()).put(0xff.toByte())
+            else b.put(0.toByte()).put(0.toByte()).put(0.toByte()).put(0.toByte())
         }
         b.put(rle)
         return b.array()
