@@ -1,7 +1,6 @@
 package com.mir.mobile.network
 
 import java.io.ByteArrayOutputStream
-import java.io.DataOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -26,13 +25,13 @@ object CrystalPayload {
     fun versionResult(ok:Boolean)=byteArrayOf(if(ok)1 else 0)
     fun loginResult(result:Int)=byteArrayOf(result.toByte())
     fun loginSuccessDemo():ByteArray {
-        val out=ByteArrayOutputStream();val d=DataOutputStream(out)
-        d.writeInt(Integer.reverseBytes(1))
-        d.writeInt(Integer.reverseBytes(0))
-        d.write(writeString("Demo"))
-        d.writeShort(Short.reverseBytes(1))
-        d.writeByte(0);d.writeByte(0)
-        d.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(0L).array())
+        val out=ByteArrayOutputStream()
+        out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(1).array())
+        out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(0).array())
+        out.write(writeString("Demo"))
+        out.write(ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(1).array())
+        out.write(byteArrayOf(0,0))
+        out.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(0L).array())
         return out.toByteArray()
     }
 }
