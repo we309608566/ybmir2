@@ -116,6 +116,56 @@ public class Mir2TcpSessionBackendTest {
         }
     }
 
+    @Test public void sendsTcpAttackAndPreservesInterleavedWorldEvents() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0)) {
+            AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+            Thread server = new Thread(() -> {
+                try (Socket peer = listener.accept()) {
+                    InputStream in = peer.getInputStream();
+                    OutputStream out = peer.getOutputStream();
+                    assertEquals(Mir2LocalProtocolServer.CM_PROTOCOL,
+                            requestHeader(readClientFrame(in))[1]);
+                    byte[] attack = readClientFrame(in);
+                    int[] header = requestHeader(attack);
+                    assertEquals(Mir2LocalProtocolServer.CM_HIT, header[1]);
+                    assertEquals(3, header[2]);
+
+                    byte[] unrelated = Mir2ProtocolCodec.encodeMessage(
+                            Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, 0, 0, 0, 0);
+                    out.write(Mir2ProtocolCodec.serverFrame(
+                            Mir2ProtocolCodec.encodeString("Biqi").length == 0
+                                    ? unrelated : concat(unrelated,
+                                            Mir2ProtocolCodec.encodeString("Biqi"))));
+                    byte[] ack = Mir2ProtocolCodec.encodeMessage(
+                            Mir2LocalProtocolServer.SM_HIT, 0, 0, 0, 3);
+                    out.write(Mir2ProtocolCodec.serverFrame(ack));
+                    out.flush();
+                    while (in.read() != -1) { }
+                } catch (Throwable failure) {
+                    serverFailure.set(failure);
+                }
+            });
+            server.start();
+            Mir2TcpSessionBackend backend = new Mir2TcpSessionBackend(
+                    "127.0.0.1", listener.getLocalPort(), 2000, 1500);
+            try {
+                backend.exchange(Mir2LocalProtocolServer.CM_PROTOCOL, 120040918, "");
+                Mir2SessionResponse response = backend.attack(
+                        Mir2LocalProtocolServer.CM_HIT, 3);
+                assertEquals(Mir2LocalProtocolServer.SM_HIT, response.ident);
+                assertEquals(3, response.series);
+                java.util.List<Mir2SessionResponse> queued = backend.pollServerEvents(10);
+                assertEquals(1, queued.size());
+                assertEquals(Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, queued.get(0).ident);
+                assertEquals("Biqi", queued.get(0).body);
+            } finally {
+                backend.close();
+                server.join(2000);
+            }
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        }
+    }
+
     @Test public void sendsOriginalBinaryRegistrationBuffersToLoginGate() throws Exception {
         String[] fields = {
                 "profile01", "secret1", "secret1", "Test User", "ID123456",
