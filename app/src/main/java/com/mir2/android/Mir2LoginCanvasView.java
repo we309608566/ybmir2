@@ -28,6 +28,7 @@ import com.mir2.android.engine.Mir2ResourcePaths;
 import com.mir2.android.engine.Mir2ServerSelectScene;
 import com.mir2.android.engine.Mir2TouchZones;
 import com.mir2.android.engine.Mir2WorldScene;
+import com.mir2.android.engine.Mir2ProtocolMessageIds;
 import com.mir2.android.engine.Mir2WorldEventPump;
 import com.mir2.android.engine.Mir2SessionCommandExecutor;
 import com.mir2.android.engine.SceneRenderer;
@@ -194,8 +195,18 @@ public final class Mir2LoginCanvasView extends View {
                         for (com.mir2.android.engine.Mir2SessionResponse event : events) {
                             // ClientGetMapDescription stores Msg.Recog as the map music ID;
                             // the body is description text, not a music filename.
-                            if (event.ident == com.mir2.android.engine.Mir2LocalProtocolServer.SM_MAP_DESCRIPTION) {
-                                onServerMapDescription(event.recog);
+                            try {
+                                if (event.ident == Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION) {
+                                    onServerMapDescription(event.recog);
+                                } else if (event.ident == Mir2ProtocolMessageIds.SM_ITEM_SHOW && worldScene != null) {
+                                    worldScene.upsertServerGroundItem(event.recog,
+                                            event.body.isEmpty() ? "地面物品" : event.body,
+                                            event.param, event.tag, event.series);
+                                } else if (event.ident == Mir2ProtocolMessageIds.SM_ITEM_HIDE && worldScene != null) {
+                                    worldScene.removeServerGroundItem(event.recog);
+                                }
+                            } catch (IOException | RuntimeException invalidWorldEvent) {
+                                loadError = "RunGate 场景消息处理失败（" + event.ident + "）：" + invalidWorldEvent.getMessage();
                             }
                         }
                         if (!events.isEmpty()) invalidate();
