@@ -37,6 +37,14 @@ public interface Mir2SessionBackend {
     default void queryBagItems() throws IOException {
         throw new UnsupportedOperationException("bag synchronization is not supported by this backend");
     }
+    /** Equips a server bag item into the Delphi equipment slot. */
+    default void takeOnItem(int makeIndex, int slot) throws IOException {
+        throw new UnsupportedOperationException("equipment changes are not supported by this backend");
+    }
+    /** Unequips the Delphi equipment slot. */
+    default void takeOffItem(int slot) throws IOException {
+        throw new UnsupportedOperationException("equipment changes are not supported by this backend");
+    }
     default void pickup() throws IOException {
         throw new UnsupportedOperationException("ground-item pickup is not supported by this backend");
     }
