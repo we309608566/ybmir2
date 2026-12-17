@@ -90,7 +90,7 @@ public final class Mir2LoginCanvasView extends View {
         if (engine == null) return;
         if (worldScene != null) {
             engine.stopBgm();
-            onServerMapDescription(session == null ? -1 : session.worldMapMusicId());
+            engine.stopMapMusic();
         } else if (showingCharacterSelect) {
             playOriginalBgm("sellect-loop2.wav");
         } else {
@@ -122,16 +122,6 @@ public final class Mir2LoginCanvasView extends View {
         if (engine != null) {
             engine.stopBgm();
             engine.stopMapMusic();
-        }
-    }
-
-    /** Called when the session receives SM_MAPDESCRIPTION; Recog is the original MP3 music ID. */
-    public synchronized void onServerMapDescription(int mapMusicId) {
-        Mir2AudioEngine engine = audioEngine;
-        if (engine == null) return;
-        try { engine.playMapMusic(mapMusicId); }
-        catch (IOException | RuntimeException ignored) {
-            // Missing map music is optional and must not block map entry or movement.
         }
     }
 
@@ -190,7 +180,6 @@ public final class Mir2LoginCanvasView extends View {
                 worldScene.seedLocalMockScenario();
                 lastWorldFrameTime = SystemClock.uptimeMillis();
                 stopOriginalBgm();
-                onServerMapDescription(session.worldMapMusicId());
             } else if (accountDialogMode != null) {
                 // Preserve an in-progress register/change-password panel when Android
                 // temporarily detaches and reattaches this View (e.g. window recreation).
