@@ -10,7 +10,9 @@ data class MapInfoEntry(val id: Int, val name: String, val safeZone: Boolean, va
 
 object MapInfoReader {
     fun read(mapDirectory: File): List<MapInfoEntry> {
-        val infoFile = File(mapDirectory, "MapInfo.txt")
+        val infoFile = mapDirectory.listFiles()?.firstOrNull {
+            it.isFile && it.name.equals("MapInfo.txt", ignoreCase = true)
+        } ?: File(mapDirectory, "MapInfo.txt")
         require(infoFile.isFile) { "MapInfo.txt missing: ${infoFile.absolutePath}" }
         val text = decodeText(infoFile)
         return text.lineSequence().mapIndexedNotNull { lineIndex, raw ->
@@ -22,8 +24,9 @@ object MapInfoReader {
                 ?: throw IllegalArgumentException("Invalid map id line=${lineIndex + 1} file=${infoFile.name}")
             val name = parts[1]
             val safe = parts.getOrNull(2)?.let { it == "1" || it.equals("true", true) } ?: false
-            val mapFile = sequenceOf(File(mapDirectory, "$id.map"), File(mapDirectory, "$id.MAP"))
-                .firstOrNull { it.isFile } ?: File(mapDirectory, "$id.map")
+            val mapFile = mapDirectory.listFiles()?.firstOrNull {
+                it.isFile && it.name.equals("$id.map", ignoreCase = true)
+            } ?: File(mapDirectory, "$id.map")
             MapInfoEntry(id, name, safe, mapFile, parts.getOrNull(3)?.takeIf { it.isNotBlank() })
         }.toList()
     }
