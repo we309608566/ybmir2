@@ -23,20 +23,26 @@ public class Mir2OriginalUiManifestTest {
 
         Mir2OriginalUiManifest.Rect account = Mir2OriginalUiManifest.accountField();
         Mir2OriginalUiManifest.Rect password = Mir2OriginalUiManifest.passwordField();
-        assertEquals(204.0f, account.x, 0.01f);
-        assertEquals(408.8f, account.y, 0.01f);
-        assertEquals(396.0f, password.x, 0.01f);
-        assertEquals(408.8f, password.y, 0.01f);
-        assertTrue(account.contains(account.x + 1, account.y + 1));
-        assertFalse(account.contains(account.x + account.width, account.y + 1));
+        assertEquals(278.4f, account.x, 0.01f);
+        assertEquals(204.0f, account.y, 0.01f);
+        assertEquals(278.4f, password.x, 0.01f);
+        assertEquals(227.2f, password.y, 0.01f);
+        assertTrue(account.contains(330f, 212f));
+        assertTrue(password.contains(330f, 235f));
+        assertFalse(account.contains(330f, 300f));
+        assertFalse(password.contains(400f, 235f));
     }
 
     @Test public void loginButtonsUseOriginalFullScreenDialogCoordinateSpace() {
         List<Mir2OriginalUiManifest.Rect> zones = Mir2OriginalUiManifest.loginButtonHitZones();
         assertEquals(4, zones.size());
-        assertEquals(72.0f, zones.get(0).x, 0.01f);
-        assertEquals(446.4f, zones.get(0).y, 0.01f);
-        assertEquals(357.6f, zones.get(2).x, 0.01f);
-        assertEquals(446.4f, zones.get(2).y, 0.01f);
+        assertEquals(334.4f, zones.get(0).x, 0.01f);
+        assertEquals(267.2f, zones.get(0).y, 0.01f);
+        assertEquals(214.4f, zones.get(2).x, 0.01f);
+        assertEquals(300.0f, zones.get(2).y, 0.01f);
+        assertTrue(zones.get(0).contains(365f, 282f));
+        assertTrue(zones.get(1).contains(350f, 312f));
+        assertTrue(zones.get(2).contains(260f, 312f));
+        assertFalse(zones.get(0).contains(260f, 312f));
     }
 }
