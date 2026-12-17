@@ -20,6 +20,7 @@ public final class Mir2WorldScene implements Closeable {
     private Mir2CombatWorld combatWorld;
     private final CameraSystem camera;
     private final Mir2MagicEffectManager magicEffects = new Mir2MagicEffectManager();
+    private final Mir2MapEventManager mapEvents = new Mir2MapEventManager();
     private final Deque<Mir2MagicFireEventDecoder.Event> pendingServerMagicFire = new ArrayDeque<>();
     private boolean runMode;
     private int lastFootstepSoundIndex = -1;
@@ -373,6 +374,7 @@ public final class Mir2WorldScene implements Closeable {
             }
         });
         magicEffects.appendDrawCommands(commands, mapRuntime);
+        mapEvents.appendDrawCommands(commands, mapRuntime);
         return commands;
     }
 
@@ -624,6 +626,22 @@ public final class Mir2WorldScene implements Closeable {
         combatWorld.applyServerAbility(body);
     }
 
+    public synchronized boolean showServerMapEvent(int id, int tileX, int tileY,
+                                                        int type, int parameter) throws IOException {
+        ensureOpen();
+        if (tileX >= mapRuntime.mapWidth() || tileY >= mapRuntime.mapHeight()) return false;
+        return mapEvents.show(id, tileX, tileY, type, parameter);
+    }
+
+    public synchronized boolean hideServerMapEvent(int id) throws IOException {
+        ensureOpen();
+        return mapEvents.hide(id);
+    }
+
+    public synchronized int serverMapEventCount() {
+        return mapEvents.size();
+    }
+
     /** Queues decoded SM_MAGICFIRE records for the scene's effect renderer. */
     public synchronized void enqueueServerMagicFire(Mir2MagicFireEventDecoder.Event event)
             throws IOException {
@@ -730,6 +748,7 @@ public final class Mir2WorldScene implements Closeable {
         combatWorld.clearServerActors();
         pendingServerMagicFire.clear();
         magicEffects.clear();
+        mapEvents.clear();
     }
 
     public synchronized boolean updateServerHumanFeature(int id, int feature) throws IOException {
@@ -893,6 +912,7 @@ public final class Mir2WorldScene implements Closeable {
         if (closed) return;
         player.advanceAnimation(elapsedMs);
         combatWorld.advanceAnimation(elapsedMs);
+        mapEvents.advance(elapsedMs);
         try {
             for (Mir2MagicFireEventDecoder.Event event : drainServerMagicFireEvents()) {
                 float sourceX = player.worldX();
@@ -1012,6 +1032,7 @@ public final class Mir2WorldScene implements Closeable {
         closed = true;
         pendingServerMagicFire.clear();
         magicEffects.clear();
+        mapEvents.clear();
         IOException failure = null;
         try { collisionMapFile.close(); } catch (IOException e) { failure = e; }
         try { mapRuntime.close(); } catch (IOException e) {
