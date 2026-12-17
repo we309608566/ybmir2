@@ -156,14 +156,22 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         try {
             List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
                     Mir2LocalProtocolServer.CM_LOGIN_NOTICE_OK, 0, 0, 0, 0,
-                    new byte[0], responseTimeoutMs, 2);
-            if (packets.size() < 2) {
-                throw new IOException("RunGate notice acknowledgement returned fewer than two start packets");
+                    new byte[0], responseTimeoutMs, 3);
+            if (packets.size() < 3) {
+                throw new IOException("RunGate notice acknowledgement returned fewer than three start packets");
             }
-            Mir2SessionResponse[] result = new Mir2SessionResponse[2];
+            Mir2SessionResponse[] result = new Mir2SessionResponse[3];
             result[0] = adapt(packets.get(0));
             result[1] = adapt(packets.get(1));
-            trace.add("CM_LOGIN_NOTICE_OK -> SM_" + result[0].ident + "+SM_" + result[1].ident);
+            result[2] = adapt(packets.get(2));
+            if (result[0].ident != Mir2LocalProtocolServer.SM_NEW_MAP
+                    || result[1].ident != Mir2LocalProtocolServer.SM_LOGON
+                    || result[2].ident != Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
+                    || result[2].recog < -1) {
+                throw new IOException("RunGate start packet order or map music description is invalid");
+            }
+            trace.add("CM_LOGIN_NOTICE_OK -> SM_" + result[0].ident + "+SM_" + result[1].ident
+                    + "+SM_" + result[2].ident);
             return result;
         } catch (IOException failure) {
             throw new IllegalStateException("MIR2 RunGate start sequence failed", failure);
