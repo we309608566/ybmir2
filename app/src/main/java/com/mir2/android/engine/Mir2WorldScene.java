@@ -253,10 +253,13 @@ public final class Mir2WorldScene implements Closeable {
                 final WzlWzxLibrary.Frame resolvedNpcFrame = npcFrame;
                 float x = npc.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
                 float y = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                final float npcSortY = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT;
+                // Original PlayScene draws the NPC body first, then a separate
+                // additive DrawNpcEffect overlay for appearances 42..47.
+                commands.add(frameCommand(resolvedNpcFrame, x, y, npcSortY));
                 if (npcSprite.additive) {
                     final float drawX = x + npcSprite.anchorOffsetX;
                     final float drawY = y + npcSprite.anchorOffsetY;
-                    final float npcSortY = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT;
                     commands.add(new SceneRenderer.DrawCommand() {
                         @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
                         @Override public float worldY() { return npcSortY; }
@@ -264,9 +267,6 @@ public final class Mir2WorldScene implements Closeable {
                             context.surface().drawFrameAdditiveScaled(resolvedNpcFrame, drawX, drawY, 1f, 1f);
                         }
                     });
-                } else {
-                    commands.add(frameCommand(npcFrame, x, y,
-                            npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT));
                 }
             } else {
                 commands.add(new SceneRenderer.DrawCommand() {
