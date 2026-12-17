@@ -10,7 +10,23 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_BACKSTEP = 9;
     public static final int SM_TURN = 10;
     public static final int SM_WALK = 11;
+    public static final int SM_SIT_DOWN = 12;
     public static final int SM_RUN = 13;
+    public static final int SM_HIT = 14;
+    public static final int SM_HEAVY_HIT = 15;
+    public static final int SM_BIG_HIT = 16;
+    public static final int SM_SPELL = 17;
+    public static final int SM_POWER_HIT = 18;
+    public static final int SM_LONG_HIT = 19;
+    public static final int SM_DIG_DOWN = 21;
+    public static final int SM_FLY_AXE = 22;
+    public static final int SM_LIGHTING = 23;
+    public static final int SM_WIDE_HIT = 24;
+    public static final int SM_CRUSH_HIT = 25;
+    public static final int SM_TWIN_HIT = 26;
+    public static final int SM_MOVE_FAIL = 28;
+    public static final int SM_HIDE = 29;
+    public static final int SM_DISAPPEAR = 30;
     public static final int SM_ALIVE = 27;
     public static final int SM_STRUCK = 31;
     public static final int SM_DEATH = 32;
@@ -19,6 +35,8 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_ABILITY = 52;
     public static final int SM_HEALTH_SPELL_CHANGED = 53;
     public static final int SM_MAP_DESCRIPTION = 54;
+    public static final int SM_FEATURE_CHANGED = 41;
+    public static final int SM_USERNAME = 42;
     public static final int SM_DIG_UP = 20;
     public static final int SM_MAGIC_FIRE = 638;
     public static final int SM_ITEM_SHOW = 610;
@@ -35,7 +53,20 @@ public final class Mir2ProtocolMessageIds {
             case SM_BACKSTEP:
             case SM_TURN:
             case SM_WALK:
+            case SM_SIT_DOWN:
             case SM_RUN:
+            case SM_HIT:
+            case SM_HEAVY_HIT:
+            case SM_BIG_HIT:
+            case SM_POWER_HIT:
+            case SM_LONG_HIT:
+            case SM_DIG_DOWN:
+            case SM_FLY_AXE:
+            case SM_LIGHTING:
+            case SM_WIDE_HIT:
+            case SM_CRUSH_HIT:
+            case SM_TWIN_HIT:
+            case SM_MOVE_FAIL:
             case SM_ALIVE:
             case SM_ABILITY:
             case SM_STRUCK:
