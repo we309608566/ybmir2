@@ -322,6 +322,9 @@ public final class Mir2CombatWorld {
             case HEAVY_HIT:
                 human.controller.beginAttack(Mir2LocalProtocolServer.CM_HEAVY_HIT, direction);
                 break;
+            case BIG_HIT:
+                human.controller.beginBigHit(direction);
+                break;
             case SPELL:
                 human.controller.beginSpell();
                 break;
