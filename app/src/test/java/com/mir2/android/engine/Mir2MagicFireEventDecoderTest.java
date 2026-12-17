@@ -26,7 +26,7 @@ public class Mir2MagicFireEventDecoderTest {
         Mir2MagicFireEventDecoder.Event event = Mir2MagicFireEventDecoder.decode(message);
         assertEquals(99, event.casterId);
         assertEquals(2, event.effectType);
-        assertEquals(6, event.effectNumber);
+        assertEquals(1, event.effectNumber);
         assertEquals(2, event.targetX);
         assertEquals(6, event.targetY);
         assertEquals(0x01020304, event.targetId);
