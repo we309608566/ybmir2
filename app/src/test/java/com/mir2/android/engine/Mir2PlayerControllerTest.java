@@ -101,6 +101,14 @@ public class Mir2PlayerControllerTest {
         player.advanceAnimation(600);
         assertEquals(Mir2PlayerController.Motion.SIT_DOWN, player.motion());
         assertEquals(489, player.bodyFrameIndex());
+
+        player.beginBigHit(4);
+        assertEquals(Mir2PlayerController.Motion.BIG_HIT, player.motion());
+        assertEquals(360, player.bodyFrameIndex());
+        player.advanceAnimation(70L * 7L);
+        assertEquals(367, player.bodyFrameIndex());
+        player.advanceAnimation(70);
+        assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
     }
 
     @Test public void humanSpriteIndicesUseServerDressHairWeaponGenderAndDirection() {
