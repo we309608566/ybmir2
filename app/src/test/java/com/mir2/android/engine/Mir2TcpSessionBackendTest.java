@@ -461,7 +461,6 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(52, queuedEvents.get(0).ident);
                 assertEquals(201, queuedEvents.get(1).ident);
                 if (queuedEvents.size() > 2) assertEquals(202, queuedEvents.get(2).ident);
-                boolean mapDescriptionInStart = start.length == 3;
                 java.nio.file.Path collisionPath = createCollisionMap();
                 try (Mir2MapFile map = Mir2MapFile.open(collisionPath.toFile())) {
                     Mir2SessionResponse moved = backend.move(2, false, 129, 128, new Mir2MapCollision(map));
