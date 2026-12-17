@@ -238,7 +238,12 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         return attack(messageId, 0, 0, direction);
     }
 
-    /** Sends the original Delphi CM_HIT/CM_HEAVYHIT fields (x, y, direction). */
+    /**
+     * Sends the original Delphi CM_HIT/CM_HEAVYHIT fields (x, y, direction).
+     * The client starts its own attack animation immediately; ClMain only applies
+     * the corresponding SM_HIT-family messages to actors other than the local player.
+     * Therefore this request is deliberately one-way and must not wait for a self ACK.
+     */
     @Override public synchronized Mir2SessionResponse attack(
             int messageId, int tileX, int tileY, int direction) throws IOException {
         if ((messageId != Mir2LocalProtocolServer.CM_HIT
@@ -246,16 +251,13 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
                 || tileX < 0 || tileY < 0 || direction < 0 || direction > 7) {
             throw new IllegalArgumentException("unsupported attack message, tile, or direction");
         }
-        int expectedResponse = messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT
+        int localAction = messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT
                 ? Mir2LocalProtocolServer.SM_HEAVY_HIT : Mir2LocalProtocolServer.SM_HIT;
-        List<Mir2ProtocolPacket> packets = transport.exchangeRequestUntilAny(
-                messageId, 0, tileX, tileY, direction, new byte[0], responseTimeoutMs,
-                expectedResponse);
-        Mir2SessionResponse result = responseWithIdent(
-                packets, expectedResponse, -1, "CM_" + messageId);
+        transport.sendRequest(messageId, 0, tileX, tileY, direction, new byte[0]);
         trace.add("CM_" + messageId + " x=" + tileX + " y=" + tileY
-                + " dir=" + direction + " -> SM_" + expectedResponse);
-        return result;
+                + " dir=" + direction + " -> local action started");
+        // This is a local action-start result, not a server-authoritative damage ACK.
+        return new Mir2SessionResponse(localAction, 0, tileX, tileY, direction, "");
     }
 
     @Override public boolean supportsRegistrationProfile() { return true; }
