@@ -115,7 +115,7 @@ public class Mir2CombatWorldTest {
         assertEquals(5, human.controller().direction());
         assertEquals(4 * Mir2PlayerController.HUMAN_FRAME_STRIDE + 64 + 5 * 8,
                 human.controller().bodyFrameIndex());
-        assertTrue(human.controller().hairFrameIndex() >= 0);
+        assertEquals(1904, human.controller().hairFrameIndex());
         assertTrue(human.controller().weaponFrameIndex() >= 0);
         assertTrue(world.renameServerHuman(8100, "远程玩家"));
         assertEquals("远程玩家", human.name());
@@ -141,6 +141,27 @@ public class Mir2CombatWorldTest {
         assertEquals(7, controller.tileX());
         assertEquals(2, controller.direction());
         assertEquals(Mir2PlayerController.Motion.SIT_DOWN, controller.motion());
+    }
+
+    @Test public void appliesLiveServerNpcAppearanceNameMovementAndRemoval() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        assertTrue(world.upsertServerNpc(8200, 3, 4, 6, 23));
+        Mir2CombatWorld.Npc npc = world.npc(8200);
+        assertNotNull(npc);
+        assertEquals("NPC#8200", npc.name);
+        assertEquals(3, npc.tileX);
+        assertEquals(4, npc.tileY);
+        assertEquals(6, npc.direction);
+        assertEquals(23, npc.appearance);
+        assertTrue(world.renameServerNpc(8200, "比奇守卫"));
+        assertEquals("比奇守卫", world.npc(8200).name);
+        assertTrue(world.upsertServerNpc(8200, 5, 6, 2, 24));
+        assertEquals(5, world.npc(8200).tileX);
+        assertEquals(6, world.npc(8200).tileY);
+        assertEquals(2, world.npc(8200).direction);
+        assertEquals(24, world.npc(8200).appearance);
+        assertTrue(world.removeServerNpc(8200));
+        assertNull(world.npc(8200));
     }
 
     @Test public void nonHumanActorFeatureDoesNotRemainInRemoteHumanCollection() {
