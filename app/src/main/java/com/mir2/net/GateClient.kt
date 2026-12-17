@@ -64,7 +64,7 @@ class GateClient(
                                 }
                                 if (selected.isWritable) flushOutbound(sc, selected)
                             }
-                            if (outbound.isNotEmpty() && key.isValid && key.isConnected) {
+                            if (outbound.isNotEmpty() && key.isValid && socket.isConnected) {
                                 key.interestOps(key.interestOps() or SelectionKey.OP_WRITE or SelectionKey.OP_READ)
                             }
                         }
@@ -94,7 +94,7 @@ class GateClient(
         outbound.add(ByteBuffer.wrap(bytes))
         selector?.wakeup()
         selectionKey?.let { key ->
-            if (key.isValid && key.isConnected) {
+            if (key.isValid && channel?.isConnected == true) {
                 try { key.interestOps(key.interestOps() or SelectionKey.OP_WRITE or SelectionKey.OP_READ) }
                 catch (t: Throwable) { Log.w(TAG, "Unable to schedule socket write", t) }
             }
