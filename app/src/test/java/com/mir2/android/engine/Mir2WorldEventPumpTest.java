@@ -35,6 +35,12 @@ public class Mir2WorldEventPumpTest {
         pump.close();
 
         assertFalse(pump.isRunning());
+        // A stopped receiver can be restarted, but start() during shutdown is ignored.
+        pump.start();
+        assertTrue(pump.isRunning());
+        pump.close();
+
+        assertFalse(pump.isRunning());
         assertEquals(0, eventCallbacks.get());
         assertEquals(0, failureCallbacks.get());
         session.close();
