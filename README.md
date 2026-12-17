@@ -4,7 +4,7 @@ Kotlin / Android native migration foundation. First-stage implementation is in p
 
 ## Locked baseline
 - 48x32 map cells.
-- 1024 logical design width with centered letterboxing.
+- 1024×600 logical design canvas with centered letterboxing.
 - OpenGL ES 2.0.
 - Same-process server and client, separate threads, loopback TCP only.
 - Resource root: application-private `mir2/`; `.Lib` files are read directly.
