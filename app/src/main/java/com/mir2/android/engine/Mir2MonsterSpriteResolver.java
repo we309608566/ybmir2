@@ -64,7 +64,8 @@ public final class Mir2MonsterSpriteResolver {
         int libraryNumber = appearance / 10;
         int offset = appearanceOffset(appearance);
         if (offset < 0 || libraryNumber > 27) return null;
-        String library = "Mon" + libraryNumber + ".wzl";
+        // ResourceManager.Mon is zero-based, while disk libraries are named Mon1..Mon28.
+        String library = "Mon" + (libraryNumber + 1) + ".wzl";
         return new FrameRef(library, offset + info.frame(direction, animationFrame));
     }
 
