@@ -11,4 +11,3 @@ class VirtualPad(private val deadZone:Float=0.25f) {
         return MirDirection.entries[((angle/45.0).toInt()+2)%8]
     }
 }
-class RunWalkToggle(var running:Boolean=false) { fun toggle(){running=!running} }
