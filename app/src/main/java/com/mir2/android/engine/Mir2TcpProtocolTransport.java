@@ -14,6 +14,8 @@ import java.util.List;
  * A timeout while waiting for a response is surfaced to the caller; reconnect is explicit.
  */
 public final class Mir2TcpProtocolTransport implements AutoCloseable {
+    /** Upper bound for one request/response exchange, including interleaved world events. */
+    static final int MAX_EXCHANGE_PACKETS = 512;
     private final Mir2ProtocolConnection protocol = new Mir2ProtocolConnection();
     private final Object exchangeLock = new Object();
     private Socket socket;
@@ -217,7 +219,7 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                 }
                 List<Mir2ProtocolPacket> chunk = readPackets();
                 if (chunk.isEmpty()) continue;
-                collected.addAll(chunk);
+                appendExchangePackets(collected, chunk, operation);
                 for (Mir2ProtocolPacket packet : chunk) {
                     for (int terminalIdent : terminalIdents) {
                         if (packet.ident == terminalIdent) return collected;
@@ -234,6 +236,17 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                 if (socket == active && isConnected()) active.setSoTimeout(previousTimeout);
             }
         }
+    }
+
+    private static void appendExchangePackets(List<Mir2ProtocolPacket> collected,
+                                               List<Mir2ProtocolPacket> incoming,
+                                               String operation) throws IOException {
+        if (incoming == null || incoming.isEmpty()) return;
+        if (incoming.size() > MAX_EXCHANGE_PACKETS - collected.size()) {
+            throw new IOException(operation + " exceeded the " + MAX_EXCHANGE_PACKETS
+                    + " packet exchange limit");
+        }
+        collected.addAll(incoming);
     }
 
     /**
@@ -254,8 +267,9 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                                                      int series, byte[] encodedBody,
                                                      int responseTimeoutMs, int minimumPackets)
             throws IOException {
-        if (responseTimeoutMs < 1 || minimumPackets < 1) {
-            throw new IllegalArgumentException("response timeout and packet count must be positive");
+        if (responseTimeoutMs < 1 || minimumPackets < 1 || minimumPackets > MAX_EXCHANGE_PACKETS) {
+            throw new IllegalArgumentException("response timeout and packet count must be within 1.."
+                    + MAX_EXCHANGE_PACKETS);
         }
         synchronized (exchangeLock) {
             final Socket active;
@@ -283,7 +297,7 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                         }
                         active.setSoTimeout((int) Math.min(Integer.MAX_VALUE, remainingMs));
                     }
-                    collected.addAll(readPackets());
+                    appendExchangePackets(collected, readPackets(), "MIR2 gate response");
                 }
                 return collected;
             } catch (IOException failure) {
