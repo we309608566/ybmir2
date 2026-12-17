@@ -648,6 +648,11 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.removeServerHuman(id);
     }
 
+    public synchronized void clearServerActors() throws IOException {
+        ensureOpen();
+        combatWorld.clearServerActors();
+    }
+
     public synchronized boolean updateServerHumanFeature(int id, int feature) throws IOException {
         ensureOpen();
         return combatWorld.updateServerHumanFeature(id, feature);
