@@ -80,18 +80,22 @@ public final class Mir2MonsterSpriteResolver {
         return new FrameRef(library, offset + info.frame(direction, animationFrame));
     }
 
-    /** Original MA14 Delphi action tick interval in milliseconds. */
+    /** Original Delphi action tick interval in milliseconds for supported race families. */
     public static int frameDurationMs(int race, Action action) {
-        if (race != 13 && race != 14 && race != 17 && race != 18 && race != 23 || action == null) {
-            return 0;
-        }
+        if (action == null) return 0;
+        boolean ma14 = race == 13 || race == 14 || race == 17 || race == 18 || race == 23;
+        boolean ma19 = race == 19 || race == 20 || race == 21 || race == 37 || race == 40
+                || race == 45 || race == 52 || race == 53 || (race >= 64 && race <= 69)
+                || race == 73 || race == 74 || race == 79;
+        boolean ma20 = race == 41 || race == 42;
+        if (!ma14 && !ma19 && !ma20) return 0;
         switch (action) {
-            case STAND: return MA14_STAND.durationMs;
-            case WALK: return MA14_WALK.durationMs;
-            case ATTACK: return MA14_ATTACK.durationMs;
-            case STRUCK: return MA14_STRUCK.durationMs;
-            case DIE: return MA14_DIE.durationMs;
-            case DEATH: return MA14_DEATH.durationMs;
+            case STAND: return 200;
+            case WALK: return 160;
+            case ATTACK: return ma20 ? 120 : 100;
+            case STRUCK: return 100;
+            case DIE: return ma19 ? 140 : ma20 ? 100 : 120;
+            case DEATH: return ma19 ? 140 : ma20 ? 170 : 100;
             default: return 0;
         }
     }
