@@ -65,25 +65,41 @@ class ServerHostService : Service() {
             return authenticatedConnections.poll(timeoutMillis, TimeUnit.MILLISECONDS)
         }
 
-        /** Installs the configured packet-session owner and starts its dedicated IO dispatcher. */
-        @Synchronized
-        private fun startPacketSessionDispatch(
+        /** Explicit Binder entry point for a trusted in-process configuration owner. */
+        fun startPacketSessionDispatch(
             config: PacketSessionConfig,
             onPacket: (Long, PacketFrame) -> Unit
         ) {
-            check(packetSessionRegistry == null) { "packet session dispatcher already configured" }
-            check(packetDispatcherRunning.compareAndSet(false, true)) { "packet session dispatcher is stopping" }
-            val registry = PacketSessionRegistry.configured(
-                config = config,
-                onPacket = onPacket,
-                onSessionClosed = { id, cause ->
-                    if (cause == null) Log.i(TAG, "PACKET_SESSION_CLOSED id=$id")
-                    else Log.w(TAG, "PACKET_SESSION_CLOSED_WITH_ERROR id=$id", cause)
-                }
-            )
+            this@ServerHostService.startPacketSessionDispatch(config, onPacket)
+        }
+    }
+
+    @Synchronized
+    private fun startPacketSessionDispatch(
+        config: PacketSessionConfig,
+        onPacket: (Long, PacketFrame) -> Unit
+    ) {
+        check(packetSessionRegistry == null) { "packet session dispatcher already configured" }
+        check(packetDispatcherRunning.compareAndSet(false, true)) { "packet session dispatcher is stopping" }
+        val registry = PacketSessionRegistry.configured(
+            config = config,
+            onPacket = onPacket,
+            onSessionClosed = { id, cause ->
+                if (cause == null) Log.i(TAG, "PACKET_SESSION_CLOSED id=$id")
+                else Log.w(TAG, "PACKET_SESSION_CLOSED_WITH_ERROR id=$id", cause)
+            }
+        )
+        try {
             packetSessionRegistry = registry
-            packetDispatcher = Thread({ dispatchAuthenticatedConnections(registry) }, "Mir2PacketSessionDispatch")
-                .apply { isDaemon = true; start() }
+            packetDispatcher = Thread(
+                { dispatchAuthenticatedConnections(registry) },
+                "Mir2PacketSessionDispatch"
+            ).apply { isDaemon = true; start() }
+        } catch (error: Throwable) {
+            packetDispatcherRunning.set(false)
+            packetSessionRegistry = null
+            registry.close()
+            throw error
         }
     }
 
