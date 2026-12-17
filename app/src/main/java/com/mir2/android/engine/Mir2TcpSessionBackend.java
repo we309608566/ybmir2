@@ -296,11 +296,15 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         return Collections.unmodifiableList(new ArrayList<>(trace));
     }
 
-    @Override public synchronized void close() {
+    @Override public void close() {
+        // Do not acquire the backend monitor here: a request may be blocked in
+        // a synchronized exchange while waiting for the peer. The transport's
+        // close path is intentionally able to close the socket concurrently,
+        // unblocking that read immediately during Activity teardown.
         try {
             transport.close();
-        } catch (IOException failure) {
-            trace.add("TCP_CLOSE_ERROR " + failure.getMessage());
+        } catch (IOException ignored) {
+            // Closing an already-failed socket is best-effort cleanup.
         }
     }
 
