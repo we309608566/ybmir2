@@ -37,10 +37,14 @@ class Gate(private val dbWorld: World) {
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("MOVE payload too short"))
                 } else {
                     val input = ByteBuffer.wrap(frame.payload)
-                    input.get() // direction
+                    val direction = input.get().toInt() and 0xff
                     val x = input.short.toInt()
                     val y = input.short.toInt()
                     val running = frame.payload.size > 5 && frame.payload[5].toInt() != 0
+                    if (direction !in 0..7) {
+                        send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("方向参数无效"))
+                        return
+                    }
                     val moved = dbWorld.move(session, x, y, running)
                     if (moved == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("角色未进入地图"))
                     else dbWorld.broadcastMove(frame.sequence, moved.x, moved.y)
