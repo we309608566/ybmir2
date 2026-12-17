@@ -44,7 +44,7 @@ class MapSceneRenderer(
                 for (x in startX..endX) {
                     val tile = map.tile(x, y) ?: continue
                     val id = layerId(tile, layer)
-                    if (id == 0) continue
+                    if (id < 0) continue
                     val screenX = centerX + (x - camX) * tileWidth
                     val screenY = centerY + (y - camY) * tileHeight
                     if (screenX < -tileWidth || screenX > LOGICAL_WIDTH + tileWidth ||
@@ -58,9 +58,9 @@ class MapSceneRenderer(
     }
 
     private fun layerId(tile: SmTile, layer: Int): Int = when (layer) {
-        0 -> tile.background
-        1 -> tile.middle
-        else -> tile.foreground
+        0 -> (tile.background and 0x1ffff) - 1
+        1 -> tile.middle - 1
+        else -> (tile.foreground and 0x7fff) - 1
     }
 
     companion object {
