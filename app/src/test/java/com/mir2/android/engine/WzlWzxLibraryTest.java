@@ -218,7 +218,7 @@ public class WzlWzxLibraryTest {
 
     @Test public void decodesPlainTitleClassicPayloadWhenStoredAsWzlWzx() throws Exception {
         Path root = Files.createTempDirectory("wzl-plain-title-legacy");
-        byte[] wzl = new byte[1081 + 8 + 4];
+        byte[] wzl = new byte[1077 + 8 + 4];
         byte[] title = "Mir2 original client resource title".getBytes(
                 java.nio.charset.StandardCharsets.US_ASCII);
         System.arraycopy(title, 0, wzl, 0, Math.min(41, title.length));
@@ -227,10 +227,10 @@ public class WzlWzxLibraryTest {
         image.putInt(45, 256);     // 8-bit palette
         image.putInt(49, 1024);    // palette byte count
         image.putInt(53, 0);       // classic bit version with no per-frame flags
-        wzl[57 + 4] = 3;           // palette[1] B
-        wzl[57 + 5] = 2;           // palette[1] G
-        wzl[57 + 6] = 1;           // palette[1] R
-        image.position(1081);
+        wzl[57] = 3;               // palette[1] B (palette starts at byte 53)
+        wzl[58] = 2;               // palette[1] G
+        wzl[59] = 1;               // palette[1] R
+        image.position(1077);
         image.putShort((short) 1).putShort((short) 1);
         image.putShort((short) -2).putShort((short) 7);
         image.put((byte) 1).put((byte) 0).put((byte) 0).put((byte) 0);
@@ -240,7 +240,7 @@ public class WzlWzxLibraryTest {
         index.put("Mir2 original index title".getBytes(
                 java.nio.charset.StandardCharsets.US_ASCII));
         index.position(41);
-        index.putInt(1).putInt(1081); // bit-version 1: first offset starts at byte 45
+        index.putInt(1).putInt(1077); // bit-version 1: first offset starts at byte 45
         Files.write(root.resolve("ChrSel.wzx"), index.array());
 
         try (WzlWzxLibrary library = WzlWzxLibrary.open(
