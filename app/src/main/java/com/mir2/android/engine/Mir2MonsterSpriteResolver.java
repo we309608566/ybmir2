@@ -107,6 +107,93 @@ public final class Mir2MonsterSpriteResolver {
             new ActionInfo(50, 2, 0, 100), new ActionInfo(60, 10, 0, 200),
             new ActionInfo(80, 10, 0, 200));
 
+    // Additional Delphi MA21-MA47 layouts ported from pyq0109/mirgo cmd/client/actor.go.
+    // Zero-frame actions are intentionally unavailable rather than guessed.
+    private static final ActionInfo NONE = new ActionInfo(0, 0, 0, 0);
+    private static final Family MA21 = new Family(
+            new ActionInfo(0, 4, 6, 200), NONE, new ActionInfo(10, 6, 4, 120),
+            new ActionInfo(20, 2, 0, 100), new ActionInfo(30, 10, 0, 160), NONE);
+    private static final Family MA22 = new Family(
+            new ActionInfo(80, 4, 6, 200), new ActionInfo(160, 6, 4, 160),
+            new ActionInfo(240, 6, 4, 100), new ActionInfo(320, 2, 0, 100),
+            new ActionInfo(340, 10, 0, 160), new ActionInfo(0, 6, 4, 170));
+    private static final Family MA26 = new Family(
+            new ActionInfo(0, 1, 7, 200), NONE, new ActionInfo(56, 6, 2, 500),
+            new ActionInfo(0, 4, 4, 100), new ActionInfo(24, 10, 0, 120), NONE);
+    private static final Family MA27 = new Family(
+            new ActionInfo(0, 1, 7, 200), NONE, NONE, NONE,
+            new ActionInfo(0, 10, 0, 120), NONE);
+    private static final Family MA28 = new Family(
+            new ActionInfo(80, 4, 6, 200), new ActionInfo(160, 6, 4, 160),
+            new ActionInfo(0, 6, 4, 100), new ActionInfo(240, 2, 0, 100),
+            new ActionInfo(260, 10, 0, 120), new ActionInfo(0, 10, 0, 100));
+    private static final Family MA29 = new Family(
+            new ActionInfo(80, 4, 6, 200), new ActionInfo(160, 6, 4, 160),
+            new ActionInfo(240, 6, 4, 100), new ActionInfo(320, 2, 0, 100),
+            new ActionInfo(340, 10, 0, 120), new ActionInfo(0, 10, 0, 100));
+    private static final Family MA30 = new Family(
+            new ActionInfo(0, 4, 6, 200), new ActionInfo(0, 10, 0, 200),
+            new ActionInfo(10, 6, 4, 120), new ActionInfo(20, 2, 0, 100),
+            new ActionInfo(30, 20, 0, 150), new ActionInfo(0, 10, 0, 200));
+    private static final Family MA31 = new Family(
+            new ActionInfo(0, 4, 6, 200), new ActionInfo(0, 10, 0, 200),
+            new ActionInfo(10, 6, 4, 120), new ActionInfo(0, 2, 8, 100),
+            new ActionInfo(20, 10, 0, 200), new ActionInfo(0, 10, 0, 200));
+    private static final Family MA32 = new Family(
+            new ActionInfo(0, 1, 9, 200), new ActionInfo(0, 6, 4, 200),
+            new ActionInfo(0, 6, 4, 120), new ActionInfo(0, 2, 8, 100),
+            new ActionInfo(80, 10, 0, 80), new ActionInfo(80, 10, 0, 200));
+    private static final Family MA33 = new Family(
+            new ActionInfo(0, 4, 6, 200), new ActionInfo(80, 6, 4, 200),
+            new ActionInfo(160, 6, 4, 120), new ActionInfo(240, 2, 0, 100),
+            new ActionInfo(260, 10, 0, 200), new ActionInfo(260, 10, 0, 200));
+    private static final Family MA34 = new Family(
+            new ActionInfo(0, 4, 6, 200), new ActionInfo(80, 6, 4, 200),
+            new ActionInfo(160, 6, 4, 120), new ActionInfo(400, 2, 0, 100),
+            new ActionInfo(420, 20, 0, 200), new ActionInfo(420, 20, 0, 200));
+    private static final Family MA35 = new Family(
+            new ActionInfo(0, 4, 6, 200), NONE, new ActionInfo(30, 10, 0, 150),
+            new ActionInfo(0, 1, 9, 0), NONE, NONE);
+    private static final Family MA36 = new Family(
+            new ActionInfo(0, 4, 6, 200), NONE, new ActionInfo(30, 20, 0, 150),
+            new ActionInfo(0, 1, 9, 0), NONE, NONE);
+    private static final Family MA37 = new Family(
+            new ActionInfo(30, 4, 6, 200), NONE, new ActionInfo(30, 4, 6, 150),
+            new ActionInfo(0, 1, 9, 0), NONE, NONE);
+    private static final Family MA38 = new Family(
+            new ActionInfo(0, 4, 6, 200), NONE, new ActionInfo(80, 6, 4, 150),
+            NONE, NONE, NONE);
+    private static final Family MA39 = new Family(
+            new ActionInfo(0, 4, 6, 300), NONE, new ActionInfo(10, 6, 4, 150),
+            new ActionInfo(20, 2, 0, 150), new ActionInfo(30, 10, 0, 80), NONE);
+    private static final Family MA40 = new Family(
+            new ActionInfo(0, 4, 6, 250), new ActionInfo(80, 6, 4, 210),
+            new ActionInfo(160, 6, 4, 110), new ActionInfo(240, 2, 0, 120),
+            new ActionInfo(260, 20, 0, 130), new ActionInfo(260, 20, 0, 130));
+    private static final Family MA41 = new Family(
+            new ActionInfo(0, 4, 6, 200), NONE, NONE, NONE, NONE, NONE);
+    private static final Family MA42 = new Family(
+            new ActionInfo(0, 4, 6, 200), new ActionInfo(10, 8, 2, 160),
+            NONE, NONE, new ActionInfo(30, 10, 0, 120), new ActionInfo(30, 10, 0, 150));
+    private static final Family MA43 = new Family(
+            new ActionInfo(0, 4, 6, 200), new ActionInfo(80, 6, 4, 160),
+            new ActionInfo(160, 6, 4, 160), new ActionInfo(240, 2, 0, 150),
+            new ActionInfo(260, 10, 0, 120), new ActionInfo(340, 10, 0, 100));
+    private static final Family MA44 = new Family(
+            new ActionInfo(0, 10, 0, 300), new ActionInfo(10, 6, 4, 150),
+            new ActionInfo(20, 6, 4, 150), new ActionInfo(40, 2, 8, 150),
+            new ActionInfo(30, 6, 4, 150), NONE);
+    private static final Family MA45 = new Family(
+            new ActionInfo(0, 10, 0, 300), new ActionInfo(0, 10, 0, 300),
+            new ActionInfo(10, 10, 0, 300), new ActionInfo(0, 1, 9, 300),
+            new ActionInfo(0, 1, 9, 300), new ActionInfo(0, 1, 9, 300));
+    private static final Family MA46 = new Family(
+            new ActionInfo(0, 20, 0, 100), NONE, NONE, NONE, NONE, NONE);
+    private static final Family MA47 = new Family(
+            new ActionInfo(0, 4, 6, 200), new ActionInfo(80, 6, 4, 200),
+            new ActionInfo(160, 6, 4, 120), new ActionInfo(240, 2, 0, 100),
+            new ActionInfo(524, 6, 0, 200), new ActionInfo(524, 6, 0, 200));
+
     private Mir2MonsterSpriteResolver() { }
 
     /** Returns a WZL/WZX library/frame for a supported race and appearance. */
@@ -114,7 +201,7 @@ public final class Mir2MonsterSpriteResolver {
         if (race < 0 || appearance < 0 || direction < 0 || direction > 7
                 || action == null || animationFrame < 0) return null;
 
-        ActionInfo info = actionInfo(race, action);
+        ActionInfo info = actionInfo(race, appearance, action);
         if (info == null || info.frames <= 0 || animationFrame >= info.frames) return null;
 
         int libraryNumber = appearance / 10;
@@ -127,11 +214,11 @@ public final class Mir2MonsterSpriteResolver {
 
     public static int frameCount(int race, Action action) {
         if (action == null) return 0;
-        ActionInfo info = actionInfo(race, action);
+        ActionInfo info = actionInfo(race, 0, action);
         return info == null ? 0 : info.frames;
     }
 
-    private static Family familyForRace(int race) {
+    private static Family familyForRace(int race, int appearance) {
         switch (race) {
             case 9: return MA9;
             case 10: return MA10;
@@ -140,21 +227,46 @@ public final class Mir2MonsterSpriteResolver {
             case 13: case 14: case 17: case 18: case 23: return MA14;
             case 15: case 22: return MA15;
             case 16: return MA16;
-            case 30: case 31: return MA17;
             case 19: case 20: case 21: case 37: case 40: case 45:
             case 52: case 53: case 64: case 65: case 66: case 67: case 68: case 69:
             case 73: case 74: case 79: return MA19;
-            case 41: case 42: return MA20;
-            case 48: case 49: return MA23;
+            case 30: case 31: return MA17;
             case 32: return MA24;
             case 33: return MA25;
+            case 34: case 90: return MA30;
+            case 35: return MA31;
+            case 36: return MA32;
+            case 41: case 42: return MA20;
+            case 43: return MA21;
+            case 47: return MA22;
+            case 48: case 49: return MA23;
+            case 50:
+                if (appearance == 23) return MA36;
+                if (appearance == 24 || appearance == 25 || appearance == 27 || appearance == 32) return MA37;
+                if (appearance >= 35 && appearance <= 41) return MA41;
+                if (appearance >= 42 && appearance <= 47) return MA46;
+                if ((appearance >= 48 && appearance <= 50) || appearance == 52 || appearance == 53) return MA41;
+                return MA35;
+            case 54: return MA28;
+            case 55: return MA29;
+            case 60: case 61: case 62: case 70: case 71: case 72: return MA33;
+            case 63: return MA34;
+            case 75: case 77: return MA39;
+            case 76: return MA38;
+            case 78: return MA40;
+            case 80: return MA42;
+            case 81: return MA43;
+            case 83: return MA44;
+            case 84: case 85: case 86: case 87: case 88: case 89: return MA45;
+            case 98: return MA27;
+            case 99: return MA26;
             default: return null;
         }
     }
 
-    private static ActionInfo actionInfo(int race, Action action) {
+    private static ActionInfo actionInfo(int race, int appearance, Action action) {
         if (action == null) return null;
-        Family family = familyForRace(race);
+        Family family = familyForRace(race, appearance);
         return family == null ? null : family.action(action);
     }
 
