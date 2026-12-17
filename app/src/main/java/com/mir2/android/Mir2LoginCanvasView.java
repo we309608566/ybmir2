@@ -219,6 +219,41 @@ public final class Mir2LoginCanvasView extends View {
             bagSyncPending = false;
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_SEND_GOODS_LIST) {
+            java.util.List<com.mir2.android.engine.Mir2MerchantGoodsDecoder.Good> goods =
+                    com.mir2.android.engine.Mir2MerchantGoodsDecoder.decode(event.body);
+            worldScene.updateServerMerchantGoods(event.recog, goods);
+            post(() -> showMerchantGoodsDialog(event.recog, goods));
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_SEND_DETAIL_GOODS_LIST) {
+            java.util.List<com.mir2.android.engine.Mir2MerchantDetailGoodsDecoder.Good> goods =
+                    com.mir2.android.engine.Mir2MerchantDetailGoodsDecoder.decode(event.body);
+            worldScene.updateServerMerchantDetailGoods(event.recog, event.tag, goods);
+            post(() -> showMerchantDetailGoodsDialog(event.recog, goods));
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_BUY_ITEM_SUCCESS
+                || event.ident == Mir2ProtocolMessageIds.SM_USER_SELL_ITEM_OK
+                || event.ident == Mir2ProtocolMessageIds.SM_USER_REPAIR_ITEM_OK) {
+            requestRemoteBagSync();
+            post(() -> Toast.makeText(getContext(), "商人物品操作已由服务器确认",
+                    Toast.LENGTH_SHORT).show());
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_BUY_ITEM_FAIL
+                || event.ident == Mir2ProtocolMessageIds.SM_USER_SELL_ITEM_FAIL
+                || event.ident == Mir2ProtocolMessageIds.SM_USER_REPAIR_ITEM_FAIL) {
+            post(() -> Toast.makeText(getContext(), "商人物品操作未获服务器确认，错误码：" + event.recog,
+                    Toast.LENGTH_LONG).show());
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_SEND_BUY_PRICE
+                || event.ident == Mir2ProtocolMessageIds.SM_SEND_REPAIR_COST) {
+            post(() -> Toast.makeText(getContext(), event.recog < 0
+                    ? "价格暂不可用" : "价格：" + event.recog + " 金币", Toast.LENGTH_SHORT).show());
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_ADD_ITEM
                 || event.ident == Mir2ProtocolMessageIds.SM_DEL_ITEM
                 || event.ident == Mir2ProtocolMessageIds.SM_UPDATE_ITEM
