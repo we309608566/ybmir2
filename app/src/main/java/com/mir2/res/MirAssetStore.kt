@@ -21,9 +21,23 @@ class MirAssetStore(private val root: File = File("/sdcard/mir2")) {
             try {
                 val library = Wzl.open(file)
                 opened[file.nameWithoutExtension] = library
-                Log.i(TAG, "Opened WZL name=${file.name} entries=${library.entries.size}")
+                val tag = library.versionTag.joinToString("") { "%02X".format(it) }
+                Log.i(TAG, "Opened WZL name=${file.name} version=$tag entries=${library.entries.size}")
             } catch (t: Throwable) {
                 Log.e(TAG, "Unable to open WZL file=${file.name}", t)
+            }
+        }
+        data.listFiles()?.filter { it.isFile && it.extension.equals("wix", true) }?.forEach { indexFile ->
+            try {
+                val index = Wix.read(indexFile)
+                val matching = opened[indexFile.nameWithoutExtension]
+                if (matching != null && matching.entries.size != index.size) {
+                    Log.e(TAG, "WIX/WZL count mismatch name=${indexFile.name} wix=${index.size} wzl=${matching.entries.size}")
+                } else {
+                    Log.i(TAG, "Read WIX name=${indexFile.name} title=${index.title} entries=${index.size}")
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Unable to read WIX file=${indexFile.name}", t)
             }
         }
         return opened.toMap()
