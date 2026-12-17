@@ -301,18 +301,14 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
             throw new IllegalArgumentException("event poll timeout must be in 1..60000 ms");
         }
         if (!transport.isConnected()) return drainServerEvents();
-        int previousTimeout = transport.getReadTimeoutMs();
         try {
-            transport.setReadTimeoutMs(timeoutMs);
-            try {
-                for (Mir2ProtocolPacket packet : transport.readPackets()) {
-                    queueServerEvent(adapt(packet));
-                }
-            } catch (SocketTimeoutException expectedPollTimeout) {
-                // No packet during this interval is normal for an idle world.
+            // The transport applies/restores this timeout under its exchange lock,
+            // so polling cannot steal an ACK or alter a concurrent request deadline.
+            for (Mir2ProtocolPacket packet : transport.readPackets(timeoutMs)) {
+                queueServerEvent(adapt(packet));
             }
-        } finally {
-            if (transport.isConnected()) transport.setReadTimeoutMs(previousTimeout);
+        } catch (SocketTimeoutException expectedPollTimeout) {
+            // No packet during this interval is normal for an idle world.
         }
         return drainServerEvents();
     }
