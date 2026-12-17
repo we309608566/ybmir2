@@ -1,0 +1,50 @@
+package com.mir2.server
+
+import java.io.File
+import java.io.RandomAccessFile
+
+class CollisionMap private constructor(
+    val width: Int,
+    val height: Int,
+    private val passability: ByteArray
+) {
+    fun isWalkable(x: Int, y: Int): Boolean {
+        if (x !in 0 until width || y !in 0 until height) return false
+        return (passability[y * width + x].toInt() and 0xff) != 0
+    }
+
+    companion object {
+        private const val HEADER_BYTES = 52L
+        private const val TILE_BYTES = 10L
+
+        fun load(file: File): CollisionMap? {
+            if (!file.isFile) {
+                System.err.println("Collision map missing: ${file.absolutePath}; server will enforce bounds only")
+                return null
+            }
+            RandomAccessFile(file, "r").use { raf ->
+                require(raf.length() >= HEADER_BYTES) { "Map header truncated: ${file.name}" }
+                val width = readU16LE(raf)
+                val height = readU16LE(raf)
+                require(width in 1..4096 && height in 1..4096) { "Invalid collision map dimensions: ${file.name}" }
+                require(HEADER_BYTES + width.toLong() * height * TILE_BYTES <= raf.length()) {
+                    "Collision map tile data truncated: ${file.name}"
+                }
+                val pass = ByteArray(width * height)
+                for (i in pass.indices) {
+                    raf.seek(HEADER_BYTES + i.toLong() * TILE_BYTES + 7L)
+                    pass[i] = raf.read().also { require(it >= 0) { "Collision map EOF at tile=$i file=${file.name}" } }.toByte()
+                }
+                println("Loaded collision map ${file.name} dimensions=${width}x$height")
+                return CollisionMap(width, height, pass)
+            }
+        }
+
+        private fun readU16LE(raf: RandomAccessFile): Int {
+            val lo = raf.read()
+            val hi = raf.read()
+            require(lo >= 0 && hi >= 0) { "Unexpected EOF reading map dimensions" }
+            return lo or (hi shl 8)
+        }
+    }
+}
