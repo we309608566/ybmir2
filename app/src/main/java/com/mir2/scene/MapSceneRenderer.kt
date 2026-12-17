@@ -18,11 +18,11 @@ class MapSceneRenderer(
 
     fun draw(canvas: Canvas, cameraX: Float, cameraY: Float) {
         canvas.drawColor(android.graphics.Color.BLACK)
-        backdrop?.let { canvas.drawBitmap(it, null, RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()), paint) }
-        val centerX = canvas.width / 2f
-        val centerY = canvas.height / 2f
-        val columns = (canvas.width / tileWidth).toInt() + 4
-        val rows = (canvas.height / tileHeight).toInt() + 4
+        backdrop?.let { canvas.drawBitmap(it, null, RectF(0f, 0f, LOGICAL_WIDTH, LOGICAL_HEIGHT), paint) }
+        val centerX = LOGICAL_WIDTH / 2f
+        val centerY = LOGICAL_HEIGHT / 2f
+        val columns = (LOGICAL_WIDTH / tileWidth).toInt() + 4
+        val rows = (LOGICAL_HEIGHT / tileHeight).toInt() + 4
         val halfColumns = columns / 2f
         val halfRows = rows / 2f
         val cameraTileX = if (map.width > columns) cameraX.coerceIn(halfColumns, map.width - halfColumns) else map.width / 2f
@@ -52,5 +52,10 @@ class MapSceneRenderer(
         0 -> tile.background
         1 -> tile.middle
         else -> tile.foreground
+    }
+
+    companion object {
+        private const val LOGICAL_WIDTH = 960f
+        private const val LOGICAL_HEIGHT = 540f
     }
 }
