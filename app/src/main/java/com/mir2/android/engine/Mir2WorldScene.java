@@ -995,11 +995,11 @@ public final class Mir2WorldScene implements Closeable {
     /** Test/server adapter for an explicitly identified door when a caller has its ID. */
     public synchronized void updateServerDoor(int doorId, int tileX, int tileY,
             boolean open, boolean locked) throws IOException {
+        ensureOpen();
+        if (doorId <= 0 || mapRuntime.doorGroupIdAt(tileX, tileY) != doorId) return;
         updateServerDoor(tileX, tileY, open);
-        if (doorId > 0) {
-            long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
-            serverDoors.put(key, new DoorState(doorId, tileX, tileY, open, locked));
-        }
+        long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
+        serverDoors.put(key, new DoorState(doorId, tileX, tileY, open, locked));
     }
 
     public synchronized DoorState nearestServerDoor(int maxDistance) throws IOException {
