@@ -12,6 +12,8 @@ public final class WilWixIndexReader {
     public static final int TITLE_BYTES = 44;
     public static final int COUNT_OFFSET = 44;
     public static final int HEADER_BYTES = 48;
+    /** Bounds index allocations on Android before expanding offsets into long arrays. */
+    public static final int MAX_FRAME_COUNT = 1_000_000;
     private static final int POSITION_BYTES = 4;
 
     private WilWixIndexReader() { }
@@ -30,6 +32,9 @@ public final class WilWixIndexReader {
         ByteBuffer input = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
         int count = input.getInt(COUNT_OFFSET);
         if (count < 0) throw new IllegalArgumentException("index count is negative");
+        if (count > MAX_FRAME_COUNT) {
+            throw new IllegalArgumentException("index frame count exceeds supported limit");
+        }
         long expectedLength = HEADER_BYTES + (long) count * POSITION_BYTES;
         if (expectedLength != bytes.length) {
             throw new IllegalArgumentException("index position table length does not match count");

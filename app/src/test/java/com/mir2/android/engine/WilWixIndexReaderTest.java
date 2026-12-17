@@ -45,6 +45,14 @@ public class WilWixIndexReaderTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
+    public void rejectsFrameCountThatWouldExhaustAndroidMemory() {
+        byte[] oversized = new byte[48 + (WilWixIndexReader.MAX_FRAME_COUNT + 1) * 4];
+        ByteBuffer.wrap(oversized).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(44, WilWixIndexReader.MAX_FRAME_COUNT + 1);
+        WilWixIndexReader.parse(oversized, Long.MAX_VALUE);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
     public void rejectsOffsetsOutsideImageFile() {
         WilWixIndexReader.parse(fixture(99), 99);
     }
