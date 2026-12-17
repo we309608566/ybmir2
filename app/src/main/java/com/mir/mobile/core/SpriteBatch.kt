@@ -61,6 +61,8 @@ class SpriteBatch {
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,6)
         GLES20.glDisableVertexAttribArray(positionHandle);GLES20.glDisableVertexAttribArray(uvHandle)
     }
+    /** Called only after EGL reports a newly created context; old GL names are no longer valid. */
+    fun onContextLost(){program=0;positionHandle=0;uvHandle=0;samplerHandle=0;alphaHandle=0}
     fun release(){if(program!=0){GLES20.glDeleteProgram(program);program=0}}
     private fun compile(type:Int,source:String):Int {
         val shader=GLES20.glCreateShader(type);GLES20.glShaderSource(shader,source);GLES20.glCompileShader(shader)
