@@ -9,13 +9,12 @@ import java.util.Base64
  *
  * The authority stores only SHA-256 digests, never the bearer ticket itself.
  * Ticket comparison uses MessageDigest.isEqual to avoid content-dependent
- * comparison timing. This is a transport bootstrap primitive, not a game
- * account credential or a replacement for peer/process validation.
+ * comparison timing. Expiry uses a monotonic millisecond clock, not wall time.
  */
 class OneTimeTicketAuthority(
     private val ttlMillis: Long = DEFAULT_TTL_MILLIS,
     private val maxOutstanding: Int = DEFAULT_MAX_OUTSTANDING,
-    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val nowMillis: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
     private val random: SecureRandom = SecureRandom()
 ) {
     private data class Entry(val digest: ByteArray, val expiresAt: Long)
@@ -30,13 +29,14 @@ class OneTimeTicketAuthority(
     /** Returns a URL-safe, unpadded 256-bit bearer ticket. */
     @Synchronized
     fun issue(): String {
-        purgeExpired(nowMillis())
+        val now = nowMillis()
+        purgeExpired(now)
         check(entries.size < maxOutstanding) { "too many outstanding tickets" }
 
         val bytes = ByteArray(TICKET_BYTES)
         random.nextBytes(bytes)
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-        val expiresAt = saturatingAdd(nowMillis(), ttlMillis)
+        val expiresAt = saturatingAdd(now, ttlMillis)
         entries.add(Entry(sha256(token.toByteArray(Charsets.US_ASCII)), expiresAt))
         bytes.fill(0)
         return token
@@ -96,5 +96,6 @@ class OneTimeTicketAuthority(
         const val DEFAULT_TTL_MILLIS = 30_000L
         const val DEFAULT_MAX_OUTSTANDING = 64
         private const val TICKET_BYTES = 32
+        private const val NANOS_PER_MILLI = 1_000_000L
     }
 }
