@@ -57,6 +57,7 @@ public final class Mir2CombatWorld {
         private int feature;
         private int hp = 1;
         private int maxHp = 1;
+        private boolean serverVitalsKnown;
         private Mir2PlayerController controller;
         private RemoteHuman(int id, String name, int feature, Mir2PlayerController controller) {
             this.id = id;
@@ -68,6 +69,7 @@ public final class Mir2CombatWorld {
         public int feature() { return feature; }
         public int hp() { return hp; }
         public int maxHp() { return maxHp; }
+        public boolean hasServerVitals() { return serverVitalsKnown; }
         public Mir2PlayerController controller() { return controller; }
     }
 
@@ -104,6 +106,7 @@ public final class Mir2CombatWorld {
         public final List<String> options;
         private int hp = 1;
         private int maxHp = 1;
+        private boolean serverVitalsKnown;
         private int animationFrame;
         private long animationElapsedMs;
         private Npc(int id, String name, int x, int y, int appearance, int direction,
@@ -114,6 +117,7 @@ public final class Mir2CombatWorld {
         }
         public int hp() { return hp; }
         public int maxHp() { return maxHp; }
+        public boolean hasServerVitals() { return serverVitalsKnown; }
         public int animationFrame() { return animationFrame; }
         private void advanceAnimation(long elapsedMs) {
             if (appearance < 0 || elapsedMs <= 0) return;
@@ -412,6 +416,7 @@ public final class Mir2CombatWorld {
         if (human == null) return false;
         human.hp = hp;
         human.maxHp = maxHp;
+        human.serverVitalsKnown = true;
         return true;
     }
 
@@ -602,6 +607,7 @@ public final class Mir2CombatWorld {
         if (npc == null) return false;
         npc.hp = hp;
         npc.maxHp = maxHp;
+        npc.serverVitalsKnown = true;
         return true;
     }
 
