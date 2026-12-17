@@ -264,7 +264,7 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
      * Polls the active RunGate stream for unsolicited world events.
      * Invoke only from a worker thread; a normal poll timeout is an empty result.
      */
-    public synchronized List<Mir2SessionResponse> pollServerEvents(int timeoutMs) throws IOException {
+    @Override public synchronized List<Mir2SessionResponse> pollServerEvents(int timeoutMs) throws IOException {
         if (timeoutMs < 1 || timeoutMs > 60000) {
             throw new IllegalArgumentException("event poll timeout must be in 1..60000 ms");
         }
