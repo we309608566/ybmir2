@@ -823,8 +823,11 @@ public final class Mir2LoginCanvasView extends View {
                                             return Boolean.TRUE;
                                         }, (sent, failure) -> {
                                             if (failure != null) loadError = "卸下装备失败：" + failure.getMessage();
-                                            else Toast.makeText(getContext(), "已提交卸下装备请求",
-                                                    Toast.LENGTH_SHORT).show();
+                                            else {
+                                                Toast.makeText(getContext(), "已提交卸下装备请求",
+                                                        Toast.LENGTH_SHORT).show();
+                                                requestRemoteBagSync();
+                                            }
                                             invalidate();
                                         }))
                                 .setNegativeButton("取消", null)
@@ -898,6 +901,7 @@ public final class Mir2LoginCanvasView extends View {
                                                 Toast.makeText(getContext(), repair
                                                         ? "已提交修理请求" : "已提交出售请求",
                                                         Toast.LENGTH_SHORT).show();
+                                                requestRemoteBagSync();
                                             }
                                             invalidate();
                                         }))
@@ -949,8 +953,11 @@ public final class Mir2LoginCanvasView extends View {
                             return Boolean.TRUE;
                         }, (sent, failure) -> {
                             if (failure != null) loadError = "购买请求失败：" + failure.getMessage();
-                            else Toast.makeText(getContext(), "已提交购买请求：" + good.name,
-                                    Toast.LENGTH_SHORT).show();
+                            else {
+                                Toast.makeText(getContext(), "已提交购买请求：" + good.name,
+                                        Toast.LENGTH_SHORT).show();
+                                requestRemoteBagSync();
+                            }
                             invalidate();
                         });
                     }
@@ -983,8 +990,11 @@ public final class Mir2LoginCanvasView extends View {
                         return Boolean.TRUE;
                     }, (sent, failure) -> {
                         if (failure != null) loadError = "购买请求失败：" + failure.getMessage();
-                        else Toast.makeText(getContext(), "已提交购买请求：" + good.name,
-                                Toast.LENGTH_SHORT).show();
+                        else {
+                            Toast.makeText(getContext(), "已提交购买请求：" + good.name,
+                                    Toast.LENGTH_SHORT).show();
+                            requestRemoteBagSync();
+                        }
                         invalidate();
                     });
                 })
