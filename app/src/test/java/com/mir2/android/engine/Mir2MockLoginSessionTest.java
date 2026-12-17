@@ -16,6 +16,7 @@ public class Mir2MockLoginSessionTest {
         assertEquals(505, Mir2LocalProtocolServer.SM_REGISTER_FAIL);
         assertEquals(506, Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_OK);
         assertEquals(507, Mir2LocalProtocolServer.SM_CHANGE_PASSWORD_FAIL);
+        assertEquals(54, Mir2LocalProtocolServer.SM_MAP_DESCRIPTION);
     }
 
     @Test public void sessionAcceptsAnInjectedLocalProtocolBackend() {
@@ -280,8 +281,11 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.enterWorld());
         assertEquals(Mir2MockLoginSession.Stage.WORLD, session.stage());
         assertEquals("Biqi", session.worldMapName());
+        assertEquals(-1, session.worldMapMusicId()); // No soundtrack is fabricated by the local mock server.
         assertEquals(2, session.worldSpawnX());
         assertEquals(2, session.worldSpawnY());
+        assertTrue(session.protocolTrace().stream().anyMatch(line ->
+                line.contains("SM_MAPDESCRIPTION musicId=-1")));
     }
 
     @Test public void rejectsInvalidCharacterNamesWithoutMutatingCharacterList() {
