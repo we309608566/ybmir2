@@ -41,7 +41,7 @@ public class Mir2WorldSceneTest {
         writeLibrary(data, "Tiles", 1, 0);
         writeLibrary(data, "SmTiles", 1, 0);
         writeLibrary(data, "Objects", 1, 0);
-        writeLibrary(data, "Hum", 40, 32);
+        writeLibrary(data, "Hum", 600, 32, 96, 160, 232, 296);
         ByteBuffer mapData = ByteBuffer.allocate(52 + 4 * 4 * 12).order(ByteOrder.LITTLE_ENDIAN);
         mapData.putShort((short) 4).putShort((short) 4);
         byte[] title = "Biqi".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
@@ -447,7 +447,7 @@ public class Mir2WorldSceneTest {
             assertEquals(3, world.playerTileX());
             assertEquals(3, world.combatWorld().player().tileX);
             assertEquals(168f, world.camera().centerWorldX(), 0.01f);
-            int monster = world.combatWorld().spawnMonster("稻草人", 18, 4, 2, 5);
+            int monster = world.combatWorld().spawnMonster("稻草人", 18, 2, 2, 5);
             assertTrue(world.combatWorld().attack(monster, Mir2CombatWorld.ATTACK_HEAVY));
             assertEquals(0, world.combatWorld().monster(monster).hp);
             assertEquals(5, world.combatWorld().player().experience);
