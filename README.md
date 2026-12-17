@@ -2,7 +2,7 @@
 
 Native Android client project for the Mir2 10th-anniversary resource and protocol profile.
 
-Current Android app version: **0.0.14** (versionCode 30). The latest CI build passed unit tests and Android APK assembly; its debug APK is available as a [workflow artifact](https://github.com/we309608566/ybmir2/actions/runs/49974233593). No v0.0.14 GitHub Release has been published yet. The APK is debug-signed for sideload testing.
+Current Android app version: **0.0.14** (versionCode 30). The latest CI build passed unit tests and Android APK assembly; its debug APK is available as a [workflow artifact](https://github.com/we309608566/ybmir2/actions/runs/49974576123). No v0.0.14 GitHub Release has been published yet. The APK is debug-signed for sideload testing.
 
 Version 0.0.14 adds source-layout CM_OPENDOOR requests, nearest-door interaction, automatic open requests when movement reaches a closed door, and server-authoritative door open/close updates to both MAP rendering and collision; locked-door responses are surfaced to the player. It retains the world-HUD bag and gold balance panel, gold drop, Delphi standard-item and 13-slot equipment snapshots, consumable use/drop/equip/unequip requests, merchant buy/sell/repair operations, remote spell selection, tagged NPC dialogue, struck reactions, and native login-to-BiQi movement.
 
