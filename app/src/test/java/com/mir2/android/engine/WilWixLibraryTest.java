@@ -74,6 +74,26 @@ public class WilWixLibraryTest {
         }
     }
 
+    @Test public void detectsClassicWilmagePayloadWhenStoredWithWzlWzxExtensions() throws Exception {
+        PairFiles classic = writePalettedPair(Files.createTempDirectory("classic-wzl-wzx"), 1, false);
+        Path directory = classic.wil.toPath().getParent();
+        Path wzl = directory.resolve("ChrSel.wzl");
+        Path wzx = directory.resolve("ChrSel.wzx");
+        Files.copy(classic.wil.toPath(), wzl);
+        Files.copy(classic.wix.toPath(), wzx);
+
+        try (WzlWzxLibrary library = WzlWzxLibrary.open(wzl.toFile(), wzx.toFile())) {
+            assertEquals(1, library.frameCount());
+            WzlWzxLibrary.Frame frame = library.readFrame(0);
+            assertNotNull(frame);
+            assertEquals(2, frame.width);
+            assertEquals(2, frame.height);
+            assertEquals(5, frame.offsetX);
+            assertEquals(-3, frame.offsetY);
+            assertEquals(0xffff0000, frame.pixel(0, 0));
+        }
+    }
+
     @Test public void decodesSixteenBitRgb565Frames() throws Exception {
         Path directory = Files.createTempDirectory("wil-wix-565");
         PairFiles files = writeRgb565Pair(directory, 1);
