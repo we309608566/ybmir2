@@ -348,48 +348,46 @@ public final class Mir2CombatWorld {
     public synchronized void advanceAnimation(long elapsedMs) {
         if (elapsedMs < 0) throw new IllegalArgumentException("animation elapsed time cannot be negative");
         if (elapsedMs == 0) return;
+        // Cap a stalled/background frame so one late callback cannot spin through
+        // billions of animation ticks after the Activity resumes.
+        long remaining = Math.min(elapsedMs, 60_000L);
         for (Monster monster : monsters.values()) {
-            long total = elapsedMs > Long.MAX_VALUE - monster.animationElapsedMs
-                    ? Long.MAX_VALUE : monster.animationElapsedMs + elapsedMs;
-            long steps = total / 180L;
-            monster.animationElapsedMs = total % 180L;
-            while (steps > 0) {
+            while (remaining > 0) {
+                int interval = Mir2MonsterSpriteResolver.frameDurationMs(monster.race, monster.action);
+                if (interval <= 0) break;
+                long untilNextFrame = interval - monster.animationElapsedMs;
+                if (remaining < untilNextFrame) {
+                    monster.animationElapsedMs += remaining;
+                    break;
+                }
+                remaining -= untilNextFrame;
+                monster.animationElapsedMs = 0;
                 switch (monster.action) {
                     case STAND:
-                        monster.animationFrame = (monster.animationFrame + (int) (steps % 4L)) % 4;
-                        steps = 0;
+                        monster.animationFrame = (monster.animationFrame + 1) % 4;
                         break;
                     case WALK:
                     case ATTACK:
-                        monster.animationFrame = (monster.animationFrame + (int) (steps % 6L)) % 6;
-                        steps = 0;
+                        monster.animationFrame = (monster.animationFrame + 1) % 6;
                         break;
                     case STRUCK:
-                        if (steps < 2L - monster.animationFrame) {
-                            monster.animationFrame += (int) steps;
-                            steps = 0;
-                        } else {
-                            steps -= 2L - monster.animationFrame;
+                        if (++monster.animationFrame >= 2) {
                             monster.action = Mir2MonsterSpriteResolver.Action.STAND;
                             monster.animationFrame = 0;
                         }
                         break;
                     case DIE:
-                        if (steps < 10L - monster.animationFrame) {
-                            monster.animationFrame += (int) steps;
-                            steps = 0;
-                        } else {
-                            steps -= 10L - monster.animationFrame;
+                        if (++monster.animationFrame >= 10) {
                             monster.action = Mir2MonsterSpriteResolver.Action.DEATH;
                             monster.animationFrame = 0;
                         }
                         break;
                     case DEATH:
-                        monster.animationFrame = Math.min(9, monster.animationFrame + (int) Math.min(steps, 9));
-                        steps = 0;
+                        monster.animationFrame = Math.min(9, monster.animationFrame + 1);
+                        remaining = 0;
                         break;
                     default:
-                        steps = 0;
+                        remaining = 0;
                         break;
                 }
             }
