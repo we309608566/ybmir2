@@ -52,6 +52,33 @@ public class Mir2CombatWorldTest {
         assertEquals(25, world.player().experience);
     }
 
+    @Test public void monsterHitAndDeathAnimationsUseOriginalActionDurations() {
+        Mir2CombatWorld world = new Mir2CombatWorld(5, 5, 100, 40);
+        int first = world.spawnMonster("稻草人", 28, 6, 5, 25, 18, 27);
+        int second = world.spawnMonster("稻草人", 28, 5, 6, 25, 18, 27);
+        assertTrue(world.attack(first, Mir2CombatWorld.ATTACK_NORMAL));
+        assertEquals(Mir2MonsterSpriteResolver.Action.STRUCK, world.monster(first).action);
+        world.advanceAnimation(99);
+        assertEquals(0, world.monster(first).animationFrame);
+        world.advanceAnimation(1);
+        assertEquals(1, world.monster(first).animationFrame);
+        world.advanceAnimation(100);
+        assertEquals(Mir2MonsterSpriteResolver.Action.STAND, world.monster(first).action);
+        assertEquals(1, world.monster(second).animationFrame);
+
+        assertTrue(world.attack(first, Mir2CombatWorld.ATTACK_HEAVY));
+        assertEquals(Mir2MonsterSpriteResolver.Action.DIE, world.monster(first).action);
+        world.advanceAnimation(119);
+        assertEquals(0, world.monster(first).animationFrame);
+        world.advanceAnimation(1);
+        assertEquals(1, world.monster(first).animationFrame);
+        world.advanceAnimation(1080);
+        assertEquals(Mir2MonsterSpriteResolver.Action.DEATH, world.monster(first).action);
+        assertEquals(0, world.monster(first).animationFrame);
+        world.advanceAnimation(900);
+        assertEquals(9, world.monster(first).animationFrame);
+    }
+
     @Test public void attacksAndSkillsEnforceRangeManaAndCooldown() {
         Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 100, 20);
         int monster = world.spawnMonster("鹿", 100, 6, 0, 1);
