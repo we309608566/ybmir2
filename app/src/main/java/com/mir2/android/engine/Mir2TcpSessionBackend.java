@@ -266,6 +266,12 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         return new Mir2SessionResponse(localAction, 0, tileX, tileY, direction, "");
     }
 
+    /** Sends Delphi's one-way CM_PICKUP; inventory/drop changes arrive as later SM events. */
+    @Override public synchronized void pickup() throws IOException {
+        transport.sendRequest(Mir2LocalProtocolServer.CM_PICKUP, 0, 0, 0, 0, new byte[0]);
+        trace.add("CM_PICKUP -> nearby server-owned ground item");
+    }
+
     @Override public boolean supportsRegistrationProfile() { return true; }
 
     @Override public synchronized Mir2SessionResponse registerAccountProfile(String[] fields) {
