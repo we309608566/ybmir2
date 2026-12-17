@@ -12,12 +12,12 @@ data class FrameMeta(
     val pixelOffset: Long? = null
 )
 
-class HandleTable(maxBytes: Int) {
+class HandleTable(maxBytes: Int, private val onEvicted: (Bitmap) -> Unit = { bitmap -> if (!bitmap.isRecycled) bitmap.recycle() }) {
     private val metadata = HashMap<Int, FrameMeta>()
     private val decoded = object : LruCache<Int, Bitmap>(maxBytes.coerceAtLeast(1024)) {
         override fun sizeOf(key: Int, value: Bitmap): Int = value.allocationByteCount
         override fun entryRemoved(evicted: Boolean, key: Int, oldValue: Bitmap, newValue: Bitmap?) {
-            if (evicted && oldValue !== newValue && !oldValue.isRecycled) oldValue.recycle()
+            if (evicted && oldValue !== newValue && !oldValue.isRecycled) onEvicted(oldValue)
         }
     }
 
