@@ -205,6 +205,42 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void savedCombatWorldRestoresVitalsMonstersAndInventoryAfterSceneRecreation() throws Exception {
+        Mir2ResourcePaths paths = resources();
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        assertTrue(session.submitLogin("111111", "111111"));
+        assertTrue(session.selectServer(0));
+        Mir2MockLoginSession.CharacterInfo hero = session.characters().get(0);
+        assertTrue(session.selectCharacter(hero.id));
+        assertTrue(session.enterWorld(paths));
+
+        Mir2CombatWorld saved;
+        int monsterId;
+        try (Mir2WorldScene first = Mir2WorldScene.openBiqi(paths, hero, 4, 128,
+                session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
+            first.seedLocalMockScenario();
+            saved = first.combatWorld();
+            Mir2CombatWorld.Actor monster = saved.monsters().get(0);
+            monsterId = monster.id;
+            assertEquals(monsterId, saved.selectMonsterAt(monster.tileX, monster.tileY, 0));
+            assertTrue(saved.attack(monsterId, Mir2CombatWorld.ATTACK_NORMAL));
+            saved.applyServerVitals(77, 22);
+            int itemId = saved.dropItem("药水", 1, first.playerTileX(), first.playerTileY());
+            assertTrue(saved.pickup(itemId));
+            assertEquals(1, saved.inventoryCount("药水"));
+        }
+
+        try (Mir2WorldScene restored = Mir2WorldScene.openBiqi(paths, hero, 4, 128,
+                session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
+            restored.restoreCombatWorld(saved);
+            assertEquals(77, restored.combatWorld().player().hp);
+            assertEquals(22, restored.combatWorld().player().mp);
+            assertEquals(18, restored.combatWorld().monster(monsterId).hp);
+            assertEquals(monsterId, restored.combatWorld().selectedMonsterId());
+            assertEquals(1, restored.combatWorld().inventoryCount("药水"));
+        }
+    }
+
     @Test public void mapTapSelectsNearbyMockMonsterAndAttackDamagesIt() throws Exception {
         Mir2ResourcePaths paths = resources();
         Mir2MockLoginSession session = new Mir2MockLoginSession();
