@@ -870,7 +870,43 @@ public final class Mir2WorldScene implements Closeable {
                         }
                     }
                 }
-                magicEffects.add(event, sourceX, sourceY);
+                float targetX;
+                float targetY;
+                if (event.delphiBodyLayout && event.targetId > 0) {
+                    Mir2CombatWorld.RemoteHuman targetHuman = combatWorld.remoteHuman(event.targetId);
+                    Mir2CombatWorld.Actor targetMonster = combatWorld.monster(event.targetId);
+                    Mir2CombatWorld.Npc targetNpc = combatWorld.npc(event.targetId);
+                    if (targetHuman != null) {
+                        targetX = targetHuman.controller().worldX();
+                        targetY = targetHuman.controller().worldY();
+                    } else if (targetMonster != null) {
+                        targetX = targetMonster.tileX * Mir2MapScene.CELL_WIDTH
+                                + Mir2MapScene.CELL_WIDTH / 2f;
+                        targetY = targetMonster.tileY * Mir2MapScene.CELL_HEIGHT
+                                + Mir2MapScene.CELL_HEIGHT / 2f;
+                    } else if (targetNpc != null) {
+                        targetX = targetNpc.tileX * Mir2MapScene.CELL_WIDTH
+                                + Mir2MapScene.CELL_WIDTH / 2f;
+                        targetY = targetNpc.tileY * Mir2MapScene.CELL_HEIGHT
+                                + Mir2MapScene.CELL_HEIGHT / 2f;
+                    } else {
+                        // The local player is not stored in the remote actor collections.
+                        targetX = player.worldX();
+                        targetY = player.worldY();
+                    }
+                } else {
+                    int targetTileX = event.targetX;
+                    int targetTileY = event.targetY;
+                    if (event.delphiBodyLayout && (event.targetX >>> 16) != 0) {
+                        targetTileX = event.targetX & 0xffff;
+                        targetTileY = (event.targetX >>> 16) & 0xffff;
+                    }
+                    targetX = targetTileX * Mir2MapScene.CELL_WIDTH
+                            + Mir2MapScene.CELL_WIDTH / 2f;
+                    targetY = targetTileY * Mir2MapScene.CELL_HEIGHT
+                            + Mir2MapScene.CELL_HEIGHT / 2f;
+                }
+                magicEffects.add(event, sourceX, sourceY, targetX, targetY);
             }
         } catch (IOException ignored) {
             // Scene teardown can race the next animation tick.
