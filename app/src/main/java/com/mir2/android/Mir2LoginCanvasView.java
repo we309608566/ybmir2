@@ -189,6 +189,10 @@ public final class Mir2LoginCanvasView extends View {
     private void applyServerWorldEvent(com.mir2.android.engine.Mir2SessionResponse event)
             throws IOException {
         if (worldScene == null || event == null) return;
+        if (event.ident == Mir2ProtocolMessageIds.SM_CLEAR_OBJECTS) {
+            worldScene.clearServerActors();
+            return;
+        }
         final int actorId = event.recog;
         if (actorId == session.worldActorId()) return;
         if (event.ident == Mir2ProtocolMessageIds.SM_HIDE
