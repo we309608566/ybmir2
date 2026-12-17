@@ -20,6 +20,12 @@ class LoginFlow(
     @Volatile var state: State = State.DISCONNECTED
         private set
 
+    fun connectionFailed(error: Throwable) {
+        Log.e(TAG, "Gate connection unavailable", error)
+        state = State.ERROR
+        onState(state)
+    }
+
     fun connectAndLogin(account: String = "123456", password: String = "123456") {
         state = State.CONNECTING
         onState(state)
