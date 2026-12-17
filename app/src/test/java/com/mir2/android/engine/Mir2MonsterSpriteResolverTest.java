@@ -72,7 +72,7 @@ public class Mir2MonsterSpriteResolverTest {
         assertEquals(10, Mir2MonsterSpriteResolver.frameCount(
                 41, Mir2MonsterSpriteResolver.Action.DEATH));
         assertEquals(4, Mir2MonsterSpriteResolver.frameCount(
-                5, Mir2MonsterSpriteResolver.Action.STAND));
+                11, Mir2MonsterSpriteResolver.Action.STAND));
     }
 
     @Test public void resolvesAdditionalOriginalMonsterActionFamilies {
@@ -108,7 +108,7 @@ public class Mir2MonsterSpriteResolverTest {
 
     @Test public void unsupportedRacesAndInvalidFramesDoNotGuessResourceIndexes() {
         assertNull(Mir2MonsterSpriteResolver.resolve(
-                8, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0));
+                99, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0));
         assertNull(Mir2MonsterSpriteResolver.resolve(
                 18, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 4));
         assertNull(Mir2MonsterSpriteResolver.resolve(
