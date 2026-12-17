@@ -502,7 +502,7 @@ public final class Mir2LoginCanvasView extends View {
             if (existing != null) {
                 // Delphi uses Series for damage on these messages, not direction.
                 worldScene.updateServerMonsterAction(actorId, existing.direction, update.action);
-                if (event.tag > 0 && event.param <= event.tag) {
+                if (event.tag > 0 && event.param >= 0 && event.param <= event.tag) {
                     worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
                 }
             }
