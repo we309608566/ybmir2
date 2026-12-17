@@ -10,6 +10,7 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
   - `/storage/emulated/0/mir2/data`
   - `/storage/emulated/0/mir2/map`
   - `/storage/emulated/0/mir2/wav`
+  - `/storage/emulated/0/mir2/Music` (optional map MP3 tracks)
 - The APK contains application code and the dragon-stone launcher icon, not the user's original resource archives.
 
 ## Implemented in code
@@ -21,7 +22,8 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
 - Scene-attached local combat model with MAP-bounded monster actors, tap-to-select targets, normal/heavy damage, experience and level progression, range/mana/cooldown-checked fireball/lightning/poison/heal skills, ground-item pickup and stack inventory, NPC dialogue, and a player-vitals HUD. Verified MA14/MA19/MA20 race families use source-derived action frame bands, direction strides, hit reactions, and death timing; the local strawman (race 18 / appearance 27) resolves to Mon3 WZL and the deer (race 52 / appearance 0) resolves to Mon1 WZL when those assets exist. Unsupported races, NPCs and loot retain diagnostic world markers. These are local simulation semantics, not original wire IDs or live RunGate integration.
 - Bounded Android SoundPool WAV effects from the external `wav` directory, `sound.lst` index mapping, safe relative-path validation, lazy loading, and Activity pause/resume/release handling; login, selection, attack, and terrain-aware alternating walk/run footsteps trigger indexed sounds.
 - Separate looping WAV BGM channel using the original login and character-selection tracks when those files exist; BGM follows scene transitions and pauses/resumes with the Activity. A separate non-looping MP3 map-music channel resolves `Music/<SM_MAPDESCRIPTION.Recog>.mp3` independently and also follows Activity lifecycle. The TCP backend validates the map-description start packet and the UI forwards the received music ID; the app UI still uses the local mock session by default.
-- Original human basic-attack and heavy-hit frame bands with one-shot animation completion back to standing; monster MA14/MA19/MA20 action timing and per-family death-frame bounds are also implemented.
+- Original human basic-attack and heavy-hit frame bands with one-shot animation completion back to standing; monster MA9–MA25 verified action families use per-family frame counts, tick intervals, direction strides, hit reactions, and bounded death poses.
+- The local combat world is retained across temporary Android View detach/reattach, including player tile/facing, vitals, monster health/actions, selected target, ground items, and inventory; a deliberate resource reload resets the local session.
 - Synthetic unit tests for protocol framing, registration buffers, resource parsing, WZL/WZX and WIL/WIX decoding, `sound.lst` parsing, terrain footstep mapping, scene transforms, map records, collision, movement, attack frame timing, and touch zones.
 
 ## Remaining validation and integration
