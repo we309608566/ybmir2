@@ -148,10 +148,14 @@ public final class Mir2CombatWorld {
         public final int level;
         public final int experience;
         public final int gold;
+        public final int weight;
+        public final int wearWeight;
+        public final int handWeight;
         private PlayerState(int x, int y, int direction, int hp, int maxHp, int mp, int maxMp,
-                            int level, int exp, int gold) {
+                            int level, int exp, int gold, int weight, int wearWeight, int handWeight) {
             tileX=x; tileY=y; this.direction=direction; this.hp=hp; this.maxHp=maxHp; this.mp=mp; this.maxMp=maxMp;
             this.level=level; experience=exp; this.gold=gold;
+            this.weight=weight; this.wearWeight=wearWeight; this.handWeight=handWeight;
         }
     }
 
@@ -207,6 +211,9 @@ public final class Mir2CombatWorld {
     private int level = 1;
     private int experience;
     private int gold;
+    private int weight;
+    private int wearWeight;
+    private int handWeight;
     private int selectedMonsterId;
 
     public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp) {
@@ -957,8 +964,19 @@ public final class Mir2CombatWorld {
         return previous;
     }
 
+    /** Applies SM_WEIGHTCHANGED: current, equipment, and hand load. */
+    public synchronized void applyServerWeight(int current, int equipment, int hand) {
+        if (current < 0 || equipment < 0 || hand < 0) {
+            throw new IllegalArgumentException("SM_WEIGHTCHANGED contains negative weight");
+        }
+        weight = current;
+        wearWeight = equipment;
+        handWeight = hand;
+    }
+
     public synchronized PlayerState player() {
-        return new PlayerState(playerX, playerY, playerDirection, hp, maxHp, mp, maxMp, level, experience, gold);
+        return new PlayerState(playerX, playerY, playerDirection, hp, maxHp, mp, maxMp,
+                level, experience, gold, weight, wearWeight, handWeight);
     }
 
     public synchronized Actor monster(int id) {
