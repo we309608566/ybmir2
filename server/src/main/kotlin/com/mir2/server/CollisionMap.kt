@@ -31,9 +31,15 @@ class CollisionMap private constructor(
                     "Collision map tile data truncated: ${file.name}"
                 }
                 val pass = ByteArray(width * height)
-                for (i in pass.indices) {
-                    raf.seek(HEADER_BYTES + i.toLong() * TILE_BYTES + 7L)
-                    pass[i] = raf.read().also { require(it >= 0) { "Collision map EOF at tile=$i file=${file.name}" } }.toByte()
+                // The original map stream is column-major; expose row-major runtime lookups.
+                for (x in 0 until width) {
+                    for (y in 0 until height) {
+                        val fileIndex = x * height + y
+                        raf.seek(HEADER_BYTES + fileIndex.toLong() * TILE_BYTES + 7L)
+                        pass[y * width + x] = raf.read().also {
+                            require(it >= 0) { "Collision map EOF at cell=($x,$y) file=${file.name}" }
+                        }.toByte()
+                    }
                 }
                 println("Loaded collision map ${file.name} dimensions=${width}x$height")
                 return CollisionMap(width, height, pass)
