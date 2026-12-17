@@ -41,9 +41,13 @@ class WilWixBitmapRepository(
             CompletableFuture.supplyAsync({
                 try {
                     val archive = loadArchive(baseName) ?: return@supplyAsync placeholder(key)
+                    if (imageNumber < 0 || imageNumber >= archive.index.imageCount) {
+                        Log.e(TAG, "WIX_INDEX_OUT_OF_RANGE code=1203 file=$baseName image=$imageNumber count=${archive.index.imageCount}")
+                        return@supplyAsync placeholder(key)
+                    }
                     val slice = archive.index.frameSlice(imageNumber)
                     if (slice == null) {
-                        Log.w(TAG, "WIX_IMAGE_MISSING_OR_OUT_OF_RANGE file=$baseName image=$imageNumber")
+                        Log.w(TAG, "WIX_IMAGE_MISSING code=1205 file=$baseName image=$imageNumber")
                         return@supplyAsync placeholder(key)
                     }
                     if (slice.offset > Int.MAX_VALUE || slice.length > Int.MAX_VALUE) {
@@ -71,18 +75,14 @@ class WilWixBitmapRepository(
     private fun loadArchive(baseName: String): WilArchive? {
         synchronized(archiveCache) { archiveCache.get(baseName)?.let { return it } }
         val lock = archiveLocks.computeIfAbsent(baseName) { Any() }
-        try {
-            synchronized(lock) {
-                synchronized(archiveCache) { archiveCache.get(baseName)?.let { return it } }
-                val pair = readPair(baseName) ?: return null
-                val index = WixIndex.parse(pair.second, pair.first.size.toLong())
-                val archive = WilArchive(pair.first, index)
-                synchronized(archiveCache) { archiveCache.put(baseName, archive) }
-                Log.i(TAG, "WIX_INDEX_CACHED file=$baseName entries=${index.imageCount}")
-                return archive
-            }
-        } finally {
-            archiveLocks.remove(baseName, lock)
+        synchronized(lock) {
+            synchronized(archiveCache) { archiveCache.get(baseName)?.let { return it } }
+            val pair = readPair(baseName) ?: return null
+            val index = WixIndex.parse(pair.second, pair.first.size.toLong())
+            val archive = WilArchive(pair.first, index)
+            synchronized(archiveCache) { archiveCache.put(baseName, archive) }
+            Log.i(TAG, "WIX_INDEX_CACHED file=$baseName entries=${index.imageCount}")
+            return archive
         }
     }
 
@@ -135,11 +135,6 @@ class WilWixBitmapRepository(
         }
         return output.toByteArray()
     }
-
-    private fun readAsset(name: String): ByteArray? = try {
-        assets.open("mir2/$name").use { it.readBytes() }
-    } catch (_: java.io.FileNotFoundException) { null }
-      catch (_: java.io.IOException) { null }
 
     private fun readAsset(name: String): ByteArray? = try {
         assets.open("mir2/$name").use { it.readBytes() }
