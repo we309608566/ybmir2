@@ -21,7 +21,6 @@ import com.mir2.core.server.LogicalServiceRegistry
 import com.mir2.core.server.LogicalServiceState
 import com.mir2.core.transport.ByteStreamConnection
 import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -191,38 +190,26 @@ class ServerHostService : Service() {
     override fun onDestroy() {
         synchronized(this) { stopping = true }
         Log.i(TAG, "HOST_STOPPING")
+
+        // Close descriptors first so blocked reader/accept workers are released.
         localSocketHost?.close()
         localSocketHost = null
         packetDispatcherRunning.set(false)
         packetDispatcher?.interrupt()
-        packetDispatcher?.join(DISPATCHER_JOIN_TIMEOUT_MILLIS)
         packetDispatcher = null
         packetSessionRegistry?.close()
         packetSessionRegistry = null
-        val stopped = CountDownLatch(1)
-        val posted = handler?.post {
-            try {
-                localSocketHost?.close()
-                localSocketHost = null
-                while (true) {
-                    val connection = authenticatedConnections.poll() ?: break
-                    try { connection.close() } catch (error: Exception) {
-                        Log.w(TAG, "LOCAL_SOCKET_QUEUED_CONNECTION_CLOSE_FAILED", error)
-                    }
-                }
-                serviceRegistry.stopAll()
-            } catch (error: Exception) {
-                Log.e(TAG, "HOST_CLEANUP_FAILED", error)
-            } finally {
-                stopped.countDown()
-            }
-        } ?: false
 
-        if (posted && !stopped.await(CLEANUP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            Log.e(TAG, "HOST_CLEANUP_TIMEOUT")
+        while (true) {
+            val connection = authenticatedConnections.poll() ?: break
+            try { connection.close() } catch (error: Exception) {
+                Log.w(TAG, "LOCAL_SOCKET_QUEUED_CONNECTION_CLOSE_FAILED", error)
+            }
         }
+        serviceRegistry.stopAll()
+
+        // onDestroy runs on the main thread: never join workers or wait on a latch here.
         worker?.quitSafely()
-        worker?.join(WORKER_JOIN_TIMEOUT_MILLIS)
         worker = null
         handler = null
         Log.i(TAG, "HOST_STOPPED")
@@ -262,9 +249,6 @@ class ServerHostService : Service() {
         private const val CHANNEL_ID = "mir2_local_server"
         private const val NOTIFICATION_ID = 27001
         private const val AUTHENTICATED_CONNECTION_CAPACITY = 16
-        private const val CLEANUP_TIMEOUT_SECONDS = 3L
         private const val DISPATCH_POLL_MILLIS = 100L
-        private const val DISPATCHER_JOIN_TIMEOUT_MILLIS = 2_000L
-        private const val WORKER_JOIN_TIMEOUT_MILLIS = 2_000L
     }
 }

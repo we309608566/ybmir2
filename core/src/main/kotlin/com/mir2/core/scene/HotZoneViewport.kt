@@ -17,7 +17,9 @@ class HotZoneViewport(
     private val densityScale: Float = density
 
     init {
+        require(viewWidthDp.isFinite() && viewHeightDp.isFinite() && density.isFinite())
         require(viewWidthDp > 0f && viewHeightDp > 0f && density > 0f)
+        require(logicalWidth.isFinite() && logicalHeight.isFinite())
         require(logicalWidth > 0f && logicalHeight > 0f)
         scale = minOf(viewWidthDp / logicalWidth, viewHeightDp / logicalHeight)
         offsetX = (viewWidthDp - logicalWidth * scale) / 2f
@@ -25,6 +27,7 @@ class HotZoneViewport(
     }
 
     fun screenPxToLogical(xPx: Float, yPx: Float): LogicalHotPoint? {
+        if (!xPx.isFinite() || !yPx.isFinite()) return null
         val xDp = xPx / densityScale
         val yDp = yPx / densityScale
         val right = offsetX + logicalWidth * scale

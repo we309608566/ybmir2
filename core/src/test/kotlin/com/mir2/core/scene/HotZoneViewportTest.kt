@@ -52,4 +52,16 @@ class HotZoneViewportTest {
         val viewport = HotZoneViewport(800f, 600f, 2f)
         assertNull(viewport.screenPxToLogical(800f, 10f))
     }
+
+    @Test fun rejectsNonFiniteDimensionsAndTouchCoordinates() {
+        assertThrows(IllegalArgumentException::class.java) {
+            HotZoneViewport(Float.NaN, 600f, 2f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HotZoneViewport(800f, 600f, Float.POSITIVE_INFINITY)
+        }
+        val viewport = HotZoneViewport(800f, 600f, 2f)
+        assertNull(viewport.screenPxToLogical(Float.NaN, 10f))
+        assertNull(viewport.screenPxToLogical(10f, Float.POSITIVE_INFINITY))
+    }
 }
