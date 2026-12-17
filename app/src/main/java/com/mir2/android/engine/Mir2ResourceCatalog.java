@@ -102,17 +102,19 @@ public final class Mir2ResourceCatalog {
         // Some original WIX sets contain a doubled dot (for example Deco..wix
         // paired with Deco.wil). Match the normalized base name only as a fallback.
         String sourceBase = trimTrailingDots(name.substring(0, dot));
-        java.util.Arrays.sort(siblings, Comparator.comparing(File::getName,
-                String.CASE_INSENSITIVE_ORDER));
+        File fallback = null;
         for (File sibling : siblings) {
             String siblingName = sibling.getName();
             int siblingDot = siblingName.lastIndexOf('.');
             if (siblingDot < 0 || !siblingName.substring(siblingDot + 1)
                     .equalsIgnoreCase(extension)) continue;
-            if (trimTrailingDots(siblingName.substring(0, siblingDot))
-                    .equalsIgnoreCase(sourceBase)) return sibling;
+            if (!trimTrailingDots(siblingName.substring(0, siblingDot))
+                    .equalsIgnoreCase(sourceBase)) continue;
+            // Ambiguous legacy names must not be paired arbitrarily.
+            if (fallback != null) return null;
+            fallback = sibling;
         }
-        return null;
+        return fallback;
     }
 
     private static String trimTrailingDots(String value) {
