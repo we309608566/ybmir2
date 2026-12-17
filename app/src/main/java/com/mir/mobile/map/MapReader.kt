@@ -17,13 +17,8 @@ object MapReader {
     fun read(bytes:ByteArray):MapData {
         require(bytes.size>=HEADER_SIZE) { "Truncated .map file" }
         val b=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val width=b.getShort(0).toInt()
-        val height=b.getShort(2).toInt()
-        require(width in 1..4096&&height in 1..4096) { "Invalid map dimensions $width x $height" }
-        val count=width.toLong()*height.toLong()
-        require(count<=1_000_000) { "Map too large" }
 
-        // Crystal map-format signature dispatch. Type 100 and anti-hack variants are rejected explicitly.
+        // Crystal map-format signature dispatch. Type 100 and unsupported Mir3/anti-hack variants fail explicitly.
         if((bytes[2].toInt() and 255)==0x43&&(bytes[3].toInt() and 255)==0x23)
             throw UnsupportedOperationException("Crystal custom map type 100 is not implemented yet")
         if(bytes[0].toInt()==0)
@@ -34,10 +29,12 @@ object MapReader {
             throw UnsupportedOperationException("Wemade anti-hack map type 4 is not supported")
         if((bytes[0].toInt() and 255)==0x10&&(bytes[2].toInt() and 255)==0x61&&(bytes[7].toInt() and 255)==0x31&&(bytes[14].toInt() and 255)==0x31)
             return readType1(bytes)
+
         val width=b.getShort(0).toInt()
         val height=b.getShort(2).toInt()
         require(width in 1..4096&&height in 1..4096) { "Invalid map dimensions $width x $height" }
         val count=width.toLong()*height.toLong()
+        require(count<=1_000_000) { "Map too large" }
         if(((bytes[4].toInt() and 255)==0x0f || (bytes[4].toInt() and 255)==0x03) &&
             (bytes[18].toInt() and 255)==0x0d&&(bytes[19].toInt() and 255)==0x0a) {
             val recordBytes=if(bytes.size>HEADER_SIZE+count*14L) 40 else 14
