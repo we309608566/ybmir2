@@ -34,23 +34,24 @@ class PacketSessionRegistry(
 
     /** Reserves a slot, then starts the session without holding the registry lock. */
     fun register(connection: ByteStreamConnection): Long? {
-        val reservation = synchronized(lock) {
-            if (closed || sessions.size >= maxSessions) {
-                null
-            } else {
-                val id = nextId.getAndIncrement()
-                val session = try {
-                    sessionFactory(
+        val reservation = try {
+            synchronized(lock) {
+                if (closed || sessions.size >= maxSessions) {
+                    null
+                } else {
+                    val id = nextId.getAndIncrement()
+                    val session = sessionFactory(
                         connection,
                         { packet -> onPacket(id, packet) },
                         { cause -> handleClosed(id, cause) }
                     )
-                } catch (error: Throwable) {
-                    throw SessionCreationFailure(error)
+                    sessions[id] = session
+                    id to session
                 }
-                sessions[id] = session
-                id to session
             }
+        } catch (error: Throwable) {
+            try { connection.close() } catch (_: Throwable) { }
+            throw error
         } ?: run {
             try { connection.close() } catch (_: Throwable) { }
             return null
@@ -134,6 +135,4 @@ class PacketSessionRegistry(
             onSessionClosed = onSessionClosed
         )
     }
-
-    private class SessionCreationFailure(cause: Throwable) : RuntimeException(cause)
 }
