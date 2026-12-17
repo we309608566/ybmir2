@@ -17,12 +17,11 @@ class MirNetwork(private val host:String="127.0.0.1",private val port:Int=7000):
             var attempts=0
             while(running.get()&&attempts<20) {
                 try {
-                    val s=Socket(); s.connect(InetSocketAddress(host,port),5000); socket=s
+                    val s=Socket(); s.connect(InetSocketAddress(host,port),5000); s.soTimeout=100; socket=s
                     val decoder=PacketCodec.Decoder(); val input=s.getInputStream(); val buf=ByteArray(8192)
                     while(running.get()&&!s.isClosed) {
                         while(true) { val out=outgoing.poll()?:break; s.getOutputStream().write(out) }
-                        val n=input.read(buf); if(n<0)break
-                        decoder.feed(buf.copyOf(n)).forEach(incoming::offer)
+                        try { val n=input.read(buf); if(n<0)break; decoder.feed(buf.copyOf(n)).forEach(incoming::offer) } catch(_:java.net.SocketTimeoutException) { /* poll outgoing queue */ }
                     }
                 } catch(_:Exception) { attempts++; if(running.get())Thread.sleep(5000) }
                 finally { runCatching { socket?.close() }; socket=null }
