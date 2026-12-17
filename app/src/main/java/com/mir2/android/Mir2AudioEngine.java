@@ -296,7 +296,7 @@ public final class Mir2AudioEngine implements Closeable {
                     .build();
             player.setAudioAttributes(attributes);
             player.setDataSource(file.getAbsolutePath());
-            player.setLooping(false);
+            player.setLooping(true);
             player.setOnPreparedListener(prepared -> {
                 synchronized (Mir2AudioEngine.this) {
                     if (closed || mapMusicPlayer != prepared) {
