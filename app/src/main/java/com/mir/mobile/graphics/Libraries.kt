@@ -109,11 +109,18 @@ class Libraries(private val root:File) {
             providerChain.clearDecoded(recycle=true)
         }
     }
-    private data class LoadTask(val name:String,val file:File,val mapSlot:Int=-1)
+    private data class LoadTask(
+        val name:String,
+        val file:File,
+        val mapSlot:Int=-1,
+        val dataSlot:Int=-1
+    )
 
     val login=linkedMapOf<String,MirLibrary>()
     val named=ConcurrentHashMap<String,MirLibrary>()
     val mapLibs:Array<MirLibrary?> = arrayOfNulls(400)
+    /** Numbered Data libraries occupy the independent 0..39 catalogue segment. */
+    val dataLibs:Array<MirLibrary?> = arrayOfNulls(40)
     val progress=AtomicInteger(0)
     @Volatile var count=0
         private set
@@ -144,7 +151,7 @@ class Libraries(private val root:File) {
 
         // Crystal's MapLibs indices are semantic slots, not filename prefixes.
         // Wemade Mir2: Tiles, Smtiles, Objects, Objects2..Objects27, Objects_32bit.
-        val wemade=File(root,"Map/WemadeMir2")
+        val wemade=findDirectory("Map","WemadeMir2")
         addMapTask(tasks,wemade,"Tiles",0)
         addMapTask(tasks,wemade,"Smtiles",1)
         addMapTask(tasks,wemade,"Objects",2)
@@ -152,7 +159,7 @@ class Libraries(private val root:File) {
         addMapTask(tasks,wemade,"Objects_32bit",90)
 
         // Shanda Mir2: separate tile, small-tile and object banks.
-        val shanda=File(root,"Map/ShandaMir2")
+        val shanda=findDirectory("Map","ShandaMir2")
         addMapTask(tasks,shanda,"Tiles",100)
         for(i in 2..10) addMapTask(tasks,shanda,"Tiles$i",99+i)
         addMapTask(tasks,shanda,"SmTiles",110)
@@ -161,12 +168,32 @@ class Libraries(private val root:File) {
         for(i in 2..31) addMapTask(tasks,shanda,"Objects$i",119+i)
         addMapTask(tasks,shanda,"AniTiles1",190)
 
-        // Keep support for legacy numbered libraries stored directly in Data.
-        val dataRoot=File(root,"Data")
+        // Wemade/Shanda Mir3 occupy the remaining 200..399 map-library slots.
+        val wemade3=findDirectory("Map","WemadeMir3")
+        addMapTask(tasks,wemade3,"Tiles",200)
+        addMapTask(tasks,wemade3,"Smtiles",201)
+        addMapTask(tasks,wemade3,"Objects",202)
+        for(i in 2..27) addMapTask(tasks,wemade3,"Objects$i",i+201)
+        addMapTask(tasks,wemade3,"Objects_32bit",290)
+
+        val shanda3=findDirectory("Map","ShandaMir3")
+        addMapTask(tasks,shanda3,"Tiles",300)
+        for(i in 2..10) addMapTask(tasks,shanda3,"Tiles$i",299+i)
+        addMapTask(tasks,shanda3,"SmTiles",310)
+        for(i in 2..10) addMapTask(tasks,shanda3,"SmTiles$i",309+i)
+        addMapTask(tasks,shanda3,"Objects",320)
+        for(i in 2..31) addMapTask(tasks,shanda3,"Objects$i",319+i)
+        addMapTask(tasks,shanda3,"AniTiles1",390)
+
+        // Keep support for numbered Data libraries in their independent 0..39 segment.
+        val dataRoot=findDirectory("Data")
         dataRoot.listFiles()?.filter { it.isFile && it.extension.equals("Lib",true) }.orEmpty()
             .forEach { file ->
                 val match=Regex("^(\\d+)(.+)\\.Lib$",RegexOption.IGNORE_CASE).find(file.name)
-                if(match!=null) tasks += LoadTask(file.nameWithoutExtension,file,match.groupValues[1].toIntOrNull() ?: -1)
+                if(match!=null) {
+                    val slot=match.groupValues[1].toIntOrNull() ?: -1
+                    tasks += LoadTask(file.nameWithoutExtension,file,dataSlot=slot.takeIf { it in 0..39 } ?: -1)
+                }
             }
 
         count=tasks.size; progress.set(0)
@@ -176,6 +203,7 @@ class Libraries(private val root:File) {
                     val lib=MirLibrary(task.file).also { it.initialize() }
                     named[task.name]=lib
                     if(task.mapSlot in mapLibs.indices) mapLibs[task.mapSlot]=lib
+                    if(task.dataSlot in dataLibs.indices) dataLibs[task.dataSlot]=lib
                 }
                 val done=progress.incrementAndGet()
                 onProgress(done,count)
@@ -183,6 +211,16 @@ class Libraries(private val root:File) {
             loaded=true
             onComplete()
         }
+    }
+
+    private fun findDirectory(vararg parts:String):File {
+        var current=root
+        for(part in parts) {
+            val next=current.listFiles()?.firstOrNull { it.isDirectory && it.name.equals(part,true) }
+                ?: File(current,part)
+            current=next
+        }
+        return current
     }
 
     private fun addMapTask(tasks:MutableList<LoadTask>,directory:File,name:String,slot:Int) {
@@ -217,7 +255,7 @@ class Libraries(private val root:File) {
         return m.groupValues[1].toIntOrNull() ?: -1
     }
     private fun resolveLib(name:String):File {
-        val data=File(root,"Data")
+        val data=findDirectory("Data")
         val direct=File(data,"$name.Lib")
         if(direct.isFile)return direct
         val match=data.listFiles()?.firstOrNull { it.isFile && it.name.equals("$name.Lib",true) }
@@ -233,6 +271,6 @@ class Libraries(private val root:File) {
         frameCache.clear(recycleOwned=true)
         providerChain.close()
         (named.values+login.values).distinct().forEach { it.disposeAll() }
-        named.clear(); login.clear(); mapLibs.fill(null)
+        named.clear(); login.clear(); mapLibs.fill(null); dataLibs.fill(null)
     }
 }
