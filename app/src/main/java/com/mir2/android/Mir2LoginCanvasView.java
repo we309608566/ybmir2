@@ -589,7 +589,13 @@ public final class Mir2LoginCanvasView extends View {
         Mir2CharacterSelectScene.Action releasedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
         if (showingCharacterSelect && characterScene != null) {
             if (motionAction == MotionEvent.ACTION_DOWN || motionAction == MotionEvent.ACTION_MOVE) {
-                pressedCharacterAction = characterScene.hitAction(point.x, point.y);
+                try {
+                    pressedCharacterAction = characterScene.hitAction(point.x, point.y);
+                } catch (IOException error) {
+                    loadError = "角色按钮命中区域加载失败：" + error.getMessage();
+                    invalidate();
+                    return true;
+                }
                 if (motionAction == MotionEvent.ACTION_DOWN) {
                     gestureStartCharacterAction = pressedCharacterAction;
                 }
