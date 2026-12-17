@@ -88,7 +88,11 @@ public final class Mir2AssetStore implements Closeable {
     }
 
     public synchronized int cachedLibraryCount() { return openLibraries.size(); }
-    public synchronized int cachedFrameCount() { return frameCache.size(); }
+    public synchronized int cachedFrameCount() {
+        int count = 0;
+        for (WzlWzxLibrary.Frame frame : frameCache.values()) if (frame != null) count++;
+        return count;
+    }
 
     private void evictIfNeeded() throws IOException {
         while (openLibraries.size() > maxOpenLibraries) {
