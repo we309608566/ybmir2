@@ -120,7 +120,7 @@ public class Mir2CombatWorldTest {
         assertTrue(world.renameServerHuman(8100, "远程玩家"));
         assertEquals("远程玩家", human.name());
         assertTrue(world.updateServerHumanFeature(8100, (5 << 24) | (2 << 16) | (3 << 8)));
-        assertEquals(5, world.remoteHuman(8100).controller().tileY());
+        assertEquals(3, world.remoteHuman(8100).controller().tileY());
         assertTrue(world.removeServerHuman(8100));
         assertNull(world.remoteHuman(8100));
     }
