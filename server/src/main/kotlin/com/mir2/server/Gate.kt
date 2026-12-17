@@ -1,6 +1,7 @@
 package com.mir2.server
 
 import com.mir2.shared.Protocol
+import com.mir2.shared.MovementCodec
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.nio.ByteBuffer
@@ -38,21 +39,13 @@ class Gate(private val dbWorld: World) {
                 }
             }
             Protocol.Command.MOVE -> {
-                if (frame.payload.size < 5) {
-                    send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("MOVE payload too short"))
-                } else {
-                    val input = ByteBuffer.wrap(frame.payload)
-                    val direction = input.get().toInt() and 0xff
-                    val x = input.short.toInt()
-                    val y = input.short.toInt()
-                    val running = frame.payload.size > 5 && frame.payload[5].toInt() != 0
-                    if (direction !in 0..7) {
-                        send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("方向参数无效"))
-                        return
-                    }
-                    val moved = dbWorld.move(session, x, y, running)
-                    if (moved == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("角色未进入地图"))
+                try {
+                    val request = MovementCodec.decodeRequest(frame.payload)
+                    val moved = dbWorld.move(session, request.x, request.y, request.running)
+                    if (moved == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("移动被拒绝：未进入地图、超出步长或地形阻挡"))
                     else dbWorld.sendMove(channel, frame.sequence, moved.x, moved.y)
+                } catch (t: IllegalArgumentException) {
+                    send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("MOVE 参数无效"))
                 }
             }
             Protocol.Command.CHAT -> dbWorld.broadcastChat(frame.sequence, frame.payload)
