@@ -150,6 +150,10 @@ public class Mir2WorldSceneTest {
             world.applyServerPlayerDeath();
             assertEquals(Mir2PlayerController.Motion.DIE, world.playerMotion());
             assertEquals(0, world.combatWorld().player().hp);
+
+            world.applyServerPlayerAlive(80, 100);
+            assertEquals(Mir2PlayerController.Motion.STAND, world.playerMotion());
+            assertEquals(80, world.combatWorld().player().hp);
         }
     }
 
