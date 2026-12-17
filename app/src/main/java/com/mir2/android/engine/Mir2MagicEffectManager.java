@@ -93,7 +93,10 @@ public final class Mir2MagicEffectManager {
         Iterator<Effect> iterator = effects.iterator();
         while (iterator.hasNext()) {
             Effect effect = iterator.next();
-            effect.elapsedMs += elapsedMs;
+            // Frame stalls can report very large deltas; saturate rather than
+            // allowing signed-long overflow to make an expired effect live forever.
+            effect.elapsedMs = elapsedMs > Long.MAX_VALUE - effect.elapsedMs
+                    ? Long.MAX_VALUE : effect.elapsedMs + elapsedMs;
             boolean removed = false;
             // A delayed UI frame may cross both flight and impact phases. Consume
             // the full delta so effects do not linger for an extra render tick.
