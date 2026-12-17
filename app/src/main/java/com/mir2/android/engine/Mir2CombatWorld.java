@@ -377,7 +377,7 @@ public final class Mir2CombatWorld {
             long remaining = Math.min(elapsedMs, 60_000L);
             while (remaining > 0) {
                 Mir2MonsterSpriteResolver.Action action = monster.action;
-                int interval = Mir2MonsterSpriteResolver.frameDurationMs(monster.race, action);
+                int interval = Mir2MonsterSpriteResolver.frameDurationMs(monster.race, monster.appearance, action);
                 int frameCount = Mir2MonsterSpriteResolver.frameCount(monster.race, action);
                 if (interval <= 0 || frameCount <= 0) break;
                 long untilNextFrame = interval - monster.animationElapsedMs;
