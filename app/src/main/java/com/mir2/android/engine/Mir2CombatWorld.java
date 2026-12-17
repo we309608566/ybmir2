@@ -350,8 +350,8 @@ public final class Mir2CombatWorld {
         if (elapsedMs == 0) return;
         // Cap a stalled/background frame so one late callback cannot spin through
         // billions of animation ticks after the Activity resumes.
-        long remaining = Math.min(elapsedMs, 60_000L);
         for (Monster monster : monsters.values()) {
+            long remaining = Math.min(elapsedMs, 60_000L);
             while (remaining > 0) {
                 int interval = Mir2MonsterSpriteResolver.frameDurationMs(monster.race, monster.action);
                 if (interval <= 0) break;
@@ -384,7 +384,7 @@ public final class Mir2CombatWorld {
                         break;
                     case DEATH:
                         monster.animationFrame = Math.min(9, monster.animationFrame + 1);
-                        remaining = 0;
+                        if (monster.animationFrame >= 9) remaining = 0;
                         break;
                     default:
                         remaining = 0;
