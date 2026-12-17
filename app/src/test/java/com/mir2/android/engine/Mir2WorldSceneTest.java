@@ -405,6 +405,10 @@ public class Mir2WorldSceneTest {
             assertTrue(monsters > 0);
             assertTrue(items > 0);
             assertTrue(npcs > 0);
+            assertEquals(18, world.combatWorld().monsters().get(0).race);
+            assertEquals(27, world.combatWorld().monsters().get(0).appearance);
+            assertEquals(52, world.combatWorld().monsters().get(1).race);
+            assertEquals(0, world.combatWorld().monsters().get(1).appearance);
             for (Mir2CombatWorld.Actor monster : world.combatWorld().monsters()) {
                 assertTrue(world.mapWidth() > monster.tileX);
                 assertTrue(world.mapHeight() > monster.tileY);
