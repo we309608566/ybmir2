@@ -48,7 +48,9 @@ class LocalSocketHost(
         }
     }
 
-    fun isRunning(): Boolean = running.get()\n\n    /** Creates a persistent authenticated local client connection. */
+    fun isRunning(): Boolean = running.get()
+
+    /** Creates a persistent authenticated local client connection. */
     fun connectClient(): LocalSocket {
         check(running.get()) { "local socket host is not running" }
         val name = checkNotNull(socketName)
