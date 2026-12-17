@@ -48,15 +48,17 @@ class CrystalLibProvider(private val root: AssetRoot) : AssetProvider, AssetBitm
     fun clearDecoded(recycle: Boolean = true) {
         val values = decoded.values.toList()
         decoded.clear()
-        if (recycle) values.distinct().forEach {
-            if (!it.bitmap.isRecycled) it.bitmap.recycle()
-            it.mask?.let { mask -> if (!mask.isRecycled) mask.recycle() }
+        if (recycle) {
+            values.distinct().forEach {
+                if (!it.bitmap.isRecycled) it.bitmap.recycle()
+                it.mask?.let { mask -> if (!mask.isRecycled) mask.recycle() }
+            }
+            libraries.values.forEach { it.disposeAll() }
+            libraries.clear()
         }
-        libraries.values.forEach { it.disposeAll() }
-        libraries.clear()
     }
 
-    fun close() { clearDecoded() }
+    fun close() { clearDecoded(recycle = true) }
 
     private fun findLibrary(name: String): File? {
         val directories = listOf(File(root.directory, "Data"), File(root.directory, "data"), root.directory)
