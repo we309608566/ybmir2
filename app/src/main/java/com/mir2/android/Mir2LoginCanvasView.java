@@ -258,6 +258,8 @@ public final class Mir2LoginCanvasView extends View {
                     com.mir2.android.engine.Mir2BagItemsDecoder.decode(event);
             worldScene.updateServerBagItems(items);
             serverBagSnapshotReceived = true;
+            // Clear only inventory-sync errors; keep unrelated scene/session errors visible.
+            if (loadError != null && loadError.startsWith("背包同步")) loadError = null;
             if (bagSyncGate.complete()) requestRemoteBagSync();
             return;
         }
