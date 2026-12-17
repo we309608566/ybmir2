@@ -441,12 +441,8 @@ public final class Mir2LoginCanvasView extends View {
                     characterScene.advanceAnimation(Math.min(1000, Math.max(0, now - lastWorldFrameTime)));
                 }
                 lastWorldFrameTime = now;
-                try {
-                    rebuildCharacterCommands();
-                    postInvalidateOnAnimation();
-                } catch (IOException error) {
-                    loadError = "角色选择动画素材加载失败：" + error.getMessage();
-                }
+                rebuildCharacterCommands();
+                postInvalidateOnAnimation();
             }
             renderer.render(loginCommands, new com.mir2.android.engine.CameraSystem(0, 0),
                     new AndroidCanvasRenderTarget(canvas, frameCache));
@@ -483,21 +479,16 @@ public final class Mir2LoginCanvasView extends View {
                 refreshLoginCommands();
             }
             if (showingCharacterSelect && characterScene != null) {
-                try {
-                    characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
-                    gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
-                    rebuildCharacterCommands();
-                } catch (IOException error) {
-                    loadError = "角色按钮取消素材加载失败：" + error.getMessage();
-                }
+                characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
+                gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
+                rebuildCharacterCommands();
             }
             if (showingServerSelect && serverScene != null) {
                 pressedServerIndex = -1;
                 pressedServerClose = false;
                 gestureStartServerIndex = -1;
                 gestureStartServerClose = false;
-                try { rebuildServerCommands(); }
-                catch (IOException error) { loadError = "区服按钮取消素材加载失败：" + error.getMessage(); }
+                rebuildServerCommands();
             }
             invalidate();
             return true;
@@ -598,28 +589,20 @@ public final class Mir2LoginCanvasView extends View {
         Mir2CharacterSelectScene.Action releasedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
         if (showingCharacterSelect && characterScene != null) {
             if (motionAction == MotionEvent.ACTION_DOWN || motionAction == MotionEvent.ACTION_MOVE) {
-                try {
-                    pressedCharacterAction = characterScene.hitAction(point.x, point.y);
-                    if (motionAction == MotionEvent.ACTION_DOWN) {
-                        gestureStartCharacterAction = pressedCharacterAction;
-                    }
-                    characterScene.setPressedAction(pressedCharacterAction);
-                    rebuildCharacterCommands();
-                } catch (IOException error) {
-                    loadError = "角色按钮按下素材加载失败：" + error.getMessage();
+                pressedCharacterAction = characterScene.hitAction(point.x, point.y);
+                if (motionAction == MotionEvent.ACTION_DOWN) {
+                    gestureStartCharacterAction = pressedCharacterAction;
                 }
+                characterScene.setPressedAction(pressedCharacterAction);
+                rebuildCharacterCommands();
                 invalidate();
                 return true;
             }
             if (motionAction == MotionEvent.ACTION_CANCEL) {
                 pressedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                 gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
-                try {
-                    characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
-                    rebuildCharacterCommands();
-                } catch (IOException error) {
-                    loadError = "角色按钮恢复素材加载失败：" + error.getMessage();
-                }
+                characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
+                rebuildCharacterCommands();
                 invalidate();
                 return true;
             }
@@ -627,14 +610,8 @@ public final class Mir2LoginCanvasView extends View {
                 releasedCharacterAction = gestureStartCharacterAction;
                 gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                 pressedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
-                try {
-                    characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
-                    rebuildCharacterCommands();
-                } catch (IOException error) {
-                    loadError = "角色按钮释放素材加载失败：" + error.getMessage();
-                    invalidate();
-                    return true;
-                }
+                characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
+                rebuildCharacterCommands();
             }
         }
         if (event.getActionMasked() != MotionEvent.ACTION_UP || loginCommands.isEmpty()) return true;
