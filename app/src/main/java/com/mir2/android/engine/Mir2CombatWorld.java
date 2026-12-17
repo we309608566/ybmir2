@@ -344,6 +344,14 @@ public final class Mir2CombatWorld {
         return remoteHumans.remove(id) != null;
     }
 
+    /** Delphi SM_CLEAROBJECTS removes remote actors/effects but preserves ground drops and self. */
+    public synchronized void clearServerActors() {
+        monsters.clear();
+        remoteHumans.clear();
+        npcs.clear();
+        selectedMonsterId = 0;
+    }
+
     public synchronized RemoteHuman remoteHuman(int id) {
         return remoteHumans.get(id);
     }
