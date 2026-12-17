@@ -32,6 +32,7 @@
 
 - [架构设计](docs/architecture.md)
 - [协议与服务消息草案](docs/protocol.md)
+- [经典登录与选角流程核验](docs/legacy-login-flow.md)
 - [Opcode 分配表](docs/opcode.csv)
 - [里程碑与验收计划](docs/milestones.md)
 - [app.json 运行配置](docs/app-json.md)
