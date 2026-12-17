@@ -4,6 +4,8 @@ import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.graphics.BitmapFactory
+import java.io.File
 import android.os.Build
 import android.os.Environment
 import android.content.Intent
@@ -163,8 +165,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             val bichMap = mapEntries.firstOrNull { it.id == 0 }
             if (bichMap != null && bichMap.mapFile.isFile) {
                 val mapData = MapReader.readMap(bichMap.mapFile)
+                val backdrop = bichMap.backdropName?.let { loadBackdrop(store, it) }
                 val frames = frameStore
-                mapRenderer = MapSceneRenderer(mapData) { layer, frameId ->
+                mapRenderer = MapSceneRenderer(mapData, backdrop = backdrop) { layer, frameId ->
                     val preferred = if (layer == 0) "SmTiles" else "Tiles"
                     frames?.frame(preferred, frameId)
                         ?: frames?.frame(if (preferred == "Tiles") "SmTiles" else "Tiles", frameId)
@@ -175,6 +178,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
         } catch (t: Throwable) {
             Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/Data", t)
+        }
+    }
+
+    private fun loadBackdrop(store: MirAssetStore, name: String): android.graphics.Bitmap? {
+        val raw = File(name)
+        val candidates = if (raw.extension.isNotEmpty()) listOf(
+            File(store.mapDirectory(), name), File(store.dataDirectory(), name)
+        ) else listOf("jpg", "png", "bmp").flatMap { ext ->
+            listOf(File(store.mapDirectory(), "$name.$ext"), File(store.dataDirectory(), "$name.$ext"))
+        }
+        val file = candidates.firstOrNull { it.isFile }
+        if (file == null) {
+            Log.e("Mir2", "Backdrop missing name=$name")
+            return null
+        }
+        return BitmapFactory.decodeFile(file.absolutePath).also {
+            if (it == null) Log.e("Mir2", "Backdrop decode failed file=${file.name}")
         }
     }
 
