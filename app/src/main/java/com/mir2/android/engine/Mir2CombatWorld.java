@@ -133,9 +133,11 @@ public final class Mir2CombatWorld {
         public final int maxMp;
         public final int level;
         public final int experience;
-        private PlayerState(int x, int y, int direction, int hp, int maxHp, int mp, int maxMp, int level, int exp) {
+        public final int gold;
+        private PlayerState(int x, int y, int direction, int hp, int maxHp, int mp, int maxMp,
+                            int level, int exp, int gold) {
             tileX=x; tileY=y; this.direction=direction; this.hp=hp; this.maxHp=maxHp; this.mp=mp; this.maxMp=maxMp;
-            this.level=level; experience=exp;
+            this.level=level; experience=exp; this.gold=gold;
         }
     }
 
@@ -188,6 +190,7 @@ public final class Mir2CombatWorld {
     private int maxMp;
     private int level = 1;
     private int experience;
+    private int gold;
     private int selectedMonsterId;
 
     public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp) {
@@ -883,8 +886,14 @@ public final class Mir2CombatWorld {
         return selected;
     }
 
+    public synchronized int updateServerGold(int nextGold) {
+        int previous = gold;
+        gold = Math.max(0, nextGold);
+        return previous;
+    }
+
     public synchronized PlayerState player() {
-        return new PlayerState(playerX, playerY, playerDirection, hp, maxHp, mp, maxMp, level, experience);
+        return new PlayerState(playerX, playerY, playerDirection, hp, maxHp, mp, maxMp, level, experience, gold);
     }
 
     public synchronized Actor monster(int id) {
