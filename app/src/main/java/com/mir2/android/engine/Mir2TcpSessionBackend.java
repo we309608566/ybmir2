@@ -304,6 +304,17 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         trace.add("CMDROPGOLD amount=" + amount);
     }
 
+    /** Sends Delphi CMOpenDoor: Recog=door ID, Param=tile X, Tag=tile Y. */
+    @Override public synchronized void openDoor(int doorId, int tileX, int tileY) throws IOException {
+        if (doorId < 0 || tileX < 0 || tileY < 0
+                || tileX > 0xffff || tileY > 0xffff) {
+            throw new IllegalArgumentException("invalid door ID or map coordinates");
+        }
+        transport.sendRequest(Mir2ProtocolMessageIds.CM_OPEN_DOOR,
+                doorId, tileX, tileY, 0, new byte[0]);
+        trace.add("CMOPENDOOR id=" + doorId + " tile=" + tileX + "," + tileY);
+    }
+
     /** Sends Delphi CMDropItem: Recog=MakeIndex, Param=quantity. */
     @Override public synchronized void dropItem(int makeIndex, int quantity) throws IOException {
         if (makeIndex <= 0 || quantity <= 0 || quantity > 0xffff) {
