@@ -8,6 +8,50 @@ import java.util.Collections;
 import static org.junit.Assert.*;
 
 public class Mir2CombatWorldTest {
+    @Test public void appliesPackedServerAbilityAndSubsequentHealthSpellUpdates() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        java.nio.ByteBuffer ability = java.nio.ByteBuffer.allocate(60)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        ability.putShort(0, (short) 12);
+        ability.putShort(22, (short) 80);
+        ability.putShort(24, (short) 140);
+        ability.putShort(26, (short) 30);
+        ability.putShort(28, (short) 70);
+        ability.putInt(30, 123456);
+        world.applyServerAbility(ability.array());
+
+        Mir2CombatWorld.PlayerState stats = world.player();
+        assertEquals(12, stats.level);
+        assertEquals(80, stats.hp);
+        assertEquals(140, stats.maxHp);
+        assertEquals(30, stats.mp);
+        assertEquals(70, stats.maxMp);
+        assertEquals(123456, stats.experience);
+
+        world.applyServerVitals(55, 25, 140);
+        stats = world.player();
+        assertEquals(55, stats.hp);
+        assertEquals(140, stats.maxHp);
+        assertEquals(25, stats.mp);
+        assertEquals(70, stats.maxMp);
+    }
+
+    @Test public void rejectsTruncatedOrInconsistentServerAbilityRecords() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        try {
+            world.applyServerAbility(new byte[59]);
+            fail("truncated SM_ABILITY must be rejected");
+        } catch (IllegalArgumentException expected) { }
+        java.nio.ByteBuffer invalid = java.nio.ByteBuffer.allocate(60)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        invalid.putShort(22, (short) 120);
+        invalid.putShort(24, (short) 100);
+        try {
+            world.applyServerAbility(invalid.array());
+            fail("HP above MaxHP must be rejected");
+        } catch (IllegalArgumentException expected) { }
+    }
+
     @Test public void preservesMonsterRaceAndAppearanceForOriginalSpriteResolution() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         int id = world.spawnMonster("稻草人", 28, 3, 2, 25, 18, 27);
