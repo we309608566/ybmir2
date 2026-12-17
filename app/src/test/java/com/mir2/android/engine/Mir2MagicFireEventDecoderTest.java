@@ -21,7 +21,7 @@ public class Mir2MagicFireEventDecoderTest {
     @Test public void decodesDelphiBodyLayoutAndNormalizesEffectType() {
         byte[] targetX = new byte[] { 4, 3, 2, 1 };
         Mir2SessionResponse message = new Mir2SessionResponse(
-                Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 99, 2, 6, 0x0102,
+                Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 99, 2, 6, 0x0602,
                 new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1));
         Mir2MagicFireEventDecoder.Event event = Mir2MagicFireEventDecoder.decode(message);
         assertEquals(99, event.casterId);
