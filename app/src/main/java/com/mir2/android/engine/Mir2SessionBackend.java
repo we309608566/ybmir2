@@ -33,6 +33,10 @@ public interface Mir2SessionBackend {
         return attack(messageId, direction);
     }
     /** Sends Delphi CM_PICKUP; the server selects the eligible nearby ground drop. */
+    /** Requests an authoritative full bag snapshot from the server. */
+    default void queryBagItems() throws IOException {
+        throw new UnsupportedOperationException("bag synchronization is not supported by this backend");
+    }
     default void pickup() throws IOException {
         throw new UnsupportedOperationException("ground-item pickup is not supported by this backend");
     }
