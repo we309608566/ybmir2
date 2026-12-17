@@ -298,7 +298,7 @@ public final class Mir2MockLoginSession {
         // packed appearance block have passed validation.
         worldMapName = startMessages[0].body;
         worldMapDescription = mapDescription;
-        worldMapMusicId = startMessages[2].recog;
+        worldMapMusicId = mapMusicId;
         worldSpawnX = startMessages[1].param;
         worldSpawnY = startMessages[1].tag;
         worldDirection = startMessages[1].series & 0xff;
