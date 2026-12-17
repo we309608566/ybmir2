@@ -351,6 +351,19 @@ public class Mir2TcpProtocolTransportTest {
         }
     }
 
+    @Test public void exchangeRejectsUnboundedMinimumPacketCount() throws Exception {
+        Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
+        boolean rejected = false;
+        try {
+            transport.exchangeRequest(2001, 0, 0, 0, 0, new byte[0], 1000,
+                    Mir2TcpProtocolTransport.MAX_EXCHANGE_PACKETS + 1);
+        } catch (IllegalArgumentException expected) {
+            rejected = true;
+        }
+        assertTrue("exchange packet count must be bounded", rejected);
+        assertFalse(transport.isConnected());
+    }
+
     @Test public void closeUnblocksAThreadWaitingForGateData() throws Exception {
         try (ServerSocket listener = new ServerSocket(0)) {
             Thread server = new Thread(() -> {
