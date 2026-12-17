@@ -213,8 +213,13 @@ public final class Mir2MonsterSpriteResolver {
     }
 
     public static int frameCount(int race, Action action) {
+        return frameCount(race, 0, action);
+    }
+
+    /** Appearance-aware frame count for races whose Delphi action family varies by appearance. */
+    public static int frameCount(int race, int appearance, Action action) {
         if (action == null) return 0;
-        ActionInfo info = actionInfo(race, 0, action);
+        ActionInfo info = actionInfo(race, appearance, action);
         return info == null ? 0 : info.frames;
     }
 
