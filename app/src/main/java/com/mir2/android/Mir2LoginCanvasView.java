@@ -507,6 +507,11 @@ public final class Mir2LoginCanvasView extends View {
                 if (event.ident == Mir2ProtocolMessageIds.SM_SKELETON) {
                     worldScene.removeServerHuman(actorId);
                 } else {
+                    // SM_ALIVE carries the revived actor's authoritative HP/maxHP
+                    // in Param/Tag; keep that snapshot when the stand pose is applied.
+                    if (event.tag > 0 && event.param >= 0 && event.param <= event.tag) {
+                        worldScene.updateServerHumanVitals(actorId, event.param, event.tag);
+                    }
                     com.mir2.android.engine.Mir2PlayerController controller = human.controller();
                     worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
                             controller.direction(), human.feature(),
