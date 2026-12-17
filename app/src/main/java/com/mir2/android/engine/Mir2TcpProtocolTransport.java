@@ -316,6 +316,14 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
         return readTimeoutMs;
     }
 
+    /** Temporarily adjusts the active socket timeout for a worker-thread event poll. */
+    public synchronized void setReadTimeoutMs(int timeoutMs) throws IOException {
+        if (timeoutMs < 0) throw new IllegalArgumentException("read timeout cannot be negative");
+        if (socket == null || socket.isClosed()) throw new IOException("MIR2 gate is not connected");
+        socket.setSoTimeout(timeoutMs);
+        readTimeoutMs = timeoutMs;
+    }
+
     private void ensureConnected() throws IOException {
         if (!isConnected() || input == null || output == null) {
             throw new IOException("MIR2 gate is not connected");
