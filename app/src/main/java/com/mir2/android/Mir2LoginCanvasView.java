@@ -508,18 +508,18 @@ public final class Mir2LoginCanvasView extends View {
                     final String linkTag = segment.link;
                     android.widget.Button choice = new android.widget.Button(getContext());
                     choice.setText(segment.text);
-                    choice.setOnClickListener(v -> {
-                        try {
-                            session.selectMerchantDialog(dialog.npcId, linkTag);
-                            if (merchantDialog != null) {
-                                merchantDialog.dismiss();
-                                merchantDialog = null;
-                            }
-                        } catch (IOException | RuntimeException error) {
-                            loadError = "商人选项发送失败：" + error.getMessage();
-                            invalidate();
+                    choice.setOnClickListener(v -> executeSessionCommand(() -> {
+                        session.selectMerchantDialog(dialog.npcId, linkTag);
+                        return Boolean.TRUE;
+                    }, (sent, failure) -> {
+                        if (failure != null) {
+                            loadError = "商人选项发送失败：" + failure.getMessage();
+                        } else if (Boolean.TRUE.equals(sent) && merchantDialog != null) {
+                            merchantDialog.dismiss();
+                            merchantDialog = null;
                         }
-                    });
+                        invalidate();
+                    }));
                     row.addView(choice);
                 }
             }
@@ -1864,11 +1864,52 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private void performWorldInteraction() {
-        if (worldScene == null) return;
-        // Remote drops are server-owned. CM_PICKUP is one-way; the later
-        // SM_ITEM_HIDE / inventory messages remain authoritative.
+        final Mir2WorldScene scene = worldScene;
+        if (scene == null) return;
+        // Remote drops and NPCs remain server-owned; send one-way commands off the UI thread.
         if (session.hasRemoteWorldEventStream()) {
             try {
+                if (scene.combatWorld().nearestItemId(1) >= 0) {
+                    executeSessionCommand(() -> {
+                        session.pickup();
+                        return Boolean.TRUE;
+                    }, (sent, failure) -> {
+                        if (worldScene != scene) return;
+                        if (failure != null) {
+                            loadError = "拾取请求失败：" + failure.getMessage();
+                        } else if (Boolean.TRUE.equals(sent)) {
+                            Toast.makeText(getContext(), "拾取请求已发送，等待服务器确认",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                        invalidate();
+                    });
+                } else {
+                    int npcId = scene.combatWorld().nearestNpcId(2);
+                    if (npcId >= 0) {
+                        executeSessionCommand(() -> {
+                            session.clickNpc(npcId);
+                            return Boolean.TRUE;
+                        }, (sent, failure) -> {
+                            if (worldScene != scene) return;
+                            if (failure != null) {
+                                loadError = "NPC 交互请求失败：" + failure.getMessage();
+                            } else if (Boolean.TRUE.equals(sent)) {
+                                Toast.makeText(getContext(), "商人交互请求已发送，等待服务器对话",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                            invalidate();
+                        });
+                    } else {
+                        Toast.makeText(getContext(), "附近没有可交互目标", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            } catch (IOException | RuntimeException error) {
+                loadError = "读取交互目标失败：" + error.getMessage();
+            }
+            invalidate();
+            return;
+        }
+        try {
                 if (worldScene.combatWorld().nearestItemId(1) >= 0) {
                     session.pickup();
                     Toast.makeText(getContext(), "拾取请求已发送，等待服务器确认",
