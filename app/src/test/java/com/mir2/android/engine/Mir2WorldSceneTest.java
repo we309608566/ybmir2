@@ -126,6 +126,33 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void appliesRunGateGroundItemShowUpdateAndHideByServerObjectId() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+
+            world.upsertServerGroundItem(45001, "地面疗伤药", 1, 1, 42);
+            CountingRenderTarget shown = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), shown);
+            assertEquals(baseline.frameDraws + 1, shown.frameDraws);
+            assertEquals(1, world.combatWorld().groundItems().size());
+            assertEquals(45001, world.combatWorld().groundItems().get(0).id);
+
+            world.upsertServerGroundItem(45001, "更新后的疗伤药", 2, 1, 42);
+            assertEquals("a repeated server ID updates rather than duplicates the ground item",
+                    1, world.combatWorld().groundItems().size());
+            assertEquals("更新后的疗伤药", world.combatWorld().groundItems().get(0).name);
+            assertEquals(2, world.combatWorld().groundItems().get(0).tileX);
+
+            assertTrue(world.removeServerGroundItem(45001));
+            assertFalse(world.removeServerGroundItem(45001));
+            assertTrue(world.combatWorld().groundItems().isEmpty());
+        }
+    }
+
     @Test public void opensBiqiAndBuildsMapPlusOriginalHumanSpriteCommands() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
