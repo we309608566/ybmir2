@@ -235,7 +235,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 gameScene = SceneGame(
                     onMove = { direction, x, y, running -> loginFlow.walk(direction, x, y, running) },
                     mapRenderer = mapRenderer,
-                    playerInfo = playerInfo
+                    playerInfo = playerInfo,
+                    frameForHandle = { handle -> frameStore?.frameByHandle(handle) }
                 )
                 scenes.switchTo(gameScene!!)
             }
