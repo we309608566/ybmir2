@@ -7,23 +7,30 @@ import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
 
 fun main() {
+    val db = Db()
+    val world = World(db)
+    val gate = Gate(world)
     val server = ServerSocketChannel.open()
     server.bind(InetSocketAddress("0.0.0.0", Protocol.DEFAULT_PORT))
     println("Mir2Server listening on 0.0.0.0:${Protocol.DEFAULT_PORT}")
+    Runtime.getRuntime().addShutdownHook(Thread {
+        try { server.close() } catch (_: Throwable) { }
+        try { db.close() } catch (_: Throwable) { }
+    })
     while (true) {
         val client = server.accept()
-        Thread({ handle(client) }, "mir2-gate-${client.remoteAddress}").start()
+        Thread({ handle(client, gate, world) }, "mir2-gate-${client.remoteAddress}").start()
     }
 }
 
-private fun handle(client: SocketChannel) {
+private fun handle(client: SocketChannel, gate: Gate, world: World) {
+    val session = world.session(client.remoteAddress.toString())
     client.use { channel ->
         val header = ByteBuffer.allocate(Protocol.HEADER_SIZE)
         while (channel.isOpen) {
             header.clear()
             if (!readFully(channel, header)) return
-            val bytes = header.array()
-            val (length, commandId, sequence) = Protocol.decodeHeader(bytes)
+            val (length, commandId, sequence) = Protocol.decodeHeader(header.array())
             val payload = ByteBuffer.allocate(length - Protocol.HEADER_SIZE)
             if (!readFully(channel, payload)) return
             val command = Protocol.Command.fromId(commandId)
@@ -31,8 +38,12 @@ private fun handle(client: SocketChannel) {
                 System.err.println("Unknown command id=$commandId sequence=$sequence from=${channel.remoteAddress}")
                 return
             }
-            println("Received $command sequence=$sequence bytes=${payload.capacity()}")
-            // Business handlers are added with the login/world milestone.
+            try {
+                gate.handle(channel, session, Protocol.Frame(command, sequence, payload.array()))
+            } catch (t: Throwable) {
+                System.err.println("Gate handler failed command=$command sequence=$sequence from=${channel.remoteAddress}: ${t.message}")
+                t.printStackTrace()
+            }
         }
     }
 }
@@ -41,7 +52,6 @@ private fun readFully(channel: SocketChannel, buffer: ByteBuffer): Boolean {
     while (buffer.hasRemaining()) {
         val n = channel.read(buffer)
         if (n < 0) return false
-        if (n == 0) Thread.yield()
     }
     return true
 }
