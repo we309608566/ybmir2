@@ -299,6 +299,7 @@ public class Mir2MockLoginSessionTest {
         assertEquals("Biqi", session.worldMapName());
         assertEquals("Biqi", session.worldMapDescription());
         assertEquals(0, session.worldMapMusicId());
+        assertEquals(1, session.worldActorId());
         assertEquals(2, session.worldSpawnX());
         assertEquals(2, session.worldSpawnY());
         assertTrue(session.protocolTrace().stream().anyMatch(line ->
