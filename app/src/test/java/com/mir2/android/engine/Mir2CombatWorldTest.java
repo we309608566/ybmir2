@@ -134,6 +134,22 @@ public class Mir2CombatWorldTest {
         assertNull(world.remoteHuman(8101));
     }
 
+    @Test public void clearServerActorsPreservesGroundDropsAndPlayerState() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        world.spawnMonster("稻草人", 28, 3, 2, 25, 18, 27);
+        world.upsertServerHuman(8102, 4, 3, 5, 0,
+                Mir2PlayerController.Motion.STAND);
+        world.addNpc(8103, "比奇守卫", 5, 3, "你好", java.util.Collections.emptyList());
+        world.upsertServerGroundItem(8104, "金创药", 6, 3, 120);
+        world.clearServerActors();
+        assertTrue(world.monsters().isEmpty());
+        assertTrue(world.remoteHumans().isEmpty());
+        assertTrue(world.npcs().isEmpty());
+        assertEquals(1, world.groundItems().size());
+        assertEquals(2, world.player().tileX);
+        assertEquals(2, world.player().tileY);
+    }
+
     @Test public void preservesMonsterRaceAndAppearanceForOriginalSpriteResolution() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         int id = world.spawnMonster("稻草人", 28, 3, 2, 25, 18, 27);
