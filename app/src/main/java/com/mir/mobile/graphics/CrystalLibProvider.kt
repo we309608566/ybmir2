@@ -6,7 +6,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /** Fallback provider wrapping the existing Crystal .Lib v2/v3 reader without changing it. */
-class CrystalLibProvider(private val root: AssetRoot) : AssetProvider {
+class CrystalLibProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapProvider {
     override val providerName: String = "Crystal Lib"
     private val libraries = ConcurrentHashMap<String, MirLibrary>()
     private val decoded = ConcurrentHashMap<String, DecodedImage>()
@@ -39,9 +39,9 @@ class CrystalLibProvider(private val root: AssetRoot) : AssetProvider {
         return SpriteFrame(h.x, h.y, h.width, h.height, mask, key)
     }
 
-    fun bitmap(textureKey: String): Bitmap? = decoded[textureKey]?.bitmap
+    override fun bitmap(textureKey: String): Bitmap? = decoded[textureKey]?.bitmap
 
-    fun shadowBitmap(textureKey: String): Bitmap? = decoded[textureKey]?.mask
+    override fun shadowBitmap(textureKey: String): Bitmap? = decoded[textureKey]?.mask
 
     override fun palette(id: String): IntArray? = null
 
@@ -54,6 +54,8 @@ class CrystalLibProvider(private val root: AssetRoot) : AssetProvider {
         }
         libraries.values.forEach { it.disposeAll() }
     }
+
+    fun close() { clearDecoded(); libraries.clear() }
 
     private fun findLibrary(name: String): File? {
         val directories = listOf(File(root.directory, "Data"), File(root.directory, "data"), root.directory)
