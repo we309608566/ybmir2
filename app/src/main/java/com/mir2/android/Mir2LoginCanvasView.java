@@ -256,6 +256,7 @@ public final class Mir2LoginCanvasView extends View {
         }
         closeAssets();
         savedCombatWorld = null;
+        savedRunMode = false;
         closeWorldScene();
         resetJoystickState();
         if (session != null) session.close();
