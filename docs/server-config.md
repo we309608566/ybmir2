@@ -1,10 +1,12 @@
 # Optional remote login-gate configuration
 
-The client currently uses its local mock server. The TCP session backend and this validated configuration format are prepared, but the Activity does not activate remote sessions yet: login operations still run synchronously on the UI thread, so remote activation is intentionally held until they are moved to a worker thread. This file documents the configuration contract for that integration; creating it in the current build does not switch the app to a real server.
+The Activity reads this optional file during startup after storage access is granted:
 
 `/storage/emulated/0/mir2/server.cfg`
 
-Example format (replace the example host, port, and name with the values supplied by your server operator):
+If the file is absent or invalid, the deterministic local mock session remains active. If valid, the client installs the TCP login/session backend. Blocking login, account, character, world-entry, and walk/run movement requests are serialized on a background worker; the RunGate event receiver uses a separate bounded worker.
+
+Example format (replace the host, port, and name with values supplied by your server operator):
 
 ```ini
 host=login.example.com
@@ -22,8 +24,8 @@ Required keys:
 
 Optional timeout keys default to 5000 ms for connection and 10000 ms for responses. Each timeout must be between 1000 and 60000 ms.
 
-The parser rejects unknown or duplicate keys, malformed DNS labels, path separators in the server name, invalid ports, and out-of-range timeouts. If the file is missing or invalid, the local mock remains the active session. The current Activity stays on the local mock even when this file is valid.
+The parser rejects unknown or duplicate keys, malformed DNS labels, path separators in the server name, invalid ports, and out-of-range timeouts. If the file is missing or invalid, the app keeps the local mock session and displays a configuration notice.
 
-Do not put account passwords in this file. The server's RunGate address is negotiated through the login-gate protocol; it is not guessed or hard-coded here.
+Do not put account passwords in this file. The server's SelGate and RunGate addresses are negotiated through the login-gate protocol; they are not guessed or hard-coded here.
 
-When asynchronous UI dispatch is added, a valid configuration can be passed to the TCP login/session backend. Even then, local combat, skills, NPC dialogue, and item pickup will remain mock simulation until the matching live server event handlers are connected.
+A valid file only configures the client endpoint. The actual login, character, and world handshake still requires a compatible running server. Live world entity, combat, skill, loot, and NPC packet decoding is not complete; these systems remain local mock simulation. The TCP event pump currently preserves unknown messages as opaque events and handles only confirmed map-description/music semantics.
