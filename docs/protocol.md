@@ -19,7 +19,7 @@
 - `*` 是 keepalive 字节。
 - `TDefaultMessage` 原始结构为 12 字节：LE int32 Recog + 四个 LE uint16（Ident、Param、Tag、Series）。
 - 12 字节消息经旧版 6-bit 编码后为 16 个 ASCII 字符；Delphi 源码当前选择 `OLDMODE`，不应用 NEWMODE 的掩码变换。
-- 消息体可继续拼接在 16 字符 DefaultMessage 后，再整体 6-bit 编码；具体消息的 body schema 仍需逐 opcode 核验。
+- 普通字符串消息体可继续拼接在 16 字符 DefaultMessage 后并独立 6-bit 编码；固定结构消息必须遵循各自编码段边界，例如注册资料的 TUserEntry 与 TUserEntryAdd 是两个独立 6-bit 段，不能合并后整体解码。具体消息 body schema 仍需逐 opcode 核验。
 
 登录/选角相关 opcode（参考 VC Protocol.h 与 mirgo internal/protocol/message.go）：
 | 方向 | 名称 | 值 |
@@ -66,6 +66,8 @@
 - `LegacyFrameDecoder`：`#...!` 流式切帧、客户端同步数字与 keepalive。
 - `LegacyPacketCodec`：标准消息头与独立编码 body 的组包/拆包；另提供 raw payload 解码入口以承载 `**runlogin` 一类特殊消息。
 - `LegacyStreamSession`：将 legacy 帧解码接入共享 ByteStreamSession，并按完整帧执行入站限流。
+- `LegacyStreamSessionRegistry`：独立于内部 PacketFrame 的 legacy 会话注册表，具备容量限制、帧分发、关闭清理和独立限流配置；尚未接入 TCP listener。
+- `LegacyUserEntryCodec`：按 198/191 字符两个独立编码段处理 148/143 字节 TUserEntry/TUserEntryAdd，默认 GBK。
 - `PacketFrameCodec` / `PacketStreamSession`：Android 内部 PacketFrame 通道，不替代 legacy codec。
 - 外部 TCP listener、Gate 分流、登录业务处理器尚未接入；当前 LocalSocket packet dispatcher 仍只记录收到的内部 PacketFrame。
 
