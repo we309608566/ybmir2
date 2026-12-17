@@ -1,6 +1,8 @@
 package com.mir2.android
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
@@ -107,6 +109,13 @@ class MainActivity : Activity() {
     }
 
     private fun requestStorageThenStartHost() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R &&
+            checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingHostStart = true
+            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), REQUEST_READ_STORAGE)
+            return
+        }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
             pendingHostStart = true
             serviceStatus.text = "服务状态：请授权访问 /sdcard/mir2"
@@ -133,6 +142,22 @@ class MainActivity : Activity() {
             else { pendingHostStart = false; serviceStatus.text = "服务状态：未授权，无法读取 app.json" }
         }
     }
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_READ_STORAGE && pendingHostStart) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                startHostService()
+            } else {
+                pendingHostStart = false
+                serviceStatus.text = "服务状态：未授权，无法读取 /sdcard/mir2/app.json"
+            }
+        }
+    }
+
     private fun label(value: String) = TextView(this).apply {
         text = value
         textSize = 14f
@@ -149,5 +174,6 @@ class MainActivity : Activity() {
     companion object {
         private const val CLIENT_TAG = "Mir2Client"
         private const val REQUEST_STORAGE_ACCESS = 7102
+        private const val REQUEST_READ_STORAGE = 7103
     }
 }
