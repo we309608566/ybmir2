@@ -730,6 +730,17 @@ public final class Mir2WorldScene implements Closeable {
         }
     }
 
+    /** Rolls back a locally-started step when the original server emits SM_MOVEFAIL. */
+    public synchronized void applyServerMoveFail(int tileX, int tileY, int direction) throws IOException {
+        ensureOpen();
+        if (direction < 0 || direction > 7) {
+            throw new IllegalArgumentException("SM_MOVEFAIL direction must be 0..7");
+        }
+        player.restorePosition(tileX, tileY, direction, collision);
+        combatWorld.movePlayer(player.tileX(), player.tileY(), player.direction());
+        camera.setCenter(player.worldX(), player.worldY());
+    }
+
     /** Applies server struck reaction and the HP/MaxHP values carried by SM_STRUCK. */
     public synchronized void applyServerPlayerStruck(int hp, int maxHp) throws IOException {
         ensureOpen();
