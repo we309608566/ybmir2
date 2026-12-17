@@ -122,7 +122,7 @@ public class Mir2CombatWorldTest {
         assertTrue(world.spawnMonster("稻草人", 20, 19, 11, 1) > 0);
         assertTrue(world.dropItem("金币", 1, 0, 0) > 0);
         world.addNpc(1, "守卫", 19, 11, "你好", Collections.singletonList("离开"));
-        for (Runnable invalid : Arrays.asList(
+        for (Runnable invalid : Arrays.<Runnable>asList(
                 () -> world.spawnMonster("越界怪", 10, 20, 1, 0),
                 () -> world.dropItem("越界物品", 1, 1, 12),
                 () -> world.addNpc(2, "越界NPC", 20, 2, "", Collections.emptyList()),
