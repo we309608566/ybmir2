@@ -14,17 +14,30 @@ import javax.microedition.khronos.opengles.GL10
 class RenderDevice(private val onFrame:()->Unit={}): GLSurfaceView.Renderer {
     data class Surface(val texture:Int,val framebuffer:Int,val width:Int,val height:Int)
     private val surfaces=mutableMapOf<Int,Surface>()
+    private val batch=SpriteBatch()
     var width=1; private set
     var height=1; private set
     override fun onSurfaceCreated(gl:GL10?,config:EGLConfig?) {
-        GLES20.glClearColor(0f,0f,0f,1f); GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glClearColor(0f,0f,0f,1f); GLES20.glDisable(GLES20.GL_DEPTH_TEST); batch.create()
     }
     override fun onSurfaceChanged(gl:GL10?,w:Int,h:Int) {
         width=w.coerceAtLeast(1); height=h.coerceAtLeast(1)
         GLES20.glViewport(0,0,width,height)
         listOf(1,2,3).forEach { createSurface(it,width,height) }
     }
-    override fun onDrawFrame(gl:GL10?) { GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER,0); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT); onFrame() }
+    override fun onDrawFrame(gl:GL10?) {
+        bindMain()
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        onFrame()
+        // L2 scene is composed first; L3 lighting is blended above it.
+        surfaces[2]?.let { batch.draw(it.texture,0f,0f,width.toFloat(),height.toFloat(),width,height) }
+        surfaces[3]?.let {
+            GLES20.glEnable(GLES20.GL_BLEND)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            batch.draw(it.texture,0f,0f,width.toFloat(),height.toFloat(),width,height)
+        }
+        GLES20.glDisable(GLES20.GL_BLEND)
+    }
     fun createSurface(id:Int,w:Int,h:Int):Surface {
         surfaces[id]?.let { deleteSurface(it) }
         val tex=IntArray(1); GLES20.glGenTextures(1,tex,0)
@@ -43,5 +56,5 @@ class RenderDevice(private val onFrame:()->Unit={}): GLSurfaceView.Renderer {
     fun textureForBitmap(bitmap:Bitmap):Int { val t=IntArray(1); GLES20.glGenTextures(1,t,0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,t[0]); GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0); return t[0] }
     fun setBlend(mode:Int,rate:Float=1f) { GLES20.glEnable(GLES20.GL_BLEND); when(mode) { 0->GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA); 1->GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE); else->GLES20.glBlendFunc(GLES20.GL_ONE,GLES20.GL_ONE_MINUS_SRC_ALPHA) } }
     private fun deleteSurface(s:Surface) { GLES20.glDeleteFramebuffers(1,intArrayOf(s.framebuffer),0); GLES20.glDeleteTextures(1,intArrayOf(s.texture),0) }
-    fun release() { surfaces.values.forEach(::deleteSurface); surfaces.clear() }
+    fun release() { surfaces.values.forEach(::deleteSurface); surfaces.clear(); batch.release() }
 }
