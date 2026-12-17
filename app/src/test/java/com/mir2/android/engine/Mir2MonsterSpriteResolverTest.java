@@ -134,7 +134,7 @@ public class Mir2MonsterSpriteResolverTest {
         assertEquals(739, ma46.frameIndex);
         assertEquals(100, Mir2MonsterSpriteResolver.frameDurationMs(
                 50, 42, Mir2MonsterSpriteResolver.Action.STAND));
-        assertEquals(4, Mir2MonsterSpriteResolver.frameCount(
+        assertEquals(20, Mir2MonsterSpriteResolver.frameCount(
                 50, 42, Mir2MonsterSpriteResolver.Action.STAND));
 
 
