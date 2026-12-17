@@ -63,9 +63,10 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
             boolean iLib = "#ILIB".equals(magic);
             boolean compactHeader = "WMAGC".equals(magic);
             boolean delphiHeader = !iLib && !compactHeader && isDelphiTitle(prefix);
-            if (!iLib && !compactHeader && !delphiHeader) {
-                throw new IOException("Unsupported WIL header/title");
-            }
+            // The proven Delphi client reader accepts the ordinary 41-byte
+            // title layout without requiring a particular vendor string.
+            // Keep the stricter Pascal-title test only for the palette variant;
+            // unknown-but-well-formed titles still use the standard layout.
 
             int bitVersion;
             int imageCount;
@@ -142,9 +143,8 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
             boolean iIndx = "#INDX".equals(magic);
             boolean compactHeader = "WIMAG".equals(magic);
             boolean delphiHeader = !iIndx && !compactHeader && isDelphiTitle(prefix);
-            if (!iIndx && !compactHeader && !delphiHeader) {
-                throw new IOException("Unsupported WIX header/title");
-            }
+            // As in the original client, non-magic WIX files use the 5+36
+            // byte title followed by count/version and the offset table.
 
             if (iIndx) {
                 index.seek(44L);
