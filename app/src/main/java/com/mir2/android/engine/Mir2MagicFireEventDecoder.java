@@ -65,6 +65,10 @@ public final class Mir2MagicFireEventDecoder {
             return new Event(message.recog, message.tag, message.series,
                     targetX, 0, message.param, true);
         }
+        if (body.length != 0) {
+            throw new IllegalArgumentException(
+                    "SM_MAGICFIRE body must be empty or contain a packed Delphi integer");
+        }
         // The body-less RunGate variant packs type/effect number into Series and
         // uses Param/Tag as target map coordinates.
         return new Event(message.recog, message.series & 0xff,
