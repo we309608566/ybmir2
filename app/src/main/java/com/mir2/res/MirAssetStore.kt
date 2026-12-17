@@ -12,43 +12,48 @@ class MirAssetStore(private val root: File = File("/sdcard/mir2")) {
         return root
     }
 
+    private fun findDirectory(vararg names: String): File {
+        val children = requireRoot().listFiles()?.filter { it.isDirectory }.orEmpty()
+        return names.firstNotNullOfOrNull { expected ->
+            children.firstOrNull { it.name.equals(expected, ignoreCase = true) }
+        } ?: File(requireRoot(), names.first())
+    }
+
+    fun dataDirectory(): File = findDirectory("data")
+    fun mapDirectory(): File = findDirectory("map")
+    fun soundDirectory(): File = findDirectory("wav", "sound")
+    fun musicDirectory(): File = findDirectory("music")
+
     fun openLibraries(): Map<String, WzlLibrary> {
-        val data = File(requireRoot(), "Data")
-        if (!data.isDirectory) throw FileNotFoundException("Mir2 Data directory missing: ${data.absolutePath}")
+        val data = dataDirectory()
+        if (!data.isDirectory) throw FileNotFoundException("Mir2 data directory missing: ${data.absolutePath}")
         val files = data.listFiles()?.filter { it.isFile && it.extension.equals("wzl", true) }.orEmpty()
+        val indexes = data.listFiles()?.filter { it.isFile && it.extension.equals("wzx", true) }
+            .orEmpty().associateBy { it.nameWithoutExtension.lowercase() }
         if (files.isEmpty()) Log.e(TAG, "No WZL libraries found under ${data.absolutePath}")
         files.sortedBy { it.name.lowercase() }.forEach { file ->
             try {
-                val library = Wzl.open(file)
+                val indexFile = indexes[file.nameWithoutExtension.lowercase()]
+                    ?: throw FileNotFoundException("Companion WZX missing for ${file.name}")
+                val index = Wzx.read(indexFile)
+                val library = Wzl.open(file, index)
                 opened[file.nameWithoutExtension] = library
-                val tag = library.versionTag.joinToString("") { "%02X".format(it) }
-                Log.i(TAG, "Opened WZL name=${file.name} version=$tag entries=${library.entries.size}")
+                Log.i(TAG, "Opened WZL/WZX data=${file.name} index=${indexFile.name} frames=${library.entries.size} title=${index.title}")
             } catch (t: Throwable) {
-                Log.e(TAG, "Unable to open WZL file=${file.name}", t)
+                Log.e(TAG, "Unable to open WZL/WZX pair data=${file.name}", t)
             }
         }
-        data.listFiles()?.filter { it.isFile && it.extension.equals("wix", true) }?.forEach { indexFile ->
-            try {
-                val index = Wix.read(indexFile)
-                val matching = opened[indexFile.nameWithoutExtension]
-                if (matching != null && matching.entries.size != index.size) {
-                    Log.e(TAG, "WIX/WZL count mismatch name=${indexFile.name} wix=${index.size} wzl=${matching.entries.size}")
-                } else {
-                    Log.i(TAG, "Read WIX name=${indexFile.name} title=${index.title} entries=${index.size}")
-                }
-            } catch (t: Throwable) {
-                Log.e(TAG, "Unable to read WIX file=${indexFile.name}", t)
-            }
+        val legacyIndexes = data.listFiles()?.filter { it.isFile && it.extension.equals("wix", true) }.orEmpty()
+        if (legacyIndexes.isNotEmpty()) {
+            Log.w(TAG, "Legacy WIX indexes detected count=${legacyIndexes.size}; primary WZL path requires WZX")
         }
         return opened.toMap()
     }
 
-    fun library(name: String): WzlLibrary? = opened[name]
+    fun library(name: String): WzlLibrary? =
+        opened.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+
     fun createFrameStore(): WzlFrameStore = WzlFrameStore(opened.toMap())
-    fun dataDirectory(): File = File(requireRoot(), "Data")
-    fun mapDirectory(): File = File(requireRoot(), "Map")
-    fun soundDirectory(): File = File(requireRoot(), "Sound")
-    fun musicDirectory(): File = File(requireRoot(), "Music")
 
     companion object { private const val TAG = "Mir2AssetStore" }
 }
