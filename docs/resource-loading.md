@@ -75,9 +75,11 @@ Implemented: fixed external directory resolution, Android storage permission flo
 
 Not yet implemented or validated: verification against the actual ten-anniversary asset files, comparison of legacy WIL/WIX fallback output against older real archives, exact on-device visual comparison of original login screens, and real-server TCP integration into the interactive UI. The current interactive flow uses the in-process mock protocol backend.
 
-## Optional login-gate server configuration
+## Remote login-gate module (not enabled in the current UI)
 
-When a remote login gate is intentionally configured, place a UTF-8 `server.cfg` directly in `/storage/emulated/0/mir2` (next to `data`, `map`, and `wav`):
+The TCP session backend and validated `server.cfg` parser are implemented as injectable modules, but the current Canvas UI performs session operations synchronously on the main thread. The Activity therefore remains on the in-process local mock backend until those operations are moved to a worker thread. The current app does not activate a remote connection from `server.cfg`.
+
+The prepared UTF-8 configuration format is:
 
 ```ini
 host=login.example.com
@@ -87,4 +89,4 @@ connect_timeout_ms=5000
 response_timeout_ms=10000
 ```
 
-Only `host`, `port`, `server_name`, `connect_timeout_ms`, and `response_timeout_ms` are accepted. The first three are required; timeout values are optional and bounded. Lines beginning with `#` or `;` are comments. If `server.cfg` is absent, the app keeps the in-process local mock server. An invalid configuration is rejected and the app continues with the local mock server. Do not put account passwords or other secrets in this file.
+When remote login is enabled after the UI is made asynchronous, this file will be placed directly in `/storage/emulated/0/mir2`, next to `data`, `map`, and `wav`. Only `host`, `port`, `server_name`, `connect_timeout_ms`, and `response_timeout_ms` are accepted. The first three are required; timeout values are optional and bounded. Lines beginning with `#` or `;` are comments. Do not put account passwords or other secrets in this file.
