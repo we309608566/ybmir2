@@ -32,6 +32,11 @@ public final class Mir2ProtocolPacket {
         return new Mir2ProtocolPacket(header, body);
     }
 
+    /** Returns the still-encoded body for Delphi messages that concatenate independently encoded records. */
+    public byte[] encodedBodyBytes() {
+        return Arrays.copyOf(encodedBody, encodedBody.length);
+    }
+
     /** Returns a defensive copy of the decoded body; binary bodies remain binary. */
     public byte[] bodyBytes() {
         return Mir2ProtocolCodec.decode6Bit(encodedBody);
