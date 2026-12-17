@@ -910,6 +910,24 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void nearestDoorUsesServerDoorIdAndIgnoresOpenOrLockedDoors() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            int x = world.playerTileX() + 1;
+            int y = world.playerTileY();
+            world.updateServerDoor(77, x, y, false, false);
+            Mir2WorldScene.DoorState nearest = world.nearestServerDoor(1);
+            assertNotNull(nearest);
+            assertEquals(77, nearest.id);
+            assertEquals(x, nearest.tileX);
+            world.updateServerDoor(77, x, y, false, true);
+            assertNull(world.nearestServerDoor(1));
+            world.updateServerDoor(77, x, y, true, false);
+            assertNull(world.nearestServerDoor(1));
+        }
+    }
+
     @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
