@@ -126,6 +126,40 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void keepsBoundedServerMagicFireEventsAndClearsFailedCaster() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            for (int id = 1; id <= 65; id++) {
+                byte[] target = java.nio.ByteBuffer.allocate(4)
+                        .order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(id).array();
+                Mir2SessionResponse message = new Mir2SessionResponse(
+                        Mir2ProtocolMessageIds.SM_MAGIC_FIRE, id, 2, 3, 0x0605,
+                        new String(target, java.nio.charset.StandardCharsets.ISO_8859_1));
+                world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(message));
+            }
+            java.util.List<Mir2MagicFireEventDecoder.Event> pending =
+                    world.drainServerMagicFireEvents();
+            assertEquals(64, pending.size());
+            assertEquals(2, pending.get(0).casterId);
+            assertEquals(65, pending.get(63).casterId);
+
+            byte[] target = new byte[] { 1, 0, 0, 0 };
+            world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
+                    new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                            700, 1, 1, 0x0101,
+                            new String(target, java.nio.charset.StandardCharsets.ISO_8859_1))));
+            world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
+                    new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                            701, 1, 1, 0x0101,
+                            new String(target, java.nio.charset.StandardCharsets.ISO_8859_1))));
+            world.clearServerMagicFireEventsForCaster(700);
+            pending = world.drainServerMagicFireEvents();
+            assertEquals(1, pending.size());
+            assertEquals(701, pending.get(0).casterId);
+        }
+    }
+
     @Test public void appliesRunGateGroundItemShowUpdateAndHideByServerObjectId() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
