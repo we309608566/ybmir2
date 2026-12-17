@@ -1,13 +1,14 @@
 package com.mir2.res
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.File
 import java.io.RandomAccessFile
 
 class BinaryIndexTest {
     @Test
-    fun readsWixHeaderAndOffsets() {
+    fun readsLegacyWixHeaderAndOffsets() {
         val file = File.createTempFile("mir2-index", ".wix")
         try {
             RandomAccessFile(file, "rw").use { raf ->
@@ -16,7 +17,6 @@ class BinaryIndexTest {
                 writeIntLE(raf, 7)
                 writeIntLE(raf, 52)
                 writeIntLE(raf, 60)
-                raf.write(byteArrayOf(0, 0, 0, 0))
             }
             val index = Wix.read(file)
             assertEquals(2, index.size)
@@ -27,27 +27,70 @@ class BinaryIndexTest {
     }
 
     @Test
-    fun readsAndValidatesWzlDirectoryChain() {
-        val file = File.createTempFile("mir2-library", ".wzl")
+    fun readsWzxHeaderAndFrameOffsets() {
+        val file = File.createTempFile("mir2-index", ".wzx")
         try {
             RandomAccessFile(file, "rw").use { raf ->
-                raf.write(byteArrayOf('W'.code.toByte(), 'Z'.code.toByte(), 'L'.code.toByte(), '1'.code.toByte()))
+                raf.write(ByteArray(40) { if (it == 0) 'M'.code.toByte() else 0 })
                 writeIntLE(raf, 2)
+                writeIntLE(raf, 0)
                 writeIntLE(raf, 16)
-                writeIntLE(raf, 28)
-                writeIntLE(raf, 28)
-                writeIntLE(raf, 0)
                 writeIntLE(raf, 40)
-                writeIntLE(raf, 0)
-                writeIntLE(raf, 0)
-                writeIntLE(raf, 41)
-                raf.write(byteArrayOf(0, 0, 0, 0))
             }
-            val library = Wzl.open(file)
-            assertEquals(2, library.entries.size)
-            assertEquals(28, library.entries[0].nextOffset)
-            assertEquals(41, library.entries[1].dataOffset)
+            val index = Wzx.read(file)
+            assertEquals(2, index.size)
+            assertEquals(0, index.versionFlag)
+            assertEquals(16, index[0])
+            assertEquals(40, index[1])
         } finally { file.delete() }
+    }
+
+    @Test
+    fun readsWzlFrameHeadersUsingWzxOffsets() {
+        val wzl = File.createTempFile("mir2-library", ".wzl")
+        val wzx = File.createTempFile("mir2-library", ".wzx")
+        try {
+            RandomAccessFile(wzl, "rw").use { raf ->
+                raf.seek(16)
+                writeFrameHeader(raf, 2, 2, -3, 4, 1)
+                raf.write(0)
+                raf.seek(40)
+                writeFrameHeader(raf, 1, 1, 2, -1, 1)
+                raf.write(0)
+            }
+            RandomAccessFile(wzx, "rw").use { raf ->
+                raf.write(ByteArray(40))
+                writeIntLE(raf, 2)
+                writeIntLE(raf, 0)
+                writeIntLE(raf, 16)
+                writeIntLE(raf, 40)
+            }
+            val library = Wzl.open(wzl, Wzx.read(wzx))
+            assertEquals(2, library.entries.size)
+            assertEquals(2, library.entries[0].header?.width)
+            assertEquals(-3, library.entries[0].header?.offsetX)
+            assertEquals(4, library.entries[0].header?.offsetY)
+            assertEquals(1, library.entries[1].header?.width)
+            assertFalse(library.entries[0].header?.is16Bit ?: true)
+        } finally {
+            wzl.delete()
+            wzx.delete()
+        }
+    }
+
+    private fun writeFrameHeader(raf: RandomAccessFile, width: Int, height: Int, x: Int, y: Int, compressedSize: Int) {
+        raf.write(0)
+        raf.write(byteArrayOf(0, 0, 0))
+        writeShortLE(raf, width)
+        writeShortLE(raf, height)
+        writeShortLE(raf, x)
+        writeShortLE(raf, y)
+        writeIntLE(raf, compressedSize)
+    }
+
+    private fun writeShortLE(raf: RandomAccessFile, value: Int) {
+        raf.write(value and 0xff)
+        raf.write((value ushr 8) and 0xff)
     }
 
     private fun writeIntLE(raf: RandomAccessFile, value: Int) {
