@@ -10,6 +10,7 @@ class WzlFrameStore(
     private val names = libraries.keys.sortedBy { it.lowercase() }
     private val byName = names.associateBy { it.lowercase() }
     private val handles = HandleTable(cacheBytes)
+    private val fallback = FallbackChain(libraries)
 
     init {
         names.forEachIndexed { libraryIndex, name ->
@@ -32,17 +33,11 @@ class WzlFrameStore(
         val libraryIndex = names.indexOf(canonical)
         val handle = (libraryIndex shl 24) or (frameIndex and 0x00ffffff)
         handles.bitmap(handle)?.let { return it }
-        val meta = handles.metadata(handle)
-        if (meta == null) {
-            Log.e(TAG, "Unknown frame library=$libraryName index=$frameIndex")
-            return null
+        val bitmap = fallback.resolve(canonical, frameIndex) { library, index ->
+            val entry = library.entries.getOrNull(index) ?: return@resolve null
+            PicDecoder.decode(library.file, entry.dataOffset.toLong())?.bitmap
         }
-        val bitmap = PicDecoder.decode(meta.library, meta.entry.dataOffset.toLong())?.bitmap
-        if (bitmap == null) {
-            Log.e(TAG, "Frame decode failed file=${meta.library.name} index=${meta.entry.index}")
-            return null
-        }
-        handles.putBitmap(handle, bitmap)
+        if (bitmap != null) handles.putBitmap(handle, bitmap)
         return bitmap
     }
 
