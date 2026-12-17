@@ -219,11 +219,11 @@ public class Mir2WorldSceneTest {
             int selected = world.selectMonsterAtWorld(3 * 48f + 24f, 2 * 32f + 16f, 1);
             assertEquals(monsterId, selected);
             assertEquals(monsterId, world.combatWorld().selectedMonsterId());
+            assertTrue(world.buildCommands().stream().anyMatch(command ->
+                    command.pass() == SceneRenderer.Pass.OVERLAY));
             assertTrue(world.attack(Mir2LocalProtocolServer.CM_HIT, 4, session));
             assertEquals(18, world.combatWorld().monster(monsterId).hp);
             assertNotNull(world.combatWorld().selectedMonster());
-            assertTrue(world.buildCommands().stream().anyMatch(command ->
-                    command.pass() == SceneRenderer.Pass.OVERLAY));
         }
     }
 
