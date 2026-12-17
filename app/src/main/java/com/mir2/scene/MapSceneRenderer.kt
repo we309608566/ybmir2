@@ -23,8 +23,12 @@ class MapSceneRenderer(
         val centerY = canvas.height / 2f
         val columns = (canvas.width / tileWidth).toInt() + 4
         val rows = (canvas.height / tileHeight).toInt() + 4
-        val startX = (cameraX - columns / 2f).toInt().coerceAtLeast(0)
-        val startY = (cameraY - rows / 2f).toInt().coerceAtLeast(0)
+        val halfColumns = columns / 2f
+        val halfRows = rows / 2f
+        val cameraTileX = if (map.width > columns) cameraX.coerceIn(halfColumns, map.width - halfColumns) else map.width / 2f
+        val cameraTileY = if (map.height > rows) cameraY.coerceIn(halfRows, map.height - halfRows) else map.height / 2f
+        val startX = (cameraTileX - halfColumns).toInt().coerceAtLeast(0)
+        val startY = (cameraTileY - halfRows).toInt().coerceAtLeast(0)
         val endX = (startX + columns).coerceAtMost(map.width)
         val endY = (startY + rows).coerceAtMost(map.height)
 
@@ -36,8 +40,8 @@ class MapSceneRenderer(
                     val id = layerId(tile, layer)
                     if (id == 0) continue
                     val bitmap = frameFor(layer, id) ?: continue
-                    val screenX = centerX + (x - cameraX) * tileWidth
-                    val screenY = centerY + (y - cameraY) * tileHeight
+                    val screenX = centerX + (x - cameraTileX) * tileWidth
+                    val screenY = centerY + (y - cameraTileY) * tileHeight
                     canvas.drawBitmap(bitmap, screenX, screenY, paint)
                 }
             }
