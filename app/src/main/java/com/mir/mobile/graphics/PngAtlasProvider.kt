@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Optional PNG atlas fallback.
@@ -24,6 +25,8 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
     private val atlases = ConcurrentHashMap<String, Atlas>()
     private val bitmaps = ConcurrentHashMap<String, Bitmap>()
     private val pending = ConcurrentHashMap.newKeySet<String>()
+    private val lifecycleLock = Any()
+    private val generation = AtomicLong(0L)
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "MirPngAtlasDecode").apply { isDaemon = true }
     }
@@ -70,6 +73,7 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
             return SpriteFrame(0, 0, rect.width(), rect.height(), null, key)
         }
         if (pending.add(key)) {
+            val requestGeneration = generation.get()
             worker.execute {
                 try {
                     val source = BitmapFactory.decodeFile(atlas.imageFile.absolutePath)
@@ -79,9 +83,17 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
                             "Atlas frame outside image bounds"
                         }
                         val crop = Bitmap.createBitmap(source, rect.left, rect.top, rect.width(), rect.height())
-                        bitmaps.put(key, crop)?.let { previous ->
-                            if (previous !== crop && !previous.isRecycled) previous.recycle()
+                        val published = synchronized(lifecycleLock) {
+                            if (generation.get() != requestGeneration || atlases[lib.id.lowercase()] !== atlas) {
+                                false
+                            } else {
+                                bitmaps.put(key, crop)?.let { previous ->
+                                    if (previous !== crop && !previous.isRecycled) previous.recycle()
+                                }
+                                true
+                            }
                         }
+                        if (!published && !crop.isRecycled) crop.recycle()
                     } finally {
                         if (!source.isRecycled) source.recycle()
                     }
@@ -100,8 +112,12 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
     override fun palette(id: String): IntArray? = null
 
     fun clearDecoded(recycle: Boolean = true) {
-        val values = bitmaps.values.toList()
-        bitmaps.clear()
+        val values = synchronized(lifecycleLock) {
+            // Invalidate in-flight PNG decodes before clearing. Workers may finish,
+            // but cannot publish a stale bitmap after this critical section.
+            generation.incrementAndGet()
+            bitmaps.values.toList().also { bitmaps.clear() }
+        }
         if (recycle) values.distinct().forEach { if (!it.isRecycled) it.recycle() }
     }
 
