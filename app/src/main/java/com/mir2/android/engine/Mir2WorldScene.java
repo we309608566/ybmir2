@@ -895,6 +895,7 @@ public final class Mir2WorldScene implements Closeable {
     @Override public synchronized void close() throws IOException {
         if (closed) return;
         closed = true;
+        pendingServerMagicFire.clear();
         IOException failure = null;
         try { collisionMapFile.close(); } catch (IOException e) { failure = e; }
         try { mapRuntime.close(); } catch (IOException e) {
