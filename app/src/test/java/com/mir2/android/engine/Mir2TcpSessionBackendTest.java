@@ -269,8 +269,12 @@ public class Mir2TcpSessionBackendTest {
                         byte[] move = readClientFrame(peer.getInputStream());
                         assertEquals(Mir2LocalProtocolServer.CM_WALK, requestHeader(move)[1]);
                         assertEquals(2, requestHeader(move)[2]);
-                        writeResponseWithPosition(peer.getOutputStream(),
+                        java.io.ByteArrayOutputStream walkResponses = new java.io.ByteArrayOutputStream();
+                        writeResponseWithPosition(walkResponses,
                                 Mir2LocalProtocolServer.SM_WALK, 1, 129, 128, 2);
+                        writeResponse(walkResponses, 203, 0, "nearby-object");
+                        peer.getOutputStream().write(walkResponses.toByteArray());
+                        peer.getOutputStream().flush();
                         byte[] run = readClientFrame(peer.getInputStream());
                         assertEquals(Mir2LocalProtocolServer.CM_RUN, requestHeader(run)[1]);
                         assertEquals(2, requestHeader(run)[2]);
@@ -321,6 +325,10 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(129, moved.param);
                     assertEquals(128, moved.tag);
                     assertEquals(2, moved.series);
+                    java.util.List<Mir2SessionResponse> movementEvents = backend.drainServerEvents();
+                    assertEquals(1, movementEvents.size());
+                    assertEquals(203, movementEvents.get(0).ident);
+                    assertEquals("nearby-object", movementEvents.get(0).body);
                     Mir2SessionResponse ran = backend.move(2, true, new Mir2MapCollision(map));
                     assertEquals(Mir2LocalProtocolServer.SM_RUN, ran.ident);
                     assertEquals(130, ran.param);
