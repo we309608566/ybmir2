@@ -30,6 +30,16 @@ public class Mir2MonsterSpriteResolverTest {
         assertEquals(2520 + 80 + 3 * 10 + 2, walk.frameIndex);
     }
 
+    @Test public void usesOriginalMA14ActionTickIntervals() {
+        assertEquals(200, Mir2MonsterSpriteResolver.frameDurationMs(18, Mir2MonsterSpriteResolver.Action.STAND));
+        assertEquals(160, Mir2MonsterSpriteResolver.frameDurationMs(18, Mir2MonsterSpriteResolver.Action.WALK));
+        assertEquals(100, Mir2MonsterSpriteResolver.frameDurationMs(18, Mir2MonsterSpriteResolver.Action.ATTACK));
+        assertEquals(100, Mir2MonsterSpriteResolver.frameDurationMs(18, Mir2MonsterSpriteResolver.Action.STRUCK));
+        assertEquals(120, Mir2MonsterSpriteResolver.frameDurationMs(18, Mir2MonsterSpriteResolver.Action.DIE));
+        assertEquals(100, Mir2MonsterSpriteResolver.frameDurationMs(18, Mir2MonsterSpriteResolver.Action.DEATH));
+        assertEquals(0, Mir2MonsterSpriteResolver.frameDurationMs(0, Mir2MonsterSpriteResolver.Action.STAND));
+    }
+
     @Test public void unsupportedRacesAndInvalidFramesDoNotGuessResourceIndexes() {
         assertNull(Mir2MonsterSpriteResolver.resolve(
                 19, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0));
