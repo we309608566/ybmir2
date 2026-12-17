@@ -70,7 +70,8 @@ public class Mir2CombatWorldTest {
         assertTrue(world.pickup(first));
         assertTrue(world.pickup(second));
         assertEquals(12, world.inventoryCount("金币"));
-        assertTrue(world.groundItems().isEmpty());
+        assertEquals(1, world.groundItems().size());
+        assertEquals(far, world.groundItems().get(0).id);
     }
 
     @Test public void npcConversationRequiresNearbyPositionAndReturnsDialogueOptions() {
