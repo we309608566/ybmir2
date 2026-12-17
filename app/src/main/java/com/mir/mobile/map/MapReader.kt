@@ -112,7 +112,7 @@ object MapReader {
         b.position(54)
         val cells=Array(h){Array(w){CellInfo()} }
         for(x in 0 until w)for(y in 0 until h) {
-            val back=(b.int xor 0xAA38AA38)
+            val back=(b.int xor 0xAA38AA38.toInt())
             val middle=(b.short.toInt() xor xorKey) and 0xffff
             val front=(b.short.toInt() xor xorKey) and 0xffff
             val door=b.get().toInt() and 0x7f;val doorOffset=b.get().toInt() and 255
