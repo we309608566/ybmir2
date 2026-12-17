@@ -33,6 +33,13 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_SKELETON = 33;
     public static final int SM_NOW_DEATH = 34;
     public static final int SM_ABILITY = 52;
+    public static final int SM_ADD_ITEM = 200;
+    public static final int SM_BAG_ITEMS = 201;
+    public static final int SM_DEL_ITEM = 202;
+    public static final int SM_UPDATE_ITEM = 203;
+    public static final int SM_SEND_USE_ITEMS = 621;
+    public static final int SM_DEL_ITEMS = 709;
+    public static final int SM_STD_ITEMS = 715;
     public static final int SM_SEND_MY_MAGIC = 211;
     public static final int SM_HEALTH_SPELL_CHANGED = 53;
     public static final int SM_MAP_DESCRIPTION = 54;
@@ -99,6 +106,13 @@ public final class Mir2ProtocolMessageIds {
             case SM_TWIN_HIT:
             case SM_MOVE_FAIL:
             case SM_ALIVE:
+            case SM_ADD_ITEM:
+            case SM_BAG_ITEMS:
+            case SM_DEL_ITEM:
+            case SM_UPDATE_ITEM:
+            case SM_SEND_USE_ITEMS:
+            case SM_DEL_ITEMS:
+            case SM_STD_ITEMS:
             case SM_SEND_MY_MAGIC:
             case SM_ABILITY:
             case SM_STRUCK:
