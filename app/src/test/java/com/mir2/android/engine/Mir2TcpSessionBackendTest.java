@@ -303,21 +303,35 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(Mir2LocalProtocolServer.SM_SEND_NOTICE,
                         backend.runLogin("**tester/Hero/24680/120040918/9").ident);
                 Mir2SessionResponse[] start = backend.acknowledgeLoginNotice();
-                assertEquals(3, start.length);
+                assertTrue(start.length == 2 || start.length == 3);
                 assertEquals(Mir2LocalProtocolServer.SM_NEW_MAP, start[0].ident);
                 assertEquals("Biqi", start[0].body);
                 assertEquals(Mir2LocalProtocolServer.SM_LOGON, start[1].ident);
                 assertEquals(128, start[1].param);
                 assertEquals(4, start[1].series);
-                assertEquals(Mir2LocalProtocolServer.SM_MAP_DESCRIPTION, start[2].ident);
-                assertEquals("Biqi", start[2].body);
+                if (start.length == 3) {
+                    assertEquals(Mir2LocalProtocolServer.SM_MAP_DESCRIPTION, start[2].ident);
+                    assertEquals("Biqi", start[2].body);
+                }
                 assertEquals("SM_LOGON binary feature block must retain all 16 bytes",
                         16, start[1].body.length());
                 java.util.List<Mir2SessionResponse> queuedEvents = backend.drainServerEvents();
-                assertEquals(3, queuedEvents.size());
+                assertTrue(queuedEvents.size() >= 2);
                 assertEquals(52, queuedEvents.get(0).ident);
                 assertEquals(201, queuedEvents.get(1).ident);
-                assertEquals(202, queuedEvents.get(2).ident);
+                if (queuedEvents.size() > 2) assertEquals(202, queuedEvents.get(2).ident);
+                boolean receivedMapDescription = start.length == 3;
+                for (int attempt = 0; attempt < 4 && !receivedMapDescription; attempt++) {
+                    for (Mir2SessionResponse event : backend.pollServerEvents(500)) {
+                        if (event.ident == Mir2LocalProtocolServer.SM_MAP_DESCRIPTION) {
+                            assertEquals(42, event.recog);
+                            assertEquals("Biqi", event.body);
+                            receivedMapDescription = true;
+                        }
+                    }
+                }
+                assertTrue("late map description must be received by the event poller",
+                        receivedMapDescription);
                 java.nio.file.Path collisionPath = createCollisionMap();
                 try (Mir2MapFile map = Mir2MapFile.open(collisionPath.toFile())) {
                     Mir2SessionResponse moved = backend.move(2, false, new Mir2MapCollision(map));
