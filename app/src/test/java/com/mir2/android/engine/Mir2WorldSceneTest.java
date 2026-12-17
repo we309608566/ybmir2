@@ -48,6 +48,8 @@ public class Mir2WorldSceneTest {
         writeLibrary(data, "Npc", 5000, npcFrames);
         writeLibrary(data, "DnItems", 128, 42);
         writeLibrary(data, "Magic", 171, 170);
+        writeLibrary(data, "Mon21", 202, 201);
+        writeLibrary(data, "Mon22", 207, 206);
         ByteBuffer mapData = ByteBuffer.allocate(52 + 4 * 4 * 12).order(ByteOrder.LITTLE_ENDIAN);
         mapData.putShort((short) 4).putShort((short) 4);
         byte[] title = "Biqi".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
@@ -194,6 +196,31 @@ public class Mir2WorldSceneTest {
             CountingRenderTarget expired = new CountingRenderTarget();
             renderer.render(world.buildCommands(), world.camera(), expired);
             assertEquals(baseline.frameDraws, expired.frameDraws);
+        }
+    }
+
+    @Test public void rendersDedicatedDelphiMt13FramesFromExternalMon21AndMon22Archives()
+            throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+            byte[] targetId = new byte[] { 1, 0, 0, 0 };
+            world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
+                    new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                            1, 1, 1, (31 << 8) | 13,
+                            new String(targetId, java.nio.charset.StandardCharsets.ISO_8859_1))));
+            world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
+                    new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                            2, 1, 1, (36 << 8) | 13,
+                            new String(targetId, java.nio.charset.StandardCharsets.ISO_8859_1))));
+            world.advanceAnimation(16);
+            CountingRenderTarget rendered = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), rendered);
+            assertEquals("mt13 should use the dedicated Mon21 and Mon22 archive frames",
+                    baseline.frameDraws + 2, rendered.frameDraws);
         }
     }
 
