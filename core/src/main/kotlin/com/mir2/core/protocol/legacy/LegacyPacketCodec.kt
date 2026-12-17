@@ -11,7 +11,16 @@ object LegacyPacketCodec {
         body: ByteArray = ByteArray(0),
         syncCode: Int
     ): ByteArray {
-        val payload = message.encode() + LegacySixBitCodec.encode(body)
+        return encodeClientRawBody(message, LegacySixBitCodec.encode(body), syncCode)
+    }
+
+    /** Appends a body that is already encoded as one or more independent 6-bit segments. */
+    fun encodeClientRawBody(
+        message: LegacyDefaultMessage,
+        encodedBody: ByteArray,
+        syncCode: Int
+    ): ByteArray {
+        val payload = message.encode() + encodedBody
         return LegacyFrameDecoder.encodeClientFrame(payload, syncCode)
     }
 
@@ -19,7 +28,15 @@ object LegacyPacketCodec {
         message: LegacyDefaultMessage,
         body: ByteArray = ByteArray(0)
     ): ByteArray {
-        val payload = message.encode() + LegacySixBitCodec.encode(body)
+        return encodeServerRawBody(message, LegacySixBitCodec.encode(body))
+    }
+
+    /** Server-side counterpart for independently encoded fixed records. */
+    fun encodeServerRawBody(
+        message: LegacyDefaultMessage,
+        encodedBody: ByteArray
+    ): ByteArray {
+        val payload = message.encode() + encodedBody
         return LegacyFrameDecoder.encodeServerFrame(payload)
     }
 
@@ -36,7 +53,7 @@ object LegacyPacketCodec {
             LegacySixBitCodec.decode(encodedBody)
         }
         if (encodedBody.isNotEmpty() && body.isEmpty()) return null
-        return LegacyPacket(message, body, frame.clientSyncCode)
+        return LegacyPacket(message, body, frame.clientSyncCode, encodedBody)
     }
 
     /** Decodes a raw legacy payload such as the special **runlogin message. */
@@ -47,5 +64,7 @@ object LegacyPacketCodec {
 data class LegacyPacket(
     val message: LegacyDefaultMessage,
     val body: ByteArray,
-    val clientSyncCode: Byte?
+    val clientSyncCode: Byte?,
+    /** Original encoded body bytes, preserving separately encoded fixed records. */
+    val rawBody: ByteArray = ByteArray(0)
 )

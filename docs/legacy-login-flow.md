@@ -19,7 +19,12 @@
 | 删除角色 | CM_DELCHR (102) | 角色名 |
 | 选择角色 | CM_SELCHR (103) | `account/characterName` |
 
-以上 body 在客户端中作为独立字节串做 6-bit 编码，再拼在 16 字符的 TDefaultMessage 编码后。注册/资料更新不是普通分隔字符串：参考服务端按固定大小的 UserEntry 与 UserEntryAdd 结构解码。
+普通字符串 body 在客户端中独立做 6-bit 编码，再拼在 16 字符的 TDefaultMessage 编码后。注册/资料更新不是普通分隔字符串：参考服务端按两个独立编码段解码 UserEntry 与 UserEntryAdd，不能先把两个段合并后只解码一次。
+
+- `TUserEntry` 固定 148 字节，编码段 198 字符；字段宽度依次为 11/11/21/15/15/21/13/41 字节（含每个 Delphi 短字符串的长度字节）。
+- `TUserEntryAdd` 固定 143 字节，编码段 191 字符；字段宽度依次为 21/13/11/16/41/41 字节。
+- Kotlin `LegacyUserEntryCodec` 已按两个编码段分别解码，并验证每个短字符串长度不超过字段容量；默认使用 GBK，可显式传入其他字符集。
+- `LegacyPacket.rawBody` 保留消息头之后的原始编码 body；`encodeClientRawBody`/`encodeServerRawBody` 用于已经分段编码的结构。业务 handler 尚未接入。
 
 ## 版本差异与禁止猜测项
 

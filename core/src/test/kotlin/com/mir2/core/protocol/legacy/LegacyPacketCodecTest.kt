@@ -17,6 +17,7 @@ class LegacyPacketCodecTest {
         assertNotNull(packet)
         assertEquals(message, packet!!.message)
         assertArrayEquals(body, packet.body)
+        assertArrayEquals(LegacySixBitCodec.encode(body), packet.rawBody)
         assertEquals('4'.code.toByte(), packet.clientSyncCode)
     }
 
@@ -31,6 +32,7 @@ class LegacyPacketCodecTest {
         assertNotNull(packet)
         assertEquals(message, packet!!.message)
         assertArrayEquals(body, packet.body)
+        assertArrayEquals(LegacySixBitCodec.encode(body), packet.rawBody)
         assertEquals(null, packet.clientSyncCode)
     }
 
