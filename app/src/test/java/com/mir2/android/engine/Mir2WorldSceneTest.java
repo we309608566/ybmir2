@@ -929,7 +929,7 @@ public class Mir2WorldSceneTest {
             world.updateServerDoor(1, x, y, false, false);
             Mir2WorldScene.DoorState nearest = world.nearestServerDoor(1);
             assertNotNull(nearest);
-            assertEquals(77, nearest.id);
+            assertEquals(1, nearest.id);
             assertEquals(x, nearest.tileX);
             world.updateServerDoor(1, x, y, false, true);
             assertNull(world.nearestServerDoor(1));
