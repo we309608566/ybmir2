@@ -52,7 +52,7 @@ object LegacySixBitCodec {
     fun decode(source: ByteArray): ByteArray {
         if (source.isEmpty()) return ByteArray(0)
         val destination = ByteArray(source.size)
-        val masks = intArrayOf(0, 0, 0, 0xFC, 0xF8, 0xF0, 0xE0, 0xC0)
+        val masks = intArrayOf(0, 0, 0xFC, 0xF8, 0xF0, 0xE0, 0xC0)
         var bitPosition = 2
         var madeBits = 0
         var outputPosition = 0
