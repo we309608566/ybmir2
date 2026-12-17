@@ -20,6 +20,11 @@ public interface Mir2SessionBackend {
         return java.util.Collections.emptyList();
     }
     Mir2SessionResponse move(int direction, boolean run, Mir2MapCollision collision) throws IOException;
+    /** Original Delphi movement layout: Recog=MakeLong(destination X, destination Y), Tag=direction. */
+    default Mir2SessionResponse move(int direction, boolean run, int targetX, int targetY,
+                                     Mir2MapCollision collision) throws IOException {
+        return move(direction, run, collision);
+    }
     /** Sends a basic attack action; unsupported backends return null. */
     default Mir2SessionResponse attack(int messageId, int direction) throws IOException { return null; }
     /** Original Delphi CM_HIT layout: Recog=MakeLong(player X, player Y), Tag=direction. */
