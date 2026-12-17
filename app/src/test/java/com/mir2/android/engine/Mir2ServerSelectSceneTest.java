@@ -91,7 +91,7 @@ public class Mir2ServerSelectSceneTest {
                 new Mir2ServerSelectScene.Server("一区", 1),
                 new Mir2ServerSelectScene.Server("二区", 2),
                 new Mir2ServerSelectScene.Server("三区", 3)));
-        assertEquals(0, scene.hitServer(371.7f, 320.5f));
+        assertEquals(0, scene.hitServer(371.7f, 319.7f));
         assertEquals(1, scene.hitServer(371.7f, 355.7f));
         assertEquals(2, scene.hitServer(371.7f, 391.7f));
     }
