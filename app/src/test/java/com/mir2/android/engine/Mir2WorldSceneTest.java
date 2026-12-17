@@ -478,7 +478,7 @@ public class Mir2WorldSceneTest {
             assertEquals(Mir2PlayerController.Motion.ATTACK, world.playerMotion());
             assertEquals(232, world.playerBodyFrameIndex());
             assertTrue(session.protocolTrace().stream()
-                    .anyMatch(line -> line.contains("CM_3014 dir=4 -> SM_14")));
+                    .anyMatch(line -> line.contains("CM_3014 x=") && line.contains("dir=4 -> SM_14")));
             assertFalse(world.attack(Mir2LocalProtocolServer.CM_HIT, 4, session));
             world.advanceAnimation(85L * 6L);
             assertEquals(Mir2PlayerController.Motion.STAND, world.playerMotion());
