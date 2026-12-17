@@ -2419,7 +2419,22 @@ public final class Mir2LoginCanvasView extends View {
                             invalidate();
                         });
                     } else {
-                        Toast.makeText(getContext(), "附近没有可交互目标", Toast.LENGTH_SHORT).show();
+                        com.mir2.android.engine.Mir2WorldScene.DoorState door =
+                                scene.nearestServerDoor(2);
+                        if (door != null) {
+                            executeSessionCommand(() -> {
+                                session.openDoor(door.id, door.tileX, door.tileY);
+                                return Boolean.TRUE;
+                            }, (sent, failure) -> {
+                                if (worldScene != scene) return;
+                                if (failure != null) loadError = "开门请求失败：" + failure.getMessage();
+                                else Toast.makeText(getContext(), "开门请求已发送",
+                                        Toast.LENGTH_SHORT).show();
+                                invalidate();
+                            });
+                        } else {
+                            Toast.makeText(getContext(), "附近没有可交互目标", Toast.LENGTH_SHORT).show();
+                        }
                     }
                 }
             } catch (IOException | RuntimeException error) {
