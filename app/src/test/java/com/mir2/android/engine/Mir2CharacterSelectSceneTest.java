@@ -290,7 +290,7 @@ public class Mir2CharacterSelectSceneTest {
         assertTrue(scene.characters().isEmpty());
     }
 
-    @Test public void hugeFrameDeltaAdvancesAnimationsWithoutOverflowOrUnboundedLoops() {
+    @Test public void hugeFrameDeltaAdvancesAnimationsWithoutOverflowOrUnboundedLoops() throws Exception {
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
                 Collections.emptyList());
         scene.beginCreate();
@@ -298,7 +298,7 @@ public class Mir2CharacterSelectSceneTest {
         assertEquals((int) ((Long.MAX_VALUE / 300L) % 16L), scene.createPreviewFrame());
     }
 
-    @Test public void hugeFrameDeltaCompletesFreezeAndUnfreezeTransitions() {
+    @Test public void hugeFrameDeltaCompletesFreezeAndUnfreezeTransitions() throws Exception {
         Mir2MockLoginSession.CharacterInfo first = new Mir2MockLoginSession.CharacterInfo(
                 "c1", "Hero1", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
         Mir2MockLoginSession.CharacterInfo second = new Mir2MockLoginSession.CharacterInfo(
