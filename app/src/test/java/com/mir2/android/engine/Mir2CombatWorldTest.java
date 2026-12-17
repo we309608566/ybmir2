@@ -143,6 +143,14 @@ public class Mir2CombatWorldTest {
         assertEquals(Mir2PlayerController.Motion.SIT_DOWN, controller.motion());
     }
 
+    @Test public void classifiesOnlyDelphiRaceFiftyAsNpcActor() {
+        assertTrue(Mir2CombatWorld.isNpcRace(50));
+        assertFalse(Mir2CombatWorld.isNpcRace(10));
+        assertFalse(Mir2CombatWorld.isNpcRace(12));
+        assertFalse(Mir2CombatWorld.isNpcRace(15));
+        assertFalse(Mir2CombatWorld.isNpcRace(18));
+    }
+
     @Test public void appliesLiveServerNpcAppearanceNameMovementAndRemoval() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         assertTrue(world.upsertServerNpc(8200, 3, 4, 6, 23));
