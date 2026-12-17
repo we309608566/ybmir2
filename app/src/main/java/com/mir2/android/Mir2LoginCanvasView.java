@@ -63,6 +63,7 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2WorldEventPump worldEventPump;
     private final Mir2SessionCommandExecutor sessionCommands = new Mir2SessionCommandExecutor();
     private boolean sessionCommandPending;
+    private boolean movementCommandPending;
     private Mir2CombatWorld savedCombatWorld;
     private boolean savedRunMode;
     private boolean joystickActive;
@@ -147,6 +148,28 @@ public final class Mir2LoginCanvasView extends View {
             invalidate();
         }
     }
+    private void executeMovementCommand(final Mir2WorldScene scene, final int direction) {
+        if (movementCommandPending || sessionCommands.isClosed()) return;
+        movementCommandPending = true;
+        try {
+            sessionCommands.submit(() -> scene.move(direction, session), this::post,
+                    (moved, failure) -> {
+                        movementCommandPending = false;
+                        if (failure != null) {
+                            loadError = "比奇地图通信失败：" + failure.getMessage();
+                        } else if (Boolean.TRUE.equals(moved)) {
+                            int footstepSound = scene.consumeFootstepSoundIndex();
+                            if (footstepSound >= 0) playOriginalSound(footstepSound);
+                        }
+                        invalidate();
+                    });
+        } catch (RuntimeException rejected) {
+            movementCommandPending = false;
+            loadError = "移动命令无法提交：" + rejected.getMessage();
+            invalidate();
+        }
+    }
+
     /** Starts the bounded RunGate receiver only for a real TCP world session. */
     private synchronized void startWorldEventPump() {
         stopWorldEventPump();
@@ -390,11 +413,11 @@ public final class Mir2LoginCanvasView extends View {
                     long movementInterval = worldScene.isRunMode()
                             ? com.mir2.android.engine.Mir2LocalProtocolServer.DEFAULT_RUN_INTERVAL_MS
                             : com.mir2.android.engine.Mir2LocalProtocolServer.DEFAULT_WALK_INTERVAL_MS;
-                    if (now - lastMovementTick >= movementInterval) {
-                        if (worldScene.move(joystickDirection, session)) {
-                            int footstepSound = worldScene.consumeFootstepSoundIndex();
-                            if (footstepSound >= 0) playOriginalSound(footstepSound);
-                        }
+                    if (now - lastMovementTick >= movementInterval && !movementCommandPending) {
+                        // RunGate movement is a blocking request/response operation.
+                        // Never perform it from onDraw: rendering and touch input must
+                        // remain responsive while the server confirms each tile step.
+                        executeMovementCommand(worldScene, joystickDirection);
                         lastMovementTick = now;
                     }
                 }
