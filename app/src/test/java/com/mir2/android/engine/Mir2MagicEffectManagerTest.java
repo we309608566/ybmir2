@@ -81,6 +81,14 @@ public class Mir2MagicEffectManagerTest {
         assertEquals(1, manager.activeCount());
     }
 
+    @Test public void hugeFrameDeltaAfterPriorProgressCannotOverflowEffectLifetime() {
+        Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
+        assertTrue(manager.add(event(10, 0, 1), 24, 16));
+        manager.advance(100);
+        manager.advance(Long.MAX_VALUE);
+        assertEquals("effect must expire after a saturated frame delta", 0, manager.activeCount());
+    }
+
     @Test public void boundsActiveEffectListAndKeepsNewestServerEvents() {
         Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
         for (int caster = 1; caster <= 129; caster++) {
