@@ -193,6 +193,20 @@ public class Mir2CombatWorldTest {
         assertEquals(item, world.groundItems().get(0).id);
     }
 
+    @Test public void preservesOriginalLooksAndAppearancesForWorldEntityRendering() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
+        int itemId = world.dropItem("疗伤药", 2, 2, 3, 417);
+        world.addNpc(7, "比奇城守卫", 3, 2, 35, "欢迎来到比奇城。", Collections.singletonList("离开"));
+
+        Mir2CombatWorld.GroundItem item = world.groundItems().get(0);
+        Mir2CombatWorld.Npc npc = world.npcs().get(0);
+        assertEquals(itemId, item.id);
+        assertEquals(417, item.lookIndex);
+        assertEquals(35, npc.appearance);
+        assertEquals(-1, world.dropItem("无外观物品", 1, 2, 2) > 0
+                ? world.groundItems().get(1).lookIndex : 0);
+    }
+
     @Test public void rejectsInvalidEntitiesAndCapsWorldCollections() {
         Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 10, 0);
         try { world.spawnMonster("", 1, 0, 0, 0); fail(); }
