@@ -104,6 +104,7 @@ public final class Mir2LoginCanvasView extends View {
     public synchronized void setSession(Mir2MockLoginSession newSession) {
         if (newSession == null) throw new IllegalArgumentException("session is required");
         if (worldScene != null) throw new IllegalStateException("cannot replace a session while in the world");
+        stopWorldEventPump();
         if (session != null) session.close();
         session = newSession;
         selectedServerName = null;
@@ -114,6 +115,7 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     public synchronized void closeSession() {
+        stopWorldEventPump();
         if (session != null) session.close();
     }
     /** Starts the bounded RunGate receiver only for a real TCP world session. */
