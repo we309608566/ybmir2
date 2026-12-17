@@ -11,18 +11,14 @@ enum class WixError(val code: Int) {
 class WixIndexException(val error: WixError, message: String) : Exception(message)
 
 /** WIX layout: 40-byte visible title, uint32 entry count, then uint32 LE offsets. */
-class WixIndex private constructor(private val offsets: LongArray, private val wilLength: Long) {
+class WixIndex private constructor(private val offsets: LongArray, private val nextOffsets: LongArray, private val wilLength: Long) {
     val imageCount: Int get() = offsets.size
 
     fun frameSlice(imageNumber: Int): FrameSlice? {
         if (imageNumber < 0 || imageNumber >= offsets.size) return null
         val start = offsets[imageNumber]
         if (start == 0L) return null
-        var next = wilLength
-        for (i in imageNumber + 1 until offsets.size) {
-            val candidate = offsets[i]
-            if (candidate != 0L) { next = candidate; break }
-        }
+        val next = nextOffsets[imageNumber]
         if (start >= next || next > wilLength) return null
         return FrameSlice(start, next - start)
     }
@@ -62,7 +58,13 @@ class WixIndex private constructor(private val offsets: LongArray, private val w
                 }
                 entries[i] = value
             }
-            return WixIndex(entries, wilLength)
+            val nextOffsets = LongArray(entries.size)
+            var next = wilLength
+            for (i in entries.indices.reversed()) {
+                nextOffsets[i] = next
+                if (entries[i] != 0L) next = entries[i]
+            }
+            return WixIndex(entries, nextOffsets, wilLength)
         }
     }
 }
