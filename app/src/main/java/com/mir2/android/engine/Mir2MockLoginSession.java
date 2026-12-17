@@ -23,6 +23,7 @@ public final class Mir2MockLoginSession {
     private String worldMapName;
     private int worldSpawnX = -1, worldSpawnY = -1, worldDirection = 4;
     private String worldMapDescription = "";
+    private int worldMapMusicId = -1;
     private int worldDress, worldHair, worldWeapon, worldJob, worldGender;
     private final Mir2SessionBackend protocolServer;
 
@@ -270,11 +271,16 @@ public final class Mir2MockLoginSession {
         // A real TCP gate may send it asynchronously after SM_NEWMAP + SM_LOGON;
         // do not reject a valid world entry while that event pump is pending.
         String mapDescription = "";
+        int mapMusicId = -1;
         if (startMessages.length == 3) {
             if (startMessages[2] == null
                     || startMessages[2].ident != Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
-                    || startMessages[2].body.trim().isEmpty()) return false;
+                    || startMessages[2].body.trim().isEmpty()
+                    || startMessages[2].recog < -1) return false;
+            // Original Delphi ClientGetMapDescription stores Msg.Recog in g_nMapMusic
+            // and passes it to PlayMapMusic; body is the map description text.
             mapDescription = startMessages[2].body;
+            mapMusicId = startMessages[2].recog;
         }
         byte[] logonBody = startMessages[1].body.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
         if (logonBody.length < 12) return false;
