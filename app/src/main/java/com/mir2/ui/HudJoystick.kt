@@ -40,9 +40,9 @@ class HudJoystick(
         style = Paint.Style.FILL
     }
 
-    var vector: Vector = Vector(0f, 0f)
+    @Volatile var vector: Vector = Vector(0f, 0f)
         private set
-    var isPressed: Boolean = false
+    @Volatile var isPressed: Boolean = false
         private set
 
     fun pointerDown(x: Float, y: Float): Boolean {
@@ -82,7 +82,7 @@ class WalkRunToggle(
     private val bounds: RectF = RectF(166f, 475f, 258f, 520f)
 ) {
     enum class Mode { WALK, RUN }
-    var mode: Mode = Mode.WALK
+    @Volatile var mode: Mode = Mode.WALK
         private set
     val isRunning: Boolean get() = mode == Mode.RUN
 
