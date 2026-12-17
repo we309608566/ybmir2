@@ -205,6 +205,21 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         final int actorId = event.recog;
+        if (event.ident == Mir2ProtocolMessageIds.SM_SPELL) {
+            if (actorId == session.worldActorId()) {
+                worldScene.beginSpell();
+            } else {
+                com.mir2.android.engine.Mir2CombatWorld.RemoteHuman caster =
+                        worldScene.combatWorld().remoteHuman(actorId);
+                if (caster != null) {
+                    com.mir2.android.engine.Mir2PlayerController controller = caster.controller();
+                    worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
+                            controller.direction(), caster.feature(),
+                            com.mir2.android.engine.Mir2PlayerController.Motion.SPELL);
+                }
+            }
+            return;
+        }
         if (actorId == session.worldActorId()) return;
         if (event.ident == Mir2ProtocolMessageIds.SM_HIDE
                 || event.ident == Mir2ProtocolMessageIds.SM_DISAPPEAR
