@@ -25,3 +25,17 @@ class ProtocolTest {
         assertEquals(7, decoded.third)
     }
 }
+
+class MovementCodecTest {
+    @Test
+    fun movementRequestRoundTripsDirectionCoordinatesAndMode() {
+        val request = MovementCodec.Request(7, 123, 45, true)
+        assertEquals(request, MovementCodec.decodeRequest(MovementCodec.encodeRequest(request)))
+    }
+
+    @Test
+    fun authoritativePositionRoundTrips() {
+        val position = MovementCodec.Position(100, 101)
+        assertEquals(position, MovementCodec.decodePosition(MovementCodec.encodePosition(position)))
+    }
+}
