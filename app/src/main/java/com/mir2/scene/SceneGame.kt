@@ -42,8 +42,8 @@ class SceneGame(
     @Volatile private var playerMaxMp = playerInfo?.maxMp ?: 50
 
     fun applyServerPosition(x: Int, y: Int) {
-        playerX = x.coerceIn(0f, 255f)
-        playerY = y.coerceIn(0f, 255f)
+        playerX = x.toFloat().coerceIn(0f, 255f)
+        playerY = y.toFloat().coerceIn(0f, 255f)
     }
 
     fun updatePlayerInfo(info: com.mir2.net.PlayerInfo) {
@@ -82,8 +82,9 @@ class SceneGame(
     }
 
     override fun draw(canvas: Canvas) {
-        if (mapRenderer != null) {
-            mapRenderer.draw(canvas, playerX, playerY)
+        val activeMapRenderer = mapRenderer
+        if (activeMapRenderer != null) {
+            activeMapRenderer.draw(canvas, playerX, playerY)
         } else {
             canvas.drawColor(Color.BLACK)
             paint.color = Color.rgb(220, 195, 150)
