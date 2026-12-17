@@ -236,10 +236,11 @@ public class WzlWzxLibraryTest {
         image.put((byte) 1).put((byte) 0).put((byte) 0).put((byte) 0);
         Files.write(root.resolve("ChrSel.wzl"), wzl);
 
-        ByteBuffer index = ByteBuffer.allocate(52).order(ByteOrder.LITTLE_ENDIAN);
-        index.put("#INDX".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-        index.position(44);
-        index.putInt(1).putInt(1081);
+        ByteBuffer index = ByteBuffer.allocate(49).order(ByteOrder.LITTLE_ENDIAN);
+        index.put("Mir2 original index title".getBytes(
+                java.nio.charset.StandardCharsets.US_ASCII));
+        index.position(41);
+        index.putInt(1).putInt(1081); // bit-version 1: first offset starts at byte 45
         Files.write(root.resolve("ChrSel.wzx"), index.array());
 
         try (WzlWzxLibrary library = WzlWzxLibrary.open(
