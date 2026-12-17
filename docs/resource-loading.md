@@ -55,7 +55,7 @@ The shared asset store caches either format through the same immutable ARGB fram
 
 ## Renderer integration
 
-Ground drops use the original `DnItems` library, indexed directly by the server-provided `Looks` value (`DnItems.wzl` with WIL/WIX fallback through the shared resource store). NPC body frames use `Npc.wzl` and the source-derived `GetNpcOffset` appearance table; appearances 42–47 are treated as effect-only with no body frame. Both paths retain diagnostic markers when the supplied index or corresponding resource is unavailable.
+Ground drops use the original `DnItems` library, indexed directly by the server-provided `Looks` value (`DnItems.wzl` with WIL/WIX fallback through the shared resource store). NPC body frames use `Npc.wzl` and the source-derived `GetNpcOffset` appearance table; appearances 42–47 use the MA46 20-frame non-directional stand band at 100 ms per frame. Both paths retain diagnostic markers when the supplied index or corresponding resource is unavailable.
 
 `SceneRenderer.DrawSurface.drawFrame` accepts decoded frames from either image format without exposing Android Canvas to game commands. The Android adapter converts immutable ARGB pixels into cached bitmaps and draws at `anchor + (offsetX, offsetY)`. The asset store has bounded LRUs for open WZL/WZX or WIL/WIX libraries and decoded frames; the Android bitmap cache is separately bounded by bytes.
 
