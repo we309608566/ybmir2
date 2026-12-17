@@ -395,6 +395,8 @@ public final class Mir2WorldScene implements Closeable {
                         + "  Lv." + status.level, 12, 24, 13, 0xffffffff);
                 surface.text("经验 " + status.experience + "  金币 " + status.gold,
                         12, 43, 11, 0xffffe082);
+                surface.text("负重 " + status.weight + "  装备 " + status.wearWeight
+                        + "  手持 " + status.handWeight, 12, 60, 10, 0xffd7e5f5);
 
             }
         });
