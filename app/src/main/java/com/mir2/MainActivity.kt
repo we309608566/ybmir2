@@ -5,14 +5,18 @@ import android.os.Bundle
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.content.pm.ActivityInfo
-import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.view.MotionEvent
 import android.view.View
+import com.mir2.engine.Canvas2D
+import com.mir2.engine.Loop
 
 class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var surface: SurfaceView
+    private val canvas2D = Canvas2D()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var loop: Loop? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,28 +31,33 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         setContentView(surface)
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) = renderInitialFrame(holder)
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = renderInitialFrame(holder)
-    override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        loop = Loop(holder, update = { /* P0 logic tick; gameplay systems attach in later milestones */ }) { canvas ->
+            canvas2D.begin(canvas) { logical, p ->
+                logical.drawColor(Color.BLACK)
+                p.color = Color.rgb(210, 190, 145)
+                p.textSize = 28f
+                logical.drawText("MIR2 · Kotlin Engine", 330f, 250f, p)
+                p.textSize = 16f
+                logical.drawText("P0 · 960×540 · SurfaceView / Canvas", 320f, 285f, p)
+            }
+        }.also { it.start() }
+    }
 
-    private fun renderInitialFrame(holder: SurfaceHolder) {
-        val canvas: Canvas = holder.lockCanvas() ?: return
-        try {
-            canvas.drawColor(Color.BLACK)
-            val sx = canvas.width / 960f
-            val sy = canvas.height / 540f
-            val scale = minOf(sx, sy)
-            canvas.save()
-            canvas.translate((canvas.width - 960f * scale) / 2f, (canvas.height - 540f * scale) / 2f)
-            canvas.scale(scale, scale)
-            paint.color = Color.rgb(210, 190, 145)
-            paint.textSize = 28f
-            canvas.drawText("MIR2 · Kotlin Engine Bootstrap", 280f, 250f, paint)
-            paint.textSize = 16f
-            canvas.drawText("P0 SurfaceView / Canvas baseline", 350f, 285f, paint)
-            canvas.restore()
-        } finally {
-            holder.unlockCanvasAndPost(canvas)
-        }
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        loop?.stop()
+        loop = null
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        return event.action == MotionEvent.ACTION_DOWN || super.onTouchEvent(event)
+    }
+
+    override fun onPause() {
+        loop?.stop()
+        loop = null
+        super.onPause()
     }
 }
