@@ -43,8 +43,9 @@ class SceneGame(
     @Volatile private var playerMaxMp = playerInfo?.maxMp ?: 50
 
     fun applyServerPosition(x: Int, y: Int) {
-        playerX = x.toFloat().coerceIn(0f, 255f)
-        playerY = y.toFloat().coerceIn(0f, 255f)
+        val map = mapRenderer?.map
+        playerX = x.toFloat().coerceIn(0f, (map?.width?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
+        playerY = y.toFloat().coerceIn(0f, (map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
     }
 
     fun updatePlayerInfo(info: com.mir2.net.PlayerInfo) {
@@ -82,9 +83,11 @@ class SceneGame(
         if (!v.active) { movementSendAccumulator = 0L; return }
         val speed = if (walkRun.isRunning) 0.005f else 0.0025f
         val dtMs = deltaNanos / 1_000_000f
-        val nextX = (playerX + v.x * speed * dtMs).coerceIn(0f, 255f)
-        val nextY = (playerY + v.y * speed * dtMs).coerceIn(0f, 255f)
         val map = mapRenderer?.map
+        val maxX = (map?.width?.minus(1) ?: 255).coerceAtLeast(0).toFloat()
+        val maxY = (map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat()
+        val nextX = (playerX + v.x * speed * dtMs).coerceIn(0f, maxX)
+        val nextY = (playerY + v.y * speed * dtMs).coerceIn(0f, maxY)
         if (map == null || map.isWalkable(nextX.toInt(), nextY.toInt())) {
             playerX = nextX
             playerY = nextY
