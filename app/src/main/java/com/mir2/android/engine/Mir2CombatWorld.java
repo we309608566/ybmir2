@@ -165,6 +165,7 @@ public final class Mir2CombatWorld {
     private final Map<Integer, Item> items = new LinkedHashMap<>();
     private final Map<Integer, Npc> npcs = new LinkedHashMap<>();
     private final Map<String, Integer> inventory = new LinkedHashMap<>();
+    private final List<Mir2BagItemsDecoder.Item> serverBagItems = new ArrayList<>();
     private final Map<Integer, Long> cooldownUntil = new LinkedHashMap<>();
     private final List<String> eventLog = new ArrayList<>();
     private int nextMonsterId = 1;
@@ -914,6 +915,16 @@ public final class Mir2CombatWorld {
             result.add(new InventoryStack(entry.getKey(), entry.getValue()));
         }
         return Collections.unmodifiableList(result);
+    }
+
+    /** Replaces the server-authoritative bag snapshot without touching local mock inventory. */
+    public synchronized void updateServerBagItems(List<Mir2BagItemsDecoder.Item> items) {
+        serverBagItems.clear();
+        if (items != null) serverBagItems.addAll(items);
+    }
+
+    public synchronized List<Mir2BagItemsDecoder.Item> serverBagItems() {
+        return Collections.unmodifiableList(new ArrayList<>(serverBagItems));
     }
 
     public synchronized List<String> eventLog() {
