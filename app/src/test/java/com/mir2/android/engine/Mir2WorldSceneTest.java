@@ -166,6 +166,25 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void rendersNpcHealthBarAfterServerVitalsArrive() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+
+            world.combatWorld().addNpc(7, "比奇城守卫", 1, 1, 1, "欢迎。",
+                    java.util.Collections.singletonList("离开"));
+            assertTrue(world.updateServerNpcVitals(7, 40, 100));
+
+            CountingRenderTarget withVitals = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), withVitals);
+            assertEquals("NPC HP background and current-health fill should be drawn",
+                    baseline.fillRectDraws + 2, withVitals.fillRectDraws);
+        }
+    }
+
     @Test public void appliesServerConfirmedLocalPlayerAttackStruckAndDeathActions()
             throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
