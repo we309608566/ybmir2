@@ -9,6 +9,8 @@ import com.mir2.core.resource.WixIndexException
 import com.mir2.core.resource.WilFrameDecoder
 import com.mir2.core.resource.WixIndex
 import java.io.File
+import java.io.ByteArrayOutputStream
+import java.util.zip.InflaterInputStream
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -63,24 +65,57 @@ class WilWixBitmapRepository(
     private fun readPair(baseName: String): Pair<ByteArray, ByteArray>? {
         val wilName = "$baseName.wil"
         val wixName = "$baseName.wix"
+        val zlName = "$baseName.zl"
         return try {
             val diskWil = File(root, wilName)
             val diskWix = File(root, wixName)
-            if (diskWil.isFile && diskWil.canRead() && diskWix.isFile && diskWix.canRead()) {
-                return diskWil.readBytes() to diskWix.readBytes()
+            val diskZl = File(root, zlName)
+            if (diskWix.isFile && diskWix.canRead()) {
+                if (diskWil.isFile && diskWil.canRead()) return diskWil.readBytes() to diskWix.readBytes()
+                if (diskZl.isFile && diskZl.canRead()) {
+                    return inflateZlib(diskZl.readBytes()) to diskWix.readBytes()
+                }
             }
-            // Never mix one disk member with one APK asset member.
+
+            // APK fallback is treated as a complete pair; never mix disk and asset members.
+            val assetWix = readAsset(wixName) ?: run {
+                Log.e(TAG, "WIX_FILE_MISSING code=1202 file=$wixName")
+                return null
+            }
             val assetWil = readAsset(wilName)
-            val assetWix = readAsset(wixName)
-            if (assetWil != null && assetWix != null) return assetWil to assetWix
-            if (!diskWil.isFile && assetWil == null) Log.w(TAG, "WIL_FILE_MISSING file=$wilName")
-            if (!diskWix.isFile && assetWix == null) Log.w(TAG, "WIX_FILE_MISSING file=$wixName")
+            if (assetWil != null) return assetWil to assetWix
+            val assetZl = readAsset(zlName)
+            if (assetZl != null) return inflateZlib(assetZl) to assetWix
+
+            Log.e(TAG, "WIL_OR_ZL_FILE_MISSING code=1201 base=$baseName")
             null
         } catch (error: Exception) {
-            Log.e(TAG, "WIL_WIX_PAIR_READ_FAILED base=$baseName", error)
+            Log.e(TAG, "WIL_WIX_PAIR_READ_FAILED code=1204 base=$baseName", error)
             null
         }
     }
+
+    /** .zl is treated as one zlib-compressed WIL data file, paired with its .wix index. */
+    private fun inflateZlib(compressed: ByteArray): ByteArray {
+        val output = ByteArrayOutputStream()
+        InflaterInputStream(compressed.inputStream()).use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (output.size().toLong() + count > MAX_INFLATED_BYTES) {
+                    throw IllegalArgumentException("decompressed .zl exceeds safety limit")
+                }
+                output.write(buffer, 0, count)
+            }
+        }
+        return output.toByteArray()
+    }
+
+    private fun readAsset(name: String): ByteArray? = try {
+        assets.open("mir2/$name").use { it.readBytes() }
+    } catch (_: java.io.FileNotFoundException) { null }
+      catch (_: java.io.IOException) { null }
 
     private fun readAsset(name: String): ByteArray? = try {
         assets.open("mir2/$name").use { it.readBytes() }
@@ -113,6 +148,7 @@ class WilWixBitmapRepository(
 
     companion object {
         private const val TAG = "Mir2WIL"
+        private const val MAX_INFLATED_BYTES = 256L * 1024L * 1024L
         private fun cacheBudgetKb(): Int {
             val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024).toInt()
             return (maxMemoryKb / 8).coerceIn(4 * 1024, 64 * 1024)
