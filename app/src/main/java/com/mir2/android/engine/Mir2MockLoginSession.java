@@ -335,6 +335,13 @@ public final class Mir2MockLoginSession {
         return protocolServer.move(direction, run, collision);
     }
 
+    /** Receives unsolicited world-state messages from the active RunGate backend. */
+    public synchronized List<Mir2SessionResponse> pollServerEvents(int timeoutMs)
+            throws java.io.IOException {
+        requireStage(Stage.WORLD);
+        return protocolServer.pollServerEvents(timeoutMs);
+    }
+
     public synchronized List<String> protocolTrace() { return protocolServer.trace(); }
 
     /**
