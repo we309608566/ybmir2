@@ -4,6 +4,8 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
 
 Current Android app version: **0.0.11** (versionCode 26). The downloadable APK is debug-signed for sideload testing and is published only after the full unit-test suite and APK assembly pass.
 
+Version 0.0.11 includes the native login-to-BiQi local mock flow, Delphi-compatible resource and scene handling, joystick walk/run, source-correct one-way RunGate movement and basic-attack requests, asynchronous `SM_MOVEFAIL` correction, and serialized background network/event handling. Live merchant trading, server-authoritative combat/skills, and inventory synchronization remain separate server-integration work requiring the operator's actual `server.cfg`.
+
 ## Runtime contract
 
 - Landscape, fullscreen Android activity; startup opens the login canvas directly.
