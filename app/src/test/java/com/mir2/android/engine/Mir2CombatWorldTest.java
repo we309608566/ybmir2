@@ -193,6 +193,19 @@ public class Mir2CombatWorldTest {
         assertEquals(item, world.groundItems().get(0).id);
     }
 
+    @Test public void npcIdleAnimationAdvancesOnTheSharedWorldClock() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
+        world.addNpc(1, "守卫", 3, 2, 1, "你好", Collections.singletonList("离开"));
+        Mir2CombatWorld.Npc npc = world.npcs().get(0);
+        assertEquals(0, npc.animationFrame());
+        world.advanceAnimation(199);
+        assertEquals(0, npc.animationFrame());
+        world.advanceAnimation(1);
+        assertEquals(1, npc.animationFrame());
+        world.advanceAnimation(600);
+        assertEquals(0, npc.animationFrame());
+    }
+
     @Test public void preservesOriginalLooksAndAppearancesForWorldEntityRendering() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
         int itemId = world.dropItem("疗伤药", 2, 2, 3, 417);
