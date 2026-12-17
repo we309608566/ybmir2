@@ -48,7 +48,7 @@ public final class Mir2MonsterSpriteResolver {
                 || action == null || animationFrame < 0) return null;
 
         // pyq0109/mirgo GetRaceByPM: race 13,14,17,18,23 use MA14.
-        if (race != 18) return null;
+        if (race != 13 && race != 14 && race != 17 && race != 18 && race != 23) return null;
         ActionInfo info;
         switch (action) {
             case STAND: info = MA14_STAND; break;
