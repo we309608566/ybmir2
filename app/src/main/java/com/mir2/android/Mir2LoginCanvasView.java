@@ -622,6 +622,24 @@ public final class Mir2LoginCanvasView extends View {
                             } else {
                                 details.setPositiveButton("关闭", null);
                             }
+                            details.setNeutralButton("丢弃", (ignored, result) ->
+                                    new android.app.AlertDialog.Builder(getContext())
+                                            .setMessage("确认丢弃 1 个 " + name + "？")
+                                            .setPositiveButton("丢弃", (confirm, which) ->
+                                                    executeSessionCommand(() -> {
+                                                        session.dropItem(item.makeIndex, 1);
+                                                        return Boolean.TRUE;
+                                                    }, (sent, failure) -> {
+                                                        if (failure != null) {
+                                                            loadError = "丢弃物品失败：" + failure.getMessage();
+                                                        } else {
+                                                            Toast.makeText(getContext(), "已提交丢弃请求",
+                                                                    Toast.LENGTH_SHORT).show();
+                                                        }
+                                                        invalidate();
+                                                    }))
+                                            .setNegativeButton("取消", null)
+                                            .show());
                             details.setNegativeButton("返回", null).show();
                         })
                         .setNegativeButton("关闭", null)
