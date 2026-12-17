@@ -111,7 +111,6 @@ class ServerHostService : Service() {
         handler = Handler(checkNotNull(worker).looper)
         Log.i(TAG, "HOST_STARTED")
         checkNotNull(handler).post {
-            serviceRegistry.startAll()
             try {
                 val config = ServerRuntimeConfigLoader().load()
                 startPacketSessionDispatch(config) { sessionId, packet ->
@@ -120,14 +119,19 @@ class ServerHostService : Service() {
                 localSocketHost = LocalSocketHost(
                     onAuthenticatedConnection = ::enqueueAuthenticatedConnection
                 ).also { it.start() }
+                serviceRegistry.startAll()
                 Log.i(TAG, "SERVER_RUNTIME_CONFIG_LOADED")
             } catch (error: Exception) {
                 Log.e(TAG, "SERVER_RUNTIME_NOT_READY; verify /sdcard/mir2/app.json", error)
+                localSocketHost?.close()
+                localSocketHost = null
                 packetDispatcherRunning.set(false)
                 packetDispatcher?.interrupt()
                 packetDispatcher = null
                 packetSessionRegistry?.close()
                 packetSessionRegistry = null
+                serviceRegistry.stopAll()
+                stopSelf()
             }
         }
     }
