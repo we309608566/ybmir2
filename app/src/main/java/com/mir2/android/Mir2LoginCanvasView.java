@@ -1695,18 +1695,21 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private void performWorldAttack() {
-        try {
-            // The original client only starts the next attack from an idle action state.
-            stopJoystick();
-            if (worldScene != null && worldScene.attack(
-                    com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
-                    worldScene.attackDirection(), session)) {
-                playOriginalSound(50); // Delphi SoundUtil: sHitShort.
-            }
-        } catch (IOException | RuntimeException error) {
-            loadError = "攻击动作失败：" + error.getMessage();
-        }
-        invalidate();
+        final Mir2WorldScene scene = worldScene;
+        if (scene == null) return;
+        stopJoystick();
+        final int direction = scene.attackDirection();
+        executeSessionCommand(
+                () -> scene.attack(com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
+                        direction, session),
+                (accepted, failure) -> {
+                    if (worldScene != scene) return;
+                    if (failure != null) {
+                        loadError = "攻击动作失败：" + failure.getMessage();
+                    } else if (Boolean.TRUE.equals(accepted)) {
+                        playOriginalSound(50); // Delphi SoundUtil: sHitShort.
+                    }
+                });
     }
 
     private void performWorldSkill() {
