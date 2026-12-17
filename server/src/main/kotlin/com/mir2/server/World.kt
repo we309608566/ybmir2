@@ -52,8 +52,8 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     }
     fun move(session: Session, x: Int, y: Int, running: Boolean): Db.Character? {
         val character = session.character ?: return null
-        val nx = x.coerceIn(0, 255)
-        val ny = y.coerceIn(0, 255)
+        val nx = x.coerceIn(0, (collisionMap?.width?.minus(1) ?: 255).coerceAtLeast(0))
+        val ny = y.coerceIn(0, (collisionMap?.height?.minus(1) ?: 255).coerceAtLeast(0))
         val maxStep = if (running) 2 else 1
         if (kotlin.math.abs(nx - character.x) > maxStep || kotlin.math.abs(ny - character.y) > maxStep) return null
         if (collisionMap != null && !collisionMap.isWalkable(nx, ny)) return null
