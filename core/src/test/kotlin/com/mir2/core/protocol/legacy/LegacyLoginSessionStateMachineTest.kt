@@ -14,7 +14,6 @@ class LegacyLoginSessionStateMachineTest {
         assertEquals(LegacyLoginPhase.AUTHENTICATED, state.phase)
 
         assertEquals(LegacyRequestKind.QUERY_CHARACTERS, state.begin(LegacyClientOpcode.CM_QUERYCHR))
-        assertEquals(LegacyRequestKind.QUERY_CHARACTERS, state.begin(LegacyClientOpcode.CM_QUERYCHR))
         state.complete(LegacyRequestKind.QUERY_CHARACTERS, success = true)
         assertEquals(LegacyLoginPhase.CHARACTER_LIST_READY, state.phase)
 
@@ -30,6 +29,7 @@ class LegacyLoginSessionStateMachineTest {
     @Test
     fun createOrDeleteInvalidatesPreviouslyQueriedCharacterList() {
         val state = authenticatedState()
+        assertEquals(LegacyRequestKind.QUERY_CHARACTERS, state.begin(LegacyClientOpcode.CM_QUERYCHR))
         state.complete(LegacyRequestKind.QUERY_CHARACTERS, success = true)
         assertEquals(LegacyLoginPhase.CHARACTER_LIST_READY, state.phase)
 
