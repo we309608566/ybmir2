@@ -529,6 +529,13 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(1, dropHeader[2]);
                         assertEquals(0, dropHeader[3]);
                         assertEquals(0, dropHeader[4]);
+                        byte[] goldDrop = readClientFrame(peer.getInputStream());
+                        int[] goldHeader = requestHeader(goldDrop);
+                        assertEquals(Mir2LocalProtocolServer.CM_DROP_GOLD, goldHeader[1]);
+                        assertEquals(500, goldHeader[0]);
+                        assertEquals(0, goldHeader[2]);
+                        assertEquals(0, goldHeader[3]);
+                        assertEquals(0, goldHeader[4]);
                         while (peer.getInputStream().read() != -1) { }
                     }
                 } catch (Throwable failure) {
@@ -673,6 +680,7 @@ public class Mir2TcpSessionBackendTest {
                     backend.takeOffItem(3);
                     backend.useItem(5001);
                     backend.dropItem(5001, 1);
+                    backend.dropGold(500);
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
