@@ -565,6 +565,66 @@ public final class Mir2LoginCanvasView extends View {
         });
     }
 
+    private void showWorldBagDialog() {
+        final Mir2WorldScene scene = worldScene;
+        if (scene == null) return;
+        try {
+            if (session.hasRemoteWorldEventStream()) {
+                List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> items =
+                        scene.combatWorld().serverBagItems();
+                if (items.isEmpty()) {
+                    requestRemoteBagSync();
+                    Toast.makeText(getContext(), "服务器背包为空或正在同步", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String[] labels = new String[items.size()];
+                for (int i = 0; i < items.size(); i++) {
+                    com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(i);
+                    com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
+                            scene.combatWorld().serverItemDefinition(item.itemIndex);
+                    String name = definition == null || definition.name.isEmpty()
+                            ? "物品 #" + item.itemIndex : definition.name;
+                    labels[i] = name + "  " + item.durability + "/" + item.maxDurability;
+                }
+                merchantDialog = new android.app.AlertDialog.Builder(getContext())
+                        .setTitle("背包")
+                        .setItems(labels, (dialog, which) -> {
+                            if (which < 0 || which >= items.size()) return;
+                            com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(which);
+                            com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
+                                    scene.combatWorld().serverItemDefinition(item.itemIndex);
+                            String name = definition == null ? "物品 #" + item.itemIndex : definition.name;
+                            new android.app.AlertDialog.Builder(getContext())
+                                    .setTitle(name)
+                                    .setMessage("耐久：" + item.durability + "/" + item.maxDurability
+                                            + "\nMakeIndex：" + item.makeIndex)
+                                    .setPositiveButton("关闭", null)
+                                    .show();
+                        })
+                        .setNegativeButton("关闭", null)
+                        .create();
+            } else {
+                List<com.mir2.android.engine.Mir2CombatWorld.InventoryStack> stacks =
+                        scene.combatWorld().inventory();
+                String[] labels = new String[stacks.size()];
+                for (int i = 0; i < stacks.size(); i++) {
+                    com.mir2.android.engine.Mir2CombatWorld.InventoryStack stack = stacks.get(i);
+                    labels[i] = stack.name + " ×" + stack.count;
+                }
+                merchantDialog = new android.app.AlertDialog.Builder(getContext())
+                        .setTitle("背包")
+                        .setItems(labels, (dialog, which) -> { })
+                        .setNegativeButton("关闭", null)
+                        .create();
+            }
+            merchantDialog.setOnDismissListener(ignored -> merchantDialog = null);
+            merchantDialog.show();
+        } catch (IOException | RuntimeException error) {
+            loadError = "打开背包失败：" + error.getMessage();
+            invalidate();
+        }
+    }
+
     private void showMerchantBagSelectionDialog(boolean repair) {
         if (worldScene == null) return;
         try {
