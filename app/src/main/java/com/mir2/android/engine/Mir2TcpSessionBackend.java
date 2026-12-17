@@ -310,6 +310,55 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         trace.add("CM_MERCHANTDLGSELECT npc=" + npcId + " tag=" + tag);
     }
 
+    @Override public synchronized void queryMerchantSellPrice(int makeIndex) throws IOException {
+        transport.sendRequest(Mir2ProtocolMessageIds.CM_MERCHANT_QUERY_SELL_PRICE,
+                makeIndex, 0, 0, 0, new byte[0]);
+        trace.add("CM_MERCHANTQUERYPPRICE makeIndex=" + makeIndex);
+    }
+
+    @Override public synchronized void sellMerchantItem(int makeIndex) throws IOException {
+        transport.sendRequest(Mir2ProtocolMessageIds.CM_USER_SELL_ITEM,
+                makeIndex, 0, 0, 0, new byte[0]);
+        trace.add("CM_USERSELLITEM makeIndex=" + makeIndex);
+    }
+
+    @Override public synchronized void buyMerchantItem(int npcId, int makeIndex, String itemName)
+            throws IOException {
+        if (npcId <= 0) throw new IllegalArgumentException("NPC ID must be positive");
+        if (itemName == null || itemName.trim().isEmpty() || itemName.length() > 128) {
+            throw new IllegalArgumentException("merchant item name must be 1..128 characters");
+        }
+        int low = makeIndex & 0xffff;
+        int high = (makeIndex >>> 16) & 0xffff;
+        transport.sendRequest(Mir2ProtocolMessageIds.CM_USER_BUY_ITEM, npcId, low, high, 0,
+                Mir2ProtocolCodec.encodeString(itemName));
+        trace.add("CM_USERBUYITEM npc=" + npcId + " makeIndex=" + makeIndex + " name=" + itemName);
+    }
+
+    @Override public synchronized void getMerchantDetailItems(int npcId, int offset, String menuName)
+            throws IOException {
+        if (npcId <= 0) throw new IllegalArgumentException("NPC ID must be positive");
+        if (offset < 0 || offset > 0xffff) throw new IllegalArgumentException("detail offset must fit uint16");
+        if (menuName == null || menuName.trim().isEmpty() || menuName.length() > 128) {
+            throw new IllegalArgumentException("merchant menu name must be 1..128 characters");
+        }
+        transport.sendRequest(Mir2ProtocolMessageIds.CM_USER_GET_DETAIL_ITEM,
+                npcId, offset, 0, 0, Mir2ProtocolCodec.encodeString(menuName));
+        trace.add("CM_USERGETDETAILITEM npc=" + npcId + " offset=" + offset + " menu=" + menuName);
+    }
+
+    @Override public synchronized void queryMerchantRepairCost(int makeIndex) throws IOException {
+        transport.sendRequest(Mir2ProtocolMessageIds.CM_MERCHANT_QUERY_REPAIR_COST,
+                makeIndex, 0, 0, 0, new byte[0]);
+        trace.add("CM_MERCHANTQUERYREPAIRCOST makeIndex=" + makeIndex);
+    }
+
+    @Override public synchronized void repairMerchantItem(int makeIndex) throws IOException {
+        transport.sendRequest(Mir2ProtocolMessageIds.CM_USER_REPAIR_ITEM,
+                makeIndex, 0, 0, 0, new byte[0]);
+        trace.add("CM_USERREPAIRITEM makeIndex=" + makeIndex);
+    }
+
     @Override public boolean supportsRegistrationProfile() { return true; }
 
     @Override public synchronized Mir2SessionResponse registerAccountProfile(String[] fields) {
