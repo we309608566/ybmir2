@@ -1017,6 +1017,21 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void ignoresServerDoorStateWhenDoorIdDoesNotMatchMapCell() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resourcesWithDoor(), character, 4, 128)) {
+            int x = world.playerTileX() + 1;
+            int y = world.playerTileY();
+            world.updateServerDoor(99, x, y, false, false);
+            Mir2WorldScene.DoorState nearest = world.nearestServerDoor(1);
+            assertNotNull(nearest);
+            assertEquals("MAP door-group ID remains authoritative", 1, nearest.id);
+            assertEquals(x, nearest.tileX);
+            assertEquals(y, nearest.tileY);
+        }
+    }
+
     @Test public void successfulDoorReplyClearsPendingLockAttribution() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
