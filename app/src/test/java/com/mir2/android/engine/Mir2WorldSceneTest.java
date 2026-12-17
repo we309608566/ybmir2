@@ -443,13 +443,17 @@ public class Mir2WorldSceneTest {
         }
     }
 
-    @Test public void rendersOriginalStrawmanSpriteFromMon3WhenVerifiedFrameExists() throws Exception {
+    @Test public void rendersOriginalStrawmanAndDeerSpritesFromMonLibrariesWhenVerifiedFramesExist() throws Exception {
         Mir2ResourcePaths paths = resources();
         writeLibrary(paths.data().toPath(), "Mon3", 2561, 2560);
+        writeLibrary(paths.data().toPath(), "Mon1", 41, 40);
         try (Mir2AssetStore store = new Mir2AssetStore(paths, 4, 8)) {
-            WzlWzxLibrary.Frame frame = store.readFrame("Mon3.wzl", 2560);
-            assertNotNull("Mon3 WZL frame 2560 must be readable", frame);
-            assertEquals(2560, frame.index);
+            WzlWzxLibrary.Frame strawman = store.readFrame("Mon3.wzl", 2560);
+            assertNotNull("Mon3 WZL strawman frame 2560 must be readable", strawman);
+            assertEquals(2560, strawman.index);
+            WzlWzxLibrary.Frame deer = store.readFrame("Mon1.wzl", 40);
+            assertNotNull("Mon1 WZL MA19 deer frame 40 must be readable", deer);
+            assertEquals(40, deer.index);
         }
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
@@ -480,8 +484,10 @@ public class Mir2WorldSceneTest {
                 @Override public void endFrame() { }
             };
             new SceneRenderer().render(world.buildCommands(), world.camera(), target);
-            assertTrue("verified Mon3 appearance frame must be rendered; actual frames=" + drawnFrames,
+            assertTrue("verified Mon3 strawman frame must be rendered; actual frames=" + drawnFrames,
                     drawnFrames.contains(2560));
+            assertTrue("verified Mon1 MA19 deer frame must be rendered; actual frames=" + drawnFrames,
+                    drawnFrames.contains(40));
         }
     }
 
