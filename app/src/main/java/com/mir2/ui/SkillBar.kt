@@ -16,11 +16,11 @@ class SkillBar(
     private val slots = MutableList<MagicSlot?>(6) { null }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    fun setMagicList(serverMagic: List<MagicSlot>) {
+    @Synchronized fun setMagicList(serverMagic: List<MagicSlot>) {
         for (i in slots.indices) slots[i] = serverMagic.getOrNull(i)
     }
 
-    fun slotAt(x: Float, y: Float): Int? {
+    @Synchronized fun slotAt(x: Float, y: Float): Int? {
         for (i in slots.indices) {
             val rect = rect(i)
             if (rect.contains(x, y)) return i
@@ -28,9 +28,9 @@ class SkillBar(
         return null
     }
 
-    fun magicAt(x: Float, y: Float): MagicSlot? = slotAt(x, y)?.let { slots[it] }
+    @Synchronized fun magicAt(x: Float, y: Float): MagicSlot? = slotAt(x, y)?.let { slots[it] }
 
-    fun draw(canvas: Canvas) {
+    @Synchronized fun draw(canvas: Canvas) {
         for (i in slots.indices) {
             val rect = rect(i)
             paint.color = Color.argb(205, 25, 22, 18)
