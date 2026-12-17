@@ -289,7 +289,7 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(Mir2LocalProtocolServer.CM_CHANGE_PASSWORD,
                                 requestHeader(readClientFrame(in))[1]);
                         // Wait for the client to retire the timed-out stream before accepting retry.
-                        while (in.read() != -1) { }
+                        while (peer.getInputStream().read() != -1) { }
                     }
                     try (Socket second = listener.accept()) {
                         InputStream in = second.getInputStream();
