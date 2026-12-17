@@ -264,7 +264,7 @@ public class Mir2WorldSceneTest {
     @Test public void basicAttackFacesTheSelectedLivingMonsterInTheOriginalEightWayDirection() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
-        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128, 8, 8, 4)) {
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128, 2, 2, 4)) {
             int target = world.combatWorld().spawnMonster("目标", 28,
                     world.playerTileX() + 1, world.playerTileY(), 10);
             assertEquals(target, world.combatWorld().selectMonsterAt(
