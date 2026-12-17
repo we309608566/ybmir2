@@ -7,6 +7,7 @@ import com.mir2.ui.HudJoystick
 import com.mir2.ui.WalkRunToggle
 import com.mir2.ui.SkillBar
 import com.mir2.ui.InventoryGrid
+import com.mir2.objects.Drawable
 
 class SceneGame(
     private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> },
@@ -17,6 +18,11 @@ class SceneGame(
     val walkRun = WalkRunToggle()
     val skillBar = SkillBar()
     val inventory = InventoryGrid()
+    val objectLayer = ObjectLayer()
+    val doorLayer = DoorLayer()
+    val bodyLayer = BodyLayer()
+    val effectLayer = EffectLayer()
+    val weatherLayer = WeatherLayer()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     var playerX = 100f
         private set
@@ -70,8 +76,13 @@ class SceneGame(
             canvas.drawText("比奇地图资源尚未加载", 480f, 270f, paint)
             paint.textAlign = Paint.Align.LEFT
         }
+        objectLayer.draw(canvas) { target, payload -> (payload as? Drawable)?.draw(target) }
+        doorLayer.draw(canvas) { _, _ -> }
+        bodyLayer.draw(canvas)
         paint.color = Color.rgb(220, 195, 150)
         canvas.drawCircle(480f, 270f, 13f, paint)
+        effectLayer.draw(canvas)
+        weatherLayer.draw(canvas, System.nanoTime())
         paint.textSize = 15f
         canvas.drawText("$playerName  HP $playerHp/$playerMaxHp  MP $playerMp/$playerMaxMp", 18f, 26f, paint)
         joystick.draw(canvas)
