@@ -39,7 +39,7 @@ data class HotZone(
 class HotZoneTable(zones: List<HotZone>) {
     private val ordered = zones.sortedBy { it.z }
     fun hitTest(point: LogicalHotPoint, page: String): HotZone? =
-        ordered.asReversed().firstOrNull { it.page == page && it.contains(point) }
+        currentZones.asReversed().firstOrNull { it.page == page && it.contains(point) }
 
     @Volatile private var currentPage: String = "main"
     @Volatile private var currentZones: List<HotZone> = ordered
