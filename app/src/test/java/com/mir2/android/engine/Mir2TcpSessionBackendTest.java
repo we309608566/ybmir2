@@ -12,6 +12,27 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
 public class Mir2TcpSessionBackendTest {
+    @Test public void preservesPackedDelphiMovementBodyBytesWithoutUtf8Replacement() {
+        byte[] rawBody = new byte[] { 0x01, (byte) 0x80, 0x00, 0x7f,
+                (byte) 0xfe, 0x11, 0x22, 0x33 };
+        byte[] header = Mir2ProtocolCodec.encodeMessage(
+                77, Mir2ProtocolMessageIds.SM_WALK, 12, 34, 4);
+        byte[] encodedBody = Mir2ProtocolCodec.encode6Bit(rawBody);
+        byte[] payload = new byte[header.length + encodedBody.length];
+        System.arraycopy(header, 0, payload, 0, header.length);
+        System.arraycopy(encodedBody, 0, payload, header.length, encodedBody.length);
+
+        Mir2SessionResponse decoded = Mir2TcpSessionBackend.adapt(
+                Mir2ProtocolPacket.decode(payload));
+        assertEquals(Mir2ProtocolMessageIds.SM_WALK, decoded.ident);
+        assertEquals(new String(rawBody, java.nio.charset.StandardCharsets.ISO_8859_1),
+                decoded.body);
+        assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_STRUCK));
+        assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_MAGIC_FIRE));
+        assertTrue(!Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_ITEM_SHOW));
+    }
+
+
     @Test public void negotiatesBeforePreLoginPasswordChangeAndUsesTabSeparators() throws Exception {
         try (ServerSocket listener = new ServerSocket(0)) {
             AtomicReference<Throwable> serverFailure = new AtomicReference<>();
