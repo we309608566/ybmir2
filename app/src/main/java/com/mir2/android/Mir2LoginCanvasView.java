@@ -13,6 +13,8 @@ import android.text.InputType;
 import android.view.View;
 import android.widget.Toast;
 import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.mir2.android.engine.CanvasViewport;
 import com.mir2.android.engine.Mir2AccountDialogScene;
@@ -62,6 +64,7 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2WorldScene worldScene;
     private Mir2WorldEventPump worldEventPump;
     private final Mir2SessionCommandExecutor sessionCommands = new Mir2SessionCommandExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean sessionCommandPending;
     private boolean movementCommandPending;
     private Mir2CombatWorld savedCombatWorld;
@@ -136,7 +139,7 @@ public final class Mir2LoginCanvasView extends View {
         sessionCommandPending = true;
         invalidate();
         try {
-            sessionCommands.submit(command, this::post, (value, failure) -> {
+            sessionCommands.submit(command, mainHandler::post, (value, failure) -> {
                 sessionCommandPending = false;
                 callback.onComplete(value, failure);
                 invalidate();
@@ -152,14 +155,18 @@ public final class Mir2LoginCanvasView extends View {
         if (movementCommandPending || sessionCommands.isClosed()) return;
         movementCommandPending = true;
         try {
-            sessionCommands.submit(() -> scene.move(direction, session), this::post,
+            sessionCommands.submit(() -> scene.move(direction, session), mainHandler::post,
                     (moved, failure) -> {
                         movementCommandPending = false;
-                        if (failure != null) {
-                            loadError = "比奇地图通信失败：" + failure.getMessage();
-                        } else if (Boolean.TRUE.equals(moved)) {
-                            int footstepSound = scene.consumeFootstepSoundIndex();
-                            if (footstepSound >= 0) playOriginalSound(footstepSound);
+                        // The view may have detached while the blocking request was
+                        // in flight. Never apply an old scene's result to a replacement scene.
+                        if (worldScene == scene) {
+                            if (failure != null) {
+                                loadError = "比奇地图通信失败：" + failure.getMessage();
+                            } else if (Boolean.TRUE.equals(moved)) {
+                                int footstepSound = scene.consumeFootstepSoundIndex();
+                                if (footstepSound >= 0) playOriginalSound(footstepSound);
+                            }
                         }
                         invalidate();
                     });
