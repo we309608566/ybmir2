@@ -71,6 +71,28 @@ public class Mir2CombatWorldTest {
         assertEquals(70, stats.maxMp);
     }
 
+    @Test public void appliesServerExperienceAndLevelUpAsAuthoritativeValues() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        world.applyServerExperience(12345);
+        assertEquals(1, world.player().level);
+        assertEquals(12345, world.player().experience);
+        world.applyServerLevelUp(23456, 13);
+        assertEquals(13, world.player().level);
+        assertEquals(23456, world.player().experience);
+    }
+
+    @Test public void rejectsInvalidServerExperienceAndLevelUpValues() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        try {
+            world.applyServerExperience(-1);
+            fail("negative server experience must be rejected");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            world.applyServerLevelUp(100, 0);
+            fail("zero server level must be rejected");
+        } catch (IllegalArgumentException expected) { }
+    }
+
     @Test public void appliesServerDamageAndDeathToPlayerHitPoints() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         world.applyServerHitPoints(37, 120);
