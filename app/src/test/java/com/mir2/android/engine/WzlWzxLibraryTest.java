@@ -197,17 +197,22 @@ public class WzlWzxLibraryTest {
         }
     }
 
-    @Test(expected = java.io.IOException.class)
-    public void rejectsMismatchedWzlAndWzxCounts() throws Exception {
-        Path root = Files.createTempDirectory("wzl-count");
+    @Test public void usesValidatedWzxFrameCountWhenWzlHeaderMetadataDiffers() throws Exception {
+        Path root = Files.createTempDirectory("wzl-count-variant");
         byte[] wzl = new byte[64];
-        ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN).putInt(44, 2);
+        // This DWORD is deliberately not the WZX frame count. Header metadata
+        // at this location is not a safe cross-build compatibility gate.
+        ByteBuffer.wrap(wzl).order(ByteOrder.LITTLE_ENDIAN).putInt(44, 0x12345678);
         Files.write(root.resolve("test.wzl"), wzl);
         ByteBuffer index = ByteBuffer.allocate(52).order(ByteOrder.LITTLE_ENDIAN);
         index.position(44);
         index.putInt(1);
         index.putInt(0);
         Files.write(root.resolve("test.wzx"), index.array());
-        WzlWzxLibrary.open(root.resolve("test.wzl").toFile(), root.resolve("test.wzx").toFile());
+        try (WzlWzxLibrary library = WzlWzxLibrary.open(root.resolve("test.wzl").toFile(),
+                root.resolve("test.wzx").toFile())) {
+            assertEquals(1, library.frameCount());
+            assertNull(library.readFrame(0));
+        }
     }
 }
