@@ -1746,8 +1746,14 @@ public final class Mir2LoginCanvasView extends View {
                     Toast.makeText(getContext(), "拾取请求已发送，等待服务器确认",
                             Toast.LENGTH_SHORT).show();
                 } else {
-                    Toast.makeText(getContext(), "附近没有可拾取物品；商人交互仍待接通",
-                            Toast.LENGTH_SHORT).show();
+                    int npcId = worldScene.combatWorld().nearestNpcId(2);
+                    if (npcId >= 0) {
+                        session.clickNpc(npcId);
+                        Toast.makeText(getContext(), "商人交互请求已发送，等待服务器对话",
+                                Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(getContext(), "附近没有可交互目标", Toast.LENGTH_SHORT).show();
+                    }
                 }
             } catch (IOException | RuntimeException error) {
                 loadError = "拾取请求失败：" + error.getMessage();
