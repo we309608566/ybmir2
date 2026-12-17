@@ -40,6 +40,11 @@ public interface Mir2SessionBackend {
     default void clickNpc(int npcId) throws IOException {
         throw new UnsupportedOperationException("NPC interaction is not supported by this backend");
     }
+
+    /** Sends a Delphi CMMerchantDlgSelect link tag for the currently opened NPC. */
+    default void selectMerchantDialog(int npcId, String tag) throws IOException {
+        throw new UnsupportedOperationException("merchant dialog selection is not supported by this backend");
+    }
     /** Sends Delphi CMMERCHANTDLGSELECT with the NPC ID and server-issued link tag. */
     default void merchantDialogSelect(int npcId, String tag) throws IOException {
         throw new UnsupportedOperationException("merchant dialogue choices are not supported by this backend");
