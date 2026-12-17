@@ -6,6 +6,7 @@ This repository contains the pure-Kotlin Android client, shared protocol module,
 
 - Android client reads the original resources from `/sdcard/mir2/`.
 - The client resolves `data/`, `map/`, and `wav/` directories case-insensitively; `music/` is optional.
+- The client scans `data/` and `map/` recursively for matching `.wzl` + `.wzx` pairs; `.wix` files are detected as legacy indexes but are not used for the primary WZL path.
 - The app does not download, repack, or bundle game assets.
 - The server reads its collision map from the project-relative `mir2/Map/0.map` or `../mir2/Map/0.map`.
 
