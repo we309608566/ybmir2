@@ -4,6 +4,15 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class Mir2TouchZonesTest {
+    @Test public void inventoryButtonHasIndependentLogicalBounds() {
+        assertTrue(Mir2TouchZones.isBagButton(584f, 141f));
+        assertTrue(Mir2TouchZones.isBagButton(538f, 110f));
+        assertTrue(Mir2TouchZones.isBagButton(630f, 172f));
+        assertFalse(Mir2TouchZones.isBagButton(584f, 109.9f));
+        assertFalse(Mir2TouchZones.isBagButton(584f, 172.1f));
+        assertFalse(Mir2TouchZones.isBagButton(Float.NaN, 141f));
+    }
+
     @Test public void skillAndInteractionButtonsHaveIndependentLogicalBounds() {
         assertTrue(Mir2TouchZones.isSkillButton(584f, 281f));
         assertFalse(Mir2TouchZones.isSkillButton(584f, 313f));
