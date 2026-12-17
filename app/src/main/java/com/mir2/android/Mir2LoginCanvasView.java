@@ -601,8 +601,12 @@ public final class Mir2LoginCanvasView extends View {
             session.takeOnItem(makeIndex, slot);
             return Boolean.TRUE;
         }, (sent, failure) -> {
-            if (failure != null) loadError = "装备物品失败：" + failure.getMessage();
-            else Toast.makeText(getContext(), "已提交装备请求", Toast.LENGTH_SHORT).show();
+            if (failure != null) {
+                loadError = "装备物品失败：" + failure.getMessage();
+            } else {
+                Toast.makeText(getContext(), "已提交装备请求", Toast.LENGTH_SHORT).show();
+                requestRemoteBagSync();
+            }
             invalidate();
         });
     }
@@ -678,9 +682,13 @@ public final class Mir2LoginCanvasView extends View {
                                             session.useItem(item.makeIndex);
                                             return Boolean.TRUE;
                                         }, (sent, failure) -> {
-                                            if (failure != null) loadError = "使用物品失败：" + failure.getMessage();
-                                            else Toast.makeText(getContext(), "已提交使用物品请求",
-                                                    Toast.LENGTH_SHORT).show();
+                                            if (failure != null) {
+                                                loadError = "使用物品失败：" + failure.getMessage();
+                                            } else {
+                                                Toast.makeText(getContext(), "已提交使用物品请求",
+                                                        Toast.LENGTH_SHORT).show();
+                                                requestRemoteBagSync();
+                                            }
                                             invalidate();
                                         }));
                             } else {
@@ -699,6 +707,7 @@ public final class Mir2LoginCanvasView extends View {
                                                         } else {
                                                             Toast.makeText(getContext(), "已提交丢弃请求",
                                                                     Toast.LENGTH_SHORT).show();
+                                                            requestRemoteBagSync();
                                                         }
                                                         invalidate();
                                                     }))
