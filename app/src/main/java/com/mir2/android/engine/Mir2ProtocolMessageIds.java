@@ -76,6 +76,8 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_SPACE_MOVE_HIDE_2 = 806;
     public static final int SM_SPACE_MOVE_SHOW_2 = 807;
     public static final int SM_ITEM_SHOW = 610;
+    public static final int SM_OPEN_DOOR_OK = 612, SM_OPEN_DOOR_LOCK = 613, SM_CLOSE_DOOR = 614;
+    public static final int SM_CHANGE_MAP = 634;
     public static final int SM_ITEM_HIDE = 611;
     public static final int SM_CLEAR_OBJECTS = 633;
     public static final int SM_SHOW_EVENT = 804;
