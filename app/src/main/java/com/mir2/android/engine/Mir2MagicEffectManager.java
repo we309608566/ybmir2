@@ -66,12 +66,13 @@ public final class Mir2MagicEffectManager {
     public synchronized boolean add(Mir2MagicFireEventDecoder.Event event,
                                     float sourceX, float sourceY) {
         if (event == null) throw new IllegalArgumentException("magic-fire event is required");
-        if (event.effectType == 4) return false; // Delphi mtFireWind/mtKyulKai: no sprite effect.
+        int renderType = event.renderEffectType();
+        if (renderType == 4) return false;
         int number = event.effectNumber;
         if (number < 1 || number > 255) return false;
         float targetX = event.targetX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
         float targetY = event.targetY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
-        Effect effect = create(event.effectType, number, sourceX, sourceY, targetX, targetY);
+        Effect effect = create(renderType, number, sourceX, sourceY, targetX, targetY);
         if (effect == null) return false;
         effect.casterId = event.casterId;
         effects.add(effect);
@@ -228,6 +229,19 @@ public final class Mir2MagicEffectManager {
                 effect.flying = true;
                 effect.directionalTen = true;
                 effect.direction16 = flyDirection16(sx, sy, tx, ty);
+                break;
+            case 15: // Delphi mt13: WMon21/WMon22 special animation
+                if (number == 32) {
+                    effect.library = "Mon21.wzl";
+                    effect.baseIndex = 3580;
+                } else if (number == 37) {
+                    effect.library = "Mon22.wzl";
+                    effect.baseIndex = 3520;
+                } else {
+                    return null;
+                }
+                effect.maxFrames = 20;
+                effect.frameTimeMs = 20;
                 break;
             default: // Unknown effect types follow Delphi's explosion fallback.
                 effect.baseIndex = effectBase(number - 1) + 170;
