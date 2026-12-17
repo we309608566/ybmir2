@@ -276,6 +276,16 @@ public final class Mir2MockLoginSession {
                 : protocolServer.attack(messageId, tileX, tileY, direction);
     }
 
+    /** Sends a remote one-way CM_PICKUP request without mutating local inventory state. */
+    public void pickup() throws java.io.IOException {
+        Mir2SessionBackend current;
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+            current = backend;
+        }
+        current.pickup();
+    }
+
     /** The external MAP collision grid supplies a safe spawn for the local mock RunGate. */
     public synchronized boolean enterWorld(Mir2ResourcePaths paths) throws java.io.IOException {
         requireStage(Stage.CHARACTER_SELECT);
