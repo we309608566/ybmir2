@@ -547,6 +547,72 @@ public final class Mir2LoginCanvasView extends View {
         });
     }
 
+    private void showMerchantGoodsDialog(int npcId,
+            List<com.mir2.android.engine.Mir2MerchantGoodsDecoder.Good> goods) {
+        if (merchantDialog != null) merchantDialog.dismiss();
+        if (goods == null || goods.isEmpty()) {
+            Toast.makeText(getContext(), "商人没有可出售的商品", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[goods.size()];
+        for (int i = 0; i < goods.size(); i++) {
+            com.mir2.android.engine.Mir2MerchantGoodsDecoder.Good good = goods.get(i);
+            labels[i] = good.name + "  " + good.price + " 金币  库存 " + good.stock;
+        }
+        merchantDialog = new android.app.AlertDialog.Builder(getContext())
+                .setTitle("商人商品")
+                .setItems(labels, (dialog, which) -> {
+                    if (which < 0 || which >= goods.size()) return;
+                    com.mir2.android.engine.Mir2MerchantGoodsDecoder.Good good = goods.get(which);
+                    executeSessionCommand(() -> {
+                        session.getMerchantDetailItems(npcId, good.subMenu, good.name);
+                        return Boolean.TRUE;
+                    }, (sent, failure) -> {
+                        if (failure != null) loadError = "请求商品详情失败：" + failure.getMessage();
+                        else Toast.makeText(getContext(), "正在读取 " + good.name + " 的商品详情",
+                                Toast.LENGTH_SHORT).show();
+                        invalidate();
+                    });
+                })
+                .setNegativeButton("关闭", null)
+                .create();
+        merchantDialog.setOnDismissListener(ignored -> merchantDialog = null);
+        merchantDialog.show();
+    }
+
+    private void showMerchantDetailGoodsDialog(int npcId,
+            List<com.mir2.android.engine.Mir2MerchantDetailGoodsDecoder.Good> goods) {
+        if (merchantDialog != null) merchantDialog.dismiss();
+        if (goods == null || goods.isEmpty()) {
+            Toast.makeText(getContext(), "该分类暂无可购买物品", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[goods.size()];
+        for (int i = 0; i < goods.size(); i++) {
+            com.mir2.android.engine.Mir2MerchantDetailGoodsDecoder.Good good = goods.get(i);
+            labels[i] = good.name + "  " + good.price + " 金币";
+        }
+        merchantDialog = new android.app.AlertDialog.Builder(getContext())
+                .setTitle("选择购买物品")
+                .setItems(labels, (dialog, which) -> {
+                    if (which < 0 || which >= goods.size()) return;
+                    com.mir2.android.engine.Mir2MerchantDetailGoodsDecoder.Good good = goods.get(which);
+                    executeSessionCommand(() -> {
+                        session.buyMerchantItem(npcId, good.makeIndex, good.name);
+                        return Boolean.TRUE;
+                    }, (sent, failure) -> {
+                        if (failure != null) loadError = "购买请求失败：" + failure.getMessage();
+                        else Toast.makeText(getContext(), "已提交购买请求：" + good.name,
+                                Toast.LENGTH_SHORT).show();
+                        invalidate();
+                    });
+                })
+                .setNegativeButton("返回", null)
+                .create();
+        merchantDialog.setOnDismissListener(ignored -> merchantDialog = null);
+        merchantDialog.show();
+    }
+
     private void showMerchantDialog(com.mir2.android.engine.Mir2MerchantDialog dialog) {
         if (dialog == null) return;
         if (merchantDialog != null) {
