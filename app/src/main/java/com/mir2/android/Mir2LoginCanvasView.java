@@ -194,6 +194,7 @@ public final class Mir2LoginCanvasView extends View {
         if (event.ident == Mir2ProtocolMessageIds.SM_HIDE
                 || event.ident == Mir2ProtocolMessageIds.SM_DISAPPEAR) {
             worldScene.removeServerMonster(actorId);
+            worldScene.removeServerHuman(actorId);
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_USERNAME) {
@@ -201,11 +202,13 @@ public final class Mir2LoginCanvasView extends View {
             int separator = name.indexOf('\\');
             if (separator >= 0) name = name.substring(0, separator);
             worldScene.renameServerMonster(actorId, name);
+            worldScene.renameServerHuman(actorId, name);
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_FEATURE_CHANGED) {
             int feature = (event.param & 0xffff) | ((event.tag & 0xffff) << 16);
             worldScene.updateServerMonsterFeature(actorId, feature);
+            worldScene.updateServerHumanFeature(actorId, feature);
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_STRUCK) {
@@ -230,6 +233,17 @@ public final class Mir2LoginCanvasView extends View {
                 || event.ident == Mir2ProtocolMessageIds.SM_TWIN_HIT) {
             worldScene.updateServerMonsterAction(actorId, event.series & 0xff,
                     com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.ATTACK);
+            com.mir2.android.engine.Mir2CombatWorld.RemoteHuman human =
+                    worldScene.combatWorld().remoteHuman(actorId);
+            if (human != null) {
+                com.mir2.android.engine.Mir2PlayerController controller = human.controller();
+                boolean heavy = event.ident == Mir2ProtocolMessageIds.SM_HEAVY_HIT
+                        || event.ident == Mir2ProtocolMessageIds.SM_BIG_HIT;
+                worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
+                        event.series & 0xff, human.feature(),
+                        heavy ? com.mir2.android.engine.Mir2PlayerController.Motion.HEAVY_HIT
+                                : com.mir2.android.engine.Mir2PlayerController.Motion.ATTACK);
+            }
             return;
         }
         com.mir2.android.engine.Mir2DelphiActorEventDecoder.ActorUpdate update =
@@ -246,6 +260,32 @@ public final class Mir2LoginCanvasView extends View {
                     worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
                 }
             }
+            com.mir2.android.engine.Mir2CombatWorld.RemoteHuman human =
+                    worldScene.combatWorld().remoteHuman(actorId);
+            if (human != null && event.ident == Mir2ProtocolMessageIds.SM_ALIVE) {
+                com.mir2.android.engine.Mir2PlayerController controller = human.controller();
+                worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
+                        controller.direction(), human.feature(),
+                        com.mir2.android.engine.Mir2PlayerController.Motion.STAND);
+            }
+            return;
+        }
+        if (update.race == 0) {
+            com.mir2.android.engine.Mir2PlayerController.Motion motion;
+            if (update.action == com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.WALK) {
+                motion = (event.ident == Mir2ProtocolMessageIds.SM_RUN
+                        || event.ident == Mir2ProtocolMessageIds.SM_HORSE_RUN)
+                        ? com.mir2.android.engine.Mir2PlayerController.Motion.RUN
+                        : com.mir2.android.engine.Mir2PlayerController.Motion.WALK;
+            } else if (update.action == com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.DIE
+                    || update.action == com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.DEATH) {
+                worldScene.removeServerHuman(actorId);
+                return;
+            } else {
+                motion = com.mir2.android.engine.Mir2PlayerController.Motion.STAND;
+            }
+            worldScene.upsertServerHuman(update.id, update.tileX, update.tileY,
+                    update.direction, update.feature, motion);
             return;
         }
         int actorDirection = update.direction;
