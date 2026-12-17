@@ -72,6 +72,16 @@ public class Mir2WorldSceneTest {
         return new Mir2ResourcePaths(root.toFile());
     }
 
+    private static Mir2ResourcePaths resourcesWithDoor() throws Exception {
+        Mir2ResourcePaths paths = resources();
+        Path mapPath = paths.map().toPath().resolve("city.map");
+        byte[] map = Files.readAllBytes(mapPath);
+        int cellIndex = 3 * 4 + 2;
+        map[52 + cellIndex * 12 + 6] = (byte) 0x81;
+        Files.write(mapPath, map);
+        return paths;
+    }
+
     private static final class CountingRenderTarget implements SceneRenderer.RenderTarget {
         int frameDraws;
         int circleDraws;
@@ -913,17 +923,17 @@ public class Mir2WorldSceneTest {
     @Test public void nearestDoorUsesServerDoorIdAndIgnoresOpenOrLockedDoors() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
-        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resourcesWithDoor(), character, 4, 128)) {
             int x = world.playerTileX() + 1;
             int y = world.playerTileY();
-            world.updateServerDoor(77, x, y, false, false);
+            world.updateServerDoor(1, x, y, false, false);
             Mir2WorldScene.DoorState nearest = world.nearestServerDoor(1);
             assertNotNull(nearest);
             assertEquals(77, nearest.id);
             assertEquals(x, nearest.tileX);
-            world.updateServerDoor(77, x, y, false, true);
+            world.updateServerDoor(1, x, y, false, true);
             assertNull(world.nearestServerDoor(1));
-            world.updateServerDoor(77, x, y, true, false);
+            world.updateServerDoor(1, x, y, true, false);
             assertNull(world.nearestServerDoor(1));
         }
     }
