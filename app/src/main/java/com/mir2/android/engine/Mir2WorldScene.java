@@ -972,6 +972,12 @@ public final class Mir2WorldScene implements Closeable {
         combatWorld.applyServerWeight(weight, wearWeight, handWeight);
     }
 
+    public synchronized void updateServerSubAbility(int recog, int param, int tag, int series)
+            throws IOException {
+        ensureOpen();
+        combatWorld.applyServerSubAbility(recog, param, tag, series);
+    }
+
     public synchronized int updateServerGold(int gold) throws IOException {
         ensureOpen();
         return combatWorld.updateServerGold(gold);
