@@ -50,9 +50,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             onFrame = { frame -> flowRef.onFrame(frame) },
             onError = { error -> runOnUiThread { Log.e("Mir2", "服务器连接失败", error) } }
         )
-        flowRef = LoginFlow(gateClient) { state ->
-            runOnUiThread { onLoginState(state) }
-        }
+        flowRef = LoginFlow(
+            gateClient,
+            onState = { state -> runOnUiThread { onLoginState(state) } },
+            onMagicList = { slots -> runOnUiThread { gameScene?.skillBar?.setMagicList(slots) } }
+        )
         loginFlow = flowRef
         scenes = SceneManager(SceneLogin { loginFlow.connectAndLogin() })
 
