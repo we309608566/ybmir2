@@ -481,23 +481,27 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(2, ran.series);
                     Mir2SessionResponse blocked = backend.move(2, false, 132, 128, new Mir2MapCollision(map));
                     assertEquals(11, blocked.ident);
-                    java.util.List<Mir2SessionResponse> later = backend.pollServerEvents(1000);
+                    java.util.List<Mir2SessionResponse> later = new java.util.ArrayList<>();
+                    long moveFailDeadline = System.nanoTime()
+                            + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+                    while (System.nanoTime() < moveFailDeadline
+                            && later.stream().noneMatch(event ->
+                                    event.ident == 28 && event.param == 131
+                                            && event.tag == 128 && event.series == 2)) {
+                        later.addAll(backend.pollServerEvents(100));
+                    }
                     server.join(1000);
                     if (serverFailure.get() != null) {
                         throw new AssertionError("RunGate test fixture failed before sending SM_MOVEFAIL",
                                 serverFailure.get());
                     }
-                    String receivedEvents = later.stream().map(event -> event.ident + ":"
-                            + event.recog + "," + event.param + "," + event.tag + "," + event.series)
-                            .collect(java.util.stream.Collectors.joining(";"));
-                    System.out.println("RunGate move events=" + receivedEvents
-                            + " fixtureAlive=" + server.isAlive());
-                    if (!later.stream().anyMatch(event ->
-                            event.ident == 28 && event.param == 131
-                                    && event.tag == 128 && event.series == 2)) {
-                        throw new AssertionError("expected SM_MOVEFAIL; received="
-                                + receivedEvents + "; fixtureAlive=" + server.isAlive());
-                    }
+                    assertTrue("expected authoritative SM_MOVEFAIL after draining preceding world events; received="
+                                    + later.stream().map(event -> event.ident + ":"
+                                            + event.recog + "," + event.param + "," + event.tag + "," + event.series)
+                                            .collect(java.util.stream.Collectors.joining(";")),
+                            later.stream().anyMatch(event ->
+                                    event.ident == 28 && event.param == 131
+                                            && event.tag == 128 && event.series == 2));
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
