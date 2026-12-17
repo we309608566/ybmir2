@@ -63,6 +63,11 @@ class Libraries(private val root:File) {
         return providerChain.shadowBitmap(resolved)
     }
 
+    /** Register an optional WIL action-to-flat-index range before requesting its frames. */
+    fun registerWilActionRange(libId:String, action:Int, start:Int, count:Int) {
+        wilProvider.registerActionRange(libId, action, start, count)
+    }
+
     /** Palette reads are also deferred so a first-use lookup cannot block rendering. */
     fun palette(libId:String):IntArray? {
         paletteCache[libId]?.let { return it.copyOf() }
