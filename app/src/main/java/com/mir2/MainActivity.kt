@@ -175,7 +175,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     val loadedMapRenderer = if (bichMap != null && bichMap.mapFile.isFile) {
                         val mapData = MapReader.readMap(bichMap.mapFile)
                         val backdrop = bichMap.backdropName?.let { loadBackdrop(store, it) }
-                        MapSceneRenderer(mapData, backdrop = backdrop) { layer, frameId ->
+                        MapSceneRenderer(
+                            mapData,
+                            backdrop = backdrop,
+                            frameOffset = { layer, frameId ->
+                                val preferred = if (layer == 0) "SmTiles" else "Tiles"
+                                loadedFrames.frameOffset(preferred, frameId)
+                                    ?: loadedFrames.frameOffset(if (preferred == "Tiles") "SmTiles" else "Tiles", frameId)
+                            }
+                        ) { layer, frameId ->
                             val preferred = if (layer == 0) "SmTiles" else "Tiles"
                             loadedFrames.frame(preferred, frameId)
                                 ?: loadedFrames.frame(if (preferred == "Tiles") "SmTiles" else "Tiles", frameId)
