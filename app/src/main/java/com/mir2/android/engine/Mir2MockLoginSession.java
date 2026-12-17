@@ -255,14 +255,25 @@ public final class Mir2MockLoginSession {
         return false;
     }
 
-    /** Sends an attack action to the local/selected RunGate backend. */
+    /** Compatibility entry point; use the coordinate-aware overload from the world scene. */
     public Mir2SessionResponse attack(int messageId, int direction) throws java.io.IOException {
+        return attack(messageId, -1, -1, direction);
+    }
+
+    /** Sends the original Delphi attack fields: current player tile X/Y and facing direction. */
+    public Mir2SessionResponse attack(int messageId, int tileX, int tileY, int direction)
+            throws java.io.IOException {
         synchronized (this) {
             requireStage(Stage.WORLD);
         }
-        if (direction < 0 || direction > 7) throw new IllegalArgumentException("direction must be 0..7");
+        if (direction < 0 || direction > 7 || tileX < -1 || tileY < -1
+                || ((tileX < 0) != (tileY < 0))) {
+            throw new IllegalArgumentException("invalid attack tile or direction");
+        }
         // Do not hold the session monitor while waiting for a remote RunGate attack ACK.
-        return protocolServer.attack(messageId, direction);
+        return tileX < 0
+                ? protocolServer.attack(messageId, direction)
+                : protocolServer.attack(messageId, tileX, tileY, direction);
     }
 
     /** The external MAP collision grid supplies a safe spawn for the local mock RunGate. */
