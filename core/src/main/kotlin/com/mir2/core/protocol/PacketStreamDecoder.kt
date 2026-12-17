@@ -18,12 +18,10 @@ class PacketStreamDecoder(
     @Synchronized
     fun append(chunk: ByteArray): List<PacketFrame> {
         if (chunk.isEmpty()) return emptyList()
-        require(pending.size.toLong() + chunk.size.toLong() <=
-            maxPacketLength.toLong() + chunk.size.toLong()) {
-            "buffer size overflow"
-        }
+        val combinedSize = pending.size.toLong() + chunk.size.toLong()
+        require(combinedSize <= Int.MAX_VALUE.toLong()) { "stream chunk is too large" }
 
-        val combined = ByteArray(pending.size + chunk.size)
+        val combined = ByteArray(combinedSize.toInt())
         pending.copyInto(combined)
         chunk.copyInto(combined, pending.size)
         var offset = 0
