@@ -3,68 +3,68 @@ package com.mir2.res
 import java.io.File
 import java.io.RandomAccessFile
 
-data class WzlEntry(val index: Int, val nextOffset: Int, val typeFlags: Int, val dataOffset: Int)
-
-data class WzlLibrary(
-    val file: File,
-    val versionTag: ByteArray,
-    val entries: List<WzlEntry>
+data class WzlFrameHeader(
+    val is16Bit: Boolean,
+    val width: Int,
+    val height: Int,
+    val offsetX: Int,
+    val offsetY: Int,
+    val compressedSize: Int,
+    val recordOffset: Long,
+    val payloadOffset: Long
 )
 
-/**
- * Reads the v4-described WZL directory envelope without decoding image payloads.
- * All offsets are validated against the physical file before being exposed.
- */
-object Wzl {
-    private const val DIRECTORY_ENTRY_BYTES = 12
-    private const val MAX_ENTRIES = 2_000_000
+data class WzlEntry(val index: Int, val dataOffset: Int, val header: WzlFrameHeader?)
+data class WzlLibrary(val file: File, val index: WzxIndex, val entries: List<WzlEntry>)
 
-    fun open(file: File): WzlLibrary {
+/** WZL image data is addressed by its companion WZX; each non-empty frame has a 16-byte header. */
+object Wzl {
+    const val FRAME_HEADER_BYTES = 16
+    private const val MAX_DIMENSION = 4096
+    private const val MAX_COMPRESSED_BYTES = 64 * 1024 * 1024
+
+    fun open(file: File, index: WzxIndex): WzlLibrary {
         require(file.isFile) { "WZL missing: ${file.absolutePath}" }
         RandomAccessFile(file, "r").use { raf ->
-            require(raf.length() >= 8) { "WZL header truncated: ${file.name}" }
-            val tag = ByteArray(4).also { raf.readFully(it) }
-            val count = Wix.readIntLE(raf)
-            require(count in 0..MAX_ENTRIES) { "WZL invalid count=$count file=${file.name}" }
-            val tableEnd = raf.filePointer + count.toLong() * 4L
-            require(tableEnd <= raf.length()) { "WZL index table truncated: ${file.name}" }
-            val starts = IntArray(count) { Wix.readIntLE(raf) }
-            val result = ArrayList<WzlEntry>(count)
-            starts.forEachIndexed { index, offset ->
-                require(offset >= 0 && offset.toLong() + DIRECTORY_ENTRY_BYTES <= raf.length()) {
-                    "WZL directory offset invalid index=$index offset=$offset file=${file.name}"
-                }
-                raf.seek(offset.toLong())
-                val next = Wix.readIntLE(raf)
-                val flags = Wix.readIntLE(raf)
-                val data = Wix.readIntLE(raf)
-                if (next != 0) require(next >= 0 && next.toLong() < raf.length()) {
-                    "WZL next pointer invalid index=$index next=$next file=${file.name}"
-                }
-                if (data != 0) require(data >= 0 && data.toLong() < raf.length()) {
-                    "WZL data pointer invalid index=$index data=$data file=${file.name}"
-                }
-                result += WzlEntry(index, next, flags, data)
-            }
-            if (count > 0) {
-                val byOffset = starts.indices.associateBy { starts[it] }
-                val visited = BooleanArray(count)
-                var cursor = starts[0]
-                var traversed = 0
-                while (cursor != 0) {
-                    val index = byOffset[cursor]
-                        ?: throw IllegalArgumentException("WZL next pointer not in index table offset=$cursor file=${file.name}")
-                    require(!visited[index]) { "WZL directory chain cycle at index=$index file=${file.name}" }
-                    visited[index] = true
-                    traversed++
-                    cursor = result[index].nextOffset
-                    require(traversed <= count) { "WZL directory chain overflow file=${file.name}" }
-                }
-                require(traversed == count) {
-                    "WZL directory chain incomplete traversed=$traversed count=$count file=${file.name}"
+            val entries = index.offsets.mapIndexed { frameIndex, rawOffset ->
+                if (rawOffset == 0) {
+                    WzlEntry(frameIndex, 0, null)
+                } else {
+                    val offset = rawOffset.toLong()
+                    require(offset + FRAME_HEADER_BYTES <= raf.length()) {
+                        "WZL frame header outside file index=$frameIndex offset=$rawOffset file=${file.name}"
+                    }
+                    raf.seek(offset)
+                    val is16Bit = raf.read() == 5
+                    repeat(3) { require(raf.read() >= 0) { "WZL frame header truncated index=$frameIndex" } }
+                    val width = readShortLE(raf)
+                    val height = readShortLE(raf)
+                    val x = readShortLE(raf)
+                    val y = readShortLE(raf)
+                    val size = readIntLE(raf)
+                    require(width in 0..MAX_DIMENSION && height in 0..MAX_DIMENSION) {
+                        "WZL invalid dimensions index=$frameIndex size=${width}x$height file=${file.name}"
+                    }
+                    require(size in 0..MAX_COMPRESSED_BYTES && offset + FRAME_HEADER_BYTES + size <= raf.length()) {
+                        "WZL compressed payload outside file index=$frameIndex size=$size file=${file.name}"
+                    }
+                    WzlEntry(frameIndex, rawOffset, WzlFrameHeader(is16Bit, width, height, x, y, size, offset, offset + FRAME_HEADER_BYTES))
                 }
             }
-            return WzlLibrary(file, tag, result)
+            return WzlLibrary(file, index, entries)
         }
+    }
+
+    private fun readShortLE(raf: RandomAccessFile): Int {
+        val lo = raf.read()
+        val hi = raf.read()
+        require(lo >= 0 && hi >= 0) { "Unexpected EOF in WZL frame header" }
+        return (lo or (hi shl 8)).toShort().toInt()
+    }
+
+    private fun readIntLE(raf: RandomAccessFile): Int {
+        val b0 = raf.read(); val b1 = raf.read(); val b2 = raf.read(); val b3 = raf.read()
+        require(b0 >= 0 && b1 >= 0 && b2 >= 0 && b3 >= 0) { "Unexpected EOF in WZL frame size" }
+        return b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)
     }
 }
