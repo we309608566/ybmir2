@@ -135,6 +135,78 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
         }
     }
 
+    /** Sends a headerless request and collects packets through a specific terminal message. */
+    public List<Mir2ProtocolPacket> exchangeRawRequestUntil(byte[] encodedPayload,
+                                                             int responseTimeoutMs,
+                                                             int terminalIdent) throws IOException {
+        if (responseTimeoutMs < 1 || terminalIdent < 0) {
+            throw new IllegalArgumentException("response timeout and terminal message are required");
+        }
+        synchronized (exchangeLock) {
+            sendRawRequest(encodedPayload);
+            return readUntilIdent(responseTimeoutMs, terminalIdent, "raw MIR2 response");
+        }
+    }
+
+    /** Sends a normal CM request and collects interleaved SM packets through a terminal message. */
+    public List<Mir2ProtocolPacket> exchangeRequestUntil(int ident, int recog, int param, int tag,
+                                                          int series, byte[] encodedBody,
+                                                          int responseTimeoutMs, int terminalIdent)
+            throws IOException {
+        if (responseTimeoutMs < 1 || terminalIdent < 0) {
+            throw new IllegalArgumentException("response timeout and terminal message are required");
+        }
+        synchronized (exchangeLock) {
+            sendRequest(ident, recog, param, tag, series, encodedBody);
+            return readUntilIdent(responseTimeoutMs, terminalIdent, "MIR2 gate response");
+        }
+    }
+
+    private List<Mir2ProtocolPacket> readUntilIdent(int responseTimeoutMs, int terminalIdent,
+                                                     String operation) throws IOException {
+        final Socket active;
+        final int previousTimeout;
+        synchronized (this) {
+            ensureConnected();
+            active = socket;
+            previousTimeout = active.getSoTimeout();
+        }
+        long deadline = System.nanoTime() + responseTimeoutMs * 1_000_000L;
+        List<Mir2ProtocolPacket> collected = new java.util.ArrayList<>();
+        try {
+            while (true) {
+                long remainingNanos = deadline - System.nanoTime();
+                if (remainingNanos <= 0) {
+                    throw new SocketTimeoutException("timed out waiting for " + operation
+                            + " terminal SM_" + terminalIdent);
+                }
+                long remainingMs = Math.max(1L,
+                        (remainingNanos + 999_999L) / 1_000_000L);
+                synchronized (this) {
+                    if (socket != active || !isConnected()) {
+                        throw new IOException("MIR2 gate connection was closed during " + operation);
+                    }
+                    active.setSoTimeout((int) Math.min(Integer.MAX_VALUE, remainingMs));
+                }
+                List<Mir2ProtocolPacket> chunk = readPackets();
+                if (chunk.isEmpty()) continue;
+                collected.addAll(chunk);
+                for (Mir2ProtocolPacket packet : chunk) {
+                    if (packet.ident == terminalIdent) return collected;
+                }
+            }
+        } catch (IOException failure) {
+            synchronized (this) {
+                if (socket == active) closeAfterFailure();
+            }
+            throw failure;
+        } finally {
+            synchronized (this) {
+                if (socket == active && isConnected()) active.setSoTimeout(previousTimeout);
+            }
+        }
+    }
+
     /**
      * Sends one request and waits for the next complete server packet(s).
      * Exchanges are serialized so two callers cannot consume each other's replies.
