@@ -262,10 +262,10 @@ public final class Mir2WorldScene implements Closeable {
                 float y = monster.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
                 commands.add(frameCommand(monsterFrame, x, y,
                         monster.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT));
-                commands.add(monsterHealthCommand(monster));
+                if (monster.hasServerVitals) commands.add(monsterHealthCommand(monster));
             } else {
                 commands.add(entityCommand(monster.name, monster.tileX, monster.tileY, 0xffd32f2f,
-                        monster.hp, monster.maxHp, monster.alive));
+                        monster.hp, monster.hasServerVitals ? monster.maxHp : 0, monster.alive));
             }
         }
         for (Mir2CombatWorld.GroundItem item : combatWorld.groundItems()) {

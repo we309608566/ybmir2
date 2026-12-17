@@ -199,6 +199,29 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void rendersServerMonsterHealthBarOnlyAfterVitalsArrive() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+
+            assertTrue(world.upsertServerMonster(7001, 2, 2, 4, 18 | (27 << 16),
+                    Mir2MonsterSpriteResolver.Action.STAND));
+            CountingRenderTarget beforeVitals = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), beforeVitals);
+            assertEquals("unknown server monster HP must not draw a fabricated health bar",
+                    baseline.fillRectDraws, beforeVitals.fillRectDraws);
+
+            assertTrue(world.updateServerMonsterVitals(7001, 40, 100));
+            CountingRenderTarget afterVitals = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), afterVitals);
+            assertEquals("authoritative server monster HP draws background and current HP fill",
+                    baseline.fillRectDraws + 2, afterVitals.fillRectDraws);
+        }
+    }
+
     @Test public void appliesServerConfirmedLocalPlayerAttackStruckAndDeathActions()
             throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
