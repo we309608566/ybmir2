@@ -2435,6 +2435,7 @@ public final class Mir2LoginCanvasView extends View {
                         } else if (Boolean.TRUE.equals(sent)) {
                             Toast.makeText(getContext(), "拾取请求已发送，等待服务器确认",
                                     Toast.LENGTH_SHORT).show();
+                            requestRemoteBagSync();
                         }
                         invalidate();
                     });
