@@ -220,7 +220,12 @@ public final class Mir2LoginCanvasView extends View {
             }
             return;
         }
-        if (actorId == session.worldActorId()) return;
+        if (actorId == session.worldActorId()) {
+            if (event.ident == Mir2ProtocolMessageIds.SM_ALIVE) {
+                worldScene.applyServerHitPoints(event.param, event.tag);
+            }
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_HIDE
                 || event.ident == Mir2ProtocolMessageIds.SM_DISAPPEAR
                 || event.ident == Mir2ProtocolMessageIds.SM_GHOST
