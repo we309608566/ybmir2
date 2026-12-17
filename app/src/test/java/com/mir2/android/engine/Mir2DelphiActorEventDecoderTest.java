@@ -40,6 +40,23 @@ public class Mir2DelphiActorEventDecoderTest {
         assertNull(Mir2DelphiActorEventDecoder.decode(item));
     }
 
+    @Test public void classifiesNpcAndHumanFeatureRaces() {
+        byte[] npcBody = new byte[] { 10, 0, 23, 0, 0, 0, 0, 0 };
+        Mir2DelphiActorEventDecoder.ActorUpdate npc = Mir2DelphiActorEventDecoder.decode(
+                new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_TURN, 8100, 2, 3, 4,
+                        new String(npcBody, java.nio.charset.StandardCharsets.ISO_8859_1)));
+        assertTrue(npc.isNpc());
+        assertFalse(npc.isHuman());
+        assertEquals(23, npc.appearance);
+
+        byte[] humanBody = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 };
+        Mir2DelphiActorEventDecoder.ActorUpdate human = Mir2DelphiActorEventDecoder.decode(
+                new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_TURN, 8101, 2, 3, 4,
+                        new String(humanBody, java.nio.charset.StandardCharsets.ISO_8859_1)));
+        assertTrue(human.isHuman());
+        assertFalse(human.isNpc());
+    }
+
     @Test public void rejectsTruncatedCharDesc() {
         Mir2SessionResponse message = new Mir2SessionResponse(
                 Mir2ProtocolMessageIds.SM_RUN, 1, 4, 5, 0, "short");
