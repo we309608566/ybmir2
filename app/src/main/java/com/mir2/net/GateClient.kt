@@ -4,6 +4,7 @@ import android.util.Log
 import com.mir2.shared.Protocol
 import java.io.Closeable
 import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.channels.SelectionKey
 import java.nio.channels.Selector
@@ -34,6 +35,8 @@ class GateClient(
                     SocketChannel.open().use { socket ->
                         channel = socket
                         socket.configureBlocking(false)
+                        socket.socket().tcpNoDelay = true
+                        val connectStartedNanos = System.nanoTime()
                         val connectedImmediately = socket.connect(InetSocketAddress(host, port))
                         val initialOps = if (connectedImmediately) SelectionKey.OP_READ else SelectionKey.OP_CONNECT
                         val key = socket.register(sel, initialOps)
@@ -68,6 +71,9 @@ class GateClient(
                                 if (selected.isWritable) flushOutbound(sc, selected)
                             }
                             val now = System.nanoTime()
+                            if (!connectedCallbackSent && now - connectStartedNanos > 10_000_000_000L) {
+                                throw SocketTimeoutException("Gate connect timed out host=$host port=$port")
+                            }
                             if (connectedCallbackSent && now - lastPingNanos >= 15_000_000_000L) {
                                 outbound.add(ByteBuffer.wrap(Protocol.encode(Protocol.Frame(
                                     Protocol.Command.PING,
