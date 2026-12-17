@@ -8,8 +8,19 @@ import java.nio.channels.SocketChannel
 
 fun main() {
     val db = Db()
-    val mapFile = sequenceOf(java.io.File("mir2/Map/0.map"), java.io.File("../mir2/Map/0.map"))
-        .firstOrNull { it.isFile } ?: java.io.File("mir2/Map/0.map")
+    val resourceRoots = sequenceOf(
+        java.io.File("mir2"),
+        java.io.File("../mir2"),
+        java.io.File("/storage/emulated/0/mir2")
+    )
+    val mapFile = resourceRoots.mapNotNull { root ->
+        val mapDirectory = root.listFiles()?.firstOrNull {
+            it.isDirectory && it.name.equals("map", ignoreCase = true)
+        }
+        mapDirectory?.walkTopDown()?.firstOrNull {
+            it.isFile && it.name.equals("0.map", ignoreCase = true)
+        }
+    }.firstOrNull() ?: java.io.File("mir2/map/0.map")
     val collisionMap = CollisionMap.load(mapFile)
     val world = World(db, collisionMap)
     val gate = Gate(world)
