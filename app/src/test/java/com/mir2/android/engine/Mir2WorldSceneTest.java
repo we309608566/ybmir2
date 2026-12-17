@@ -151,7 +151,7 @@ public class Mir2WorldSceneTest {
                             "")));
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                            701, 1, 1, 0x0101,
+                            701, 1, 2, 1,
                             new String(target, java.nio.charset.StandardCharsets.ISO_8859_1))));
             world.clearServerMagicFireEventsForCaster(700);
             pending = world.drainServerMagicFireEvents();
@@ -160,7 +160,7 @@ public class Mir2WorldSceneTest {
 
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                            700, 1, 1, 0x0101,
+                            700, 1, 2, 1,
                             new String(target, java.nio.charset.StandardCharsets.ISO_8859_1))));
             world.advanceAnimation(16);
             assertEquals(1, world.activeMagicEffectCount());
