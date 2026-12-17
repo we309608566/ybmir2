@@ -205,6 +205,15 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         final int actorId = event.recog;
+        if (event.ident == Mir2ProtocolMessageIds.SM_MAGIC_FIRE) {
+            worldScene.enqueueServerMagicFire(
+                    com.mir2.android.engine.Mir2MagicFireEventDecoder.decode(event));
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_MAGIC_FIRE_FAIL) {
+            worldScene.clearServerMagicFireEventsForCaster(actorId);
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_SPELL) {
             if (actorId == session.worldActorId()) {
                 worldScene.beginSpell();
