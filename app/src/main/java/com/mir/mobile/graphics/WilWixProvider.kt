@@ -52,6 +52,12 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
         if (recycle) values.distinct().forEach { if (!it.isRecycled) it.recycle() }
     }
 
+    /** Release provider-held indexes and decoded frames during catalogue shutdown. */
+    fun close() {
+        clearDecoded(recycle = true)
+        libraries.clear()
+    }
+
     private fun findFile(name: String, extension: String): File? {
         val candidates = listOf(
             File(root.directory, "Data"),
