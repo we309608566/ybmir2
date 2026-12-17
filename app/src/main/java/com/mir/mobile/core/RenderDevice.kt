@@ -11,7 +11,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /** OpenGL ES 2.0 surface set: L0 default + L1 floor + L2 scene + L3 light + per-control FBOs. */
-class RenderDevice: GLSurfaceView.Renderer {
+class RenderDevice(private val onFrame:()->Unit={}): GLSurfaceView.Renderer {
     data class Surface(val texture:Int,val framebuffer:Int,val width:Int,val height:Int)
     private val surfaces=mutableMapOf<Int,Surface>()
     var width=1; private set
@@ -24,7 +24,7 @@ class RenderDevice: GLSurfaceView.Renderer {
         GLES20.glViewport(0,0,width,height)
         listOf(1,2,3).forEach { createSurface(it,width,height) }
     }
-    override fun onDrawFrame(gl:GL10?) { GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER,0); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT) }
+    override fun onDrawFrame(gl:GL10?) { GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER,0); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT); onFrame() }
     fun createSurface(id:Int,w:Int,h:Int):Surface {
         surfaces[id]?.let { deleteSurface(it) }
         val tex=IntArray(1); GLES20.glGenTextures(1,tex,0)
