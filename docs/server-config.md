@@ -28,4 +28,17 @@ The parser rejects unknown or duplicate keys, malformed DNS labels, path separat
 
 Do not put account passwords in this file. The server's SelGate and RunGate addresses are negotiated through the login-gate protocol; they are not guessed or hard-coded here.
 
-A valid file only configures the client endpoint. The actual login, character, and world handshake still requires a compatible running server. Live world entity, combat, skill, loot, and NPC packet decoding is not complete; these systems remain local mock simulation. The TCP event pump currently handles confirmed map-description/music and ground-item show/hide messages. It preserves unknown messages as opaque events. Live actor/NPC updates, combat, skills, loot, and NPC dialogue still require further packet decoding.
+A valid file only configures the client endpoint. The actual login, character, and world handshake still requires a compatible running server.
+
+The TCP event pump currently applies these source-confirmed server messages:
+
+- `SM_MAPDESCRIPTION`: updates the map-music track.
+- `SM_ITEM_SHOW` / `SM_ITEM_HIDE`: creates, updates, and removes ground drops by server object ID and original `DnItems.wzl` Looks index.
+- Delphi `TCharDesc` actor messages: update non-human monster movement, facing, appearance, hit/death actions, HP, names, hide/despawn and clear-object state.
+- Race-0 remote humans: render from original `Hum.wzl`, `Hair.wzl`, and `Weapon.wzl` frame bands and apply supported movement, turn, attack, struck, sit, and death actions.
+- Race-50 `TNpcActor` messages: render from `Npc.wzl` and apply movement, appearance, name, hide and cleanup updates.
+- `SM_ABILITY` / `SM_HEALTHSPELLCHANGED`, `SM_STRUCK`, `SM_DEATH`, and `SM_NOWDEATH`: update local-player attributes and HP/death state.
+- `SM_MERCHANTSAY` and merchant-dialog-close: surface server text/closure notices to the player.
+- `SM_CLEAROBJECTS`: clears remote actors without clearing the local player or ground drops.
+
+Unknown messages remain opaque events; their meanings are not guessed. Merchant dialog choices/trading, authoritative attack and skill effects, inventory/loot operations, remote-human spell and remaining action effects, and additional map-object messages still require protocol implementation. The local mock continues to provide deterministic account, character, movement, combat, skills, inventory, and NPC-dialogue flows when no valid `server.cfg` is present.
