@@ -56,6 +56,18 @@ public class Mir2PlayerControllerTest {
         assertEquals(32, player.bodyFrameIndex());
     }
 
+    @Test public void spellUsesOriginalHumanActSpellBandAndOneShotTiming() {
+        Mir2PlayerController player = new Mir2PlayerController(5, 5, 4, 0, 0, 0, 0);
+        player.beginSpell();
+        assertEquals(Mir2PlayerController.Motion.SPELL, player.motion());
+        assertEquals(424, player.bodyFrameIndex());
+        player.advanceAnimation(60L * 5L);
+        assertEquals(429, player.bodyFrameIndex());
+        player.advanceAnimation(60L);
+        assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
+        assertEquals(32, player.bodyFrameIndex());
+    }
+
     @Test public void humanSpriteIndicesUseServerDressHairWeaponGenderAndDirection() {
         Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 3, 4, 5, 1);
         assertEquals(1816, player.bodyFrameIndex());
