@@ -269,14 +269,31 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val game = gameScene
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                if (game != null && scenes.activeScene() === game) return game.pointerDown(x, y)
+                if (game != null && scenes.activeScene() === game) {
+                    val index = event.actionIndex
+                    val (px, py) = canvas2D.toLogical(event.getX(index), event.getY(index), surface.width, surface.height)
+                    game.pointerDown(event.getPointerId(index), px, py)
+                    return true
+                }
                 return scenes.onTap(x, y)
             }
             MotionEvent.ACTION_MOVE -> {
-                if (game != null && scenes.activeScene() === game) game.pointerMove(x, y)
+                if (game != null && scenes.activeScene() === game) {
+                    for (index in 0 until event.pointerCount) {
+                        val (px, py) = canvas2D.toLogical(event.getX(index), event.getY(index), surface.width, surface.height)
+                        game.pointerMove(event.getPointerId(index), px, py)
+                    }
+                }
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (game != null && scenes.activeScene() === game) {
+                    val index = event.actionIndex
+                    game.pointerUp(event.getPointerId(index))
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
                 game?.pointerUp()
                 return true
             }
