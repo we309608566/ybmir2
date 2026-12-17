@@ -6,7 +6,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /** Primary provider for paired legacy WIL/WIX libraries. Decoding is lazy per requested frame. */
-class WilWixProvider(private val root: AssetRoot) : AssetProvider {
+class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapProvider {
     override val providerName: String = "WIL/WIX"
 
     private data class Entry(val reader: WilReader)
@@ -39,7 +39,7 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider {
     }
 
     /** CPU bitmap lookup used by the upload stage; GL upload must remain on the GL thread. */
-    fun bitmap(textureKey: String): Bitmap? = decoded[textureKey]
+    override fun bitmap(textureKey: String): Bitmap? = decoded[textureKey]
 
     override fun palette(id: String): IntArray? {
         val library = lib(id) ?: return null
