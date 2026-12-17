@@ -97,6 +97,48 @@ public class Mir2MonsterSpriteResolverTest {
                 48, Mir2MonsterSpriteResolver.Action.DIE));
     }
 
+    @Test public void resolvesExtendedOriginalMonsterActionFamilies() {
+        assertFrame(43, Mir2MonsterSpriteResolver.Action.ATTACK, 2, 3, 2553);
+        assertFrame(47, Mir2MonsterSpriteResolver.Action.STAND, 0, 0, 2600);
+        assertFrame(54, Mir2MonsterSpriteResolver.Action.ATTACK, 1, 2, 2532);
+        assertFrame(55, Mir2MonsterSpriteResolver.Action.DEATH, 0, 9, 2529);
+        assertFrame(60, Mir2MonsterSpriteResolver.Action.DEATH, 0, 9, 2789);
+        assertFrame(63, Mir2MonsterSpriteResolver.Action.STRUCK, 0, 1, 2921);
+        assertFrame(75, Mir2MonsterSpriteResolver.Action.DIE, 0, 5, 2555);
+        assertFrame(76, Mir2MonsterSpriteResolver.Action.ATTACK, 3, 2, 2632);
+        assertFrame(78, Mir2MonsterSpriteResolver.Action.STRUCK, 7, 1, 2831);
+        assertFrame(80, Mir2MonsterSpriteResolver.Action.WALK, 4, 7, 2577);
+        assertFrame(81, Mir2MonsterSpriteResolver.Action.DEATH, 0, 9, 2869);
+        assertFrame(83, Mir2MonsterSpriteResolver.Action.STAND, 7, 9, 2599);
+        assertFrame(84, Mir2MonsterSpriteResolver.Action.DEATH, 7, 0, 2590);
+        assertFrame(98, Mir2MonsterSpriteResolver.Action.DIE, 0, 9, 2529);
+        assertFrame(99, Mir2MonsterSpriteResolver.Action.ATTACK, 3, 5, 2605);
+    }
+
+    @Test public void selectsRace50AnimationFamilyFromItsAppearance() {
+        Mir2MonsterSpriteResolver.FrameRef ma36 = Mir2MonsterSpriteResolver.resolve(
+                50, 23, 0, Mir2MonsterSpriteResolver.Action.ATTACK, 19);
+        assertNotNull(ma36);
+        assertEquals("Mon3.wzl", ma36.libraryPath);
+        assertEquals(1129, ma36.frameIndex);
+        assertEquals(150, Mir2MonsterSpriteResolver.frameDurationMs(
+                50, 23, Mir2MonsterSpriteResolver.Action.ATTACK));
+
+        Mir2MonsterSpriteResolver.FrameRef ma46 = Mir2MonsterSpriteResolver.resolve(
+                50, 42, 0, Mir2MonsterSpriteResolver.Action.STAND, 19);
+        assertNotNull(ma46);
+        assertEquals("Mon5.wzl", ma46.libraryPath);
+        assertEquals(739, ma46.frameIndex);
+        assertEquals(100, Mir2MonsterSpriteResolver.frameDurationMs(
+                50, 42, Mir2MonsterSpriteResolver.Action.STAND));
+
+        Mir2MonsterSpriteResolver.FrameRef ma41 = Mir2MonsterSpriteResolver.resolve(
+                50, 35, 0, Mir2MonsterSpriteResolver.Action.STAND, 3);
+        assertNotNull(ma41);
+        assertEquals("Mon4.wzl", ma41.libraryPath);
+        assertEquals(1803, ma41.frameIndex);
+    }
+
     private static void assertFrame(int race, Mir2MonsterSpriteResolver.Action action,
                                     int direction, int animationFrame, int expectedIndex) {
         Mir2MonsterSpriteResolver.FrameRef frame = Mir2MonsterSpriteResolver.resolve(
