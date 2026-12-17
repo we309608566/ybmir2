@@ -64,6 +64,8 @@
 - `com.mir2.core.protocol.legacy.LegacySixBitCodec`：旧版 6-bit 编解码。
 - `LegacyDefaultMessage`：12 字节小端 TDefaultMessage 与 16 字符编码。
 - `LegacyFrameDecoder`：`#...!` 流式切帧、客户端同步数字与 keepalive。
+- `LegacyPacketCodec`：标准消息头与独立编码 body 的组包/拆包；另提供 raw payload 解码入口以承载 `**runlogin` 一类特殊消息。
+- `LegacyStreamSession`：将 legacy 帧解码接入共享 ByteStreamSession，并按完整帧执行入站限流。
 - `PacketFrameCodec` / `PacketStreamSession`：Android 内部 PacketFrame 通道，不替代 legacy codec。
 - 外部 TCP listener、Gate 分流、登录业务处理器尚未接入；当前 LocalSocket packet dispatcher 仍只记录收到的内部 PacketFrame。
 
