@@ -1,0 +1,35 @@
+# Mir2 Android Kotlin Client + Kotlin Server
+
+This repository contains the pure-Kotlin Android client, shared protocol module, and standalone Kotlin/JVM gate/world server.
+
+## Local resources
+
+- Android client reads the original resources from `/sdcard/mir2/`.
+- Expected directories are `Data/`, `Map/`, `Sound/`, and `Music/`.
+- The app does not download, repack, or bundle game assets.
+- The server reads its collision map from the project-relative `mir2/Map/0.map` or `../mir2/Map/0.map`.
+
+## Server
+
+From the repository root:
+
+```bash
+gradle :server:run
+```
+
+The server listens on TCP port 7100 and initializes the test account `123456 / 123456` plus the test character `测试勇者` in its SQLite database.
+
+## Android client
+
+- Emulator default endpoint: `10.0.2.2:7100`.
+- A physical device can use the login screen's server settings to enter the PC's LAN IP and port.
+- The app requests access to `/sdcard/mir2/` before loading local resources.
+
+## Build
+
+```bash
+gradle :app:assembleDebug :server:build
+gradle :app:assembleRelease
+```
+
+The release signing configuration is kept separate from source control. Do not commit private keystore passwords or signing keys.
