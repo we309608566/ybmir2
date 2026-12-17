@@ -11,9 +11,12 @@ import com.mir2.objects.Drawable
 
 class SceneGame(
     private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> },
-    private val mapRenderer: MapSceneRenderer? = null,
+    mapRenderer: MapSceneRenderer? = null,
     playerInfo: com.mir2.net.PlayerInfo? = null
 ) : Scene {
+    @Volatile private var mapRenderer: MapSceneRenderer? = mapRenderer
+    fun updateMapRenderer(value: MapSceneRenderer?) { mapRenderer = value }
+
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
     val skillBar = SkillBar()
