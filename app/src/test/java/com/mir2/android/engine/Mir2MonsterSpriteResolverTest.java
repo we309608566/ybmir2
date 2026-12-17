@@ -156,7 +156,7 @@ public class Mir2MonsterSpriteResolverTest {
 
     @Test public void unsupportedRacesAndInvalidFramesDoNotGuessResourceIndexes() {
         assertNull(Mir2MonsterSpriteResolver.resolve(
-                99, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0));
+                100, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0));
         assertNull(Mir2MonsterSpriteResolver.resolve(
                 18, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 4));
         assertNull(Mir2MonsterSpriteResolver.resolve(
