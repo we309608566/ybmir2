@@ -185,6 +185,72 @@ public final class Mir2LoginCanvasView extends View {
         }
     }
 
+    /** Applies only world-actor records whose packed layouts are confirmed by the Delphi client. */
+    private void applyServerWorldEvent(com.mir2.android.engine.Mir2SessionResponse event)
+            throws IOException {
+        if (worldScene == null || event == null) return;
+        final int actorId = event.recog;
+        if (actorId == session.worldActorId()) return;
+        if (event.ident == Mir2ProtocolMessageIds.SM_HIDE
+                || event.ident == Mir2ProtocolMessageIds.SM_DISAPPEAR) {
+            worldScene.removeServerMonster(actorId);
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_USERNAME) {
+            String name = event.body == null ? "" : event.body.trim();
+            int separator = name.indexOf('\\\\');
+            if (separator >= 0) name = name.substring(0, separator);
+            worldScene.renameServerMonster(actorId, name);
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_FEATURE_CHANGED) {
+            int feature = (event.param & 0xffff) | ((event.tag & 0xffff) << 16);
+            worldScene.updateServerMonsterFeature(actorId, feature);
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_STRUCK) {
+            worldScene.updateServerMonsterAction(actorId, event.series & 0xff,
+                    com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.STRUCK);
+            if (event.tag > 0 && event.param <= event.tag) {
+                worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
+            }
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_HIT
+                || event.ident == Mir2ProtocolMessageIds.SM_HEAVY_HIT
+                || event.ident == Mir2ProtocolMessageIds.SM_BIG_HIT
+                || event.ident == Mir2ProtocolMessageIds.SM_POWER_HIT
+                || event.ident == Mir2ProtocolMessageIds.SM_LONG_HIT
+                || event.ident == Mir2ProtocolMessageIds.SM_WIDE_HIT
+                || event.ident == Mir2ProtocolMessageIds.SM_CRUSH_HIT
+                || event.ident == Mir2ProtocolMessageIds.SM_TWIN_HIT) {
+            worldScene.updateServerMonsterAction(actorId, event.series & 0xff,
+                    com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.ATTACK);
+            return;
+        }
+        com.mir2.android.engine.Mir2DelphiActorEventDecoder.ActorUpdate update =
+                com.mir2.android.engine.Mir2DelphiActorEventDecoder.decode(event);
+        if (update == null) return;
+        if (event.ident == Mir2ProtocolMessageIds.SM_ALIVE
+                || event.ident == Mir2ProtocolMessageIds.SM_SKELETON) {
+            worldScene.updateServerMonsterAction(actorId, update.direction, update.action);
+            if (event.tag > 0 && event.param <= event.tag) {
+                worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
+            }
+            return;
+        }
+        worldScene.upsertServerMonster(update.id, update.tileX, update.tileY,
+                update.direction, update.feature, update.action);
+        if (event.ident == Mir2ProtocolMessageIds.SM_DEATH
+                || event.ident == Mir2ProtocolMessageIds.SM_NOW_DEATH) {
+            com.mir2.android.engine.Mir2CombatWorld.Actor actor =
+                    worldScene.combatWorld().monster(actorId);
+            if (actor != null) {
+                worldScene.updateServerMonsterVitals(actorId, 0, Math.max(1, actor.maxHp));
+            }
+        }
+    }
+
     /** Starts the bounded RunGate receiver only for a real TCP world session. */
     private synchronized void startWorldEventPump() {
         stopWorldEventPump();
@@ -217,6 +283,8 @@ public final class Mir2LoginCanvasView extends View {
                                             event.param, event.tag, event.series);
                                 } else if (event.ident == Mir2ProtocolMessageIds.SM_ITEM_HIDE && worldScene != null) {
                                     worldScene.removeServerGroundItem(event.recog);
+                                } else {
+                                    applyServerWorldEvent(event);
                                 }
                             } catch (IOException | RuntimeException invalidWorldEvent) {
                                 loadError = "RunGate 场景消息处理失败（" + event.ident + "）：" + invalidWorldEvent.getMessage();
