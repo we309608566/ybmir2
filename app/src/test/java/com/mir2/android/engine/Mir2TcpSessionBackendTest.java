@@ -241,22 +241,29 @@ public class Mir2TcpSessionBackendTest {
                                 "127.0.0.1/" + runGate.getLocalPort());
                     }
                     try (Socket peer = runGate.accept()) {
-                        byte[] raw = readClientFrame(peer.getInputStream());
-                        assertEquals('1', raw[1]);
+                        InputStream runIn = peer.getInputStream();
+                        // RunGate is a new connection: negotiate before the headerless RunLogin.
+                        byte[] runProtocol = readClientFrame(runIn);
+                        assertEquals(Mir2LocalProtocolServer.CM_PROTOCOL, requestHeader(runProtocol)[1]);
+                        assertEquals(120040918, requestHeader(runProtocol)[0]);
+                        byte[] raw = readClientFrame(runIn);
+                        assertEquals('2', raw[1]);
                         assertEquals("**tester/Hero/24680/120040918/9",
                                 Mir2ProtocolCodec.decodeString(Mir2ProtocolCodec.framePayload(raw, true)));
-                        writeResponse(peer.getOutputStream(),
-                                Mir2LocalProtocolServer.SM_SEND_NOTICE, 0, "welcome");
-                        byte[] noticeAck = readClientFrame(peer.getInputStream());
+                        // The server sends map/ability/item state before the notice.
+                        writeResponse(peer.getOutputStream(), Mir2LocalProtocolServer.SM_NEW_MAP, 128, "Biqi");
+                        writeResponse(peer.getOutputStream(), 52, 0, "ability");
+                        writeResponse(peer.getOutputStream(), 201, 0, "bag");
+                        writeResponse(peer.getOutputStream(), Mir2LocalProtocolServer.SM_SEND_NOTICE, 0, "welcome");
+                        byte[] noticeAck = readClientFrame(runIn);
                         assertEquals(Mir2LocalProtocolServer.CM_LOGIN_NOTICE_OK,
                                 requestHeader(noticeAck)[1]);
-                        writeResponse(peer.getOutputStream(),
-                                Mir2LocalProtocolServer.SM_NEW_MAP, 128, "Biqi");
                         byte[] logonBody = new byte[16];
                         java.nio.ByteBuffer.wrap(logonBody).order(java.nio.ByteOrder.LITTLE_ENDIAN)
                                 .putInt(0x01020300).putInt(0).putInt(1).putInt(0);
                         writeBinaryResponse(peer.getOutputStream(),
                                 Mir2LocalProtocolServer.SM_LOGON, 1, 128, 128, 4, logonBody);
+                        writeResponse(peer.getOutputStream(), 202, 0, "equipment");
                         writeResponse(peer.getOutputStream(),
                                 Mir2LocalProtocolServer.SM_MAP_DESCRIPTION, 42, "Biqi");
                         byte[] move = readClientFrame(peer.getInputStream());
@@ -302,6 +309,11 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals("Biqi", start[2].body);
                 assertEquals("SM_LOGON binary feature block must retain all 16 bytes",
                         16, start[1].body.length());
+                java.util.List<Mir2SessionResponse> queuedEvents = backend.drainServerEvents();
+                assertEquals(3, queuedEvents.size());
+                assertEquals(52, queuedEvents.get(0).ident);
+                assertEquals(201, queuedEvents.get(1).ident);
+                assertEquals(202, queuedEvents.get(2).ident);
                 java.nio.file.Path collisionPath = createCollisionMap();
                 try (Mir2MapFile map = Mir2MapFile.open(collisionPath.toFile())) {
                     Mir2SessionResponse moved = backend.move(2, false, new Mir2MapCollision(map));
