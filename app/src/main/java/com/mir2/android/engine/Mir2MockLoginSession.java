@@ -287,6 +287,24 @@ public final class Mir2MockLoginSession {
         current.queryBagItems();
     }
 
+    public void takeOnItem(int makeIndex, int slot) throws java.io.IOException {
+        Mir2SessionBackend current;
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+            current = protocolServer;
+        }
+        current.takeOnItem(makeIndex, slot);
+    }
+
+    public void takeOffItem(int slot) throws java.io.IOException {
+        Mir2SessionBackend current;
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+            current = protocolServer;
+        }
+        current.takeOffItem(slot);
+    }
+
     public void pickup() throws java.io.IOException {
         Mir2SessionBackend current;
         synchronized (this) {
