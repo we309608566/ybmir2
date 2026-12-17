@@ -12,7 +12,7 @@
 - SQLiteOpenHelper 已建立 app-private accounts/characters/character_items schema，并有账号、角色 CRUD/选角事务 repository；Mir2DatabaseWriter 已接入 ServerHostService 生命周期，所有公开操作串行交给有界单写线程。该 schema 参考公开 Go 实现，不代表已验证兼容官方旧 DB；业务 handler 尚未接入。
 - 320×200 热区几何已加入有限数值、正尺寸/非零多边形面积校验，热区表采用深拷贝快照；视口拒绝非有限触点。
 - 热区配置仓库已管理自有 reload executor 的关闭生命周期；服务销毁不再在主线程等待工作线程。
-- 经典 Mir2 legacy 协议已实现独立 6-bit 编解码、12 字节 TDefaultMessage、`#...!` 流式切帧、LegacyStreamSession/Registry，以及分段编码/解码 TUserEntry/TUserEntryAdd、已核实登录 body 解析；raw body 保留以支持两个独立 6-bit 注册段。不能与内部 7 字节 PacketFrame 混用。
+- 经典 Mir2 legacy 协议已实现独立 6-bit 编解码、12 字节 TDefaultMessage、`#...!` 流式切帧、LegacyStreamSession/Registry，以及分段编码/解码 TUserEntry/TUserEntryAdd、已核实登录 body/raw login 解析及登录流程状态机；raw body 保留以支持两个独立 6-bit 注册段。不能与内部 7 字节 PacketFrame 混用。
 - Packet 会话注册表支持容量限制、主动关闭、连接断开清理。
 - 服务启动读取 `/sdcard/mir2/app.json` 中的 `packetSession` 配置；缺少配置或参数无效时不会启动 LocalSocket 监听。
 - `Mir2PathResolver` 已实现外部 `/sdcard/mir2` 只读、APK `assets/mir2` 成对兜底和应用私有数据路径。

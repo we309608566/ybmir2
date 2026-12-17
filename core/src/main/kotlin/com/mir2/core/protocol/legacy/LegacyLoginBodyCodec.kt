@@ -10,6 +10,13 @@ data class LegacyChangePasswordRequest(
     val oldPassword: String,
     val newPassword: String
 )
+data class LegacyRunLoginRequest(
+    val account: String,
+    val characterName: String,
+    val certification: String,
+    val version: String,
+    val runFlag: String
+)
 
 /** Parsers for body layouts cross-checked in the reference VC client and Go server. */
 object LegacyLoginBodyCodec {
@@ -49,6 +56,19 @@ object LegacyLoginBodyCodec {
         require(name.isNotBlank()) { "character name must not be blank" }
         require('/' !in name && '\t' !in name) { "character name contains a protocol separator" }
         return name
+    }
+
+    fun parseRunLogin(
+        payload: ByteArray,
+        charset: Charset = DEFAULT_CHARSET
+    ): LegacyRunLoginRequest {
+        val raw = decode(payload, charset)
+        require(raw.startsWith("**")) { "raw login payload must start with **" }
+        val parts = raw.substring(2).split('/', limit = 5)
+        require(parts.size == 5 && parts.all { it.isNotEmpty() }) {
+            "raw login payload must be **account/characterName/certification/version/flag"
+        }
+        return LegacyRunLoginRequest(parts[0], parts[1], parts[2], parts[3], parts[4])
     }
 
     fun parseChangePassword(

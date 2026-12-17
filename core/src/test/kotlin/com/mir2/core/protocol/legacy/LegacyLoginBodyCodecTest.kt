@@ -46,5 +46,16 @@ class LegacyLoginBodyCodecTest {
         }
     }
 
+    @Test
+    fun parsesSpecialRawRunLoginPayload() {
+        assertEquals(
+            LegacyRunLoginRequest("account", "Hero", "123", "1200", "1"),
+            LegacyLoginBodyCodec.parseRunLogin(bytes("**account/Hero/123/1200/1"))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyLoginBodyCodec.parseRunLogin(bytes("account/Hero/123/1200/1"))
+        }
+    }
+
     private fun bytes(value: String) = value.toByteArray(Charsets.US_ASCII)
 }

@@ -68,7 +68,8 @@
 - `LegacyStreamSession`：将 legacy 帧解码接入共享 ByteStreamSession，并按完整帧执行入站限流。
 - `LegacyStreamSessionRegistry`：独立于内部 PacketFrame 的 legacy 会话注册表，具备容量限制、帧分发、关闭清理和独立限流配置；尚未接入 TCP listener。
 - `LegacyUserEntryCodec`：按 198/191 字符两个独立编码段处理 148/143 字节 TUserEntry/TUserEntryAdd，默认 GBK。
-- `LegacyLoginBodyCodec`：解析已核实的账号登录、查询角色、选择角色、删除角色和 tab 分隔修改密码 body；不解析存在版本差异的建角 body。
+- `LegacyLoginBodyCodec`：解析已核实的账号登录、查询角色、选择角色、删除角色、tab 分隔修改密码和 `**runlogin` raw payload；不解析存在版本差异的建角 body。
+- `LegacyLoginSessionStateMachine`：按 CONNECTED → AUTHENTICATED → CHARACTER_LIST_READY → PLAY_PENDING → IN_WORLD 管理逻辑流程，要求单个 in-flight 请求与匹配完成回调；仅为状态基础设施，尚未连接业务 handler。
 - `PacketFrameCodec` / `PacketStreamSession`：Android 内部 PacketFrame 通道，不替代 legacy codec。
 - 外部 TCP listener、Gate 分流、登录业务处理器尚未接入；当前 LocalSocket packet dispatcher 仍只记录收到的内部 PacketFrame。
 
