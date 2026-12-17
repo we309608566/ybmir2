@@ -310,19 +310,29 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
      * Polls the active RunGate stream for unsolicited world events.
      * Invoke only from a worker thread; a normal poll timeout is an empty result.
      */
-    @Override public synchronized List<Mir2SessionResponse> pollServerEvents(int timeoutMs) throws IOException {
+    @Override public synchronized List<Mir2SessionResponse> pollServerEvents(int timeoutMs)
+            throws IOException {
         if (timeoutMs < 1 || timeoutMs > 60000) {
             throw new IllegalArgumentException("event poll timeout must be in 1..60000 ms");
         }
-        if (!transport.isConnected()) return drainServerEvents();
-        try {
-            // The transport applies/restores this timeout under its exchange lock,
-            // so polling cannot steal an ACK or alter a concurrent request deadline.
-            for (Mir2ProtocolPacket packet : transport.readPackets(timeoutMs)) {
-                queueServerEvent(adapt(packet));
+        if (!transport.isConnected() || !pendingServerEvents.isEmpty()) return drainServerEvents();
+        long deadlineNanos = System.nanoTime()
+                + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        while (pendingServerEvents.isEmpty()) {
+            long remainingNanos = deadlineNanos - System.nanoTime();
+            if (remainingNanos <= 0) break;
+            long remainingMs = Math.max(1L,
+                    java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(remainingNanos));
+            int readTimeout = (int) Math.min(60000L, remainingMs);
+            try {
+                // TCP may return only part of a frame. Continue until a complete
+                // protocol packet arrives or the overall poll deadline expires.
+                for (Mir2ProtocolPacket packet : transport.readPackets(readTimeout)) {
+                    queueServerEvent(adapt(packet));
+                }
+            } catch (SocketTimeoutException expectedPollTimeout) {
+                break;
             }
-        } catch (SocketTimeoutException expectedPollTimeout) {
-            // No packet during this interval is normal for an idle world.
         }
         return drainServerEvents();
     }
