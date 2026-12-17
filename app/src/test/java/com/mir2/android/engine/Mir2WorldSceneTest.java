@@ -180,7 +180,7 @@ public class Mir2WorldSceneTest {
 
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                            1, 1, 1, 0x0100,
+                            1, 1, 1, 0x0102,
                             "")));
             world.advanceAnimation(16);
 
