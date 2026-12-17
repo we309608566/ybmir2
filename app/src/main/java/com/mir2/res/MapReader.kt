@@ -59,5 +59,5 @@ object MapReader {
         return readTiles(file, header.width, header.height, MapHeaderReader.HEADER_BYTES.toLong())
     }
 
-    companion object { private const val TAG = "Mir2MapReader" }
+    private const val TAG = "Mir2MapReader"
 }
