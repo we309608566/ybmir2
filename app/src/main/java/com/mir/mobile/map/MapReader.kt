@@ -114,7 +114,7 @@ object MapReader {
         for(x in 0 until w)for(y in 0 until h) {
             val back=(b.int xor 0xAA38AA38)
             val middle=(b.short.toInt() xor xorKey) and 0xffff
-            val front=(b.short.toInt() xor xor) and 0xffff
+            val front=(b.short.toInt() xor xorKey) and 0xffff
             val door=b.get().toInt() and 0x7f;val doorOffset=b.get().toInt() and 255
             val frontFrame=b.get().toInt() and 255;val frontTick=b.get().toInt() and 255
             var frontIndex=(b.get().toInt() and 255)+2
