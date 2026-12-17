@@ -10,8 +10,21 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
     override val providerName: String = "WIL/WIX"
 
     private data class Entry(val reader: WilReader)
+    private data class ActionRange(val start: Int, val count: Int)
     private val libraries = ConcurrentHashMap<String, Entry>()
+    private val actionRanges = ConcurrentHashMap<String, ConcurrentHashMap<Int, ActionRange>>()
     private val decoded = ConcurrentHashMap<String, WilReader.Frame>()
+
+    /**
+     * Optional caller-supplied action table for WIL libraries, whose WIX index itself
+     * is flat and does not carry Crystal-style action records.
+     */
+    fun registerActionRange(libId: String, action: Int, start: Int, count: Int) {
+        require(action >= 0 && start >= 0 && count > 0)
+        val key = libId.substringBeforeLast('.', libId).trim().lowercase()
+        require(key.isNotBlank())
+        actionRanges.computeIfAbsent(key) { ConcurrentHashMap() }[action] = ActionRange(start, count)
+    }
 
     override fun lib(id: String): AssetLibrary? {
         val normalized = id.substringBeforeLast('.', id).trim()
@@ -27,14 +40,17 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
     override fun frame(lib: AssetLibrary, action: Int, frame: Int): SpriteFrame? {
         if (frame < 0) return null
         val entry = libraries[lib.id.lowercase()] ?: return null
-        // WIL/WIX is a flat image index; action remains part of the cache identity for callers
-        // whose action table has already resolved the absolute frame number.
-        val index = frame
+        // WIX is a flat image index. Use a registered action range when the caller
+        // has animation metadata; otherwise preserve the legacy absolute-index behavior.
+        val range = actionRanges[lib.id.lowercase()]?.get(action)
+        if (range != null && frame >= range.count) return null
+        val index = (range?.start ?: 0) + frame
         val key = "${lib.id.lowercase()}:$index"
-        val decodedFrame = decoded[key] ?: runCatching {
+        val frameData = decoded[key] ?: runCatching {
             entry.reader.decode(index)
-        }.getOrNull() ?: return null
-        val frameData = decoded.putIfAbsent(key, decodedFrame) ?: decodedFrame
+        }.getOrNull()?.let { fresh ->
+            decoded.putIfAbsent(key, fresh) ?: fresh
+        } ?: return null
         val shadowRect = frameData.shadow?.let { Rect(0, 0, frameData.width, frameData.height) }
         return SpriteFrame(frameData.x, frameData.y, frameData.width, frameData.height, shadowRect, key)
     }
@@ -62,6 +78,7 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
     fun close() {
         clearDecoded(recycle = true)
         libraries.clear()
+        actionRanges.clear()
     }
 
     private fun findFile(name: String, extension: String): File? {
