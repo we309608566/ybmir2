@@ -141,7 +141,7 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(0, heavyHeader[2]);
                     assertEquals(5, heavyHeader[3]);
                     assertEquals(0, heavyHeader[4]);
-                    while (runIn.read() != -1) { }
+                    while (in.read() != -1) { }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
                 }
@@ -421,7 +421,7 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(2, blockedHeader[3]);
                         assertEquals(0, blockedHeader[4]);
                         writeBinaryResponse(peer.getOutputStream(), 28, 1, 131, 128, 2, new byte[8]);
-                        while (in.read() != -1) { }
+                        while (runIn.read() != -1) { }
                     }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
