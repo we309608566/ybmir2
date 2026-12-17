@@ -388,18 +388,39 @@ public final class Mir2WorldScene implements Closeable {
     }
 
     /** Uses the injected gate backend's SM_WALK/SM_RUN response as the authoritative position. */
-    public synchronized boolean move(int direction, Mir2SessionBackend backend) throws IOException {
-        ensureOpen();
-        if (backend == null) throw new IllegalArgumentException("session backend is required");
-        Mir2SessionResponse response = backend.move(direction, runMode, collision);
-        return applyMovementResponse(response, direction);
+    public boolean move(int direction, Mir2SessionBackend backend) throws IOException {
+        final boolean requestedRunMode;
+        final Mir2MapCollision currentCollision;
+        synchronized (this) {
+            ensureOpen();
+            if (backend == null) throw new IllegalArgumentException("session backend is required");
+            requestedRunMode = runMode;
+            currentCollision = collision;
+        }
+        // Network I/O must not hold the scene monitor: rendering, camera updates,
+        // and touch handling continue while RunGate confirms this movement step.
+        Mir2SessionResponse response = backend.move(direction, requestedRunMode, currentCollision);
+        synchronized (this) {
+            ensureOpen();
+            return applyMovementResponse(response, direction);
+        }
     }
 
     /** Compatibility entry point for the default local mock session. */
-    public synchronized boolean move(int direction, Mir2MockLoginSession session) throws IOException {
-        ensureOpen();
-        if (session == null) throw new IllegalArgumentException("mock session is required");
-        return applyMovementResponse(session.move(direction, runMode, collision), direction);
+    public boolean move(int direction, Mir2MockLoginSession session) throws IOException {
+        final boolean requestedRunMode;
+        final Mir2MapCollision currentCollision;
+        synchronized (this) {
+            ensureOpen();
+            if (session == null) throw new IllegalArgumentException("mock session is required");
+            requestedRunMode = runMode;
+            currentCollision = collision;
+        }
+        Mir2SessionResponse response = session.move(direction, requestedRunMode, currentCollision);
+        synchronized (this) {
+            ensureOpen();
+            return applyMovementResponse(response, direction);
+        }
     }
 
     /** Faces the player toward the selected living target before a basic attack. */
