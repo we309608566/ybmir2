@@ -85,7 +85,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             gate,
             onState = { state -> runOnUiThread { onLoginState(state) } },
             onMagicList = { slots -> runOnUiThread { gameScene?.skillBar?.setMagicList(slots) } },
-            onPlayerInfo = { info -> runOnUiThread { playerInfo = info; gameScene?.updatePlayerInfo(info) } }
+            onPlayerInfo = { info -> runOnUiThread { playerInfo = info; gameScene?.updatePlayerInfo(info) } },
+            onMovement = { x, y -> runOnUiThread { gameScene?.applyServerPosition(x, y) } }
         )
         gateClient = gate
         loginFlow = flowRef
