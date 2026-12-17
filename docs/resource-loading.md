@@ -74,3 +74,17 @@ Do not infer unsupported format variants from an unrelated implementation. The t
 Implemented: fixed external directory resolution, Android storage permission flow, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, legacy WIL/WIX frame decoding, decoded-frame and Android bitmap caches, login/server/character UI scene rendering, and synthetic-fixture unit tests.
 
 Not yet implemented or validated: verification against the actual ten-anniversary asset files, comparison of legacy WIL/WIX fallback output against older real archives, exact on-device visual comparison of original login screens, and real-server TCP integration into the interactive UI. The current interactive flow uses the in-process mock protocol backend.
+
+## Optional login-gate server configuration
+
+When a remote login gate is intentionally configured, place a UTF-8 `server.cfg` directly in `/storage/emulated/0/mir2` (next to `data`, `map`, and `wav`):
+
+```ini
+host=login.example.com
+port=7000
+server_name=一区
+connect_timeout_ms=5000
+response_timeout_ms=10000
+```
+
+Only `host`, `port`, `server_name`, `connect_timeout_ms`, and `response_timeout_ms` are accepted. The first three are required; timeout values are optional and bounded. Lines beginning with `#` or `;` are comments. If `server.cfg` is absent, the app keeps the in-process local mock server. An invalid configuration is rejected and the app continues with the local mock server. Do not put account passwords or other secrets in this file.
