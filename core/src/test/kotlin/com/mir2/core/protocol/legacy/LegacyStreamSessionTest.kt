@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,10 +61,11 @@ class LegacyStreamSessionTest {
         override val input: PipedInputStream
     ) : ByteStreamConnection {
         override val output = ByteArrayOutputStream()
-        override val isOpen: Boolean get() = !input.closed
+        private val closed = AtomicBoolean(false)
+        override val isOpen: Boolean get() = !closed.get()
 
         override fun close() {
-            input.close()
+            if (closed.compareAndSet(false, true)) input.close()
         }
     }
 }
