@@ -55,6 +55,21 @@ public final class Mir2PlayerController {
         return fallbackDirection;
     }
 
+    /** Delphi CM_WALK/CM_RUN carries the destination tile packed into TDefaultMessage.Recog. */
+    public synchronized int nextTileX(int newDirection, boolean run) {
+        if (newDirection < 0 || newDirection > 7) {
+            throw new IllegalArgumentException("direction must be 0..7");
+        }
+        return tileX + DX[newDirection] * (run ? 2 : 1);
+    }
+
+    public synchronized int nextTileY(int newDirection, boolean run) {
+        if (newDirection < 0 || newDirection > 7) {
+            throw new IllegalArgumentException("direction must be 0..7");
+        }
+        return tileY + DY[newDirection] * (run ? 2 : 1);
+    }
+
     /** Attempts a one-cell walk or two-cell run; every intermediate cell is collision-tested. */
     public synchronized boolean move(int newDirection, boolean run, Mir2MapCollision collision) throws IOException {
         if (collision == null) throw new IllegalArgumentException("collision map is required");
