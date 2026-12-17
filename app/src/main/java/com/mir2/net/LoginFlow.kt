@@ -7,10 +7,13 @@ import java.io.DataOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+data class PlayerInfo(val name: String, val job: String, val level: Int, val hp: Int, val maxHp: Int, val mp: Int, val maxMp: Int)
+
 class LoginFlow(
     private val gate: GateClient,
     private val onState: (State) -> Unit,
-    private val onMagicList: (List<com.mir2.ui.MagicSlot>) -> Unit = {}
+    private val onMagicList: (List<com.mir2.ui.MagicSlot>) -> Unit = {},
+    private val onPlayerInfo: (PlayerInfo) -> Unit = {}
 ) {
     enum class State { DISCONNECTED, CONNECTING, LOGIN, SERVER_SELECT, CHARACTER_SELECT, ENTERING, IN_GAME, ERROR }
 
@@ -45,7 +48,7 @@ class LoginFlow(
             Protocol.Command.LOGIN_OK -> { state = State.SERVER_SELECT; onState(state) }
             Protocol.Command.SELECT_CHAR -> { state = State.CHARACTER_SELECT; onState(state) }
             Protocol.Command.MAP_INFO -> { state = State.ENTERING; onState(state) }
-            Protocol.Command.PLAYER_LIST -> { state = State.IN_GAME; onState(state) }
+            Protocol.Command.PLAYER_LIST -> { parsePlayerInfo(frame.payload)?.let(onPlayerInfo); state = State.IN_GAME; onState(state) }
             Protocol.Command.MAGIC_LIST -> onMagicList(parseMagicList(frame.payload))
             Protocol.Command.ERROR -> { state = State.ERROR; onState(state) }
             else -> Unit
@@ -67,6 +70,17 @@ class LoginFlow(
         val payload = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)
             .put(direction.toByte()).putShort(targetX.toShort()).putShort(targetY.toShort()).put(if (running) 1 else 0).putShort(0).array()
         gate.send(Protocol.Command.MOVE, payload)
+    }
+
+    private fun parsePlayerInfo(payload: ByteArray): PlayerInfo? {
+        return try {
+            val input = java.io.DataInputStream(payload.inputStream())
+            fun readText(): String { val length = input.readUnsignedShort(); val bytes = ByteArray(length); input.readFully(bytes); return bytes.toString(Charsets.UTF_8) }
+            PlayerInfo(readText(), readText(), readText().toInt(), readText().toInt(), readText().toInt(), readText().toInt(), readText().toInt())
+        } catch (t: Throwable) {
+            Log.e(TAG, "Invalid PLAYER_LIST payload bytes=${payload.size}", t)
+            null
+        }
     }
 
     private fun parseMagicList(payload: ByteArray): List<com.mir2.ui.MagicSlot> {
