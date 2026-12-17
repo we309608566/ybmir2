@@ -512,6 +512,9 @@ public final class Mir2LoginCanvasView extends View {
                 if (event.ident == Mir2ProtocolMessageIds.SM_SKELETON) {
                     worldScene.removeServerHuman(actorId);
                 } else {
+                    if (event.tag > 0 && event.param >= 0 && event.param <= event.tag) {
+                        worldScene.updateServerHumanVitals(actorId, event.param, event.tag);
+                    }
                     com.mir2.android.engine.Mir2PlayerController controller = human.controller();
                     worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
                             controller.direction(), human.feature(),
@@ -522,6 +525,9 @@ public final class Mir2LoginCanvasView extends View {
                     worldScene.combatWorld().npc(actorId);
             if (npc != null && event.ident == Mir2ProtocolMessageIds.SM_ALIVE) {
                 // SM_ALIVE stores HP/maxHP in Param/Tag; retain the NPC's known map tile.
+                if (event.tag > 0 && event.param >= 0 && event.param <= event.tag) {
+                    worldScene.updateServerNpcVitals(actorId, event.param, event.tag);
+                }
                 worldScene.upsertServerNpc(actorId, npc.tileX, npc.tileY,
                         npc.direction, update.appearance);
             }
