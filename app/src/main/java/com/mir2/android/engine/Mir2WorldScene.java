@@ -476,6 +476,8 @@ public final class Mir2WorldScene implements Closeable {
     /** Compatibility entry point for the default local mock session. */
     public boolean move(int direction, Mir2MockLoginSession session) throws IOException {
         final boolean requestedRunMode;
+        final int originX;
+        final int originY;
         final int targetX;
         final int targetY;
         final Mir2MapCollision currentCollision;
@@ -483,13 +485,13 @@ public final class Mir2WorldScene implements Closeable {
             ensureOpen();
             if (session == null) throw new IllegalArgumentException("mock session is required");
             requestedRunMode = runMode;
+            originX = player.tileX();
+            originY = player.tileY();
             targetX = player.nextTileX(direction, requestedRunMode);
             targetY = player.nextTileY(direction, requestedRunMode);
             currentCollision = collision;
         }
         if (session.hasRemoteWorldEventStream()) {
-            int originX = player.tileX();
-            int originY = player.tileY();
             int steps = requestedRunMode ? 2 : 1;
             int stepX = (targetX - originX) / steps;
             int stepY = (targetY - originY) / steps;
