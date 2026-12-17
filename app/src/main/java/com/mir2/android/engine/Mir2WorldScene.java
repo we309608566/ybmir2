@@ -859,6 +859,7 @@ public final class Mir2WorldScene implements Closeable {
     public synchronized void updateServerDoor(int tileX, int tileY, boolean open) throws IOException {
         ensureOpen();
         collision.setDoorOpen(tileX, tileY, open);
+        mapRuntime.setDoorOpen(tileX, tileY, open);
     }
 
     public synchronized void updateServerBagItems(java.util.List<Mir2BagItemsDecoder.Item> items)

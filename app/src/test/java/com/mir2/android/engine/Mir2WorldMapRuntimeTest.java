@@ -63,6 +63,37 @@ public class Mir2WorldMapRuntimeTest {
         }
     }
 
+    @Test public void appliesServerDoorStateToVisibleMapCells() throws Exception {
+        Path root = Files.createTempDirectory("mir2-world-door");
+        Files.createDirectories(root.resolve("data"));
+        Path maps = Files.createDirectories(root.resolve("map"));
+        Files.createDirectories(root.resolve("wav"));
+        ByteBuffer mapData = ByteBuffer.allocate(52 + 12).order(ByteOrder.LITTLE_ENDIAN);
+        mapData.putShort((short) 1).putShort((short) 1);
+        mapData.position(52);
+        mapData.putShort((short) 0).putShort((short) 0).putShort((short) 1);
+        mapData.put((byte) 0x80).put((byte) 0x01).put(new byte[4]);
+        Files.write(maps.resolve("door.map"), mapData.array());
+
+        java.util.concurrent.atomic.AtomicBoolean observedOpen =
+                new java.util.concurrent.atomic.AtomicBoolean(true);
+        Mir2MapScene.FrameResolver resolver = (layer, cell) -> {
+            if (layer == Mir2MapScene.Layer.FRONT_OBJECT) observedOpen.set(cell.isDoorOpen());
+            return null;
+        };
+        try (Mir2WorldMapRuntime runtime = Mir2WorldMapRuntime.open(
+                new Mir2ResourcePaths(root.toFile()), "door", resolver, 1, 1)) {
+            runtime.visibleCommands(new CameraSystem(24, 16));
+            assertFalse(observedOpen.get());
+            runtime.setDoorOpen(0, 0, true);
+            runtime.visibleCommands(new CameraSystem(24, 16));
+            assertTrue(observedOpen.get());
+            runtime.setDoorOpen(0, 0, false);
+            runtime.visibleCommands(new CameraSystem(24, 16));
+            assertFalse(observedOpen.get());
+        }
+    }
+
     @Test(expected = java.io.IOException.class)
     public void rejectsUseAfterClose() throws Exception {
         Path root = Files.createTempDirectory("mir2-world-closed");

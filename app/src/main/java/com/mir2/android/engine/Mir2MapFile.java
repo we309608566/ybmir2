@@ -205,6 +205,17 @@ public final class Mir2MapFile implements Closeable {
             lights = new byte[size];
         }
 
+        /** Applies an authoritative door state using absolute MAP tile coordinates. */
+        public void setDoorOpen(int mapX, int mapY, boolean open) {
+            int localX = mapX - startX;
+            int localY = mapY - startY;
+            if (localX < 0 || localX >= width || localY < 0 || localY >= height) return;
+            int index = localY * width + localX;
+            if ((doorIndexes[index] & 0x80) == 0) return;
+            int offset = doorOffsets[index] & 0xff;
+            doorOffsets[index] = (byte) (open ? (offset | 0x80) : (offset & 0x7f));
+        }
+
         public MapCell cellAt(int localX, int localY) {
             if (localX < 0 || localX >= width || localY < 0 || localY >= height) {
                 throw new IndexOutOfBoundsException("block cell outside bounds");

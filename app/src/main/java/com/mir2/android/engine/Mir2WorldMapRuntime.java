@@ -3,13 +3,16 @@ package com.mir2.android.engine;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Owns the external MAP file and its frame source for a running world scene. */
 public final class Mir2WorldMapRuntime implements Closeable {
     private final Mir2MapFile map;
     private final Mir2AssetStore assets;
     private final Mir2MapScene scene;
+    private final Map<Long, Boolean> doorOverrides = new HashMap<>();
     private boolean closed;
 
     private Mir2WorldMapRuntime(Mir2MapFile map, Mir2AssetStore assets, Mir2MapScene scene) {
@@ -80,7 +83,24 @@ public final class Mir2WorldMapRuntime implements Closeable {
         int columns = (int) Math.ceil(CanvasViewport.LOGICAL_WIDTH / (double) Mir2MapScene.CELL_WIDTH) + 3;
         int rows = (int) Math.ceil(CanvasViewport.LOGICAL_HEIGHT / (double) Mir2MapScene.CELL_HEIGHT) + 3;
         Mir2MapFile.MapBlock block = map.readBlock(startX, startY, columns, rows);
+        for (Map.Entry<Long, Boolean> entry : doorOverrides.entrySet()) {
+            long key = entry.getKey();
+            int doorX = (int) (key >> 32);
+            int doorY = (int) key;
+            if (doorX >= block.startX && doorX < block.startX + block.width
+                    && doorY >= block.startY && doorY < block.startY + block.height) {
+                block.setDoorOpen(doorX, doorY, entry.getValue());
+            }
+        }
         return scene.buildCommands(block);
+    }
+
+    /** Stores a server door state for both collision and subsequent visible MAP blocks. */
+    public synchronized void setDoorOpen(int tileX, int tileY, boolean open) throws IOException {
+        ensureOpen();
+        if (tileX < 0 || tileY < 0 || tileX >= map.width() || tileY >= map.height()) return;
+        long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
+        doorOverrides.put(key, open);
     }
 
     public synchronized WzlWzxLibrary.Frame readFrame(String library, int frameIndex) throws IOException {
