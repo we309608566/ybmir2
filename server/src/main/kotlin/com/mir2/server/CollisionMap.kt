@@ -31,7 +31,7 @@ class CollisionMap private constructor(
                     "Collision map tile data truncated: ${file.name}"
                 }
                 val pass = ByteArray(width * height)
-                // The original map stream is column-major; expose row-major runtime lookups.
+                // Source map records are column-major; runtime collision queries are row-major.
                 for (x in 0 until width) {
                     for (y in 0 until height) {
                         val fileIndex = x * height + y
