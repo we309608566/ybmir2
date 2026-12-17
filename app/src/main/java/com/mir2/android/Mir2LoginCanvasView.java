@@ -90,7 +90,7 @@ public final class Mir2LoginCanvasView extends View {
         if (engine == null) return;
         if (worldScene != null) {
             engine.stopBgm();
-            engine.stopMapMusic();
+            onServerMapDescription(session == null ? -1 : session.worldMapMusicId());
         } else if (showingCharacterSelect) {
             playOriginalBgm("sellect-loop2.wav");
         } else {
@@ -122,6 +122,20 @@ public final class Mir2LoginCanvasView extends View {
         if (engine != null) {
             engine.stopBgm();
             engine.stopMapMusic();
+        }
+    }
+
+    /** Original ClientGetMapDescription: Recog is the map music index; body remains map text. */
+    public synchronized void onServerMapDescription(int mapMusicId) {
+        Mir2AudioEngine engine = audioEngine;
+        if (engine == null) return;
+        if (mapMusicId < 0) {
+            engine.stopMapMusic();
+            return;
+        }
+        try { engine.playMapMusic(mapMusicId + ".mp3"); }
+        catch (IOException | RuntimeException ignored) {
+            // Missing optional Music/<id>.mp3 never blocks world entry or movement.
         }
     }
 
