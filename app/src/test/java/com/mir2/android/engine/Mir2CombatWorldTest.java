@@ -193,6 +193,19 @@ public class Mir2CombatWorldTest {
         assertEquals(item, world.groundItems().get(0).id);
     }
 
+    @Test public void ma46NpcAnimationUsesTwentyFramesAtOneHundredMilliseconds() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
+        world.addNpc(1, "特效守卫", 3, 2, 42, "你好", Collections.singletonList("离开"));
+        Mir2CombatWorld.Npc npc = world.npcs().get(0);
+        assertEquals(0, npc.animationFrame());
+        world.advanceAnimation(99);
+        assertEquals(0, npc.animationFrame());
+        world.advanceAnimation(1);
+        assertEquals(1, npc.animationFrame());
+        world.advanceAnimation(1_900);
+        assertEquals(0, npc.animationFrame());
+    }
+
     @Test public void npcIdleAnimationAdvancesOnTheSharedWorldClock() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
         world.addNpc(1, "守卫", 3, 2, 1, "你好", Collections.singletonList("离开"));
