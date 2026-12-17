@@ -11,7 +11,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * Catalogue ordering follows Crystal Client/MirGraphics/Libraries.cs.
  */
 class Libraries(private val root:File) {
-    private data class LoadTask(val name:String,val file:File,val mapSlot:Int=-1)\n\n    val login=linkedMapOf<String,MirLibrary>()
+    private data class LoadTask(val name:String,val file:File,val mapSlot:Int=-1)
+
+    val login=linkedMapOf<String,MirLibrary>()
     val named=ConcurrentHashMap<String,MirLibrary>()
     val mapLibs:Array<MirLibrary?> = arrayOfNulls(400)
     val progress=AtomicInteger(0)
