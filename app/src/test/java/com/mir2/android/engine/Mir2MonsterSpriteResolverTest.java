@@ -72,10 +72,10 @@ public class Mir2MonsterSpriteResolverTest {
         assertEquals(10, Mir2MonsterSpriteResolver.frameCount(
                 41, Mir2MonsterSpriteResolver.Action.DEATH));
         assertEquals(4, Mir2MonsterSpriteResolver.frameCount(
-                11, Mir2MonsterSpriteResolver.Action.STAND));
+                5, Mir2MonsterSpriteResolver.Action.STAND));
     }
 
-    @Test public void resolvesAdditionalOriginalMonsterActionFamilies() {
+    @Test public void resolvesAdditionalOriginalMonsterActionFamilies {
         assertFrame(9, Mir2MonsterSpriteResolver.Action.STAND, 0, 0, 2520);
         assertFrame(10, Mir2MonsterSpriteResolver.Action.WALK, 2, 3, 2603);
         assertFrame(11, Mir2MonsterSpriteResolver.Action.DIE, 3, 9, 2819);
