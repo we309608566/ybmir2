@@ -10,6 +10,8 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.util.Log
+import com.mir2.core.server.LogicalServiceRegistry
+import com.mir2.core.server.LogicalServiceState
 
 /**
  * M0 host lifecycle only. The six entries are logical service registrations;
@@ -18,6 +20,10 @@ import android.util.Log
 class ServerHostService : Service() {
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
+    private val serviceRegistry = LogicalServiceRegistry { event ->
+        val state = if (event.state == LogicalServiceState.READY) "SKELETON_READY" else "SKELETON_STOPPED"
+        Log.i(TAG, "$state service=${event.service.displayName} ordinal=${event.ordinal}")
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -26,16 +32,7 @@ class ServerHostService : Service() {
         worker = HandlerThread("Mir2ServerHost").also { it.start() }
         handler = Handler(worker!!.looper)
         Log.i(TAG, "HOST_STARTED")
-        registerSkeletonServices()
-    }
-
-    private fun registerSkeletonServices() {
-        val services = listOf("LogGate", "GameGate", "SelGate", "LoginSrv", "GameSrv", "DBSrv")
-        services.forEachIndexed { index, name ->
-            handler?.postDelayed({
-                Log.i(TAG, "SKELETON_READY service=$name index=${index + 1}/${services.size}")
-            }, index * READY_INTERVAL_MS)
-        }
+        handler?.post { serviceRegistry.startAll() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -45,6 +42,7 @@ class ServerHostService : Service() {
 
     override fun onDestroy() {
         Log.i(TAG, "HOST_STOPPING")
+        handler?.post { serviceRegistry.stopAll() }
         worker?.quitSafely()
         worker = null
         handler = null
@@ -84,6 +82,5 @@ class ServerHostService : Service() {
         private const val TAG = "Mir2Server"
         private const val CHANNEL_ID = "mir2_local_server"
         private const val NOTIFICATION_ID = 27001
-        private const val READY_INTERVAL_MS = 100L
     }
 }
