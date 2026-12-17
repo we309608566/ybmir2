@@ -320,18 +320,7 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(52, queuedEvents.get(0).ident);
                 assertEquals(201, queuedEvents.get(1).ident);
                 if (queuedEvents.size() > 2) assertEquals(202, queuedEvents.get(2).ident);
-                boolean receivedMapDescription = start.length == 3;
-                for (int attempt = 0; attempt < 4 && !receivedMapDescription; attempt++) {
-                    for (Mir2SessionResponse event : backend.pollServerEvents(500)) {
-                        if (event.ident == Mir2LocalProtocolServer.SM_MAP_DESCRIPTION) {
-                            assertEquals(42, event.recog);
-                            assertEquals("Biqi", event.body);
-                            receivedMapDescription = true;
-                        }
-                    }
-                }
-                assertTrue("late map description must be received by the event poller",
-                        receivedMapDescription);
+                boolean mapDescriptionInStart = start.length == 3;
                 java.nio.file.Path collisionPath = createCollisionMap();
                 try (Mir2MapFile map = Mir2MapFile.open(collisionPath.toFile())) {
                     Mir2SessionResponse moved = backend.move(2, false, new Mir2MapCollision(map));
@@ -340,9 +329,13 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(128, moved.tag);
                     assertEquals(2, moved.series);
                     java.util.List<Mir2SessionResponse> movementEvents = backend.drainServerEvents();
-                    assertEquals(1, movementEvents.size());
-                    assertEquals(203, movementEvents.get(0).ident);
-                    assertEquals("nearby-object", movementEvents.get(0).body);
+                    assertTrue(movementEvents.stream().anyMatch(event -> event.ident == 203
+                            && "nearby-object".equals(event.body)));
+                    boolean lateMapDescription = movementEvents.stream().anyMatch(event ->
+                            event.ident == Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
+                                    && event.recog == 42 && "Biqi".equals(event.body));
+                    assertTrue("a late map description must remain an event, not consume the walk reply",
+                            mapDescriptionInStart || lateMapDescription);
                     Mir2SessionResponse ran = backend.move(2, true, new Mir2MapCollision(map));
                     assertEquals(Mir2LocalProtocolServer.SM_RUN, ran.ident);
                     assertEquals(130, ran.param);
