@@ -281,7 +281,7 @@ public final class Mir2MockLoginSession {
         Mir2SessionBackend current;
         synchronized (this) {
             requireStage(Stage.WORLD);
-            current = backend;
+            current = protocolServer;
         }
         current.pickup();
     }
