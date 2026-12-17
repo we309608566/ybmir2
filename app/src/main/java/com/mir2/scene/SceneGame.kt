@@ -35,6 +35,11 @@ class SceneGame(
     private var playerMp = playerInfo?.mp ?: 50
     private var playerMaxMp = playerInfo?.maxMp ?: 50
 
+    fun applyServerPosition(x: Int, y: Int) {
+        playerX = x.coerceIn(0f, 255f)
+        playerY = y.coerceIn(0f, 255f)
+    }
+
     fun updatePlayerInfo(info: com.mir2.net.PlayerInfo) {
         playerName = info.name
         playerHp = info.hp
