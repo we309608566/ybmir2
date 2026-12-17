@@ -519,6 +519,12 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.attack(targetId, type);
     }
 
+    /** Plays the original human ActSpell animation after a mock skill is accepted. */
+    public synchronized void beginSpell() throws IOException {
+        ensureOpen();
+        player.beginSpell();
+    }
+
     /** Applies a local mock basic attack to a nearby monster without inventing a wire packet ID. */
     public synchronized boolean attackMonster(int monsterId, int attackType) throws IOException {
         ensureOpen();
