@@ -57,6 +57,8 @@ public final class Mir2DelphiActorEventDecoder {
             case Mir2ProtocolMessageIds.SM_MOVE_FAIL:
             case Mir2ProtocolMessageIds.SM_ALIVE:
             case Mir2ProtocolMessageIds.SM_SIT_DOWN:
+            case Mir2ProtocolMessageIds.SM_SPACE_MOVE_SHOW:
+            case Mir2ProtocolMessageIds.SM_SPACE_MOVE_SHOW_2:
                 return Mir2MonsterSpriteResolver.Action.STAND;
             case Mir2ProtocolMessageIds.SM_WALK:
             case Mir2ProtocolMessageIds.SM_RUN:
