@@ -43,7 +43,7 @@ public class Mir2WorldSceneTest {
         writeLibrary(data, "Objects", 1, 0);
         writeLibrary(data, "Hum", 600, 32, 96, 160, 232, 296);
         writeLibrary(data, "Npc", 5000, 60, 61, 62, 63);
-        writeLibrary(data, "Items", 128, 42);
+        writeLibrary(data, "DnItems", 128, 42);
         ByteBuffer mapData = ByteBuffer.allocate(52 + 4 * 4 * 12).order(ByteOrder.LITTLE_ENDIAN);
         mapData.putShort((short) 4).putShort((short) 4);
         byte[] title = "Biqi".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
