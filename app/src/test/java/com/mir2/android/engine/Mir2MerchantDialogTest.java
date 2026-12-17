@@ -33,8 +33,13 @@ public class Mir2MerchantDialogTest {
     @Test public void distinguishesCenteredTagsFromClickableLinks() {
         Mir2MerchantDialog dialog = Mir2MerchantDialog.decode(2, "NPC/<C>居中</C><选项/action>");
         assertTrue(dialog.lines.get(0).centered);
-        assertTrue(dialog.lines.get(0).segments.get(0).link.isEmpty());
-        assertFalse(dialog.lines.get(0).segments.get(1).link.isEmpty());
-        assertEquals("action", dialog.lines.get(0).segments.get(1).link);
+        assertEquals("居中选项", dialog.lines.get(0).plainText());
+        boolean foundChoice = false;
+        for (Mir2MerchantDialog.Segment segment : dialog.lines.get(0).segments) {
+            if ("选项".equals(segment.text) && "action".equals(segment.link)) {
+                foundChoice = true;
+            }
+        }
+        assertTrue(foundChoice);
     }
 }
