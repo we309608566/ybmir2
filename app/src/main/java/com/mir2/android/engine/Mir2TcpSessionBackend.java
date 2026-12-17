@@ -214,22 +214,31 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         }
     }
 
-    @Override public synchronized Mir2SessionResponse move(
+    /** Legacy overload retained for callers that have not supplied a destination tile. */
+    @Override public Mir2SessionResponse move(
             int direction, boolean run, Mir2MapCollision collision) throws IOException {
-        if (direction < 0 || direction > 7 || collision == null) {
-            throw new IllegalArgumentException("valid direction and collision map are required");
+        throw new IllegalArgumentException("Delphi CM_WALK/CM_RUN requires the destination tile");
+    }
+
+    /** Sends Delphi SendActMsg fields: Recog=MakeLong(targetX,targetY), Tag=direction. */
+    @Override public synchronized Mir2SessionResponse move(
+            int direction, boolean run, int targetX, int targetY,
+            Mir2MapCollision collision) throws IOException {
+        if (direction < 0 || direction > 7 || targetX < 0 || targetY < 0 || collision == null) {
+            throw new IllegalArgumentException("valid direction, destination tile, and collision map are required");
         }
         int message = run ? Mir2LocalProtocolServer.CM_RUN : Mir2LocalProtocolServer.CM_WALK;
         int expectedResponse = run ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
+        int packedTile = (targetY << 16) | (targetX & 0xffff);
         // Nearby-world updates may be interleaved ahead of the movement ACK.
-        // Keep receiving until the authoritative movement response is found,
-        // preserving every unrelated packet for the world-event pump.
+        // Keep receiving until the authoritative movement response is found.
         List<Mir2ProtocolPacket> packets = transport.exchangeRequestUntilAny(
-                message, 0, direction, 0, 0, new byte[0], responseTimeoutMs,
+                message, packedTile, 0, direction, 0, new byte[0], responseTimeoutMs,
                 expectedResponse, Mir2LocalProtocolServer.SM_MOVE_FAIL);
         Mir2SessionResponse result = responseWithIdent(
                 packets, expectedResponse, Mir2LocalProtocolServer.SM_MOVE_FAIL, "CM_" + message);
-        trace.add("CM_" + message + " dir=" + direction + " -> SM_" + result.ident);
+        trace.add("CM_" + message + " x=" + targetX + " y=" + targetY
+                + " dir=" + direction + " -> SM_" + result.ident);
         return result;
     }
 
