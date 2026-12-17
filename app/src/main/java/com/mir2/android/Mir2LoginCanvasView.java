@@ -1772,6 +1772,7 @@ public final class Mir2LoginCanvasView extends View {
     private void performWorldSkill() {
         if (worldScene == null) return;
         if (session.hasRemoteWorldEventStream()) {
+            try {
             final Mir2WorldScene scene = worldScene;
             int targetId = scene.combatWorld().selectedMonsterId();
             if (targetId <= 0) targetId = scene.combatWorld().nearestMonsterId(5);
@@ -1808,6 +1809,11 @@ public final class Mir2LoginCanvasView extends View {
                 }
             });
             return;
+            } catch (IOException | RuntimeException error) {
+                loadError = "施法目标读取失败：" + error.getMessage();
+                invalidate();
+                return;
+            }
         }
         try {
             int target = worldScene.combatWorld().selectedMonsterId();
