@@ -8,6 +8,8 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -27,11 +29,13 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
     private val pending = ConcurrentHashMap.newKeySet<String>()
     private val lifecycleLock = Any()
     private val generation = AtomicLong(0L)
+    private val closed = AtomicBoolean(false)
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "MirPngAtlasDecode").apply { isDaemon = true }
     }
 
     override fun lib(id: String): AssetLibrary? {
+        if (closed.get()) return null
         val name = id.substringBeforeLast('.', id).trim()
         if (name.isBlank()) return null
         val key = name.lowercase()
@@ -65,6 +69,7 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
     }
 
     override fun frame(lib: AssetLibrary, action: Int, frame: Int): SpriteFrame? {
+        if (closed.get()) return null
         val atlas = atlases[lib.id.lowercase()] ?: return null
         val rect = atlas.frames[frameKey(action, frame)] ?: return null
         val key = "${lib.id.lowercase()}:$action:$frame"
@@ -74,7 +79,8 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
         }
         if (pending.add(key)) {
             val requestGeneration = generation.get()
-            worker.execute {
+            try {
+                worker.execute {
                 try {
                     val source = BitmapFactory.decodeFile(atlas.imageFile.absolutePath)
                         ?: error("Unable to decode atlas PNG")
@@ -102,6 +108,9 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
                 } finally {
                     pending.remove(key)
                 }
+                }
+            } catch (_: RejectedExecutionException) {
+                pending.remove(key)
             }
         }
         return null
@@ -122,6 +131,7 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmap
     }
 
     fun close() {
+        if (!closed.compareAndSet(false, true)) return
         worker.shutdownNow()
         clearDecoded()
         atlases.clear()
