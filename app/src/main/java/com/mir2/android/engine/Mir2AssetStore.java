@@ -4,6 +4,8 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -13,6 +15,8 @@ public final class Mir2AssetStore implements Closeable {
     /** Keep decoded ARGB frames below roughly 64 MiB, independent of frame count. */
     public static final long DEFAULT_MAX_CACHED_PIXELS = 16L * 1024L * 1024L;
     private final Map<String, Mir2ResourceCatalog.Pair> imagePairs = new LinkedHashMap<>();
+    private final Map<String, Mir2ResourceCatalog.Pair> uniqueBasenamePairs = new LinkedHashMap<>();
+    private final Set<String> ambiguousBasenames = new HashSet<>();
     private final LinkedHashMap<String, Mir2ImageLibrary> openLibraries =
             new LinkedHashMap<>(8, 0.75f, true);
     private final LinkedHashMap<String, WzlWzxLibrary.Frame> frameCache =
@@ -46,7 +50,16 @@ public final class Mir2AssetStore implements Closeable {
             for (Mir2ResourceCatalog.Pair pair : catalog.pairs(format)) {
                 String absolute = pair.image.getCanonicalPath();
                 String relative = absolute.substring(dataRoot.length() + 1).replace(File.separatorChar, '/');
-                imagePairs.put(normalize(relative), pair);
+                String key = normalize(relative);
+                imagePairs.put(key, pair);
+                String basename = key.substring(key.lastIndexOf('/') + 1);
+                if (!ambiguousBasenames.contains(basename)) {
+                    Mir2ResourceCatalog.Pair previous = uniqueBasenamePairs.putIfAbsent(basename, pair);
+                    if (previous != null && previous != pair) {
+                        uniqueBasenamePairs.remove(basename);
+                        ambiguousBasenames.add(basename);
+                    }
+                }
             }
         }
     }
@@ -57,13 +70,35 @@ public final class Mir2AssetStore implements Closeable {
         String key = normalize(relativeLibraryPath);
         Mir2ResourceCatalog.Pair pair = imagePairs.get(key);
         if (pair == null) {
-            String fallback = key.toLowerCase(Locale.ROOT).endsWith(".wzl")
-                    ? key.substring(0, key.length() - 4) + ".wil"
-                    : key.substring(0, key.length() - 4) + ".wzl";
-            pair = imagePairs.get(fallback);
-            if (pair != null) key = fallback;
+            String alternate = alternateExtension(key);
+            pair = imagePairs.get(alternate);
+            if (pair != null) key = alternate;
         }
-        if (pair == null) throw new IOException("WZL/WZX or WIL/WIX pair not found in data directory: " + relativeLibraryPath);
+        if (pair == null) {
+            String basename = key.substring(key.lastIndexOf('/') + 1);
+            pair = uniqueBasenamePairs.get(basename);
+            if (pair == null) {
+                String alternateBasename = alternateExtension(basename);
+                pair = uniqueBasenamePairs.get(alternateBasename);
+            }
+            if (pair != null) {
+                // Use the catalog's real relative path for caches and library ownership.
+                for (Map.Entry<String, Mir2ResourceCatalog.Pair> entry : imagePairs.entrySet()) {
+                    if (entry.getValue() == pair) {
+                        key = entry.getKey();
+                        break;
+                    }
+                }
+            }
+        }
+        if (pair == null) {
+            String basename = key.substring(key.lastIndexOf('/') + 1);
+            if (ambiguousBasenames.contains(basename)
+                    || ambiguousBasenames.contains(alternateExtension(basename))) {
+                throw new IOException("Ambiguous resource basename in data directory; specify its subdirectory: " + relativeLibraryPath);
+            }
+            throw new IOException("WZL/WZX or WIL/WIX pair not found in data directory: " + relativeLibraryPath);
+        }
 
         String frameKey = key + "#" + frameIndex;
         if (frameCache.containsKey(frameKey)) return frameCache.get(frameKey);
@@ -110,6 +145,13 @@ public final class Mir2AssetStore implements Closeable {
             if (eldest.getValue() != null) cachedPixels -= eldest.getValue().pixelCount();
             iterator.remove();
         }
+    }
+
+    private static String alternateExtension(String path) {
+        String lower = path.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".wzl")) return path.substring(0, path.length() - 4) + ".wil";
+        if (lower.endsWith(".wil")) return path.substring(0, path.length() - 4) + ".wzl";
+        return path;
     }
 
     private static String normalize(String path) {
