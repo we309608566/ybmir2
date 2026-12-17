@@ -348,67 +348,50 @@ public final class Mir2CombatWorld {
     public synchronized void advanceAnimation(long elapsedMs) {
         if (elapsedMs < 0) throw new IllegalArgumentException("animation elapsed time cannot be negative");
         if (elapsedMs == 0) return;
+        // Cap a stalled/background frame so one late callback cannot spin through
+        // billions of animation ticks after the Activity resumes.
         for (Monster monster : monsters.values()) {
-            long remainingMs = elapsedMs > Long.MAX_VALUE - monster.animationElapsedMs
-                    ? Long.MAX_VALUE : monster.animationElapsedMs + elapsedMs;
-            while (remainingMs > 0) {
-                int duration = Mir2MonsterSpriteResolver.frameDurationMs(monster.race, monster.action);
-                if (duration <= 0) duration = 180;
-                int frameCount = Mir2MonsterSpriteResolver.frameCount(monster.race, monster.action);
-                if (frameCount <= 0) frameCount = fallbackFrameCount(monster.action);
-                long steps = remainingMs / duration;
-                long remainder = remainingMs % duration;
-                if (steps == 0) {
-                    monster.animationElapsedMs = remainingMs;
+            long remaining = Math.min(elapsedMs, 60_000L);
+            while (remaining > 0) {
+                Mir2MonsterSpriteResolver.Action action = monster.action;
+                int interval = Mir2MonsterSpriteResolver.frameDurationMs(monster.race, action);
+                int frameCount = Mir2MonsterSpriteResolver.frameCount(monster.race, action);
+                if (interval <= 0 || frameCount <= 0) break;
+                long untilNextFrame = interval - monster.animationElapsedMs;
+                if (remaining < untilNextFrame) {
+                    monster.animationElapsedMs += remaining;
                     break;
                 }
-                switch (monster.action) {
+                remaining -= untilNextFrame;
+                monster.animationElapsedMs = 0;
+                int nextFrame = monster.animationFrame + 1;
+                if (nextFrame < frameCount) {
+                    monster.animationFrame = nextFrame;
+                    continue;
+                }
+                switch (action) {
                     case STAND:
                     case WALK:
                     case ATTACK:
-                        monster.animationFrame = (monster.animationFrame + (int) (steps % frameCount)) % frameCount;
-                        monster.animationElapsedMs = remainder;
-                        remainingMs = 0;
+                        monster.animationFrame = 0;
                         break;
                     case STRUCK:
+                        monster.action = Mir2MonsterSpriteResolver.Action.STAND;
+                        monster.animationFrame = 0;
+                        break;
                     case DIE:
-                        int framesRemaining = Math.max(1, frameCount - monster.animationFrame);
-                        if (steps < framesRemaining) {
-                            monster.animationFrame += (int) steps;
-                            monster.animationElapsedMs = remainder;
-                            remainingMs = 0;
-                        } else {
-                            remainingMs = (steps - framesRemaining) * (long) duration + remainder;
-                            monster.animationElapsedMs = 0;
-                            monster.animationFrame = 0;
-                            monster.action = monster.action == Mir2MonsterSpriteResolver.Action.STRUCK
-                                    ? Mir2MonsterSpriteResolver.Action.STAND
-                                    : Mir2MonsterSpriteResolver.Action.DEATH;
-                        }
+                        monster.action = Mir2MonsterSpriteResolver.Action.DEATH;
+                        monster.animationFrame = 0;
                         break;
                     case DEATH:
-                        monster.animationFrame = Math.min(frameCount - 1,
-                                monster.animationFrame + (int) Math.min(steps, frameCount - 1L));
-                        monster.animationElapsedMs = remainder;
-                        remainingMs = 0;
+                        monster.animationFrame = frameCount - 1;
+                        remaining = 0;
                         break;
                     default:
-                        remainingMs = 0;
+                        remaining = 0;
                         break;
                 }
             }
-        }
-    }
-
-    private static int fallbackFrameCount(Mir2MonsterSpriteResolver.Action action) {
-        switch (action) {
-            case STAND: return 4;
-            case WALK:
-            case ATTACK: return 6;
-            case STRUCK: return 2;
-            case DIE:
-            case DEATH: return 10;
-            default: return 1;
         }
     }
 
