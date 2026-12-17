@@ -17,7 +17,7 @@ public final class Mir2MockLoginSession {
     private String account = DEFAULT_ACCOUNT;
     private String selectedServer;
     private String selectedCharacterId;
-    private final List<Server> servers = Collections.singletonList(new Server("本地模拟区", 1));
+    private final List<Server> servers;
     private final List<CharacterInfo> characters = new ArrayList<>();
     private int nextCharacterId = 1;
     private String worldMapName;
@@ -29,13 +29,30 @@ public final class Mir2MockLoginSession {
 
     /** Uses the local protocol backend by default; alternate gate transports can be injected. */
     public Mir2MockLoginSession() {
-        this(new Mir2LocalSessionBackend(new Mir2LocalProtocolServer()));
+        this(new Mir2LocalSessionBackend(new Mir2LocalProtocolServer()), "本地模拟区");
     }
 
     /** Injects a gate backend while preserving the local mock as the default implementation. */
     public Mir2MockLoginSession(Mir2SessionBackend protocolServer) {
+        this(protocolServer, "本地模拟区");
+    }
+
+    /** Creates a session with a user-configured login gate and server-selection name. */
+    public Mir2MockLoginSession(Mir2SessionBackend protocolServer, String serverName) {
         if (protocolServer == null) throw new IllegalArgumentException("protocol backend is required");
+        if (serverName == null || serverName.trim().isEmpty() || serverName.trim().length() > 64) {
+            throw new IllegalArgumentException("server name must be 1..64 characters");
+        }
         this.protocolServer = protocolServer;
+        this.servers = Collections.singletonList(new Server(serverName.trim(), 1));
+    }
+
+    /** Releases a connected TCP backend when the Activity is permanently destroyed. */
+    public synchronized void close() {
+        if (protocolServer instanceof AutoCloseable) {
+            try { ((AutoCloseable) protocolServer).close(); }
+            catch (Exception ignored) { }
+        }
     }
     private boolean ensureProtocolNegotiated() {
         if (protocolNegotiated) return true;
