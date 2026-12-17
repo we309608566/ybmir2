@@ -484,13 +484,17 @@ public final class Mir2WorldScene implements Closeable {
     /** Sends a basic attack without holding the scene monitor during gate I/O. */
     public boolean attack(int messageId, int direction, Mir2MockLoginSession session) throws IOException {
         final boolean applyMockDamage;
+        final int tileX;
+        final int tileY;
         synchronized (this) {
             ensureOpen();
             if (session == null) throw new IllegalArgumentException("session is required");
             if (player.motion() != Mir2PlayerController.Motion.STAND) return false;
             applyMockDamage = !session.hasRemoteWorldEventStream();
+            tileX = player.tileX();
+            tileY = player.tileY();
         }
-        Mir2SessionResponse response = session.attack(messageId, direction);
+        Mir2SessionResponse response = session.attack(messageId, tileX, tileY, direction);
         synchronized (this) {
             ensureOpen();
             return applyAttackResponse(response, messageId, direction, applyMockDamage);
@@ -500,13 +504,17 @@ public final class Mir2WorldScene implements Closeable {
     /** Backend-oriented attack entry point; network waits never block scene rendering. */
     public boolean attack(int messageId, int direction, Mir2SessionBackend backend) throws IOException {
         final boolean applyMockDamage;
+        final int tileX;
+        final int tileY;
         synchronized (this) {
             ensureOpen();
             if (backend == null) throw new IllegalArgumentException("session backend is required");
             if (player.motion() != Mir2PlayerController.Motion.STAND) return false;
             applyMockDamage = backend instanceof Mir2LocalSessionBackend;
+            tileX = player.tileX();
+            tileY = player.tileY();
         }
-        Mir2SessionResponse response = backend.attack(messageId, direction);
+        Mir2SessionResponse response = backend.attack(messageId, tileX, tileY, direction);
         synchronized (this) {
             ensureOpen();
             return applyAttackResponse(response, messageId, direction, applyMockDamage);
