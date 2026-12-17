@@ -156,13 +156,19 @@ public final class Mir2CombatWorld {
     }
 
     public synchronized int spawnMonster(String name, int hp, int tileX, int tileY, int experience) {
-        if (name == null || name.trim().isEmpty() || hp <= 0 || experience < 0) {
+        return spawnMonster(name, hp, tileX, tileY, experience, 0, 0);
+    }
+
+    public synchronized int spawnMonster(String name, int hp, int tileX, int tileY,
+                                         int experience, int race, int appearance) {
+        if (name == null || name.trim().isEmpty() || hp <= 0 || experience < 0
+                || race < 0 || appearance < 0 || appearance > 999) {
             throw new IllegalArgumentException("invalid monster definition");
         }
         requireValidTile(tileX, tileY);
         if (monsters.size() >= MAX_MONSTERS) throw new IllegalStateException("mock monster capacity reached");
         int id=nextEntityId(true);
-        monsters.put(id, new Monster(id, name.trim(), hp, tileX, tileY, experience));
+        monsters.put(id, new Monster(id, name.trim(), hp, tileX, tileY, experience, race, appearance));
         return id;
     }
 
