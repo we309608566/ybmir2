@@ -46,14 +46,11 @@ class CrystalLibProvider(private val root: AssetRoot) : AssetProvider, AssetBitm
     override fun palette(id: String): IntArray? = null
 
     fun clearDecoded(recycle: Boolean = true) {
-        val values = decoded.values.toList()
+        // MirLibrary owns the decoded images in its own cache. Do not recycle the
+        // provider's aliases first and then disposeAll(), which would recycle twice.
         decoded.clear()
         if (recycle) {
-            values.distinct().forEach {
-                if (!it.bitmap.isRecycled) it.bitmap.recycle()
-                it.mask?.let { mask -> if (!mask.isRecycled) mask.recycle() }
-            }
-            libraries.values.forEach { it.disposeAll() }
+            libraries.values.forEach { library -> library.disposeAll() }
             libraries.clear()
         }
     }
