@@ -421,6 +421,7 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(2, blockedHeader[3]);
                         assertEquals(0, blockedHeader[4]);
                         writeBinaryResponse(peer.getOutputStream(), 28, 1, 131, 128, 2, new byte[8]);
+                        Thread.sleep(250L);
                     }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
