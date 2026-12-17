@@ -213,12 +213,12 @@ public final class Mir2LocalProtocolServer {
                 .order(java.nio.ByteOrder.LITTLE_ENDIAN);
         logonBody.putInt(feature).putInt(0).putInt(selectedJob).putInt(0);
         Response logon = serverResponseBytes(SM_LOGON, 1, worldX, worldY, worldDirection, logonBody.array());
-        // The mock backend has no configured map soundtrack; -1 is an explicit stop/no-track value.
-        Response mapDescription = serverResponse(SM_MAP_DESCRIPTION, -1, "");
+        // The original client decodes SM_MAPDESCRIPTION's body as map description text.
+        Response mapDescription = serverResponse(SM_MAP_DESCRIPTION, 0, "Biqi");
         trace.add("SM_NEWMAP map=" + map.body + " x=" + map.recog + " y=" + map.param);
         trace.add("SM_LOGON actor=" + logon.recog + " x=" + logon.param
                 + " y=" + logon.tag + " direction=" + logon.series);
-        trace.add("SM_MAPDESCRIPTION musicId=" + mapDescription.recog);
+        trace.add("SM_MAPDESCRIPTION " + mapDescription.body);
         return new Response[]{map, logon, mapDescription};
     }
 
