@@ -10,6 +10,12 @@ public final class Mir2TouchZones {
                 && logicalY >= 250f && logicalY <= 312f;
     }
 
+    public static boolean isBagButton(float logicalX, float logicalY) {
+        return Float.isFinite(logicalX) && Float.isFinite(logicalY)
+                && logicalX >= 538f && logicalX <= 630f
+                && logicalY >= 110f && logicalY <= 172f;
+    }
+
     public static boolean isInteractButton(float logicalX, float logicalY) {
         return Float.isFinite(logicalX) && Float.isFinite(logicalY)
                 && logicalX >= 538f && logicalX <= 630f
