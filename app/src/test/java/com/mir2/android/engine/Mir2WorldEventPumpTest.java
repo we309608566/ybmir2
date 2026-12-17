@@ -41,6 +41,12 @@ public class Mir2WorldEventPumpTest {
         pump.close();
 
         assertFalse(pump.isRunning());
+        // Exercise repeated start/stop races; close must leave no stale worker.
+        for (int i = 0; i < 20; i++) {
+            pump.start();
+            pump.close();
+            assertFalse(pump.isRunning());
+        }
         assertEquals(0, eventCallbacks.get());
         assertEquals(0, failureCallbacks.get());
         session.close();
