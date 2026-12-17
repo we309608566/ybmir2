@@ -169,7 +169,12 @@ public final class Mir2MapFile implements Closeable {
         }
 
         public boolean canFlyOver() {
-            return (frontImage & 0x8000) == 0 && (!isDoor() || isDoorOpen());
+            return canFlyOver(isDoorOpen());
+        }
+
+        /** Applies a runtime/server door state while preserving front-layer fly blocking. */
+        public boolean canFlyOver(boolean doorOpen) {
+            return (frontImage & 0x8000) == 0 && (!isDoor() || doorOpen);
         }
     }
 
