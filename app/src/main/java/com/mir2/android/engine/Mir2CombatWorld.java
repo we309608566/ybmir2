@@ -36,11 +36,15 @@ public final class Mir2CombatWorld {
         public final boolean poisoned;
         public final int race;
         public final int appearance;
+        public final int direction;
+        public final int animationFrame;
+        public final Mir2MonsterSpriteResolver.Action action;
 
         private Actor(Monster m) {
             id = m.id; name = m.name; tileX = m.x; tileY = m.y;
             hp = m.hp; maxHp = m.maxHp; alive = m.hp > 0; poisoned = m.poisoned;
             race = m.race; appearance = m.appearance;
+            direction = m.direction; animationFrame = m.animationFrame; action = m.action;
         }
     }
 
@@ -93,6 +97,10 @@ public final class Mir2CombatWorld {
         final int id; final String name; final int maxHp; final int x; final int y; final int experience;
         final int race; final int appearance;
         int hp; boolean poisoned;
+        int direction = 4;
+        int animationFrame;
+        long animationElapsedMs;
+        Mir2MonsterSpriteResolver.Action action = Mir2MonsterSpriteResolver.Action.STAND;
         Monster(int id, String name, int hp, int x, int y, int experience, int race, int appearance) {
             this.id=id; this.name=name; maxHp=hp; this.hp=hp; this.x=x; this.y=y; this.experience=experience;
             this.race=race; this.appearance=appearance;
@@ -243,7 +251,12 @@ public final class Mir2CombatWorld {
         if (attackType == ATTACK_NORMAL) damage = 10;
         else if (attackType == ATTACK_HEAVY) damage = 18;
         else throw new IllegalArgumentException("unknown mock attack type");
+        faceMonsterTowardPlayer(target);
         damageMonster(target, damage);
+        target.action = target.hp == 0
+                ? Mir2MonsterSpriteResolver.Action.DIE : Mir2MonsterSpriteResolver.Action.STRUCK;
+        target.animationFrame = 0;
+        target.animationElapsedMs = 0;
         return true;
     }
 
@@ -330,6 +343,70 @@ public final class Mir2CombatWorld {
         } else {
             logEvent("damage:" + target.id + ":" + damage);
         }
+    }
+
+    public synchronized void advanceAnimation(long elapsedMs) {
+        if (elapsedMs < 0) throw new IllegalArgumentException("animation elapsed time cannot be negative");
+        if (elapsedMs == 0) return;
+        for (Monster monster : monsters.values()) {
+            long total = elapsedMs > Long.MAX_VALUE - monster.animationElapsedMs
+                    ? Long.MAX_VALUE : monster.animationElapsedMs + elapsedMs;
+            long steps = total / 180L;
+            monster.animationElapsedMs = total % 180L;
+            while (steps > 0) {
+                switch (monster.action) {
+                    case STAND:
+                        monster.animationFrame = (monster.animationFrame + (int) (steps % 4L)) % 4;
+                        steps = 0;
+                        break;
+                    case WALK:
+                    case ATTACK:
+                        monster.animationFrame = (monster.animationFrame + (int) (steps % 6L)) % 6;
+                        steps = 0;
+                        break;
+                    case STRUCK:
+                        if (steps < 2L - monster.animationFrame) {
+                            monster.animationFrame += (int) steps;
+                            steps = 0;
+                        } else {
+                            steps -= 2L - monster.animationFrame;
+                            monster.action = Mir2MonsterSpriteResolver.Action.STAND;
+                            monster.animationFrame = 0;
+                        }
+                        break;
+                    case DIE:
+                        if (steps < 10L - monster.animationFrame) {
+                            monster.animationFrame += (int) steps;
+                            steps = 0;
+                        } else {
+                            steps -= 10L - monster.animationFrame;
+                            monster.action = Mir2MonsterSpriteResolver.Action.DEATH;
+                            monster.animationFrame = 0;
+                        }
+                        break;
+                    case DEATH:
+                        monster.animationFrame = Math.min(9, monster.animationFrame + (int) Math.min(steps, 9));
+                        steps = 0;
+                        break;
+                    default:
+                        steps = 0;
+                        break;
+                }
+            }
+        }
+    }
+
+    private void faceMonsterTowardPlayer(Monster monster) {
+        int dx = Integer.compare(playerX, monster.x);
+        int dy = Integer.compare(playerY, monster.y);
+        if (dx == 0 && dy < 0) monster.direction = 0;
+        else if (dx > 0 && dy < 0) monster.direction = 1;
+        else if (dx > 0 && dy == 0) monster.direction = 2;
+        else if (dx > 0) monster.direction = 3;
+        else if (dx == 0 && dy > 0) monster.direction = 4;
+        else if (dx < 0 && dy > 0) monster.direction = 5;
+        else if (dx < 0 && dy == 0) monster.direction = 6;
+        else if (dx < 0) monster.direction = 7;
     }
 
     private void logEvent(String event) {
