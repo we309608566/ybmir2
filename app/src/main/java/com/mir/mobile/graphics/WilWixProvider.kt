@@ -49,7 +49,13 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
         val frameData = decoded[key] ?: runCatching {
             entry.reader.decode(index)
         }.getOrNull()?.let { fresh ->
-            decoded.putIfAbsent(key, fresh) ?: fresh
+            val existing = decoded.putIfAbsent(key, fresh)
+            if (existing != null) {
+                // A parallel request won the cache race; release this unused decode.
+                if (!fresh.bitmap.isRecycled) fresh.bitmap.recycle()
+                fresh.shadow?.let { if (!it.isRecycled) it.recycle() }
+                existing
+            } else fresh
         } ?: return null
         val shadowRect = frameData.shadow?.let { Rect(0, 0, frameData.width, frameData.height) }
         return SpriteFrame(frameData.x, frameData.y, frameData.width, frameData.height, shadowRect, key)
