@@ -228,6 +228,19 @@ public class Mir2CombatWorldTest {
         assertEquals(0, npc.animationFrame());
     }
 
+    @Test public void npcFacingDirectionIsPreservedForOriginalSpriteSelection() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
+        world.addNpc(1, "守卫", 3, 2, 1, 5, "你好", Collections.singletonList("离开"));
+        Mir2CombatWorld.Npc npc = world.npcs().get(0);
+        assertEquals(5, npc.direction);
+        assertEquals(Mir2NpcSpriteResolver.resolve(1, 5, 0).frameIndex,
+                Mir2NpcSpriteResolver.resolve(npc.appearance, npc.direction, npc.animationFrame()).frameIndex);
+        try {
+            world.addNpc(2, "错误方向", 3, 2, 1, 8, "你好", Collections.singletonList("离开"));
+            fail("NPC direction must be in the eight-way range");
+        } catch (IllegalArgumentException expected) { }
+    }
+
     @Test public void preservesOriginalLooksAndAppearancesForWorldEntityRendering() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 20);
         int itemId = world.dropItem("疗伤药", 2, 2, 3, 417);
