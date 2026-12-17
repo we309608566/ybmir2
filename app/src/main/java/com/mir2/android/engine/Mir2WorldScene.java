@@ -30,6 +30,7 @@ public final class Mir2WorldScene implements Closeable {
         this.player = player;
         this.combatWorld = new Mir2CombatWorld(player.tileX(), player.tileY(), 100, 50,
                 mapRuntime.mapWidth(), mapRuntime.mapHeight());
+        this.combatWorld.movePlayer(player.tileX(), player.tileY(), player.direction());
         this.camera = new CameraSystem(player.worldX(), player.worldY());
     }
 
