@@ -51,22 +51,21 @@ public final class Mir2OriginalUiManifest {
     }
 
     public static Rect accountField() {
-        // IntroScn.pas OpenScene assigns these edits directly to FrmMain (absolute client coordinates).
-        return scaled(255, 511, 112, 19);
+        // Screenshot-aligned full-screen 800x600 client coordinates. The edits
+        // are stacked vertically inside the visible stone panel.
+        return scaled(348, 255, 112, 19);
     }
 
     public static Rect passwordField() {
-        return scaled(495, 511, 112, 19);
+        return scaled(348, 284, 112, 19);
     }
 
-    /** Login buttons are hit regions over the original baked panel artwork. */
+    /** Hit zones aligned with the visible login controls; order: submit, change, register, close. */
     public static List<Rect> loginButtonHitZones() {
-        // FState.pas: DLoginOk, DLoginChgPw, DLoginNew and DLoginClose are children
-        // of the full-screen DLogIn, not children of the centered bitmap panel.
         return Collections.unmodifiableList(Arrays.asList(
-                scaled(90, 558, 73, 32),
-                scaled(268, 558, 117, 32),
-                scaled(447, 558, 102, 32),
+                scaled(418, 334, 58, 30),
+                scaled(395, 375, 82, 30),
+                scaled(268, 375, 82, 30),
                 scaled(613, 558, 16, 23)));
     }
 
