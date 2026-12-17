@@ -84,20 +84,27 @@ public final class Mir2MagicEffectManager {
         while (iterator.hasNext()) {
             Effect effect = iterator.next();
             effect.elapsedMs += elapsedMs;
-            if (effect.elapsedMs < effect.durationMs()) continue;
-            if (effect.flying && effect.explosionBase >= 0) {
-                effect.elapsedMs -= effect.durationMs();
-                effect.flying = false;
-                effect.baseIndex = effect.explosionBase;
-                effect.maxFrames = effect.explosionFrames;
-                effect.frameTimeMs = effect.explosionFrameTimeMs;
-                effect.library = effect.explosionLibrary;
-                effect.directionalTen = false;
-                effect.directionalOne = false;
-                effect.explosionBase = -1;
-            } else {
-                iterator.remove();
+            boolean removed = false;
+            // A delayed UI frame may cross both flight and impact phases. Consume
+            // the full delta so effects do not linger for an extra render tick.
+            while (effect.elapsedMs >= effect.durationMs()) {
+                if (effect.flying && effect.explosionBase >= 0) {
+                    effect.elapsedMs -= effect.durationMs();
+                    effect.flying = false;
+                    effect.baseIndex = effect.explosionBase;
+                    effect.maxFrames = effect.explosionFrames;
+                    effect.frameTimeMs = effect.explosionFrameTimeMs;
+                    effect.library = effect.explosionLibrary;
+                    effect.directionalTen = false;
+                    effect.directionalOne = false;
+                    effect.explosionBase = -1;
+                } else {
+                    iterator.remove();
+                    removed = true;
+                    break;
+                }
             }
+            if (removed) continue;
         }
     }
 
