@@ -39,7 +39,6 @@ class Libraries(private val root:File) {
     }
 
     fun loadRemainingAsync(onProgress:(Int,Int)->Unit={ _, _ -> },onComplete:()->Unit={}) {
-        data class LoadTask(val name:String,val file:File,val mapSlot:Int=-1)
         val tasks=mutableListOf<LoadTask>()
         singleNames.forEach { name -> tasks += LoadTask(name,resolveLib(name)) }
 
@@ -55,9 +54,9 @@ class Libraries(private val root:File) {
         // Shanda Mir2: separate tile, small-tile and object banks.
         val shanda=File(root,"Map/ShandaMir2")
         addMapTask(tasks,shanda,"Tiles",100)
-        for(i in 2..10) addMapTask(tasks,shanda,"Tiles$i",98+i)
+        for(i in 2..10) addMapTask(tasks,shanda,"Tiles$i",99+i)
         addMapTask(tasks,shanda,"SmTiles",110)
-        for(i in 2..10) addMapTask(tasks,shanda,"SmTiles$i",108+i)
+        for(i in 2..10) addMapTask(tasks,shanda,"SmTiles$i",109+i)
         addMapTask(tasks,shanda,"Objects",120)
         for(i in 2..31) addMapTask(tasks,shanda,"Objects$i",119+i)
         addMapTask(tasks,shanda,"AniTiles1",190)
@@ -86,9 +85,9 @@ class Libraries(private val root:File) {
         }
     }
 
-    private fun addMapTask(tasks:MutableList<Any>,directory:File,name:String,slot:Int) {
+    private fun addMapTask(tasks:MutableList<LoadTask>,directory:File,name:String,slot:Int) {
         val file=findLibraryFile(directory,name) ?: return
-        // LoadTask is local to loadRemainingAsync; this helper is intentionally not used.
+        tasks += LoadTask("Map/${directory.name}/$name",file,slot)
     }
 
     private fun findLibraryFile(directory:File,name:String):File? {
