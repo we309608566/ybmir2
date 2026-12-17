@@ -48,7 +48,9 @@ public final class Mir2MockLoginSession {
     }
 
     /** Releases a connected TCP backend when the Activity is permanently destroyed. */
-    public synchronized void close() {
+    public void close() {
+        // Teardown must bypass this session's monitor because a gate operation
+        // may hold it while blocked on socket I/O. TCP close interrupts that read.
         if (protocolServer instanceof AutoCloseable) {
             try { ((AutoCloseable) protocolServer).close(); }
             catch (Exception ignored) { }
