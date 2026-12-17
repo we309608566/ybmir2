@@ -103,6 +103,37 @@ public class Mir2CombatWorldTest {
         assertNull(world.monster(9001));
     }
 
+    @Test public void appliesLiveRemoteHumanAppearanceMovementAndIdentity() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        int feature = (4 << 24) | (1 << 16) | (2 << 8);
+        assertTrue(world.upsertServerHuman(8100, 4, 3, 5, feature,
+                Mir2PlayerController.Motion.WALK));
+        Mir2CombatWorld.RemoteHuman human = world.remoteHuman(8100);
+        assertNotNull(human);
+        assertEquals(4, human.controller().tileX());
+        assertEquals(3, human.controller().tileY());
+        assertEquals(5, human.controller().direction());
+        assertEquals(4 * Mir2PlayerController.HUMAN_FRAME_STRIDE + 64 + 5 * 8,
+                human.controller().bodyFrameIndex());
+        assertTrue(human.controller().hairFrameIndex() >= 0);
+        assertTrue(human.controller().weaponFrameIndex() >= 0);
+        assertTrue(world.renameServerHuman(8100, "远程玩家"));
+        assertEquals("远程玩家", human.name());
+        assertTrue(world.updateServerHumanFeature(8100, (5 << 24) | (2 << 16) | (3 << 8)));
+        assertEquals(5, world.remoteHuman(8100).controller().tileY());
+        assertTrue(world.removeServerHuman(8100));
+        assertNull(world.remoteHuman(8100));
+    }
+
+    @Test public void nonHumanActorFeatureDoesNotRemainInRemoteHumanCollection() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        assertTrue(world.upsertServerHuman(8101, 3, 3, 4, 0,
+                Mir2PlayerController.Motion.STAND));
+        assertFalse(world.upsertServerHuman(8101, 3, 3, 4, 18 | (27 << 16),
+                Mir2PlayerController.Motion.STAND));
+        assertNull(world.remoteHuman(8101));
+    }
+
     @Test public void preservesMonsterRaceAndAppearanceForOriginalSpriteResolution() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         int id = world.spawnMonster("稻草人", 28, 3, 2, 25, 18, 27);
