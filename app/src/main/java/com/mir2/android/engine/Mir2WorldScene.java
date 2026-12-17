@@ -653,6 +653,13 @@ public final class Mir2WorldScene implements Closeable {
         magicEffects.clearForCaster(casterId);
     }
 
+    /** Applies SM_ALIVE vitals and restores the local player to the standing pose. */
+    public synchronized void applyServerPlayerAlive(int hp, int maxHp) throws IOException {
+        ensureOpen();
+        player.stop();
+        combatWorld.applyServerHitPoints(hp, maxHp);
+    }
+
     /** Applies confirmed server attack animation to the local player. */
     public synchronized void applyServerPlayerAttack(int messageId, int direction)
             throws IOException {
