@@ -120,8 +120,13 @@ class MainActivity : Activity() {
             pendingHostStart = true
             serviceStatus.text = "服务状态：请授权访问 /sdcard/mir2"
             val settingsIntent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + packageName))
-            try { startActivityForResult(settingsIntent, REQUEST_STORAGE_ACCESS) }
-            catch (error: Exception) { Log.e(CLIENT_TAG, "storage settings unavailable", error) }
+            try {
+                startActivityForResult(settingsIntent, REQUEST_STORAGE_ACCESS)
+            } catch (error: Exception) {
+                pendingHostStart = false
+                serviceStatus.text = "服务状态：无法打开存储授权设置"
+                Log.e(CLIENT_TAG, "storage settings unavailable", error)
+            }
             return
         }
         startHostService()
@@ -129,9 +134,14 @@ class MainActivity : Activity() {
 
     private fun startHostService() {
         pendingHostStart = false
-        startForegroundService(Intent(this, ServerHostService::class.java))
-        serviceStatus.text = "服务状态：启动请求已提交（检查 app.json 与 Mir2Server 日志）"
-        Log.i(CLIENT_TAG, "server host start requested")
+        try {
+            startForegroundService(Intent(this, ServerHostService::class.java))
+            serviceStatus.text = "服务状态：启动请求已提交（检查 app.json 与 Mir2Server 日志）"
+            Log.i(CLIENT_TAG, "server host start requested")
+        } catch (error: Exception) {
+            serviceStatus.text = "服务状态：启动失败，请查看日志"
+            Log.e(CLIENT_TAG, "server host start failed", error)
+        }
     }
 
     @Deprecated("Deprecated in Android API; retained for compatibility")
