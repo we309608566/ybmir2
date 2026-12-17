@@ -421,6 +421,14 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(2, blockedHeader[3]);
                         assertEquals(0, blockedHeader[4]);
                         writeBinaryResponse(peer.getOutputStream(), 28, 1, 131, 128, 2, new byte[8]);
+                        byte[] pickup = readClientFrame(peer.getInputStream());
+                        int[] pickupHeader = requestHeader(pickup);
+                        assertEquals(Mir2LocalProtocolServer.CM_PICKUP, pickupHeader[1]);
+                        assertEquals(0, pickupHeader[0]);
+                        assertEquals(0, pickupHeader[2]);
+                        assertEquals(0, pickupHeader[3]);
+                        assertEquals(0, pickupHeader[4]);
+                        writeResponse(peer.getOutputStream(), Mir2ProtocolMessageIds.SM_ITEM_HIDE, 7001, "");
                         while (peer.getInputStream().read() != -1) { }
                     }
                 } catch (Throwable failure) {
@@ -481,6 +489,7 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(2, ran.series);
                     Mir2SessionResponse blocked = backend.move(2, false, 132, 128, new Mir2MapCollision(map));
                     assertEquals(11, blocked.ident);
+                    backend.pickup();
                     java.util.List<Mir2SessionResponse> later = new java.util.ArrayList<>();
                     long moveFailDeadline = System.nanoTime()
                             + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
@@ -501,6 +510,19 @@ public class Mir2TcpSessionBackendTest {
                             later.stream().anyMatch(event ->
                                     event.ident == 28 && event.param == 131
                                             && event.tag == 128 && event.series == 2));
+                    java.util.List<Mir2SessionResponse> itemEvents = new java.util.ArrayList<>();
+                    long itemHideDeadline = System.nanoTime()
+                            + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+                    while (System.nanoTime() < itemHideDeadline
+                            && itemEvents.stream().noneMatch(event ->
+                                    event.ident == Mir2ProtocolMessageIds.SM_ITEM_HIDE
+                                            && event.recog == 7001)) {
+                        itemEvents.addAll(backend.pollServerEvents(100));
+                    }
+                    assertTrue("CM_PICKUP should be followed by authoritative SM_ITEM_HIDE",
+                            itemEvents.stream().anyMatch(event ->
+                                    event.ident == Mir2ProtocolMessageIds.SM_ITEM_HIDE
+                                            && event.recog == 7001));
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
