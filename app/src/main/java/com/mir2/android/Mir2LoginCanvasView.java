@@ -66,6 +66,8 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2WorldEventPump worldEventPump;
     private android.app.AlertDialog merchantDialog;
     private volatile boolean bagSyncPending;
+    // Distinguishes a confirmed empty server bag from a snapshot not received yet.
+    private volatile boolean serverBagSnapshotReceived;
     private volatile List<com.mir2.android.engine.Mir2LearnedMagicDecoder.Magic> learnedMagics = Collections.emptyList();
     private final Mir2SessionCommandExecutor sessionCommands = new Mir2SessionCommandExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -234,6 +236,7 @@ public final class Mir2LoginCanvasView extends View {
             java.util.List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> items =
                     com.mir2.android.engine.Mir2BagItemsDecoder.decode(event);
             worldScene.updateServerBagItems(items);
+            serverBagSnapshotReceived = true;
             bagSyncPending = false;
             return;
         }
@@ -591,9 +594,9 @@ public final class Mir2LoginCanvasView extends View {
             if (session.hasRemoteWorldEventStream()) {
                 List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> items =
                         scene.combatWorld().serverBagItems();
-                if (items.isEmpty()) {
+                if (items.isEmpty() && !serverBagSnapshotReceived) {
                     requestRemoteBagSync();
-                    Toast.makeText(getContext(), "服务器背包为空或正在同步", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getContext(), "正在同步服务器背包", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 String[] labels = new String[items.size()];
@@ -1169,6 +1172,8 @@ public final class Mir2LoginCanvasView extends View {
         closeAssets();
         savedCombatWorld = null;
         savedRunMode = false;
+        bagSyncPending = false;
+        serverBagSnapshotReceived = false;
         closeWorldScene();
         resetJoystickState();
         if (session != null) session.close();
@@ -1542,6 +1547,8 @@ public final class Mir2LoginCanvasView extends View {
                                         }
                                         // The gate's SM_NEWMAP + SM_LOGON response is authoritative.
                                         try {
+                                            bagSyncPending = false;
+                                            serverBagSnapshotReceived = false;
                                             worldScene = Mir2WorldScene.openMap(Mir2ResourcePaths.defaultLocation(),
                                                     session.worldMapName(), selectedCharacter, 4, 192,
                                                     session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
