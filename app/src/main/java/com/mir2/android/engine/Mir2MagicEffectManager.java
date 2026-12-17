@@ -11,6 +11,7 @@ import java.util.List;
  * resources; no effect sprites are synthesized or bundled in the APK.
  */
 public final class Mir2MagicEffectManager {
+    private static final int MAX_ACTIVE_EFFECTS = 128;
     private static final int[] EFFECT_BASE = {
             0, 200, 400, 600, 0, 900, 920, 940, 20, 940,
             940, 940, 0, 1380, 1500, 1520, 940, 1560, 1590, 1620,
@@ -80,6 +81,9 @@ public final class Mir2MagicEffectManager {
         Effect effect = create(renderType, number, sourceX, sourceY, targetX, targetY);
         if (effect == null) return false;
         effect.casterId = event.casterId;
+        // A malicious or bursty server must not grow the per-frame render list
+        // without bound. Drop the oldest visual effect and keep the newest event.
+        if (effects.size() >= MAX_ACTIVE_EFFECTS) effects.remove(0);
         effects.add(effect);
         return true;
     }
