@@ -212,6 +212,11 @@ public final class Mir2LoginCanvasView extends View {
             worldScene.hideServerMapEvent(event.recog);
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_STD_ITEMS) {
+            worldScene.updateServerItemDefs(
+                    com.mir2.android.engine.Mir2StandardItemDecoder.decode(event));
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_BAG_ITEMS) {
             java.util.List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> items =
                     com.mir2.android.engine.Mir2BagItemsDecoder.decode(event);
@@ -567,8 +572,11 @@ public final class Mir2LoginCanvasView extends View {
             String[] labels = new String[items.size()];
             for (int i = 0; i < items.size(); i++) {
                 com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(i);
-                labels[i] = "物品 #" + item.itemIndex + "  耐久 " + item.durability
-                        + "/" + item.maxDurability;
+                com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
+                        worldScene.combatWorld().serverItemDefinition(item.itemIndex);
+                String name = definition == null || definition.name.isEmpty()
+                        ? "物品 #" + item.itemIndex : definition.name;
+                labels[i] = name + "  耐久 " + item.durability + "/" + item.maxDurability;
             }
             merchantDialog = new android.app.AlertDialog.Builder(getContext())
                     .setTitle(repair ? "选择修理物品" : "选择出售物品")
