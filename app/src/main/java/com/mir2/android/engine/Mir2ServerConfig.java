@@ -53,9 +53,8 @@ public final class Mir2ServerConfig {
         }
 
         String host = required(values, "host");
-        if (host.length() > 253 || !host.matches("[A-Za-z0-9.-]+")
-                || host.startsWith(".") || host.endsWith(".") || host.contains("..")) {
-            throw new IOException("server.cfg host must be a DNS name or IPv4 address");
+        if (!isValidHost(host)) {
+            throw new IOException("server.cfg host must be a valid DNS name or IPv4 address");
         }
         int port = parseInt(required(values, "port"), "port", 1, 65535);
         String serverName = required(values, "server_name");
@@ -67,6 +66,21 @@ public final class Mir2ServerConfig {
         int responseTimeout = parseInt(values.getOrDefault("response_timeout_ms", "10000"),
                 "response_timeout_ms", 1000, 60000);
         return new Mir2ServerConfig(host, port, serverName, connectTimeout, responseTimeout);
+    }
+
+    private static boolean isValidHost(String host) {
+        if (host == null || host.isEmpty() || host.length() > 253
+                || host.startsWith(".") || host.endsWith(".") || host.contains("..")) return false;
+        for (String label : host.split("\\.", -1)) {
+            if (label.isEmpty() || label.length() > 63
+                    || label.charAt(0) == '-' || label.charAt(label.length() - 1) == '-') return false;
+            for (int i = 0; i < label.length(); i++) {
+                char c = label.charAt(i);
+                if (!(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z')
+                        && !(c >= '0' && c <= '9') && c != '-') return false;
+            }
+        }
+        return true;
     }
 
     private static String required(Map<String, String> values, String key) throws IOException {
