@@ -57,7 +57,7 @@ class WilWixBitmapRepository(
                     synchronized(cache) { cache.put(key, bitmap) }
                     bitmap
                 } catch (error: WixIndexException) {
-                    Log.e(TAG, "WIX_INDEX_ERROR code=\${error.error.code} file=$baseName image=$imageNumber", error)
+                    Log.e(TAG, "WIX_INDEX_ERROR code=${error.error.code} file=$baseName image=$imageNumber", error)
                     placeholder(key)
                 } catch (error: WilDecodeException) {
                     Log.e(TAG, "WIL_DECODE_ERROR code=\${error.error.code} file=$baseName image=$imageNumber", error)
@@ -141,7 +141,6 @@ class WilWixBitmapRepository(
 
     companion object {
         private const val TAG = "Mir2WIL"
-        private const val MAX_INFLATED_BYTES = 256L * 1024L * 1024L
         private fun archiveBudgetKb(): Int {
             val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024).toInt()
             return (maxMemoryKb / 16).coerceIn(2 * 1024, 32 * 1024)
