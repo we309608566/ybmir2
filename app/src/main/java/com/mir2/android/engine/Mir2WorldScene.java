@@ -13,7 +13,7 @@ public final class Mir2WorldScene implements Closeable {
     private final Mir2MapFile collisionMapFile;
     private final Mir2MapCollision collision;
     private final Mir2PlayerController player;
-    private final Mir2CombatWorld combatWorld;
+    private Mir2CombatWorld combatWorld;
     private final CameraSystem camera;
     private boolean runMode;
     private int lastFootstepSoundIndex = -1;
@@ -479,6 +479,16 @@ public final class Mir2WorldScene implements Closeable {
     public synchronized Mir2CombatWorld combatWorld() throws IOException {
         ensureOpen();
         return combatWorld;
+    }
+
+    /** Reuses a saved mock world after Android temporarily destroys this View's file-backed scene. */
+    public synchronized void restoreCombatWorld(Mir2CombatWorld saved) throws IOException {
+        ensureOpen();
+        if (saved == null || !saved.matchesMap(mapRuntime.mapWidth(), mapRuntime.mapHeight())) {
+            throw new IllegalArgumentException("saved combat world does not match the loaded MAP");
+        }
+        saved.movePlayer(player.tileX(), player.tileY());
+        combatWorld = saved;
     }
 
     /** Selects a mock monster by world-pixel position after inverse camera conversion. */
