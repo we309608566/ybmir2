@@ -51,10 +51,10 @@ class LocalSocketHost(
         var listener: LocalServerSocket? = null
         try {
             val name = newSocketName()
-            listener = LocalServerSocket(name)
+            val activeListener = LocalServerSocket(name)
+            listener = activeListener
             socketName = name
-            server = listener
-            val activeListener = listener
+            server = activeListener
             acceptThread = Thread({ acceptLoop(activeListener) }, "Mir2LocalSocketAccept").apply {
                 isDaemon = true
                 start()
