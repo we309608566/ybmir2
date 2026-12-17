@@ -367,10 +367,15 @@ public final class Mir2MockLoginSession {
     }
 
     /** Receives unsolicited world-state messages from the active RunGate backend. */
-    public synchronized List<Mir2SessionResponse> pollServerEvents(int timeoutMs)
+    public List<Mir2SessionResponse> pollServerEvents(int timeoutMs)
             throws java.io.IOException {
-        requireStage(Stage.WORLD);
-        return protocolServer.pollServerEvents(timeoutMs);
+        final Mir2SessionBackend backend;
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+            backend = protocolServer;
+        }
+        // The receiver may block for the poll interval; keep the session monitor free.
+        return backend.pollServerEvents(timeoutMs);
     }
 
     /** True only for a live TCP session; local mock sessions have no background event stream. */
