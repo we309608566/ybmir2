@@ -9,8 +9,9 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * Owns the lifecycle of packet sessions accepted by a server transport.
  *
- * Protocol limits and rate-limit policy remain the responsibility of the supplied
- * session factory; this registry does not invent wire or traffic configuration.
+ * Registration reserves capacity under the registry lock, but starts worker
+ * threads and closes sockets outside that lock. This prevents blocking IO and
+ * session callbacks from stalling unrelated registry operations.
  */
 class PacketSessionRegistry(
     private val maxSessions: Int,
@@ -31,31 +32,46 @@ class PacketSessionRegistry(
         require(maxSessions > 0) { "maxSessions must be positive" }
     }
 
-    /** Registers and starts a session, or closes the connection if capacity is exhausted. */
-    fun register(connection: ByteStreamConnection): Long? = synchronized(lock) {
-        if (closed || sessions.size >= maxSessions) {
-            connection.close()
+    /** Reserves a slot, then starts the session without holding the registry lock. */
+    fun register(connection: ByteStreamConnection): Long? {
+        val reservation = synchronized(lock) {
+            if (closed || sessions.size >= maxSessions) {
+                null
+            } else {
+                val id = nextId.getAndIncrement()
+                val session = try {
+                    sessionFactory(
+                        connection,
+                        { packet -> onPacket(id, packet) },
+                        { cause -> handleClosed(id, cause) }
+                    )
+                } catch (error: Throwable) {
+                    throw SessionCreationFailure(error)
+                }
+                sessions[id] = session
+                id to session
+            }
+        } ?: run {
+            try { connection.close() } catch (_: Throwable) { }
             return null
         }
 
-        val id = nextId.getAndIncrement()
-        val session = try {
-            sessionFactory(
-                connection,
-                { packet -> onPacket(id, packet) },
-                { cause -> handleClosed(id, cause) }
-            )
-        } catch (error: Throwable) {
-            try { connection.close() } catch (_: Throwable) { }
-            throw error
-        }
-
-        sessions[id] = session
+        val (id, session) = reservation
         try {
             session.start()
-            id
+            // close() may have raced with start(); never report a dead reservation as active.
+            val stillRegistered = synchronized(lock) {
+                !closed && sessions[id] === session
+            }
+            if (!stillRegistered) {
+                session.close()
+                return null
+            }
+            return id
         } catch (error: Throwable) {
-            sessions.remove(id)
+            synchronized(lock) {
+                if (sessions[id] === session) sessions.remove(id)
+            }
             try { session.close() } catch (_: Throwable) { }
             throw error
         }
@@ -118,4 +134,6 @@ class PacketSessionRegistry(
             onSessionClosed = onSessionClosed
         )
     }
+
+    private class SessionCreationFailure(cause: Throwable) : RuntimeException(cause)
 }
