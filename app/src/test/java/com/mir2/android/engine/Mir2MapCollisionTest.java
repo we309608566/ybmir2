@@ -87,6 +87,24 @@ public class Mir2MapCollisionTest {
         }
     }
 
+    @Test public void ignoresDoorOverridesForOrdinaryMapCells() throws Exception {
+        Path file = mapFile(1, 2, new short[]{0, (short) 0x8000},
+                new short[]{0, 0}, new int[]{0, 0});
+        try (Mir2MapFile map = Mir2MapFile.open(file.toFile())) {
+            Mir2MapCollision collision = new Mir2MapCollision(map);
+            assertTrue(collision.canWalkAt(1, 1));
+            assertFalse(collision.canWalkAt(1, 33));
+            collision.setDoorOpen(0, 0, false);
+            collision.setDoorOpen(0, 1, true);
+            assertFalse("ordinary floor must not become a closed door",
+                    collision.hasDoorOverride(0, 0));
+            assertFalse("ordinary wall must not receive a synthetic door override",
+                    collision.hasDoorOverride(0, 1));
+            assertTrue(collision.canWalkAt(1, 1));
+            assertFalse(collision.canWalkAt(1, 33));
+        }
+    }
+
     @Test public void rejectsNonFiniteCoordinatesAndTreatsOutsideMapAsBlocked() throws Exception {
         Path file = mapFile(1, 1, new short[]{0}, new short[]{0}, new int[]{0});
         try (Mir2MapFile map = Mir2MapFile.open(file.toFile())) {
