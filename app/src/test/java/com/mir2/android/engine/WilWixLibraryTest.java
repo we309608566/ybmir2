@@ -75,6 +75,25 @@ public class WilWixLibraryTest {
         }
     }
 
+    @Test public void routesCustomDelphiPascalTitleWzlWzxPairsToLegacyDecoder() throws Exception {
+        for (int bitVersion : new int[]{0, 1}) {
+            PairFiles legacy = writeDelphiPair(
+                    Files.createTempDirectory("custom-delphi-wzl-v" + bitVersion),
+                    bitVersion, "Custom Mir2 Client");
+            Path directory = legacy.wil.toPath().getParent();
+            Path wzl = directory.resolve("Custom.wzl");
+            Path wzx = directory.resolve("Custom.wzx");
+            Files.copy(legacy.wil.toPath(), wzl);
+            Files.copy(legacy.wix.toPath(), wzx);
+            try (WzlWzxLibrary library = WzlWzxLibrary.open(wzl.toFile(), wzx.toFile())) {
+                WzlWzxLibrary.Frame frame = library.readFrame(0);
+                assertNotNull(frame);
+                assertEquals(2, frame.width);
+                assertEquals(0xffff0000, frame.pixel(0, 0));
+            }
+        }
+    }
+
     @Test public void supportsILibAndIndxHeaderVariants() throws Exception {
         for (int bitVersion : new int[]{0, 1}) {
             PairFiles files = writeILibPair(Files.createTempDirectory("ilib-wil-v" + bitVersion), bitVersion);
