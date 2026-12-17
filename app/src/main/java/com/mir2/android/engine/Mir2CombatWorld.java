@@ -122,8 +122,8 @@ public final class Mir2CombatWorld {
     }
 
     private static final class Monster {
-        final int id; final String name; final int maxHp; final int x; final int y; final int experience;
-        final int race; final int appearance;
+        final int id; String name; int maxHp; int x; int y; final int experience;
+        int race; int appearance;
         int hp; boolean poisoned;
         int direction = 4;
         int animationFrame;
@@ -244,6 +244,60 @@ public final class Mir2CombatWorld {
 
     private long distanceToPlayer(int x, int y) {
         return Math.max(Math.abs((long) x - playerX), Math.abs((long) y - playerY));
+    }
+
+    /**
+     * Applies a source-decoded Delphi actor update. Only non-human races are inserted
+     * into the monster renderer; the local player remains owned by Mir2PlayerController.
+     */
+    public synchronized boolean upsertServerMonster(int id, int tileX, int tileY,
+                                                    int direction, int feature,
+                                                    Mir2MonsterSpriteResolver.Action action) {
+        if (id <= 0 || direction < 0 || direction > 7 || action == null) {
+            throw new IllegalArgumentException("invalid server monster update");
+        }
+        requireValidTile(tileX, tileY);
+        int race = feature & 0xff;
+        int appearance = (feature >>> 16) & 0xffff;
+        if (race == 0) return false;
+        Monster monster = monsters.get(id);
+        if (monster == null) {
+            if (monsters.size() >= MAX_MONSTERS) throw new IllegalStateException("server monster capacity reached");
+            monster = new Monster(id, "怪物#" + id, 1, tileX, tileY, 0, race, appearance);
+            monsters.put(id, monster);
+        }
+        monster.x = tileX;
+        monster.y = tileY;
+        monster.race = race;
+        monster.appearance = appearance;
+        monster.direction = direction;
+        monster.action = action;
+        monster.animationFrame = 0;
+        monster.animationElapsedMs = 0;
+        return true;
+    }
+
+    public synchronized boolean updateServerMonsterVitals(int id, int hp, int maxHp) {
+        Monster monster = monsters.get(id);
+        if (monster == null) return false;
+        if (hp < 0 || maxHp < 0 || hp > maxHp) {
+            throw new IllegalArgumentException("invalid server monster HP values");
+        }
+        monster.hp = hp;
+        monster.maxHp = Math.max(1, maxHp);
+        return true;
+    }
+
+    public synchronized boolean renameServerMonster(int id, String name) {
+        Monster monster = monsters.get(id);
+        if (monster == null) return false;
+        if (name == null || name.trim().isEmpty()) return false;
+        monster.name = name.trim();
+        return true;
+    }
+
+    public synchronized boolean removeServerMonster(int id) {
+        return monsters.remove(id) != null;
     }
 
     public synchronized int spawnMonster(String name, int hp, int tileX, int tileY, int experience) {
