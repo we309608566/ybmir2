@@ -328,14 +328,7 @@ public final class Mir2LoginCanvasView extends View {
             }
             return;
         }
-        if (event.ident == Mir2ProtocolMessageIds.SM_HIT
-                || event.ident == Mir2ProtocolMessageIds.SM_HEAVY_HIT
-                || event.ident == Mir2ProtocolMessageIds.SM_BIG_HIT
-                || event.ident == Mir2ProtocolMessageIds.SM_POWER_HIT
-                || event.ident == Mir2ProtocolMessageIds.SM_LONG_HIT
-                || event.ident == Mir2ProtocolMessageIds.SM_WIDE_HIT
-                || event.ident == Mir2ProtocolMessageIds.SM_CRUSH_HIT
-                || event.ident == Mir2ProtocolMessageIds.SM_TWIN_HIT) {
+        if (Mir2ProtocolMessageIds.isActorAttackAction(event.ident)) {
             worldScene.updateServerMonsterAction(actorId, event.series & 0xff,
                     com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.ATTACK);
             com.mir2.android.engine.Mir2CombatWorld.RemoteHuman human =
