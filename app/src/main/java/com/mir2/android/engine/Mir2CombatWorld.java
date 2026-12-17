@@ -166,6 +166,7 @@ public final class Mir2CombatWorld {
     private final Map<Integer, Npc> npcs = new LinkedHashMap<>();
     private final Map<String, Integer> inventory = new LinkedHashMap<>();
     private final List<Mir2BagItemsDecoder.Item> serverBagItems = new ArrayList<>();
+    private final Map<Integer, Mir2StandardItemDecoder.ItemDef> serverItemDefs = new LinkedHashMap<>();
     private final List<Mir2MerchantGoodsDecoder.Good> serverMerchantGoods = new ArrayList<>();
     private final List<Mir2MerchantDetailGoodsDecoder.Good> serverMerchantDetailGoods = new ArrayList<>();
     private int serverMerchantNpcId;
@@ -929,6 +930,16 @@ public final class Mir2CombatWorld {
 
     public synchronized List<Mir2BagItemsDecoder.Item> serverBagItems() {
         return Collections.unmodifiableList(new ArrayList<>(serverBagItems));
+    }
+
+    public synchronized void updateServerItemDefs(
+            Map<Integer, Mir2StandardItemDecoder.ItemDef> definitions) {
+        serverItemDefs.clear();
+        if (definitions != null) serverItemDefs.putAll(definitions);
+    }
+
+    public synchronized Mir2StandardItemDecoder.ItemDef serverItemDefinition(int itemIndex) {
+        return serverItemDefs.get(itemIndex);
     }
 
     /** Replaces the latest server-owned merchant goods menu. */
