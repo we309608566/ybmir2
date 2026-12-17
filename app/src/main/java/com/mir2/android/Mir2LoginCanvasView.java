@@ -592,21 +592,37 @@ public final class Mir2LoginCanvasView extends View {
                             if (which < 0 || which >= items.size()) return;
                             com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(which);
                             String name;
+                            int stdMode;
                             try {
                                 com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
                                         scene.combatWorld().serverItemDefinition(item.itemIndex);
                                 name = definition == null ? "物品 #" + item.itemIndex : definition.name;
+                                stdMode = definition == null ? -1 : definition.stdMode;
                             } catch (IOException | RuntimeException error) {
                                 loadError = "读取物品定义失败：" + error.getMessage();
                                 invalidate();
                                 return;
                             }
-                            new android.app.AlertDialog.Builder(getContext())
-                                    .setTitle(name)
-                                    .setMessage("耐久：" + item.durability + "/" + item.maxDurability
-                                            + "\nMakeIndex：" + item.makeIndex)
-                                    .setPositiveButton("关闭", null)
-                                    .show();
+                            android.app.AlertDialog.Builder details =
+                                    new android.app.AlertDialog.Builder(getContext())
+                                            .setTitle(name)
+                                            .setMessage("耐久：" + item.durability + "/" + item.maxDurability
+                                                    + "\nMakeIndex：" + item.makeIndex);
+                            if (stdMode >= 0 && (stdMode <= 4 || stdMode == 31)) {
+                                details.setPositiveButton("使用", (ignored, result) ->
+                                        executeSessionCommand(() -> {
+                                            session.useItem(item.makeIndex);
+                                            return Boolean.TRUE;
+                                        }, (sent, failure) -> {
+                                            if (failure != null) loadError = "使用物品失败：" + failure.getMessage();
+                                            else Toast.makeText(getContext(), "已提交使用物品请求",
+                                                    Toast.LENGTH_SHORT).show();
+                                            invalidate();
+                                        }));
+                            } else {
+                                details.setPositiveButton("关闭", null);
+                            }
+                            details.setNegativeButton("返回", null).show();
                         })
                         .setNegativeButton("关闭", null)
                         .create();
