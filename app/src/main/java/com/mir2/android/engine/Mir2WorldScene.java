@@ -183,8 +183,26 @@ public final class Mir2WorldScene implements Closeable {
             }
         }
         for (Mir2CombatWorld.Actor monster : combatWorld.monsters()) {
-            commands.add(entityCommand(monster.name, monster.tileX, monster.tileY, 0xffd32f2f,
-                    monster.hp, monster.maxHp, monster.alive));
+            Mir2MonsterSpriteResolver.FrameRef sprite = Mir2MonsterSpriteResolver.resolve(
+                    monster.race, monster.appearance, 0, Mir2MonsterSpriteResolver.Action.STAND, 0);
+            WzlWzxLibrary.Frame monsterFrame = null;
+            if (sprite != null) {
+                try {
+                    monsterFrame = mapRuntime.readFrame(sprite.libraryPath, sprite.frameIndex);
+                } catch (IOException | IndexOutOfBoundsException missingOriginalMonsterFrame) {
+                    // Keep the explicit local marker when this resource set lacks the verified sprite.
+                }
+            }
+            if (monsterFrame != null) {
+                float x = monster.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                float y = monster.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                commands.add(frameCommand(monsterFrame, x, y,
+                        monster.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT));
+                commands.add(monsterHealthCommand(monster));
+            } else {
+                commands.add(entityCommand(monster.name, monster.tileX, monster.tileY, 0xffd32f2f,
+                        monster.hp, monster.maxHp, monster.alive));
+            }
         }
         for (Mir2CombatWorld.GroundItem item : combatWorld.groundItems()) {
             commands.add(new SceneRenderer.DrawCommand() {
@@ -263,6 +281,25 @@ public final class Mir2WorldScene implements Closeable {
             }
         });
         return commands;
+    }
+
+    private SceneRenderer.DrawCommand monsterHealthCommand(Mir2CombatWorld.Actor monster) {
+        return new SceneRenderer.DrawCommand() {
+            @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+            @Override public float worldY() {
+                return monster.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT;
+            }
+            @Override public void draw(SceneRenderer.RenderContext context) {
+                float x = monster.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                float y = monster.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                float width = 24f * monster.hp / (float) Math.max(1, monster.maxHp);
+                SceneRenderer.DrawSurface surface = context.surface();
+                surface.fillRect(x - 12, y - 22, x + 12, y - 19, 0xff5d2020);
+                if (monster.alive && width > 0) {
+                    surface.fillRect(x - 12, y - 22, x - 12 + width, y - 19, 0xffef5350);
+                }
+            }
+        };
     }
 
     private static SceneRenderer.DrawCommand entityCommand(String name, int tileX, int tileY,
