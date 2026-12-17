@@ -25,6 +25,9 @@ class Libraries(private val root:File) {
     }
     private val pendingAssets = ConcurrentHashMap.newKeySet<AssetKey>()
     private val resolvedAssets = ConcurrentHashMap<AssetKey, ResolvedSprite>()
+    // Non-owning references: the provider owns and recycles decoded shadow bitmaps.
+    private val shadowCache = ConcurrentHashMap<AssetKey, Bitmap>()
+    private val resolvedShadowKeys = ConcurrentHashMap.newKeySet<AssetKey>()
     private val paletteCache = ConcurrentHashMap<String, IntArray>()
     private val pendingPalettes = ConcurrentHashMap.newKeySet<String>()
 
@@ -51,10 +54,10 @@ class Libraries(private val root:File) {
 
     fun shadowBitmap(libId:String, action:Int, frame:Int):Bitmap? {
         val key=AssetKey(libId, action, frame)
-        // Shadow extraction follows the same worker-only rule as color bitmap decoding.
-        scheduleAsset(key)
-        val resolved=resolvedAssets[key] ?: return null
-        return providerChain.shadowBitmap(resolved)
+        shadowCache[key]?.let { return it }
+        // A completed lookup with no shadow must not trigger a decode on every render.
+        if (!resolvedShadowKeys.contains(key)) scheduleAsset(key)
+        return null
     }
 
     /** Register an optional WIL action-to-flat-index range before requesting its frames. */
@@ -86,6 +89,13 @@ class Libraries(private val root:File) {
                     providerChain.bitmap(resolved)?.let { bitmap ->
                         frameCache.put(key, bitmap, takeOwnership=false)
                     }
+                    providerChain.shadowBitmap(resolved)?.let { shadow ->
+                        shadowCache[key] = shadow
+                    }
+                    resolvedShadowKeys.add(key)
+                } ?: run {
+                    // Resolution was attempted and no provider supplied this frame.
+                    resolvedShadowKeys.add(key)
                 }
             } finally {
                 pendingAssets.remove(key)
@@ -104,6 +114,8 @@ class Libraries(private val root:File) {
         runCatching {
             assetExecutor.execute {
                 frameCache.onPause(recycleOwned=true)
+                shadowCache.clear()
+                resolvedShadowKeys.clear()
                 resolvedAssets.clear()
                 providerChain.clearDecoded(recycle=true)
             }
@@ -117,6 +129,8 @@ class Libraries(private val root:File) {
         if(level>=ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
             runCatching {
                 assetExecutor.execute {
+                    shadowCache.clear()
+                    resolvedShadowKeys.clear()
                     resolvedAssets.clear()
                     providerChain.clearDecoded(recycle=true)
                 }
@@ -280,6 +294,8 @@ class Libraries(private val root:File) {
         assetExecutor.shutdownNow()
         pendingAssets.clear()
         pendingPalettes.clear()
+        shadowCache.clear()
+        resolvedShadowKeys.clear()
         resolvedAssets.clear()
         paletteCache.clear()
         frameCache.clear(recycleOwned=true)
