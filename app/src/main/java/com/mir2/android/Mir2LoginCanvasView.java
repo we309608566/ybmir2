@@ -1147,20 +1147,10 @@ public final class Mir2LoginCanvasView extends View {
         try {
             // The original client only starts the next attack from an idle action state.
             stopJoystick();
-            if (worldScene != null) {
-                int selectedTarget = worldScene.combatWorld().selectedMonsterId();
-                if (worldScene.attack(com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
-                        worldScene.playerDirection(), session)) {
-                    // The acknowledgement path already damages a selected target.
-                    // Apply the nearest-target fallback only when no target was selected.
-                    if (selectedTarget == 0) {
-                        int target = worldScene.combatWorld().nearestMonsterId(1);
-                        if (target >= 0) {
-                            worldScene.attackMonster(target, com.mir2.android.engine.Mir2CombatWorld.ATTACK_NORMAL);
-                        }
-                    }
-                    playOriginalSound(50); // Delphi SoundUtil: sHitShort.
-                }
+            if (worldScene != null && worldScene.attack(
+                    com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
+                    worldScene.playerDirection(), session)) {
+                playOriginalSound(50); // Delphi SoundUtil: sHitShort.
             }
         } catch (IOException | RuntimeException error) {
             loadError = "攻击动作失败：" + error.getMessage();
