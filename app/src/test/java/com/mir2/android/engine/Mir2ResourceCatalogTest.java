@@ -46,6 +46,19 @@ public class Mir2ResourceCatalogTest {
         assertTrue(catalog.orphanIndexes.isEmpty());
     }
 
+    @Test public void doesNotGuessWhenMultipleDoubledDotIndexesMatchOneWil() throws Exception {
+        Path root = Files.createTempDirectory("mir2-catalog-ambiguous-doubled-dot");
+        Path data = Files.createDirectories(root.resolve("data"));
+        Files.write(data.resolve("Deco.wil"), new byte[]{1, 2});
+        Files.write(data.resolve("Deco..wix"), new byte[]{3, 4});
+        Files.write(data.resolve("Deco...wix"), new byte[]{5, 6});
+        Mir2ResourceCatalog.Catalog catalog =
+                new Mir2ResourceCatalog(new Mir2ResourcePaths(root.toFile())).scan();
+        assertTrue(catalog.pairs(Mir2ResourceCatalog.Format.WIL_WIX).isEmpty());
+        assertEquals(1, catalog.missingIndexes.size());
+        assertEquals(2, catalog.orphanIndexes.size());
+    }
+
     @Test public void reportsMissingAndOrphanIndexes() throws Exception {
         Path root = Files.createTempDirectory("mir2-catalog");
         Path data = Files.createDirectories(root.resolve("data"));
