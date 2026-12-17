@@ -205,6 +205,15 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void initializesCombatPlayerFacingFromServerSpawnDirection() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128, 2, 2, 2)) {
+            assertEquals(2, world.playerDirection());
+            assertEquals(2, world.combatWorld().player().direction);
+        }
+    }
+
     @Test public void savedCombatWorldRestoresVitalsMonstersAndInventoryAfterSceneRecreation() throws Exception {
         Mir2ResourcePaths paths = resources();
         Mir2MockLoginSession session = new Mir2MockLoginSession();
