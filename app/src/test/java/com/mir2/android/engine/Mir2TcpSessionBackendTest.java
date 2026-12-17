@@ -27,6 +27,8 @@ public class Mir2TcpSessionBackendTest {
         assertEquals(Mir2ProtocolMessageIds.SM_WALK, decoded.ident);
         assertEquals(new String(rawBody, java.nio.charset.StandardCharsets.ISO_8859_1),
                 decoded.body);
+        assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_SPACE_MOVE_SHOW));
+        assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_SPACE_MOVE_SHOW_2));
         assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_STRUCK));
         assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_MAGIC_FIRE));
         assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_ABILITY));
