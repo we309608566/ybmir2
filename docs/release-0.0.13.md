@@ -13,6 +13,7 @@
 - Delphi SM_STD_ITEMS standard item catalog and 13-slot SM_SEND_USE_ITEMS equipment snapshot decoding.
 - World-HUD bag and equipment windows; source-mapped StdMode equip slots, consumable CM_EAT, CMDropItem, CMDropGold/SMGoldChanged, CMTakeOnItem and CMTakeOffItem operations.
 - Merchant goods, detail-item, bag-item, equipment-slot, and protocol tests.
+- Server door open/close/locked-door events update MAP collision state so movement reflects authoritative door state.
 
 ## Verification
 
