@@ -2,6 +2,9 @@ package com.mir2.res
 
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.Charset
 
 data class MapInfoEntry(val id: Int, val name: String, val safeZone: Boolean, val mapFile: File, val backdropName: String? = null)
 
@@ -9,7 +12,8 @@ object MapInfoReader {
     fun read(mapDirectory: File): List<MapInfoEntry> {
         val infoFile = File(mapDirectory, "MapInfo.txt")
         require(infoFile.isFile) { "MapInfo.txt missing: ${infoFile.absolutePath}" }
-        return infoFile.readLines(Charsets.UTF_8).mapIndexedNotNull { lineIndex, raw ->
+        val text = decodeText(infoFile)
+        return text.lineSequence().mapIndexedNotNull { lineIndex, raw ->
             val line = raw.substringBefore('#').trim()
             if (line.isEmpty()) return@mapIndexedNotNull null
             val parts = line.split(Regex("\\s+"), limit = 4)
@@ -21,6 +25,18 @@ object MapInfoReader {
             val mapFile = sequenceOf(File(mapDirectory, "$id.map"), File(mapDirectory, "$id.MAP"))
                 .firstOrNull { it.isFile } ?: File(mapDirectory, "$id.map")
             MapInfoEntry(id, name, safe, mapFile, parts.getOrNull(3)?.takeIf { it.isNotBlank() })
+        }
+    }
+
+    private fun decodeText(file: File): String {
+        val bytes = file.readBytes()
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (_: Throwable) {
+            Charset.forName("GBK").decode(ByteBuffer.wrap(bytes)).toString()
         }
     }
 }
