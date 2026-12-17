@@ -45,6 +45,10 @@ public interface Mir2SessionBackend {
     default void takeOffItem(int slot) throws IOException {
         throw new UnsupportedOperationException("equipment changes are not supported by this backend");
     }
+    /** Uses a bag item through Delphi CMEAT. */
+    default void useItem(int makeIndex) throws IOException {
+        throw new UnsupportedOperationException("item use is not supported by this backend");
+    }
     default void pickup() throws IOException {
         throw new UnsupportedOperationException("ground-item pickup is not supported by this backend");
     }
