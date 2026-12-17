@@ -1,5 +1,6 @@
 package com.mir.mobile.graphics
 
+import android.graphics.Bitmap
 import android.graphics.Rect
 
 /** Stable lookup identity shared by all asset providers and caches. */
@@ -23,4 +24,10 @@ interface AssetProvider {
     fun lib(id: String): AssetLibrary?
     fun frame(lib: AssetLibrary, action: Int, frame: Int): SpriteFrame?
     fun palette(id: String): IntArray?
+}
+
+/** Optional decoded-pixel access, kept separate from the renderer-facing frame contract. */
+interface AssetBitmapProvider {
+    fun bitmap(textureKey: String): Bitmap?
+    fun shadowBitmap(textureKey: String): Bitmap? = null
 }
