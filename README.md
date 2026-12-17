@@ -9,7 +9,7 @@
 - LocalSocket 使用随机 abstract socket 名称、同 UID 检查和一次性票据认证。
 - 已认证连接进入有界队列；队列满时关闭连接。
 - 字节流层、内部 Packet 编解码/流解码、限流和 Packet 会话注册表已有实现及 JVM 单元测试。
-- `:core` 已增加有界 FIFO 单写者数据库命令执行器；SQLite schema/迁移和实际持久化业务仍未接入。
+- SQLiteOpenHelper 已建立 app-private accounts/characters/character_items schema，并有账号、角色 CRUD/选角事务 repository；Mir2DatabaseWriter 将操作串行交给单写线程。该 schema 参考公开 Go 实现，不代表已验证兼容官方旧 DB，且尚未接入 app.json/ServerHostService。
 - 320×200 热区几何已加入有限数值、正尺寸/非零多边形面积校验，热区表采用深拷贝快照；视口拒绝非有限触点。
 - 热区配置仓库已管理自有 reload executor 的关闭生命周期；服务销毁不再在主线程等待工作线程。
 - 经典 Mir2 legacy 协议已实现独立 6-bit 编解码、12 字节 TDefaultMessage、`#...!` 流式切帧、消息 body 组包和 LegacyStreamSession；不能与内部 7 字节 PacketFrame 混用。
@@ -38,6 +38,7 @@
 - [架构设计](docs/architecture.md)
 - [协议与服务消息草案](docs/protocol.md)
 - [经典登录与选角流程核验](docs/legacy-login-flow.md)
+- [数据库 schema 与持久化范围](docs/database.md)
 - [Opcode 分配表](docs/opcode.csv)
 - [里程碑与验收计划](docs/milestones.md)
 - [app.json 运行配置](docs/app-json.md)

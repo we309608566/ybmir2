@@ -46,7 +46,7 @@ v5 规定 Compose 三页（客户端设置、M2 服务器设置、服务运行�
 | 配置热更 | 部分实现 | 热区 JSON 优先级 reload、last-good 保留、文件观察、自有 executor 生命周期已实现；统一 app.json、版本广播和资源缓存失效未闭环 |
 | Compose 三页 | 未实现 | 当前 MainActivity 仍为原生 View 设置页 |
 | Choreographer/IRenderer | 未实现 | 尚无游戏场景渲染后端 |
-| SQLite 单写线程 | 部分实现 | core 已有有界 FIFO SerialDatabaseExecutor（单 worker、队列满拒绝、异常隔离、优雅 drain）；SQLiteOpenHelper/schema/迁移和业务 repository 尚未接入。 |
+| SQLite 单写线程 | 部分实现 | core 有界 FIFO SerialDatabaseExecutor；app 已有 SQLiteOpenHelper 的 accounts/characters/character_items schema、账号/角色 repository 和 Mir2DatabaseWriter 单写封装；尚未接入 app.json/ServerHostService，版本迁移与 guild/castle/NPC 等表未实现，schema 兼容性仍待官方 DB 样本验证。 |
 | JNI | 未实现 | 当前只有 Kotlin 资源解析；没有 CMake/so 导出实现 |
 
 ## 4. 下一步严格顺序
