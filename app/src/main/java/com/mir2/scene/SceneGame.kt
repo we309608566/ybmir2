@@ -5,10 +5,12 @@ import android.graphics.Color
 import android.graphics.Paint
 import com.mir2.ui.HudJoystick
 import com.mir2.ui.WalkRunToggle
+import com.mir2.ui.SkillBar
 
 class SceneGame(private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> }) : Scene {
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
+    val skillBar = SkillBar()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     var playerX = 100f
         private set
@@ -52,5 +54,6 @@ class SceneGame(private val onMove: (direction: Int, x: Int, y: Int, running: Bo
         canvas.drawText("测试勇者  HP 100/100  MP 50/50", 18f, 26f, paint)
         joystick.draw(canvas)
         walkRun.draw(canvas)
+        skillBar.draw(canvas)
     }
 }
