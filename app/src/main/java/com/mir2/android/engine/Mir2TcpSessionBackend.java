@@ -224,8 +224,9 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
     @Override public synchronized Mir2SessionResponse move(
             int direction, boolean run, int targetX, int targetY,
             Mir2MapCollision collision) throws IOException {
-        if (direction < 0 || direction > 7 || targetX < 0 || targetY < 0 || collision == null) {
-            throw new IllegalArgumentException("valid direction, destination tile, and collision map are required");
+        if (direction < 0 || direction > 7 || targetX < 0 || targetY < 0
+                || targetX > 0xffff || targetY > 0xffff || collision == null) {
+            throw new IllegalArgumentException("direction, destination tile (unsigned 16-bit), and collision map are required");
         }
         int message = run ? Mir2LocalProtocolServer.CM_RUN : Mir2LocalProtocolServer.CM_WALK;
         int localAction = run ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
@@ -253,8 +254,9 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
             int messageId, int tileX, int tileY, int direction) throws IOException {
         if ((messageId != Mir2LocalProtocolServer.CM_HIT
                 && messageId != Mir2LocalProtocolServer.CM_HEAVY_HIT)
-                || tileX < 0 || tileY < 0 || direction < 0 || direction > 7) {
-            throw new IllegalArgumentException("unsupported attack message, tile, or direction");
+                || tileX < 0 || tileY < 0 || tileX > 0xffff || tileY > 0xffff
+                || direction < 0 || direction > 7) {
+            throw new IllegalArgumentException("unsupported attack message, unsigned 16-bit tile, or direction");
         }
         int localAction = messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT
                 ? Mir2LocalProtocolServer.SM_HEAVY_HIT : Mir2LocalProtocolServer.SM_HIT;
