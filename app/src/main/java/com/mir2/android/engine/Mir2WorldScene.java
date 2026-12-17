@@ -465,7 +465,8 @@ public final class Mir2WorldScene implements Closeable {
         }
         if (nearby.size() > 1) {
             int[] second = nearby.get(1);
-            combatWorld.spawnMonster("鹿", 45, second[0], second[1], 15);
+            // MA19 race 52 / appearance 0 resolves to the original Mon1 deer set.
+            combatWorld.spawnMonster("鹿", 45, second[0], second[1], 15, 52, 0);
         }
         if (nearby.size() > 2) {
             int[] npc = nearby.get(2);
