@@ -59,5 +59,5 @@ class MirGameLoop(context:Context) {
         }
     }
     fun stop(){running.set(false)}
-    fun release(){network.close();server.close();renderer.release()}
+    fun release(){network.close();server.close()}
 }
