@@ -4,7 +4,7 @@ import java.io.IOException;
 
 /** Local player movement and Delphi human-frame selection for the mock world session. */
 public final class Mir2PlayerController {
-    public enum Motion { STAND, WALK, RUN, ATTACK, HEAVY_HIT, SPELL }
+    public enum Motion { STAND, WALK, RUN, ATTACK, HEAVY_HIT, SPELL, SIT_DOWN, STRUCK, DIE }
 
     public static final int HUMAN_FRAME_STRIDE = 600;
     private static final int[] DX = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -144,6 +144,24 @@ public final class Mir2PlayerController {
         resetAnimation();
     }
 
+    /** Starts the original human struck reaction (ActStruck, frame base 472). */
+    public synchronized void beginStruck() {
+        motion = Motion.STRUCK;
+        resetAnimation();
+    }
+
+    /** Starts the original four-frame human death action (ActDie, frame base 536). */
+    public synchronized void beginDeath() {
+        motion = Motion.DIE;
+        resetAnimation();
+    }
+
+    /** Starts the original human sit-down action (ActSitdown, frame base 456). */
+    public synchronized void beginSitDown() {
+        motion = Motion.SIT_DOWN;
+        resetAnimation();
+    }
+
     /** Applies the coordinates acknowledged by SM_WALK/SM_RUN, not a client prediction. */
     public synchronized void applyServerPosition(int x, int y, int newDirection, boolean run) {
         if (x < 0 || y < 0 || newDirection < 0 || newDirection > 7) {
@@ -191,6 +209,9 @@ public final class Mir2PlayerController {
             case ATTACK: frameDuration = 85; frameCount = 6; looping = false; break;
             case HEAVY_HIT: frameDuration = 90; frameCount = 6; looping = false; break;
             case SPELL: frameDuration = 60; frameCount = 6; looping = false; break;
+            case STRUCK: frameDuration = 70; frameCount = 3; looping = false; break;
+            case DIE: frameDuration = 120; frameCount = 4; looping = false; break;
+            case SIT_DOWN: frameDuration = 300; frameCount = 2; looping = false; break;
             default: return;
         }
         // Reduce elapsed time before accumulation so even Long.MAX_VALUE cannot overflow.
@@ -207,8 +228,13 @@ public final class Mir2PlayerController {
         if (looping) {
             animationFrame = (animationFrame + (int) (frameSteps % frameCount)) % frameCount;
         } else if (frameSteps >= frameCount - animationFrame) {
-            motion = Motion.STAND;
-            resetAnimation();
+            if (motion == Motion.DIE || motion == Motion.SIT_DOWN) {
+                animationFrame = frameCount - 1;
+                animationElapsedMs = 0;
+            } else {
+                motion = Motion.STAND;
+                resetAnimation();
+            }
         } else {
             animationFrame += (int) frameSteps;
         }
@@ -224,6 +250,9 @@ public final class Mir2PlayerController {
             case ATTACK: actionStart = 200; actionFrames = 6; actionSkip = 2; break;
             case HEAVY_HIT: actionStart = 264; actionFrames = 6; actionSkip = 2; break;
             case SPELL: actionStart = 392; actionFrames = 6; actionSkip = 2; break;
+            case SIT_DOWN: actionStart = 456; actionFrames = 2; actionSkip = 0; break;
+            case STRUCK: actionStart = 472; actionFrames = 3; actionSkip = 5; break;
+            case DIE: actionStart = 536; actionFrames = 4; actionSkip = 4; break;
             case STAND:
             default: actionStart = 0; actionFrames = 4; actionSkip = 4; break;
         }
