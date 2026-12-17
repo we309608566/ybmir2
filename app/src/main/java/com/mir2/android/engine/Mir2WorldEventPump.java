@@ -26,6 +26,7 @@ public final class Mir2WorldEventPump implements AutoCloseable {
     private final int pollTimeoutMs;
     private final AtomicBoolean running = new AtomicBoolean();
     private Thread worker;
+    private boolean stopping;
 
     public Mir2WorldEventPump(Mir2MockLoginSession session, Executor callbackExecutor,
                               Listener listener, int pollTimeoutMs) {
@@ -43,7 +44,7 @@ public final class Mir2WorldEventPump implements AutoCloseable {
 
     /** Starts one daemon receiver; repeated starts while active are harmless. */
     public synchronized void start() {
-        if (!running.compareAndSet(false, true)) return;
+        if (stopping || !running.compareAndSet(false, true)) return;
         worker = new Thread(this::runLoop, "mir2-rungate-events");
         worker.setDaemon(true);
         worker.start();
@@ -76,6 +77,10 @@ public final class Mir2WorldEventPump implements AutoCloseable {
             }
         } finally {
             running.set(false);
+            synchronized (this) {
+                if (worker == Thread.currentThread()) worker = null;
+                stopping = false;
+            }
         }
     }
 
@@ -88,15 +93,22 @@ public final class Mir2WorldEventPump implements AutoCloseable {
         synchronized (this) {
             running.set(false);
             current = worker;
-            worker = null;
-        }
-        if (current != null && current != Thread.currentThread()) {
-            current.interrupt();
-            try {
-                current.join(pollTimeoutMs + 250L);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
+            if (current == null) {
+                stopping = false;
+                return;
             }
+            stopping = true;
+        }
+        if (current == Thread.currentThread()) return;
+        current.interrupt();
+        try {
+            current.join(pollTimeoutMs + 250L);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        synchronized (this) {
+            if (worker == current && !current.isAlive()) worker = null;
+            if (worker == null) stopping = false;
         }
     }
 }
