@@ -492,11 +492,12 @@ public class Mir2TcpSessionBackendTest {
                             .collect(java.util.stream.Collectors.joining(";"));
                     System.out.println("RunGate move events=" + receivedEvents
                             + " fixtureAlive=" + server.isAlive());
-                    assertTrue("expected authoritative SM_MOVEFAIL (28,131,128,2); received="
-                                    + receivedEvents + "; fixtureAlive=" + server.isAlive(),
-                            later.stream().anyMatch(event ->
-                                    event.ident == 28 && event.param == 131
-                                            && event.tag == 128 && event.series == 2));
+                    if (!later.stream().anyMatch(event ->
+                            event.ident == 28 && event.param == 131
+                                    && event.tag == 128 && event.series == 2)) {
+                        throw new AssertionError("expected SM_MOVEFAIL; received="
+                                + receivedEvents + "; fixtureAlive=" + server.isAlive());
+                    }
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
