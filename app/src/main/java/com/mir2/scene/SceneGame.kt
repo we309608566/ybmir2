@@ -54,7 +54,7 @@ class SceneGame(
     override fun update(deltaNanos: Long) {
         val v = joystick.vector
         if (!v.active) { movementSendAccumulator = 0L; return }
-        val speed = if (walkRun.isRunning) 0.11f else 0.055f
+        val speed = if (walkRun.isRunning) 0.005f else 0.0025f
         val dtMs = deltaNanos / 1_000_000f
         playerX = (playerX + v.x * speed * dtMs).coerceIn(0f, 255f)
         playerY = (playerY + v.y * speed * dtMs).coerceIn(0f, 255f)
