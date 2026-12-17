@@ -296,7 +296,8 @@ public final class Mir2AudioEngine implements Closeable {
                     .build();
             player.setAudioAttributes(attributes);
             player.setDataSource(file.getAbsolutePath());
-            player.setLooping(true);
+            // Original Delphi TMPEG/DirectShow map music is one-shot, unlike looping WAV BGM.
+            player.setLooping(false);
             player.setOnPreparedListener(prepared -> {
                 synchronized (Mir2AudioEngine.this) {
                     if (closed || mapMusicPlayer != prepared) {
