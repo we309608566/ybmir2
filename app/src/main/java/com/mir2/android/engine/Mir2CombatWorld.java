@@ -30,7 +30,6 @@ public final class Mir2CombatWorld {
         public final String name;
         public final int tileX;
         public final int tileY;
-        public final int direction;
         public final int hp;
         public final int maxHp;
         public final boolean alive;
@@ -82,6 +81,7 @@ public final class Mir2CombatWorld {
     public static final class PlayerState {
         public final int tileX;
         public final int tileY;
+        public final int direction;
         public final int hp;
         public final int maxHp;
         public final int mp;
@@ -125,6 +125,7 @@ public final class Mir2CombatWorld {
     private int nextItemId = 1;
     private int playerX;
     private int playerY;
+    private int playerDirection = 4;
     private final int mapWidth;
     private final int mapHeight;
     private int hp;
