@@ -18,6 +18,9 @@ public final class Mir2DelphiActorEventDecoder {
         public final int appearance;
         public final Mir2MonsterSpriteResolver.Action action;
 
+        public boolean isHuman() { return race == 0; }
+        public boolean isNpc() { return Mir2CombatWorld.isNpcRace(race); }
+
         private ActorUpdate(Mir2SessionResponse message, int feature, int status,
                             Mir2MonsterSpriteResolver.Action action) {
             id = message.recog;
