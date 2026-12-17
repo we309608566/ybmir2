@@ -28,6 +28,7 @@ class LocalSocketHost(
     private val onAuthenticatedConnection: (ByteStreamConnection) -> Unit = { it.close() }
 ) : AutoCloseable {
     private val running = AtomicBoolean(false)
+    private val closed = AtomicBoolean(false)
     private val clients = ConcurrentHashMap.newKeySet<LocalSocket>()
     private val pendingSockets = ConcurrentHashMap.newKeySet<LocalSocket>()
     private val handshakeWorkers = ThreadPoolExecutor(
@@ -45,21 +46,26 @@ class LocalSocketHost(
 
     @Synchronized
     fun start() {
+        check(!closed.get()) { "local socket host is closed and cannot be restarted" }
         check(running.compareAndSet(false, true)) { "local socket host already started" }
+        var listener: LocalServerSocket? = null
         try {
             val name = newSocketName()
-            val listener = LocalServerSocket(name)
+            listener = LocalServerSocket(name)
             socketName = name
             server = listener
-            acceptThread = Thread({ acceptLoop(listener) }, "Mir2LocalSocketAccept").apply {
+            val activeListener = listener
+            acceptThread = Thread({ acceptLoop(activeListener) }, "Mir2LocalSocketAccept").apply {
                 isDaemon = true
                 start()
             }
             Log.i(TAG, "LOCAL_SOCKET_LISTENING")
         } catch (error: Throwable) {
             running.set(false)
+            try { listener?.close() } catch (_: IOException) { }
             server = null
             socketName = null
+            handshakeWorkers.shutdownNow()
             throw error
         }
     }
@@ -185,7 +191,8 @@ class LocalSocketHost(
 
     @Synchronized
     override fun close() {
-        if (!running.getAndSet(false)) return
+        if (!closed.compareAndSet(false, true)) return
+        running.set(false)
         tickets.clear()
         pendingSockets.forEach { try { it.close() } catch (_: IOException) { } }
         pendingSockets.clear()
