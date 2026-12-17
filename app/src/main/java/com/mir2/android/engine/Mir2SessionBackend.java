@@ -36,6 +36,11 @@ public interface Mir2SessionBackend {
     default void pickup() throws IOException {
         throw new UnsupportedOperationException("ground-item pickup is not supported by this backend");
     }
+
+    /** Sends Delphi CM_SPELL: Param=magic ID, Tag=target X, Series=target Y. */
+    default void castSpell(int magicId, int targetX, int targetY) throws IOException {
+        throw new UnsupportedOperationException("spell casting is not supported by this backend");
+    }
     /** Sends Delphi CM_CLICKNPC with the server-owned NPC object ID. */
     default void clickNpc(int npcId) throws IOException {
         throw new UnsupportedOperationException("NPC interaction is not supported by this backend");
