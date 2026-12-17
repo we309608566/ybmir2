@@ -284,9 +284,9 @@ public final class Mir2AudioEngine implements Closeable {
             stopMapMusicLocked();
             return;
         }
+        stopMapMusicLocked();
         File file = resolveMapMusicFile(wavRoot, mapMusicId);
         if (!file.isFile()) throw new IOException("map music MP3 not found: " + file);
-        stopMapMusicLocked();
         MediaPlayer player = new MediaPlayer();
         mapMusicPlayer = player;
         try {
@@ -296,7 +296,7 @@ public final class Mir2AudioEngine implements Closeable {
                     .build();
             player.setAudioAttributes(attributes);
             player.setDataSource(file.getAbsolutePath());
-            player.setLooping(true);
+            player.setLooping(false);
             player.setOnPreparedListener(prepared -> {
                 synchronized (Mir2AudioEngine.this) {
                     if (closed || mapMusicPlayer != prepared) {
