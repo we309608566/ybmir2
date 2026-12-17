@@ -371,7 +371,7 @@ public final class Mir2WorldScene implements Closeable {
                 Mir2CombatWorld.PlayerState status = combatWorld.player();
                 surface.text("HP " + status.hp + "/" + status.maxHp + "  MP " + status.mp + "/" + status.maxMp
                         + "  Lv." + status.level, 12, 24, 13, 0xffffffff);
-                surface.text("经验 " + status.experience + "  金币 " + combatWorld.inventoryCount("金币"),
+                surface.text("经验 " + status.experience + "  金币 " + status.gold,
                         12, 43, 11, 0xffffe082);
 
             }
