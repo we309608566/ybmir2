@@ -1,9 +1,7 @@
 package com.mir2.res
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.util.Log
-import java.io.File
 
 class FallbackChain(libraries: Map<String, WzlLibrary>) {
     private val libraries = libraries.entries.associate { it.key.lowercase() to it.value }
@@ -38,8 +36,8 @@ class FallbackChain(libraries: Map<String, WzlLibrary>) {
                 return bitmap
             }
         }
-        Log.e(TAG, "fallback=transparent handle=$handle library=$libraryName reason=no-decodable-entry")
-        return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        Log.e(TAG, "fallback=none handle=$handle library=$libraryName reason=no-decodable-entry")
+        return null
     }
 
     companion object { private const val TAG = "Mir2Fallback" }
