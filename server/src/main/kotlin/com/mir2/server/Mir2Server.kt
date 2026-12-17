@@ -24,7 +24,9 @@ fun main() {
 }
 
 private fun handle(client: SocketChannel, gate: Gate, world: World) {
-    val session = world.session(client.remoteAddress.toString())
+    val sessionId = client.remoteAddress.toString()
+    val session = world.session(sessionId)
+    world.attach(sessionId, client)
     client.use { channel ->
         val header = ByteBuffer.allocate(Protocol.HEADER_SIZE)
         while (channel.isOpen) {
@@ -46,6 +48,7 @@ private fun handle(client: SocketChannel, gate: Gate, world: World) {
             }
         }
     }
+    world.detach(sessionId)
 }
 
 private fun readFully(channel: SocketChannel, buffer: ByteBuffer): Boolean {
