@@ -53,9 +53,10 @@ class CrystalLibProvider(private val root: AssetRoot) : AssetProvider, AssetBitm
             it.mask?.let { mask -> if (!mask.isRecycled) mask.recycle() }
         }
         libraries.values.forEach { it.disposeAll() }
+        libraries.clear()
     }
 
-    fun close() { clearDecoded(); libraries.clear() }
+    fun close() { clearDecoded() }
 
     private fun findLibrary(name: String): File? {
         val directories = listOf(File(root.directory, "Data"), File(root.directory, "data"), root.directory)
