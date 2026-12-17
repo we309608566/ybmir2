@@ -23,7 +23,7 @@ class SceneGame(
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
     val skillBar = SkillBar(bitmapFor = frameForHandle)
-    val inventory = InventoryGrid()
+    val inventory = InventoryGrid(bitmapFor = frameForHandle)
     val objectLayer = ObjectLayer()
     val doorLayer = DoorLayer()
     val bodyLayer = BodyLayer()
