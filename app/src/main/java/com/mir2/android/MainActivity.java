@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
         if (requestCode == Mir2StorageAccess.REQUEST_READ_STORAGE) {
             if (Mir2StorageAccess.hasAccess(this)) {
                 loginView.reloadResources();
+                configureSessionBackend();
                 initializeAudioEngine();
             } else {
                 Toast.makeText(this, "需要存储读取权限，才能加载 mir2 原始资源。", Toast.LENGTH_LONG).show();
