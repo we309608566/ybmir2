@@ -37,10 +37,10 @@ public class Mir2MagicFireEventDecoderTest {
     @Test public void mapsDelphiMagicTypesToRendererTypes() {
         int[] expected = {12, 1, 0, 3, 4, 5, 6, 7, 8, 9, 4, 11, 4, 15, 13, 14, 4};
         for (int type = 0; type < expected.length; type++) {
-            byte[] targetX = new byte[] { 1, 0, 0, 0 };
+            byte[] targetId = new byte[] { 1, 0, 0, 0 };
             Mir2SessionResponse message = new Mir2SessionResponse(
-                    Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 7, 8, type, 1,
-                    new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1));
+                    Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 7, 8, 13, (1 << 8) | type,
+                    new String(targetId, java.nio.charset.StandardCharsets.ISO_8859_1));
             assertEquals("Delphi type " + type, expected[type],
                     Mir2MagicFireEventDecoder.decode(message).renderEffectType());
         }
