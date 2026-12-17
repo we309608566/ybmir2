@@ -64,6 +64,9 @@ object LegacyLoginBodyCodec {
     ): LegacyRunLoginRequest {
         val raw = decode(payload, charset)
         require(raw.startsWith("**")) { "raw login payload must start with **" }
+        require(raw.count { it == '/' } == 4) {
+            "raw login payload must contain exactly five slash-separated fields"
+        }
         val parts = raw.substring(2).split('/', limit = 5)
         require(parts.size == 5 && parts.all { it.isNotEmpty() }) {
             "raw login payload must be **account/characterName/certification/version/flag"
