@@ -783,26 +783,23 @@ public final class Mir2LoginCanvasView extends View {
                     if (action != releasedAccountDialogAction) action = Mir2AccountDialogScene.Action.NONE;
                     if (action != Mir2AccountDialogScene.Action.NONE) playOriginalSound(SOUND_NORMAL_BUTTON);
                     if (action == Mir2AccountDialogScene.Action.SUBMIT) {
-                        boolean success;
                         if (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER) {
-                            success = submitRegistration();
+                            submitRegistration();
                         } else if (!validProtocolCredential(changeAccount.trim())
                                 || !validProtocolCredential(oldPassword)
                                 || !validProtocolCredential(newPassword)) {
                             Toast.makeText(getContext(), "账号和密码仅支持3至10位英文字母、数字或下划线", Toast.LENGTH_SHORT).show();
-                            success = false;
                         } else {
-                            success = session.changePassword(changeAccount, oldPassword, newPassword, newPasswordConfirmation);
+                            final Mir2AccountDialogScene.Mode submittedMode = accountDialogMode;
+                            final String account = changeAccount;
+                            final String oldValue = oldPassword;
+                            final String newValue = newPassword;
+                            final String confirmation = newPasswordConfirmation;
+                            executeSessionCommand(() -> session.changePassword(
+                                    account, oldValue, newValue, confirmation),
+                                    (success, failure) -> finishAccountDialogSubmission(
+                                            Boolean.TRUE.equals(success), failure, submittedMode));
                         }
-                        Toast.makeText(getContext(), success
-                                ? (accountDialogMode == Mir2AccountDialogScene.Mode.REGISTER ? "注册成功，请返回登录" : "密码修改成功")
-                                : "提交失败，请检查输入或账号密码", Toast.LENGTH_SHORT).show();
-                        if (success) {
-                            accountDialogMode = null;
-                            focusedAccountField = -1;
-                            hideLoginKeyboard();
-                        }
-                        refreshLoginCommands();
                     } else if (action == Mir2AccountDialogScene.Action.CANCEL
                             || action == Mir2AccountDialogScene.Action.CLOSE) {
                         accountDialogMode = null;
@@ -1201,7 +1198,31 @@ public final class Mir2LoginCanvasView extends View {
         for (int index : new int[]{7, 9, 12}) {
             if (registerFields[index] != null) registerFields[index] = registerFields[index].trim();
         }
-        return session.registerAccount(registerFields[0], password, confirmation, registerFields);
+        final String submittedAccount = registerFields[0];
+        final String[] submittedFields = java.util.Arrays.copyOf(registerFields, registerFields.length);
+        executeSessionCommand(() -> session.registerAccount(
+                submittedAccount, password, confirmation, submittedFields),
+                (success, failure) -> finishAccountDialogSubmission(
+                        Boolean.TRUE.equals(success), failure, Mir2AccountDialogScene.Mode.REGISTER));
+        return true;
+    }
+
+    private void finishAccountDialogSubmission(boolean success, Exception failure,
+                                               Mir2AccountDialogScene.Mode submittedMode) {
+        if (failure != null) {
+            Toast.makeText(getContext(), "提交通信失败：" + failure.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(getContext(), success
+                    ? (submittedMode == Mir2AccountDialogScene.Mode.REGISTER ? "注册成功，请返回登录" : "密码修改成功")
+                    : "提交失败，请检查输入或账号密码", Toast.LENGTH_SHORT).show();
+        }
+        if (success && accountDialogMode == submittedMode) {
+            accountDialogMode = null;
+            focusedAccountField = -1;
+            hideLoginKeyboard();
+        }
+        refreshLoginCommands();
     }
 
     private boolean focusRegistrationField(int index) {
