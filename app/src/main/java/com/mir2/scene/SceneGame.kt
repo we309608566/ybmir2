@@ -10,7 +10,8 @@ import com.mir2.ui.InventoryGrid
 
 class SceneGame(
     private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> },
-    private val mapRenderer: MapSceneRenderer? = null
+    private val mapRenderer: MapSceneRenderer? = null,
+    playerInfo: com.mir2.net.PlayerInfo? = null
 ) : Scene {
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
@@ -22,6 +23,19 @@ class SceneGame(
     var playerY = 100f
         private set
     private var movementSendAccumulator = 0L
+    private var playerName = playerInfo?.name ?: "测试勇者"
+    private var playerHp = playerInfo?.hp ?: 100
+    private var playerMaxHp = playerInfo?.maxHp ?: 100
+    private var playerMp = playerInfo?.mp ?: 50
+    private var playerMaxMp = playerInfo?.maxMp ?: 50
+
+    fun updatePlayerInfo(info: com.mir2.net.PlayerInfo) {
+        playerName = info.name
+        playerHp = info.hp
+        playerMaxHp = info.maxHp
+        playerMp = info.mp
+        playerMaxMp = info.maxMp
+    }
 
     fun pointerDown(x: Float, y: Float): Boolean {
         if (walkRun.hit(x, y)) return true
@@ -59,7 +73,7 @@ class SceneGame(
         paint.color = Color.rgb(220, 195, 150)
         canvas.drawCircle(480f, 270f, 13f, paint)
         paint.textSize = 15f
-        canvas.drawText("测试勇者  HP 100/100  MP 50/50", 18f, 26f, paint)
+        canvas.drawText("$playerName  HP $playerHp/$playerMaxHp  MP $playerMp/$playerMaxMp", 18f, 26f, paint)
         joystick.draw(canvas)
         walkRun.draw(canvas)
         skillBar.draw(canvas)
