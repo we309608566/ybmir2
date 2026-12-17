@@ -267,12 +267,14 @@ public final class Mir2LoginCanvasView extends View {
                     worldScene.combatWorld().remoteHuman(actorId);
             if (human != null) {
                 com.mir2.android.engine.Mir2PlayerController controller = human.controller();
-                boolean heavy = event.ident == Mir2ProtocolMessageIds.SM_HEAVY_HIT
-                        || event.ident == Mir2ProtocolMessageIds.SM_BIG_HIT;
+                com.mir2.android.engine.Mir2PlayerController.Motion humanAttack =
+                        event.ident == Mir2ProtocolMessageIds.SM_BIG_HIT
+                                ? com.mir2.android.engine.Mir2PlayerController.Motion.BIG_HIT
+                                : event.ident == Mir2ProtocolMessageIds.SM_HEAVY_HIT
+                                ? com.mir2.android.engine.Mir2PlayerController.Motion.HEAVY_HIT
+                                : com.mir2.android.engine.Mir2PlayerController.Motion.ATTACK;
                 worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
-                        event.series & 0xff, human.feature(),
-                        heavy ? com.mir2.android.engine.Mir2PlayerController.Motion.HEAVY_HIT
-                                : com.mir2.android.engine.Mir2PlayerController.Motion.ATTACK);
+                        event.series & 0xff, human.feature(), humanAttack);
             }
             return;
         }
