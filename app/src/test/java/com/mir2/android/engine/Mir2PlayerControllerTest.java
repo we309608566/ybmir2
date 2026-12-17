@@ -26,6 +26,18 @@ public class Mir2PlayerControllerTest {
         return new Mir2MapCollision(map);
     }
 
+    @Test public void targetFacingUsesAllEightOriginalDirectionsAndKeepsFallbackAtSameTile() {
+        int[][] targets = {
+                {5, 4}, {6, 4}, {6, 5}, {6, 6},
+                {5, 6}, {4, 6}, {4, 5}, {4, 4}
+        };
+        for (int direction = 0; direction < targets.length; direction++) {
+            assertEquals(direction, Mir2PlayerController.directionToward(
+                    5, 5, targets[direction][0], targets[direction][1], 3));
+        }
+        assertEquals(3, Mir2PlayerController.directionToward(5, 5, 5, 5, 3));
+    }
+
     @Test public void usesOriginalStandWalkAndRunFrameRanges() throws Exception {
         Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 0, 0, 0, 0);
         assertEquals(16, player.bodyFrameIndex());
