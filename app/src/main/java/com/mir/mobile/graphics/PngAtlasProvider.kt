@@ -18,7 +18,7 @@ import java.util.concurrent.Executors
  * the provider worker, never on the GL/render thread. The first lookup schedules work
  * and returns null; the next render lookup can use the completed cached frame.
  */
-class PngAtlasProvider(private val root: AssetRoot) : AssetProvider {
+class PngAtlasProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapProvider {
     override val providerName: String = "PNG atlas"
     private data class Atlas(val imageFile: File, val frames: Map<Long, Rect>)
     private val atlases = ConcurrentHashMap<String, Atlas>()
@@ -95,7 +95,7 @@ class PngAtlasProvider(private val root: AssetRoot) : AssetProvider {
         return null
     }
 
-    fun bitmap(textureKey: String): Bitmap? = bitmaps[textureKey]?.takeUnless { it.isRecycled }
+    override fun bitmap(textureKey: String): Bitmap? = bitmaps[textureKey]?.takeUnless { it.isRecycled }
 
     override fun palette(id: String): IntArray? = null
 
