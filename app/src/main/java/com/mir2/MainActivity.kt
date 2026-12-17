@@ -191,6 +191,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 assetStore = bundle.store
                 frameStore = bundle.frames
                 mapRenderer = bundle.mapRenderer
+                gameScene?.updateMapRenderer(bundle.mapRenderer)
             } catch (t: Throwable) {
                 Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/Data", t)
             }
