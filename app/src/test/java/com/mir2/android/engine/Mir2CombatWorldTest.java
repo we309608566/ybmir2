@@ -8,6 +8,26 @@ import java.util.Collections;
 import static org.junit.Assert.*;
 
 public class Mir2CombatWorldTest {
+    @Test public void tracksAuthoritativeServerCarryWeights() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        assertEquals(0, world.player().weight);
+        assertEquals(0, world.player().wearWeight);
+        assertEquals(0, world.player().handWeight);
+        world.applyServerWeight(120, 45, 30);
+        Mir2CombatWorld.PlayerState state = world.player();
+        assertEquals(120, state.weight);
+        assertEquals(45, state.wearWeight);
+        assertEquals(30, state.handWeight);
+    }
+
+    @Test public void rejectsNegativeServerCarryWeights() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        try {
+            world.applyServerWeight(10, -1, 0);
+            fail("negative equipment weight must be rejected");
+        } catch (IllegalArgumentException expected) { }
+    }
+
     @Test public void tracksAuthoritativeServerGoldChanges() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         assertEquals(0, world.player().gold);
