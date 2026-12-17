@@ -10,13 +10,17 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.security.SecureRandom
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Same-process local transport endpoint with per-start abstract socket naming.
  * Each peer must match this app's UID and consume a live one-time ticket.
- * This bootstrap deliberately does not define Mir2 game packet framing.
+ * Handshake workers are bounded; the accept loop never creates unbounded threads.
  */
 class LocalSocketHost(
     private val tickets: OneTimeTicketAuthority = OneTimeTicketAuthority()
@@ -24,6 +28,15 @@ class LocalSocketHost(
     private val running = AtomicBoolean(false)
     private val clients = ConcurrentHashMap.newKeySet<LocalSocket>()
     private val pendingSockets = ConcurrentHashMap.newKeySet<LocalSocket>()
+    private val handshakeWorkers = ThreadPoolExecutor(
+        HANDSHAKE_THREADS,
+        HANDSHAKE_THREADS,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(HANDSHAKE_QUEUE_CAPACITY),
+        { task -> Thread(task, "Mir2LocalSocketHandshake").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy()
+    )
     @Volatile private var server: LocalServerSocket? = null
     @Volatile private var acceptThread: Thread? = null
     @Volatile private var socketName: String? = null
@@ -56,20 +69,24 @@ class LocalSocketHost(
         check(running.get()) { "local socket host is not running" }
         val name = checkNotNull(socketName)
         val ticket = tickets.issue()
+        val ticketBytes = ticket.toByteArray(Charsets.US_ASCII)
         val socket = LocalSocket()
         try {
             socket.connect(LocalSocketAddress(name, LocalSocketAddress.Namespace.ABSTRACT))
             socket.setSoTimeout(HANDSHAKE_TIMEOUT_MILLIS)
+            // Ticket length is one byte: no platform-dependent DataOutputStream int encoding.
             DataOutputStream(socket.outputStream).apply {
-                writeInt(ticket.length)
-                write(ticket.toByteArray(Charsets.US_ASCII))
+                writeByte(ticketBytes.size)
+                write(ticketBytes)
                 flush()
             }
+            ticketBytes.fill(0)
             val accepted = DataInputStream(socket.inputStream).readUnsignedByte() == ACCEPTED
             check(accepted) { "local socket authentication rejected" }
             socket.setSoTimeout(0)
             return socket
         } catch (error: Throwable) {
+            ticketBytes.fill(0)
             try { socket.close() } catch (_: IOException) { }
             throw error
         }
@@ -90,9 +107,12 @@ class LocalSocketHost(
                 }
                 pendingSockets.add(peer)
             }
-            Thread({ authenticate(peer) }, "Mir2LocalSocketHandshake").apply {
-                isDaemon = true
-                start()
+            try {
+                handshakeWorkers.execute { authenticate(peer) }
+            } catch (_: RejectedExecutionException) {
+                pendingSockets.remove(peer)
+                Log.w(TAG, "LOCAL_SOCKET_HANDSHAKE_QUEUE_FULL")
+                try { peer.close() } catch (_: IOException) { }
             }
         }
     }
@@ -108,7 +128,7 @@ class LocalSocketHost(
             }
 
             val input = DataInputStream(socket.inputStream)
-            val length = input.readInt()
+            val length = input.readUnsignedByte()
             if (length !in MIN_TICKET_LENGTH..MAX_TICKET_LENGTH) {
                 rejectAndClose(socket)
                 return
@@ -164,6 +184,7 @@ class LocalSocketHost(
         socketName = null
         acceptThread?.interrupt()
         acceptThread = null
+        handshakeWorkers.shutdownNow()
         Log.i(TAG, "LOCAL_SOCKET_STOPPED")
     }
 
@@ -182,5 +203,7 @@ class LocalSocketHost(
         private const val MIN_TICKET_LENGTH = 40
         private const val MAX_TICKET_LENGTH = 64
         private const val HANDSHAKE_TIMEOUT_MILLIS = 3_000
+        private const val HANDSHAKE_THREADS = 2
+        private const val HANDSHAKE_QUEUE_CAPACITY = 16
     }
 }
