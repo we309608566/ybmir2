@@ -439,6 +439,42 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void rendersOriginalStrawmanSpriteFromMon3WhenVerifiedFrameExists() throws Exception {
+        Mir2ResourcePaths paths = resources();
+        writeLibrary(paths.data().toPath(), "Mon3", 2521, 2520);
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(paths, character, 4, 128)) {
+            world.seedLocalMockScenario();
+            java.util.List<Integer> drawnFrames = new java.util.ArrayList<>();
+            SceneRenderer.DrawSurface surface = new SceneRenderer.DrawSurface() {
+                @Override public void fillRect(float l,float t,float r,float b,int color) { }
+                @Override public void strokeRect(float l,float t,float r,float b,int color,float width) { }
+                @Override public void line(float x1,float y1,float x2,float y2,int color,float width) { }
+                @Override public void text(String value,float x,float y,float size,int color) { }
+                @Override public void circle(float x,float y,float radius,int color,float width) { }
+                @Override public void drawFrame(WzlWzxLibrary.Frame frame,float x,float y) {
+                    drawnFrames.add(frame.index);
+                }
+                @Override public void drawFrameScaled(WzlWzxLibrary.Frame frame,float x,float y,float sx,float sy) {
+                    drawnFrames.add(frame.index);
+                }
+                @Override public void drawFrameAdditiveScaled(WzlWzxLibrary.Frame frame,float x,float y,float sx,float sy) {
+                    drawnFrames.add(frame.index);
+                }
+            };
+            SceneRenderer.RenderTarget target = new SceneRenderer.RenderTarget() {
+                @Override public void beginPass(SceneRenderer.Pass pass) { }
+                @Override public void applyCamera(CameraSystem camera) { }
+                @Override public void clearCamera() { }
+                @Override public SceneRenderer.DrawSurface drawSurface() { return surface; }
+                @Override public void endFrame() { }
+            };
+            new SceneRenderer().render(world.buildCommands(), world.camera(), target);
+            assertTrue("verified Mon3 appearance frame must be rendered", drawnFrames.contains(2520));
+        }
+    }
+
     @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
