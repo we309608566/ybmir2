@@ -59,13 +59,12 @@ public final class Mir2MagicFireEventDecoder {
         if (message.ident != Mir2ProtocolMessageIds.SM_MAGIC_FIRE) return null;
         byte[] body = message.body.getBytes(StandardCharsets.ISO_8859_1);
         if (body.length >= 4) {
-            // Decode the raw RunGate packet before Delphi's ClMain handler
-            // repacks it into TChrMsg: Series low/high bytes are type/number,
-            // Param/Tag are target X/Y, and body is the target actor ID.
-            int targetId = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN).getInt();
-            return new Event(message.recog, message.series & 0xff,
-                    (message.series >>> 8) & 0xff,
-                    message.param, message.tag, targetId, true);
+            // Delphi ClMain passes Recog/Param/Tag/Series/body to TPlayScene.SendMsg.
+            // TActor.ProcHurryMsg maps x=Param(target ID), y=Tag(TMagicType),
+            // dir=Series(effect number), feature=body(TargX), state=0(TargY).
+            int targetX = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN).getInt();
+            return new Event(message.recog, message.tag, message.series,
+                    targetX, 0, message.param, true);
         }
         if (body.length != 0) {
             throw new IllegalArgumentException(
