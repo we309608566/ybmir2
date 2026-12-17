@@ -45,7 +45,7 @@ public class Mir2DelphiActorEventDecoderTest {
     }
 
     @Test public void classifiesNpcAndHumanFeatureRaces() {
-        byte[] npcBody = new byte[] { 10, 0, 23, 0, 0, 0, 0, 0 };
+        byte[] npcBody = new byte[] { 50, 0, 23, 0, 0, 0, 0, 0 };
         Mir2DelphiActorEventDecoder.ActorUpdate npc = Mir2DelphiActorEventDecoder.decode(
                 new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_TURN, 8100, 2, 3, 4,
                         new String(npcBody, java.nio.charset.StandardCharsets.ISO_8859_1)));
