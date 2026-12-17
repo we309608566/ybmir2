@@ -66,7 +66,7 @@ public final class Mir2OriginalUiManifest {
                 scaled(418, 334, 58, 30),
                 scaled(395, 375, 82, 30),
                 scaled(268, 375, 82, 30),
-                scaled(613, 558, 16, 23)));
+                scaled(503, 200, 16, 23)));
     }
 
     private static float panelReferenceX() { return (REFERENCE_WIDTH - 296f) / 2f; }
