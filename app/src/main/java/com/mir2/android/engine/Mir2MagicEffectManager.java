@@ -156,21 +156,22 @@ public final class Mir2MagicEffectManager {
         effect.startY = sy;
         effect.targetX = tx;
         effect.targetY = ty;
-        effect.library = "Magic.wzl";
+        effect.library = effectLibraryForNumber(number);
+        effect.explosionLibrary = effect.library;
         effect.frameTimeMs = 50;
         switch (type) {
             case 0: // mtExplosion: EffectBase[effNum-1] + EXPLOSIONBASE(170)
-                effect.baseIndex = effectBase(number - 1) + 170;
+                effect.baseIndex = effectBaseForNumber(number) + 170;
                 effect.maxFrames = 10;
                 applyExplosionOverride(effect, number);
                 break;
             case 1: // mtFly: EffectBase[effNum-1] + FLYBASE(10), then explosion
-                effect.baseIndex = effectBase(number - 1) + 10;
+                effect.baseIndex = effectBaseForNumber(number) + 10;
                 effect.maxFrames = 6;
                 effect.flying = true;
                 effect.directionalTen = true;
                 effect.direction16 = flyDirection16(sx, sy, tx, ty);
-                effect.explosionBase = effectBase(number - 1) + 170;
+                effect.explosionBase = effectBaseForNumber(number) + 170;
                 if (number == 39) {
                     effect.maxFrames = 4;
                     effect.explosionFrames = 8;
@@ -179,7 +180,7 @@ public final class Mir2MagicEffectManager {
                 }
                 break;
             case 2: // mtGround
-                effect.baseIndex = effectBase(number - 1);
+                effect.baseIndex = effectBaseForNumber(number);
                 effect.maxFrames = 10;
                 break;
             case 3: // mtFlyAxe
@@ -280,9 +281,25 @@ public final class Mir2MagicEffectManager {
         }
     }
 
-    private static int effectBase(int zeroBasedNumber) {
-        return zeroBasedNumber >= 0 && zeroBasedNumber < EFFECT_BASE.length
-                ? EFFECT_BASE[zeroBasedNumber] : 0;
+    /** Resolves Delphi's GetEffectBase resource family from one-based EffectNumber. */
+    static String effectLibraryForNumber(int effectNumber) {
+        int mag = effectNumber - 1;
+        if (mag == 8 || mag == 27 || (mag >= 33 && mag <= 35)
+                || (mag >= 37 && mag <= 39) || (mag >= 41 && mag <= 48)) {
+            return "Magic2.wzl";
+        }
+        if (mag == 31) return "Mon21.wzl";
+        if (mag == 36) return "Mon22.wzl";
+        if ((mag >= 80 && mag <= 82) || mag == 89) return "Dragon.wzl";
+        return "Magic.wzl";
+    }
+
+    /** Resolves Delphi's base frame from one-based EffectNumber. */
+    static int effectBaseForNumber(int effectNumber) {
+        int mag = effectNumber - 1;
+        if (mag >= 80 && mag <= 82) return 140 + (mag - 80) * 20;
+        if (mag == 89) return 350;
+        return mag >= 0 && mag < EFFECT_BASE.length ? EFFECT_BASE[mag] : 0;
     }
 
     private static int flyDirection16(float sx, float sy, float tx, float ty) {
