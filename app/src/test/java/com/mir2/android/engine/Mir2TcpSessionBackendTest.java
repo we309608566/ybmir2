@@ -420,8 +420,7 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(0, blockedHeader[2]);
                         assertEquals(2, blockedHeader[3]);
                         assertEquals(0, blockedHeader[4]);
-                        writeResponse(peer.getOutputStream(),
-                                Mir2LocalProtocolServer.SM_MOVE_FAIL, 0, "blocked");
+                        writeResponseWithPosition(peer.getOutputStream(), 28, 1, 131, 128, 2);
                     }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
