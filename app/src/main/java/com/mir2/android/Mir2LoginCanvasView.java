@@ -68,6 +68,7 @@ public final class Mir2LoginCanvasView extends View {
     private volatile boolean bagSyncPending;
     // Distinguishes a confirmed empty server bag from a snapshot not received yet.
     private volatile boolean serverBagSnapshotReceived;
+    private volatile boolean serverEquipmentSnapshotReceived;
     private volatile List<com.mir2.android.engine.Mir2LearnedMagicDecoder.Magic> learnedMagics = Collections.emptyList();
     private final Mir2SessionCommandExecutor sessionCommands = new Mir2SessionCommandExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -218,6 +219,7 @@ public final class Mir2LoginCanvasView extends View {
             java.util.List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> equipment =
                     com.mir2.android.engine.Mir2UseItemsDecoder.decode(event);
             worldScene.updateServerEquippedItems(equipment);
+            serverEquipmentSnapshotReceived = true;
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_STD_ITEMS) {
@@ -712,8 +714,17 @@ public final class Mir2LoginCanvasView extends View {
             List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> items =
                     scene.combatWorld().serverEquippedItems();
             if (items.isEmpty()) {
-                Toast.makeText(getContext(), "当前没有已装备物品或装备数据尚未同步",
-                        Toast.LENGTH_SHORT).show();
+                if (serverEquipmentSnapshotReceived) {
+                    merchantDialog = new android.app.AlertDialog.Builder(getContext())
+                            .setTitle("已装备物品")
+                            .setMessage("当前没有已装备物品")
+                            .setPositiveButton("关闭", null)
+                            .create();
+                    merchantDialog.setOnDismissListener(ignored -> merchantDialog = null);
+                    merchantDialog.show();
+                } else {
+                    Toast.makeText(getContext(), "装备数据尚未同步", Toast.LENGTH_SHORT).show();
+                }
                 return;
             }
             String[] labels = new String[items.size()];
@@ -1171,6 +1182,7 @@ public final class Mir2LoginCanvasView extends View {
         savedRunMode = false;
         bagSyncPending = false;
         serverBagSnapshotReceived = false;
+        serverEquipmentSnapshotReceived = false;
         closeWorldScene();
         resetJoystickState();
         if (session != null) session.close();
@@ -1546,6 +1558,7 @@ public final class Mir2LoginCanvasView extends View {
                                         try {
                                             bagSyncPending = false;
                                             serverBagSnapshotReceived = false;
+                                            serverEquipmentSnapshotReceived = false;
                                             worldScene = Mir2WorldScene.openMap(Mir2ResourcePaths.defaultLocation(),
                                                     session.worldMapName(), selectedCharacter, 4, 192,
                                                     session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
