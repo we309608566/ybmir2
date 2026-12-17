@@ -30,7 +30,7 @@ class PicDecoderTest {
     @Test
     fun decodesRgb565FramePixels() {
         val header = WzlFrameHeader(true, 1, 1, -2, 3, 2, 0, 16)
-        val pixels = PicDecoder.decodePixels(header, byteArrayOf(0x00, 0xF8, 0, 0))
+        val pixels = PicDecoder.decodePixels(header, byteArrayOf(0x00, 0xF8.toByte(), 0, 0))
         assertEquals(0xFFF80000.toInt(), pixels.single())
     }
 }
