@@ -5,9 +5,10 @@ import android.graphics.BitmapFactory
 import android.util.Log
 import java.io.File
 
-class FallbackChain(private val libraries: Map<String, WzlLibrary>) {
+class FallbackChain(libraries: Map<String, WzlLibrary>) {
+    private val libraries = libraries.entries.associate { it.key.lowercase() to it.value }
     fun resolve(libraryName: String, handle: Int, decoder: (WzlLibrary, Int) -> Bitmap?): Bitmap? {
-        val requested = libraries[libraryName]
+        val requested = libraries[libraryName.lowercase()]
         if (requested != null) {
             decoder(requested, handle)?.let {
                 Log.d(TAG, "fallback=exact handle=$handle library=$libraryName")
@@ -30,7 +31,7 @@ class FallbackChain(private val libraries: Map<String, WzlLibrary>) {
             else -> listOf("Prguse", "Tiles", "SmTiles")
         }
         for (name in categoryOrder) {
-            val lib = libraries[name] ?: continue
+            val lib = libraries[name.lowercase()] ?: continue
             val bitmap = decoder(lib, handle)
             if (bitmap != null) {
                 Log.w(TAG, "fallback=category requested=$libraryName selected=$name handle=$handle")
