@@ -51,6 +51,7 @@ object WilFrameDecoder {
         val pixelCount = width.toLong() * height.toLong()
         if (pixelCount > MAX_PIXELS) fail(WilDecodeError.INVALID_DIMENSIONS, "frame too large")
 
+        val paletteSize = if (paletteCount == 0) 256 else paletteCount
         val palette = if (paletteCount == 0) {
             externalPalette ?: DEFAULT_PALETTE
         } else {
@@ -83,6 +84,7 @@ object WilFrameDecoder {
             } else {
                 if (!input.hasRemaining()) fail(WilDecodeError.RLE_TRUNCATED, "repeat value missing")
                 val index = input.get().toInt() and 0xff
+                if (index >= paletteSize) fail(WilDecodeError.INVALID_PALETTE, "pixel index $index exceeds palette size $paletteSize")
                 val color = if (index == 0) 0 else palette[index] or (0xff shl 24)
                 repeat(run) { pixels[cursor++] = color }
                 sourcePixels += run
