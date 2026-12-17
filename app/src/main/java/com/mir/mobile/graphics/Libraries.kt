@@ -38,7 +38,7 @@ class Libraries(private val root:File) {
         }
     }
 
-    fun loadRemainingAsync(onProgress:(Int,Int)->Unit={},onComplete:()->Unit={}) {
+    fun loadRemainingAsync(onProgress:(Int,Int)->Unit={ _, _ -> },onComplete:()->Unit={}) {
         val tasks=mutableListOf<Pair<String,File>>()
         singleNames.forEach { name -> tasks += name to resolveLib(name) }
         // Numbered groups are discovered from disk; absent optional files remain absent.
