@@ -32,7 +32,7 @@ object CrystalPayload {
         d.write(writeString("Demo"))
         d.writeShort(Short.reverseBytes(1))
         d.writeByte(0);d.writeByte(0)
-        d.writeLong(java.lang.Long.reverseBytes(0L))
+        d.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(0L).array())
         return out.toByteArray()
     }
 }
