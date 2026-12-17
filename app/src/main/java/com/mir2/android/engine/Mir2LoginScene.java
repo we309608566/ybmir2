@@ -20,14 +20,12 @@ public final class Mir2LoginScene {
     }
 
     public List<SceneRenderer.DrawCommand> buildCommands(String account, String password) throws IOException {
-        WzlWzxLibrary.Frame background = frames.readFrame(
+        WzlWzxLibrary.Frame background = readRequiredFrame(
                 Mir2OriginalUiManifest.CHARACTER_SELECT_LIBRARY,
-                Mir2OriginalUiManifest.LOGIN_BACKGROUND_FRAME);
-        WzlWzxLibrary.Frame panel = frames.readFrame(
+                Mir2OriginalUiManifest.LOGIN_BACKGROUND_FRAME, "login background");
+        WzlWzxLibrary.Frame panel = readRequiredFrame(
                 Mir2OriginalUiManifest.UI_LIBRARY,
-                Mir2OriginalUiManifest.LOGIN_PANEL_FRAME);
-        if (background == null) throw new IOException("original login background frame is missing");
-        if (panel == null) throw new IOException("original login panel frame is missing");
+                Mir2OriginalUiManifest.LOGIN_PANEL_FRAME, "login panel");
 
         String shownAccount = account == null || account.isEmpty() ? DEFAULT_ACCOUNT : account;
         String shownPassword = password == null || password.isEmpty() ? DEFAULT_PASSWORD : password;
@@ -52,6 +50,20 @@ public final class Mir2LoginScene {
                     11, 0xffffffff);
         }));
         return Collections.unmodifiableList(commands);
+    }
+
+    private WzlWzxLibrary.Frame readRequiredFrame(String library, int frameIndex, String role)
+            throws IOException {
+        try {
+            WzlWzxLibrary.Frame frame = frames.readFrame(library, frameIndex);
+            if (frame == null) {
+                throw new IOException("sparse/empty frame (null)");
+            }
+            return frame;
+        } catch (IOException | RuntimeException failure) {
+            throw new IOException("Cannot load " + role + " " + library + "[" + frameIndex
+                    + "]: " + failure.getMessage(), failure);
+        }
     }
 
     public boolean hitSubmit(float logicalX, float logicalY) {
