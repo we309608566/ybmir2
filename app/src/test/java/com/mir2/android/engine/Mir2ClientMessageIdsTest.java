@@ -11,6 +11,7 @@ public class Mir2ClientMessageIdsTest {
         assertEquals(1002, Mir2LocalProtocolServer.CM_OPEN_DOOR);
         assertEquals(1003, Mir2LocalProtocolServer.CM_TAKE_ON_ITEM);
         assertEquals(1004, Mir2LocalProtocolServer.CM_TAKE_OFF_ITEM);
+        assertEquals(1000, Mir2LocalProtocolServer.CM_DROP_ITEM);
         assertEquals(1006, Mir2LocalProtocolServer.CM_EAT);
         assertEquals(1007, Mir2LocalProtocolServer.CM_BUTCH);
         assertEquals(1010, Mir2LocalProtocolServer.CM_CLICK_NPC);
