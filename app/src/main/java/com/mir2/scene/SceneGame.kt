@@ -6,11 +6,13 @@ import android.graphics.Paint
 import com.mir2.ui.HudJoystick
 import com.mir2.ui.WalkRunToggle
 import com.mir2.ui.SkillBar
+import com.mir2.ui.InventoryGrid
 
 class SceneGame(private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> }) : Scene {
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
     val skillBar = SkillBar()
+    val inventory = InventoryGrid()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     var playerX = 100f
         private set
@@ -55,5 +57,6 @@ class SceneGame(private val onMove: (direction: Int, x: Int, y: Int, running: Bo
         joystick.draw(canvas)
         walkRun.draw(canvas)
         skillBar.draw(canvas)
+        inventory.draw(canvas)
     }
 }
