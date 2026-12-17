@@ -9,6 +9,9 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
     private val button = RectF(405f, 350f, 555f, 405f)
     private val settings = RectF(680f, 450f, 920f, 510f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var statusText: String = ""
+
+    fun showStatus(value: String) { statusText = value }
 
     override fun update(deltaNanos: Long) = Unit
 
@@ -34,6 +37,11 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = 15f
         canvas.drawText("服务器设置", settings.centerX(), settings.centerY() + 5f, paint)
+        if (statusText.isNotEmpty()) {
+            paint.color = Color.rgb(220, 105, 85)
+            paint.textSize = 17f
+            canvas.drawText(statusText, 480f, 435f, paint)
+        }
         paint.textAlign = Paint.Align.LEFT
     }
 
