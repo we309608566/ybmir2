@@ -353,6 +353,9 @@ public final class Mir2WorldScene implements Closeable {
                 surface.line(30, 390, 126, 390, 0x99eceff1, 1);
                 surface.circle(78 + joystickOffsetX, 390 + joystickOffsetY,
                         18, 0xccb0bec5, 2);
+                surface.fillRect(538, 110, 630, 172, 0xdd455a64);
+                surface.strokeRect(538, 110, 630, 172, 0xffeceff1, 2);
+                surface.text("背包", 565, 148, 16, 0xffffffff);
                 surface.fillRect(538, 180, 630, 242, 0xdd455a64);
                 surface.strokeRect(538, 180, 630, 242, 0xffeceff1, 2);
                 surface.text("交互", 565, 218, 16, 0xffffffff);
