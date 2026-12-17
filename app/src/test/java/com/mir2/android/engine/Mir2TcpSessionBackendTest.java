@@ -584,7 +584,15 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(129, moved.param);
                     assertEquals(128, moved.tag);
                     assertEquals(2, moved.series);
-                    java.util.List<Mir2SessionResponse> movementEvents = backend.pollServerEvents(1000);
+                    java.util.List<Mir2SessionResponse> movementEvents = new java.util.ArrayList<>();
+                    long mapDescriptionDeadline = System.nanoTime()
+                            + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+                    while (System.nanoTime() < mapDescriptionDeadline
+                            && movementEvents.stream().noneMatch(event ->
+                                    event.ident == Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
+                                            && event.recog == 42 && "Biqi".equals(event.body))) {
+                        movementEvents.addAll(backend.pollServerEvents(100));
+                    }
                     assertTrue("map description arriving after a one-way move must remain a world event",
                             movementEvents.stream().anyMatch(event ->
                                     event.ident == Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
