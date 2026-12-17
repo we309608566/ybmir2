@@ -22,6 +22,11 @@ public interface Mir2SessionBackend {
     Mir2SessionResponse move(int direction, boolean run, Mir2MapCollision collision) throws IOException;
     /** Sends a basic attack action; unsupported backends return null. */
     default Mir2SessionResponse attack(int messageId, int direction) throws IOException { return null; }
+    /** Original Delphi CM_HIT layout: Param=player X, Tag=player Y, Series=direction. */
+    default Mir2SessionResponse attack(int messageId, int tileX, int tileY, int direction)
+            throws IOException {
+        return attack(messageId, direction);
+    }
     /** True when the backend can submit the original fixed-layout registration payload. */
     default boolean supportsRegistrationProfile() { return false; }
     /** Sends CM_ADDNEWUSER with the original TUserEntry + TUserEntryAdd buffers. */
