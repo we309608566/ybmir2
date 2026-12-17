@@ -12,6 +12,7 @@ class LegacyFrameDecoder(
 ) {
     private var pending = ByteArray(0)
 
+    @Synchronized
     fun feed(bytes: ByteArray): List<LegacyFrame> {
         if (bytes.isEmpty()) return emptyList()
         if (pending.size.toLong() + bytes.size.toLong() > MAX_RECV_BUFFER.toLong()) {
@@ -65,8 +66,10 @@ class LegacyFrameDecoder(
         return frames
     }
 
+    @Synchronized
     fun pendingBytes(): Int = pending.size
 
+    @Synchronized
     fun reset() {
         pending = ByteArray(0)
     }
