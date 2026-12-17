@@ -44,7 +44,7 @@ class MainActivity : Activity() {
         content.addView(label("服务器地址"))
         content.addView(EditText(this).apply {
             setText("127.0.0.1")
-            singleLine = true
+            setSingleLine(true)
             hint = "127.0.0.1"
         }, matchWidth())
 
@@ -52,7 +52,7 @@ class MainActivity : Activity() {
         content.addView(EditText(this).apply {
             setText("7000")
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            singleLine = true
+            setSingleLine(true)
         }, matchWidth())
 
         content.addView(label("素材目录（只读）"))
