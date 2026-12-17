@@ -43,23 +43,17 @@ class Libraries(private val root:File) {
     fun bitmap(libId:String, action:Int, frame:Int):Bitmap? {
         val key=AssetKey(libId, action, frame)
         frameCache.get(key)?.let { return it }
-        val resolved=resolvedAssets[key]
-        if (resolved == null) {
-            scheduleAsset(key)
-            return null
-        }
-        val bitmap=providerChain.bitmap(resolved) ?: return null
-        frameCache.put(key, bitmap, takeOwnership=false)
-        return bitmap
+        // A cache miss must never trigger provider decoding on the render caller.
+        // Re-resolve and decode on the dedicated asset worker, then publish to FrameCache.
+        scheduleAsset(key)
+        return null
     }
 
     fun shadowBitmap(libId:String, action:Int, frame:Int):Bitmap? {
         val key=AssetKey(libId, action, frame)
-        val resolved=resolvedAssets[key]
-        if (resolved == null) {
-            scheduleAsset(key)
-            return null
-        }
+        // Shadow extraction follows the same worker-only rule as color bitmap decoding.
+        scheduleAsset(key)
+        val resolved=resolvedAssets[key] ?: return null
         return providerChain.shadowBitmap(resolved)
     }
 
