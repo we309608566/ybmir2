@@ -19,7 +19,7 @@ class GateClient(
     private val sequence = AtomicInteger(1)
     @Volatile private var channel: SocketChannel? = null
 
-    fun connect() {
+    fun connect(onConnected: () -> Unit = {}) {
         if (!open.compareAndSet(false, true)) return
         Thread({
             try {
@@ -28,6 +28,7 @@ class GateClient(
                 socket.socket().tcpNoDelay = true
                 socket.connect(InetSocketAddress(host, port))
                 channel = socket
+                onConnected()
                 while (open.get() && socket.isConnected) {
                     val header = ByteBuffer.allocate(Protocol.HEADER_SIZE)
                     if (!readFully(socket, header)) break
