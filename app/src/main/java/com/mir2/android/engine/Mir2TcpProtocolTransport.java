@@ -205,7 +205,7 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                 long remainingNanos = deadline - System.nanoTime();
                 if (remainingNanos <= 0) {
                     throw new SocketTimeoutException("timed out waiting for " + operation
-                            + " terminal SM_" + terminalIdent);
+                            + " terminal SM IDs " + java.util.Arrays.toString(terminalIdents));
                 }
                 long remainingMs = Math.max(1L,
                         (remainingNanos + 999_999L) / 1_000_000L);
