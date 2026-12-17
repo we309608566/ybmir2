@@ -59,7 +59,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             LoginFlow.State.SERVER_SELECT -> scenes.switchTo(SceneSelect { loginFlow.selectServer(1) })
             LoginFlow.State.CHARACTER_SELECT -> scenes.switchTo(SceneSelectChar { loginFlow.enterMap() })
             LoginFlow.State.IN_GAME -> {
-                gameScene = SceneGame()
+                gameScene = SceneGame { direction, x, y, running -> loginFlow.walk(direction, x, y, running) }
                 scenes.switchTo(gameScene!!)
             }
             LoginFlow.State.ERROR -> Log.e("Mir2", "Login flow failed")
