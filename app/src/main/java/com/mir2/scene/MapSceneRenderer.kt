@@ -1,0 +1,50 @@
+package com.mir2.scene
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import com.mir2.res.MapData
+import com.mir2.res.SmTile
+
+class MapSceneRenderer(
+    private val map: MapData,
+    private val tileWidth: Float = 48f,
+    private val tileHeight: Float = 32f,
+    private val frameFor: (layer: Int, frameId: Int) -> Bitmap?
+) {
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    fun draw(canvas: Canvas, cameraX: Float, cameraY: Float) {
+        val centerX = canvas.width / 2f
+        val centerY = canvas.height / 2f
+        val columns = (canvas.width / tileWidth).toInt() + 4
+        val rows = (canvas.height / tileHeight).toInt() + 4
+        val startX = (cameraX - columns / 2f).toInt().coerceAtLeast(0)
+        val startY = (cameraY - rows / 2f).toInt().coerceAtLeast(0)
+        val endX = (startX + columns).coerceAtMost(map.width)
+        val endY = (startY + rows).coerceAtMost(map.height)
+
+        // Back-to-front tile passes; object y-sorting is performed by ObjectLayer.
+        for (layer in 0..2) {
+            for (y in startY until endY) {
+                for (x in startX until endX) {
+                    val tile = map.tile(x, y) ?: continue
+                    val id = layerId(tile, layer)
+                    if (id == 0) continue
+                    val bitmap = frameFor(layer, id) ?: continue
+                    val screenX = centerX + (x - cameraX) * tileWidth
+                    val screenY = centerY + (y - cameraY) * tileHeight
+                    val dst = RectF(screenX, screenY, screenX + tileWidth, screenY + tileHeight)
+                    canvas.drawBitmap(bitmap, null, dst, paint)
+                }
+            }
+        }
+    }
+
+    private fun layerId(tile: SmTile, layer: Int): Int = when (layer) {
+        0 -> tile.background
+        1 -> tile.middle
+        else -> tile.foreground
+    }
+}
