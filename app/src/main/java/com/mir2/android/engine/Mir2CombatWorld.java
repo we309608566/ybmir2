@@ -36,6 +36,7 @@ public final class Mir2CombatWorld {
         public final int maxHp;
         public final boolean alive;
         public final boolean poisoned;
+        public final boolean hasServerVitals;
         public final int race;
         public final int appearance;
         public final int direction;
@@ -45,6 +46,7 @@ public final class Mir2CombatWorld {
         private Actor(Monster m) {
             id = m.id; name = m.name; tileX = m.x; tileY = m.y;
             hp = m.hp; maxHp = m.maxHp; alive = m.hp > 0; poisoned = m.poisoned;
+            hasServerVitals = m.serverVitalsKnown;
             race = m.race; appearance = m.appearance;
             direction = m.direction; animationFrame = m.animationFrame; action = m.action;
         }
@@ -157,13 +159,15 @@ public final class Mir2CombatWorld {
         final int id; String name; int maxHp; int x; int y; final int experience;
         int race; int appearance;
         int hp; boolean poisoned;
+        boolean serverVitalsKnown;
         int direction = 4;
         int animationFrame;
         long animationElapsedMs;
         Mir2MonsterSpriteResolver.Action action = Mir2MonsterSpriteResolver.Action.STAND;
-        Monster(int id, String name, int hp, int x, int y, int experience, int race, int appearance) {
+        Monster(int id, String name, int hp, int x, int y, int experience, int race, int appearance,
+                boolean serverVitalsKnown) {
             this.id=id; this.name=name; maxHp=hp; this.hp=hp; this.x=x; this.y=y; this.experience=experience;
-            this.race=race; this.appearance=appearance;
+            this.race=race; this.appearance=appearance; this.serverVitalsKnown=serverVitalsKnown;
         }
     }
 
@@ -446,7 +450,7 @@ public final class Mir2CombatWorld {
         }
         if (monster == null) {
             if (monsters.size() >= MAX_MONSTERS) throw new IllegalStateException("server monster capacity reached");
-            monster = new Monster(id, "怪物#" + id, 1, tileX, tileY, 0, race, appearance);
+            monster = new Monster(id, "怪物#" + id, 1, tileX, tileY, 0, race, appearance, false);
             monsters.put(id, monster);
         }
         monster.x = tileX;
@@ -495,6 +499,7 @@ public final class Mir2CombatWorld {
         }
         monster.hp = hp;
         monster.maxHp = Math.max(1, maxHp);
+        monster.serverVitalsKnown = true;
         return true;
     }
 
@@ -523,7 +528,7 @@ public final class Mir2CombatWorld {
         requireValidTile(tileX, tileY);
         if (monsters.size() >= MAX_MONSTERS) throw new IllegalStateException("mock monster capacity reached");
         int id=nextEntityId(true);
-        monsters.put(id, new Monster(id, name.trim(), hp, tileX, tileY, experience, race, appearance));
+        monsters.put(id, new Monster(id, name.trim(), hp, tileX, tileY, experience, race, appearance, true));
         return id;
     }
 
