@@ -387,6 +387,20 @@ public final class Mir2WorldScene implements Closeable {
         return applyMovementResponse(session.move(direction, runMode, collision), direction);
     }
 
+    /** Faces the player toward the selected living target before a basic attack. */
+    public synchronized int attackDirection() {
+        Mir2CombatWorld.Actor target = combatWorld.selectedMonster();
+        if (target == null || !target.alive) {
+            int nearest = combatWorld.nearestMonsterId(1);
+            for (Mir2CombatWorld.Actor candidate : combatWorld.monsters()) {
+                if (candidate.id == nearest) { target = candidate; break; }
+            }
+        }
+        return target == null ? player.direction()
+                : Mir2PlayerController.directionToward(player.tileX(), player.tileY(),
+                        target.tileX, target.tileY, player.direction());
+    }
+
     /** Sends a basic attack CM and starts the matching original human animation on acceptance. */
     public synchronized boolean attack(int messageId, int direction, Mir2MockLoginSession session) throws IOException {
         ensureOpen();
