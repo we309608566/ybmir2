@@ -38,10 +38,17 @@ import com.mir2.scene.SceneLogin
 import com.mir2.scene.SceneManager
 import com.mir2.scene.SceneSelect
 import com.mir2.scene.SceneSelectChar
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var surface: SurfaceView
     private val canvas2D = Canvas2D()
+    private val resourceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var loop: Loop? = null
     private lateinit var gateClient: GateClient
     private lateinit var loginFlow: LoginFlow
@@ -157,30 +164,44 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         if (resourceLoadAttempted) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) return
         resourceLoadAttempted = true
-        try {
-            val store = MirAssetStore()
-            assetStore = store
-            store.openLibraries()
-            frameStore = store.createFrameStore()
-            val mapEntries = MapInfoReader.read(store.mapDirectory())
-            val bichMap = mapEntries.firstOrNull { it.id == 0 }
-            if (bichMap != null && bichMap.mapFile.isFile) {
-                val mapData = MapReader.readMap(bichMap.mapFile)
-                val backdrop = bichMap.backdropName?.let { loadBackdrop(store, it) }
-                val frames = frameStore
-                mapRenderer = MapSceneRenderer(mapData, backdrop = backdrop) { layer, frameId ->
-                    val preferred = if (layer == 0) "SmTiles" else "Tiles"
-                    frames?.frame(preferred, frameId)
-                        ?: frames?.frame(if (preferred == "Tiles") "SmTiles" else "Tiles", frameId)
+        resourceScope.launch {
+            try {
+                val bundle = withContext(Dispatchers.IO) {
+                    val store = MirAssetStore()
+                    store.openLibraries()
+                    val loadedFrames = store.createFrameStore()
+                    val mapEntries = MapInfoReader.read(store.mapDirectory())
+                    val bichMap = mapEntries.firstOrNull { it.id == 0 }
+                    val loadedMapRenderer = if (bichMap != null && bichMap.mapFile.isFile) {
+                        val mapData = MapReader.readMap(bichMap.mapFile)
+                        val backdrop = bichMap.backdropName?.let { loadBackdrop(store, it) }
+                        MapSceneRenderer(mapData, backdrop = backdrop) { layer, frameId ->
+                            val preferred = if (layer == 0) "SmTiles" else "Tiles"
+                            loadedFrames.frame(preferred, frameId)
+                                ?: loadedFrames.frame(if (preferred == "Tiles") "SmTiles" else "Tiles", frameId)
+                        }.also {
+                            Log.i("Mir2", "Loaded map id=0 name=${bichMap.name} dimensions=${mapData.width}x${mapData.height}")
+                        }
+                    } else {
+                        Log.e("Mir2", "Bich map id=0 not found in ${store.mapDirectory().absolutePath}")
+                        null
+                    }
+                    ResourceBundle(store, loadedFrames, loadedMapRenderer)
                 }
-                Log.i("Mir2", "Loaded map id=0 name=${bichMap.name} dimensions=${mapData.width}x${mapData.height}")
-            } else {
-                Log.e("Mir2", "Bich map id=0 not found in ${store.mapDirectory().absolutePath}")
+                assetStore = bundle.store
+                frameStore = bundle.frames
+                mapRenderer = bundle.mapRenderer
+            } catch (t: Throwable) {
+                Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/Data", t)
             }
-        } catch (t: Throwable) {
-            Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/Data", t)
         }
     }
+
+    private data class ResourceBundle(
+        val store: MirAssetStore,
+        val frames: WzlFrameStore,
+        val mapRenderer: MapSceneRenderer?
+    )
 
     private fun loadBackdrop(store: MirAssetStore, name: String): android.graphics.Bitmap? {
         val raw = File(name)
@@ -269,6 +290,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun onDestroy() {
+        resourceScope.cancel()
         gateClient.close()
         super.onDestroy()
     }
