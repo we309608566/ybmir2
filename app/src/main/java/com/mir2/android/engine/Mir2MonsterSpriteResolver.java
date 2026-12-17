@@ -1,11 +1,11 @@
 package com.mir2.android.engine;
 
 /**
- * Original monster library/frame selection for verified common actor layouts.
+ * Original monster library/frame selection for source-mapped actor layouts.
  *
- * The race/action and appearance-offset rules here are ported from pyq0109/mirgo
- * cmd/client/actor.go and actorbase.go. Unknown layouts deliberately return null
- * so the scene keeps its diagnostic marker instead of guessing an image index.
+ * The MA9-MA47 race/action and appearance-offset rules are ported from
+ * pyq0109/mirgo cmd/client/actor.go and actorbase.go. Target-archive frame
+ * validation remains pending; unknown layouts return null rather than guessing.
  */
 public final class Mir2MonsterSpriteResolver {
     public enum Action { STAND, WALK, ATTACK, STRUCK, DIE, DEATH }
