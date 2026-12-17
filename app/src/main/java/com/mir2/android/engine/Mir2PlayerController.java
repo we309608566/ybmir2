@@ -36,6 +36,25 @@ public final class Mir2PlayerController {
         this.sex = sex;
     }
 
+    /** Maps a target tile to the original eight-way Delphi facing direction. */
+    public static int directionToward(int fromX, int fromY, int targetX, int targetY, int fallbackDirection) {
+        if (fromX < 0 || fromY < 0 || targetX < 0 || targetY < 0
+                || fallbackDirection < 0 || fallbackDirection > 7) {
+            throw new IllegalArgumentException("invalid tile or fallback direction");
+        }
+        int dx = Integer.compare(targetX, fromX);
+        int dy = Integer.compare(targetY, fromY);
+        if (dx == 0 && dy < 0) return 0;
+        if (dx > 0 && dy < 0) return 1;
+        if (dx > 0 && dy == 0) return 2;
+        if (dx > 0) return 3;
+        if (dx == 0 && dy > 0) return 4;
+        if (dx < 0 && dy > 0) return 5;
+        if (dx < 0 && dy == 0) return 6;
+        if (dx < 0) return 7;
+        return fallbackDirection;
+    }
+
     /** Attempts a one-cell walk or two-cell run; every intermediate cell is collision-tested. */
     public synchronized boolean move(int newDirection, boolean run, Mir2MapCollision collision) throws IOException {
         if (collision == null) throw new IllegalArgumentException("collision map is required");
