@@ -102,6 +102,8 @@ public final class Mir2CombatWorld {
         public int direction;
         public final String greeting;
         public final List<String> options;
+        private int hp = 1;
+        private int maxHp = 1;
         private int animationFrame;
         private long animationElapsedMs;
         private Npc(int id, String name, int x, int y, int appearance, int direction,
@@ -110,6 +112,8 @@ public final class Mir2CombatWorld {
             this.direction = direction;
             this.greeting = greeting; this.options = Collections.unmodifiableList(new ArrayList<>(options));
         }
+        public int hp() { return hp; }
+        public int maxHp() { return maxHp; }
         public int animationFrame() { return animationFrame; }
         private void advanceAnimation(long elapsedMs) {
             if (appearance < 0 || elapsedMs <= 0) return;
@@ -586,6 +590,17 @@ public final class Mir2CombatWorld {
         npc.appearance = (feature >>> 16) & 0xffff;
         npc.animationFrame = 0;
         npc.animationElapsedMs = 0;
+        return true;
+    }
+
+    public synchronized boolean updateServerNpcVitals(int id, int hp, int maxHp) {
+        if (hp < 0 || maxHp < 0 || hp > maxHp) {
+            throw new IllegalArgumentException("invalid NPC HP values");
+        }
+        Npc npc = npcs.get(id);
+        if (npc == null) return false;
+        npc.hp = hp;
+        npc.maxHp = maxHp;
         return true;
     }
 

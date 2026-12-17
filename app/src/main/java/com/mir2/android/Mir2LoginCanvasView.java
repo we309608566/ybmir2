@@ -442,8 +442,9 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_HEALTH_SPELL_CHANGED) {
-            if (!worldScene.updateServerHumanVitals(actorId, event.param, event.series)) {
-                worldScene.updateServerMonsterVitals(actorId, event.param, event.series);
+            if (!worldScene.updateServerHumanVitals(actorId, event.param, event.series)
+                    && !worldScene.updateServerMonsterVitals(actorId, event.param, event.series)) {
+                worldScene.updateServerNpcVitals(actorId, event.param, event.series);
             }
             return;
         }
@@ -455,6 +456,12 @@ public final class Mir2LoginCanvasView extends View {
                     worldScene.combatWorld().remoteHuman(actorId);
             if (human != null) {
                 worldScene.updateServerHumanVitals(actorId, struck.hp, struck.maxHp);
+                com.mir2.android.engine.Mir2PlayerController controller = human.controller();
+                worldScene.updateServerHumanFeature(actorId, struck.feature);
+            } else {
+                worldScene.updateServerNpcVitals(actorId, struck.hp, struck.maxHp);
+            }
+            if (human != null) {
                 com.mir2.android.engine.Mir2PlayerController controller = human.controller();
                 worldScene.updateServerHumanFeature(actorId, struck.feature);
                 worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
@@ -507,11 +514,6 @@ public final class Mir2LoginCanvasView extends View {
                 if (event.ident == Mir2ProtocolMessageIds.SM_SKELETON) {
                     worldScene.removeServerHuman(actorId);
                 } else {
-                    // SM_ALIVE carries the revived actor's authoritative HP/maxHP
-                    // in Param/Tag; keep that snapshot when the stand pose is applied.
-                    if (event.tag > 0 && event.param >= 0 && event.param <= event.tag) {
-                        worldScene.updateServerHumanVitals(actorId, event.param, event.tag);
-                    }
                     com.mir2.android.engine.Mir2PlayerController controller = human.controller();
                     worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
                             controller.direction(), human.feature(),

@@ -201,6 +201,9 @@ public class Mir2CombatWorldTest {
         assertEquals(4, npc.tileY);
         assertEquals(6, npc.direction);
         assertEquals(23, npc.appearance);
+        assertTrue(world.updateServerNpcVitals(8200, 15, 60));
+        assertEquals(15, npc.hp());
+        assertEquals(60, npc.maxHp());
         assertTrue(world.renameServerNpc(8200, "比奇守卫"));
         assertEquals("比奇守卫", world.npc(8200).name);
         assertTrue(world.upsertServerNpc(8200, 5, 6, 2, 24));

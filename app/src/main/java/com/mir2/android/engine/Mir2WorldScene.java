@@ -869,6 +869,11 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.updateServerNpcAppearance(id, feature);
     }
 
+    public synchronized boolean updateServerNpcVitals(int id, int hp, int maxHp) throws IOException {
+        ensureOpen();
+        return combatWorld.updateServerNpcVitals(id, hp, maxHp);
+    }
+
     public synchronized boolean renameServerNpc(int id, String name) throws IOException {
         ensureOpen();
         return combatWorld.renameServerNpc(id, name);
