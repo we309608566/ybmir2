@@ -71,6 +71,22 @@ public class Mir2MapCollisionTest {
         }
     }
 
+    @Test public void openingDoorDoesNotBypassUnderlyingWallFlags() throws Exception {
+        Path file = mapFile(1, 2,
+                new short[]{(short) 0x8000, 0},
+                new short[]{0, (short) 0x8000},
+                new int[]{0x80, 0x80});
+        try (Mir2MapFile map = Mir2MapFile.open(file.toFile())) {
+            Mir2MapCollision collision = new Mir2MapCollision(map);
+            collision.setDoorOpen(0, 0, true);
+            collision.setDoorOpen(0, 1, true);
+            assertFalse("open door must not clear a blocked back layer", collision.canWalkAt(1, 1));
+            assertFalse("open door must not clear a blocked front layer", collision.canWalkAt(1, 33));
+            assertTrue("fly collision still ignores back-only blocking", collision.canFlyAt(1, 1));
+            assertFalse("fly collision must retain front-layer blocking", collision.canFlyAt(1, 33));
+        }
+    }
+
     @Test public void rejectsNonFiniteCoordinatesAndTreatsOutsideMapAsBlocked() throws Exception {
         Path file = mapFile(1, 1, new short[]{0}, new short[]{0}, new int[]{0});
         try (Mir2MapFile map = Mir2MapFile.open(file.toFile())) {

@@ -20,7 +20,7 @@ public final class Mir2MapCollision {
         int tileX = (int) Math.floor(worldX / Mir2MapScene.CELL_WIDTH);
         int tileY = (int) Math.floor(worldY / Mir2MapScene.CELL_HEIGHT);
         Boolean doorOpen = doorOverrides.get(doorKey(tileX, tileY));
-        return doorOpen != null ? doorOpen : cell.isWalkable();
+        return doorOpen != null ? cell.isWalkable(doorOpen) : cell.isWalkable();
     }
 
     /** Applies authoritative SM_OPENDOOROK / SM_CLOSEDOOR collision state. */

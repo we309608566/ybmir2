@@ -164,8 +164,13 @@ public final class Mir2MapFile implements Closeable {
 
         /** Delphi movement rule: back and front blocking bits clear, and any door must be open. */
         public boolean isWalkable() {
+            return isWalkable(isDoorOpen());
+        }
+
+        /** Applies a runtime/server door state without bypassing base wall flags. */
+        public boolean isWalkable(boolean doorOpen) {
             boolean baseWalkable = (backImage & 0x8000) == 0 && (frontImage & 0x8000) == 0;
-            return baseWalkable && (!isDoor() || isDoorOpen());
+            return baseWalkable && (!isDoor() || doorOpen);
         }
 
         public boolean canFlyOver() {
