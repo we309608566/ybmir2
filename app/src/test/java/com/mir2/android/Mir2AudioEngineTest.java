@@ -1,6 +1,9 @@
 package com.mir2.android;
 
 import org.junit.Test;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -47,6 +50,19 @@ public class Mir2AudioEngineTest {
         assertEquals("effects/run.wav", sounds.get(4));
         assertEquals("effects/swing.wav", sounds.get(5));
         assertEquals("effects/file=name.wav", sounds.get(6));
+    }
+
+    @Test public void resolvesOriginalMapMusicOutsideWavDirectory() throws Exception {
+        Path root = Files.createTempDirectory("mir2-map-music");
+        Path wav = Files.createDirectories(root.resolve("wav"));
+        Path music = Files.createDirectories(root.resolve("Music"));
+        Path track = Files.createFile(music.resolve("23.mp3"));
+        assertEquals(track.toFile().getCanonicalPath(),
+                Mir2AudioEngine.resolveMapMusicFile(wav.toFile(), 23).getCanonicalPath());
+        try {
+            Mir2AudioEngine.resolveMapMusicFile(wav.toFile(), -1);
+            fail("negative music IDs are stop commands, not file paths");
+        } catch (IllegalArgumentException expected) { }
     }
 
     @Test public void rejectsOutOfRangeSoundListIndices() {
