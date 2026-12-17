@@ -253,7 +253,8 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         }
         int localAction = messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT
                 ? Mir2LocalProtocolServer.SM_HEAVY_HIT : Mir2LocalProtocolServer.SM_HIT;
-        transport.sendRequest(messageId, 0, tileX, tileY, direction, new byte[0]);
+        int packedTile = (tileY << 16) | (tileX & 0xffff);
+        transport.sendRequest(messageId, packedTile, 0, direction, 0, new byte[0]);
         trace.add("CM_" + messageId + " x=" + tileX + " y=" + tileY
                 + " dir=" + direction + " -> local action started");
         // This is a local action-start result, not a server-authoritative damage ACK.
