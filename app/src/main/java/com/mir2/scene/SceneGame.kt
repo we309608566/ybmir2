@@ -8,7 +8,10 @@ import com.mir2.ui.WalkRunToggle
 import com.mir2.ui.SkillBar
 import com.mir2.ui.InventoryGrid
 
-class SceneGame(private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> }) : Scene {
+class SceneGame(
+    private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> },
+    private val mapRenderer: MapSceneRenderer? = null
+) : Scene {
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
     val skillBar = SkillBar()
@@ -43,12 +46,15 @@ class SceneGame(private val onMove: (direction: Int, x: Int, y: Int, running: Bo
     }
 
     override fun draw(canvas: Canvas) {
-        canvas.drawColor(Color.rgb(25, 50, 29))
-        paint.color = Color.rgb(50, 82, 43)
-        for (y in 0..8) for (x in 0..15) {
-            val left = x * 64f
-            val top = y * 64f
-            canvas.drawRect(left, top, left + 62f, top + 62f, paint)
+        if (mapRenderer != null) {
+            mapRenderer.draw(canvas, playerX, playerY)
+        } else {
+            canvas.drawColor(Color.BLACK)
+            paint.color = Color.rgb(220, 195, 150)
+            paint.textSize = 18f
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText("比奇地图资源尚未加载", 480f, 270f, paint)
+            paint.textAlign = Paint.Align.LEFT
         }
         paint.color = Color.rgb(220, 195, 150)
         canvas.drawCircle(480f, 270f, 13f, paint)
