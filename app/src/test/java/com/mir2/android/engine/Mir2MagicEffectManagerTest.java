@@ -10,6 +10,21 @@ public class Mir2MagicEffectManagerTest {
                 (number << 8) | type, ""));
     }
 
+    @Test public void resolvesUncommonDelphiEffectNumbersToTheirSourceLibraries() {
+        assertEquals("Magic2.wzl", Mir2MagicEffectManager.effectLibraryForNumber(9));
+        assertEquals("Magic2.wzl", Mir2MagicEffectManager.effectLibraryForNumber(28));
+        assertEquals("Mon21.wzl", Mir2MagicEffectManager.effectLibraryForNumber(32));
+        assertEquals("Mon22.wzl", Mir2MagicEffectManager.effectLibraryForNumber(37));
+        assertEquals("Dragon.wzl", Mir2MagicEffectManager.effectLibraryForNumber(81));
+        assertEquals("Dragon.wzl", Mir2MagicEffectManager.effectLibraryForNumber(82));
+        assertEquals("Dragon.wzl", Mir2MagicEffectManager.effectLibraryForNumber(83));
+        assertEquals("Dragon.wzl", Mir2MagicEffectManager.effectLibraryForNumber(90));
+        assertEquals(140, Mir2MagicEffectManager.effectBaseForNumber(81));
+        assertEquals(160, Mir2MagicEffectManager.effectBaseForNumber(82));
+        assertEquals(180, Mir2MagicEffectManager.effectBaseForNumber(83));
+        assertEquals(350, Mir2MagicEffectManager.effectBaseForNumber(90));
+    }
+
     @Test public void fliesToTargetThenPlaysExplosionAndExpires() {
         Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
         assertTrue(manager.add(event(10, 1, 1), 24, 16));
