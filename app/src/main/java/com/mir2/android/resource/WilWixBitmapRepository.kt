@@ -34,6 +34,10 @@ class WilWixBitmapRepository(
 
     fun load(baseName: String, imageNumber: Int, scaleTier: String = "1x"): CompletableFuture<Bitmap?> {
         val key = "$baseName:$imageNumber:$scaleTier"
+        if (!BASE_NAME_PATTERN.matches(baseName)) {
+            Log.e(TAG, "WIL_INVALID_ARCHIVE_NAME code=1206 base=$baseName")
+            return CompletableFuture.completedFuture(placeholder(key))
+        }
         synchronized(cache) { cache.get(key)?.let { return CompletableFuture.completedFuture(it) } }
         return inFlight.computeIfAbsent(key) {
             CompletableFuture.supplyAsync({
@@ -141,6 +145,7 @@ class WilWixBitmapRepository(
 
     companion object {
         private const val TAG = "Mir2WIL"
+        private val BASE_NAME_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
         private fun archiveBudgetKb(): Int {
             val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024).toInt()
             return (maxMemoryKb / 16).coerceIn(2 * 1024, 32 * 1024)
