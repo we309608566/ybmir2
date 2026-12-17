@@ -157,9 +157,9 @@ public final class Mir2CombatWorld {
     private final int mapHeight;
     private final String mapKey;
     private int hp;
-    private final int maxHp;
+    private int maxHp;
     private int mp;
-    private final int maxMp;
+    private int maxMp;
     private int level = 1;
     private int experience;
     private int selectedMonsterId;
@@ -185,6 +185,44 @@ public final class Mir2CombatWorld {
         playerX=tileX; playerY=tileY; hp=maxHp; this.maxHp=maxHp; mp=maxMp; this.maxMp=maxMp;
         this.mapWidth=mapWidth; this.mapHeight=mapHeight;
         this.mapKey = mapName == null ? "" : mapName.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Applies the confirmed 60-byte SM_ABILITY body layout. Delphi stores these
+     * numeric fields little-endian; the TCP adapter preserves this body losslessly.
+     */
+    public synchronized void applyServerAbility(byte[] body) {
+        if (body == null || body.length < 60) {
+            throw new IllegalArgumentException("SM_ABILITY body must contain at least 60 bytes");
+        }
+        java.nio.ByteBuffer data = java.nio.ByteBuffer.wrap(body)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int newLevel = Short.toUnsignedInt(data.getShort(0));
+        int newHp = Short.toUnsignedInt(data.getShort(22));
+        int newMaxHp = Short.toUnsignedInt(data.getShort(24));
+        int newMp = Short.toUnsignedInt(data.getShort(26));
+        int newMaxMp = Short.toUnsignedInt(data.getShort(28));
+        long newExperience = Integer.toUnsignedLong(data.getInt(30));
+        if (newMaxHp <= 0 || newHp > newMaxHp || newMp > newMaxMp) {
+            throw new IllegalArgumentException("SM_ABILITY contains inconsistent HP/MP values");
+        }
+        level = Math.max(1, newLevel);
+        hp = newHp;
+        maxHp = newMaxHp;
+        mp = newMp;
+        maxMp = newMaxMp;
+        experience = (int) Math.min(Integer.MAX_VALUE, newExperience);
+    }
+
+    /** Applies SM_HEALTHSPELLCHANGED for the local player (HP, MP, MaxHP). */
+    public synchronized void applyServerVitals(int newHp, int newMp, int newMaxHp) {
+        if (newHp < 0 || newMaxHp <= 0 || newHp > newMaxHp
+                || newMp < 0 || (maxMp > 0 && newMp > maxMp)) {
+            throw new IllegalArgumentException("SM_HEALTHSPELLCHANGED contains invalid HP/MP values");
+        }
+        hp = newHp;
+        mp = newMp;
+        maxHp = newMaxHp;
     }
 
     private void requireValidTile(int tileX, int tileY) {
