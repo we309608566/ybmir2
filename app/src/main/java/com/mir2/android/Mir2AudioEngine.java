@@ -278,10 +278,14 @@ public final class Mir2AudioEngine implements Closeable {
      * The ID is supplied by SM_MAPDESCRIPTION.Recog; negative IDs stop the map channel.
      * This channel is intentionally independent from WAV effects and looping WAV BGM.
      */
-    public synchronized void playMapMusic(String relativePath) throws IOException {
+    public synchronized void playMapMusic(int mapMusicId) throws IOException {
         ensureOpen();
+        if (mapMusicId < 0) {
+            stopMapMusicLocked();
+            return;
+        }
         stopMapMusicLocked();
-        File file = resolveMapMusicFile(wavRoot, relativePath);
+        File file = resolveMapMusicFile(wavRoot, mapMusicId);
         if (!file.isFile()) throw new IOException("map music MP3 not found: " + file);
         MediaPlayer player = new MediaPlayer();
         mapMusicPlayer = player;
@@ -292,7 +296,7 @@ public final class Mir2AudioEngine implements Closeable {
                     .build();
             player.setAudioAttributes(attributes);
             player.setDataSource(file.getAbsolutePath());
-            player.setLooping(false);
+            player.setLooping(true);
             player.setOnPreparedListener(prepared -> {
                 synchronized (Mir2AudioEngine.this) {
                     if (closed || mapMusicPlayer != prepared) {
@@ -328,7 +332,7 @@ public final class Mir2AudioEngine implements Closeable {
             throw error;
         } catch (RuntimeException error) {
             stopMapMusicLocked();
-            throw new IOException("Unable to prepare map music MP3 " + relativePath, error);
+            throw new IOException("Unable to prepare map music MP3 " + mapMusicId, error);
         }
     }
 
@@ -337,27 +341,18 @@ public final class Mir2AudioEngine implements Closeable {
         stopMapMusicLocked();
     }
 
-    static File resolveMapMusicFile(File wavDirectory, String relativePath) throws IOException {
-        if (wavDirectory == null || relativePath == null || relativePath.trim().isEmpty()) {
-            throw new IllegalArgumentException("WAV directory and relative MP3 path are required");
+    static File resolveMapMusicFile(File wavDirectory, int mapMusicId) throws IOException {
+        if (wavDirectory == null) {
+            throw new IllegalArgumentException("WAV directory is required");
         }
-        String normalized = relativePath.trim().replace((char) 92, '/');
-        if (normalized.startsWith("/") || normalized.matches("^[A-Za-z]:.*")) {
-            throw new IllegalArgumentException("map music path must be relative to Music");
-        }
-        for (String segment : normalized.split("/")) {
-            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
-                throw new IllegalArgumentException("invalid map music relative path");
-            }
-        }
-        if (!normalized.toLowerCase(Locale.ROOT).endsWith(".mp3")) {
-            throw new IllegalArgumentException("map music path must end with .mp3");
+        if (mapMusicId < 0) {
+            throw new IllegalArgumentException("negative music IDs are stop commands, not file paths");
         }
         File canonicalWav = wavDirectory.getCanonicalFile();
         File mir2Root = canonicalWav.getParentFile();
         if (mir2Root == null) throw new IOException("WAV directory has no MIR2 root");
         File musicRoot = new File(mir2Root, "Music").getCanonicalFile();
-        File musicFile = new File(musicRoot, normalized).getCanonicalFile();
+        File musicFile = new File(musicRoot, mapMusicId + ".mp3").getCanonicalFile();
         String root = musicRoot.getPath();
         if (!musicFile.getPath().startsWith(root + File.separator)) {
             throw new IOException("map music path escapes the MIR2 Music directory");
