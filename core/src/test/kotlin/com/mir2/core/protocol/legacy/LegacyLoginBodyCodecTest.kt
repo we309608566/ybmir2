@@ -60,5 +60,16 @@ class LegacyLoginBodyCodecTest {
         }
     }
 
+    @Test
+    fun rawLoginParserConsumesDecodedLegacyFramePayload() {
+        val raw = "**account/Hero/123/1200/1".toByteArray(Charsets.US_ASCII)
+        val frame = LegacyFrame(LegacySixBitCodec.encode(raw), '3'.code.toByte())
+        val decoded = LegacyPacketCodec.decodeRawPayload(frame)
+        assertEquals(
+            LegacyRunLoginRequest("account", "Hero", "123", "1200", "1"),
+            LegacyLoginBodyCodec.parseRunLogin(decoded)
+        )
+    }
+
     private fun bytes(value: String) = value.toByteArray(Charsets.US_ASCII)
 }
