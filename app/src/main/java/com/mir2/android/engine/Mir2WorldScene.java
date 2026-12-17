@@ -860,6 +860,12 @@ public final class Mir2WorldScene implements Closeable {
         combatWorld.updateServerMerchantGoods(npcId, goods);
     }
 
+    public synchronized void updateServerMerchantDetailGoods(int npcId, int offset,
+            java.util.List<Mir2MerchantDetailGoodsDecoder.Good> goods) throws IOException {
+        ensureOpen();
+        combatWorld.updateServerMerchantDetailGoods(npcId, offset, goods);
+    }
+
     /** Applies authoritative HP and struck animation from a server SM_STRUCK event. */
     public synchronized boolean applyServerMonsterStruck(Mir2StruckEventDecoder.Update update)
             throws IOException {
