@@ -59,13 +59,11 @@ public final class Mir2MagicFireEventDecoder {
         if (message.ident != Mir2ProtocolMessageIds.SM_MAGIC_FIRE) return null;
         byte[] body = message.body.getBytes(StandardCharsets.ISO_8859_1);
         if (body.length >= 4) {
-            // ClMain SM_MAGICFIRE handler: Series packs LOBYTE=EffectType
-            // and HIBYTE=EffectNumber; Param/Tag are target X/Y; the four-byte
-            // body is the target actor recognition ID.
-            int targetId = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN).getInt();
-            return new Event(message.recog, message.series & 0xff,
-                    (message.series >>> 8) & 0xff,
-                    message.param, message.tag, targetId, true);
+            // Delphi TActor.ProcHurryMsg receives x=Param (target ID),
+            // y=Tag (TMagicType), dir=Series (effect number), feature=body TargX.
+            int targetX = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN).getInt();
+            return new Event(message.recog, message.tag, message.series,
+                    targetX, 0, message.param, true);
         }
         if (body.length != 0) {
             throw new IllegalArgumentException(
