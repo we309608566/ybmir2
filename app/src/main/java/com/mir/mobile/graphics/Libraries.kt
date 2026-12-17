@@ -19,34 +19,90 @@ class Libraries(private val root:File) {
     private val pngProvider = PngAtlasProvider(assetRoot)
     val providerChain = ProviderChain(wilProvider, crystalProvider, pngProvider)
     private val frameCache = FrameCache()
+    // All provider lookup, index reads and CPU decoding are serialized away from the GL thread.
+    private val assetExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "MirAssetDecode").apply { isDaemon = true }
+    }
+    private val pendingAssets = ConcurrentHashMap.newKeySet<AssetKey>()
+    private val resolvedAssets = ConcurrentHashMap<AssetKey, ResolvedSprite>()
+    private val paletteCache = ConcurrentHashMap<String, IntArray>()
+    private val pendingPalettes = ConcurrentHashMap.newKeySet<String>()
 
-    /** Resolves a frame through WIL/WIX -> Crystal Lib -> PNG fallback. */
-    fun resolveSprite(libId:String, action:Int, frame:Int):ResolvedSprite? =
-        providerChain.resolve(libId, action, frame)
+    /**
+     * Requests resolution without blocking the caller. The first call schedules disk/index
+     * work and returns null; later calls receive the completed frame metadata.
+     */
+    fun resolveSprite(libId:String, action:Int, frame:Int):ResolvedSprite? {
+        val key=AssetKey(libId, action, frame)
+        resolvedAssets[key]?.let { return it }
+        scheduleAsset(key)
+        return null
+    }
 
-    /** Returns a decoded CPU bitmap; GPU upload remains the renderer's responsibility. */
+    /** Returns a decoded CPU bitmap when ready; never performs disk I/O on the caller thread. */
     fun bitmap(libId:String, action:Int, frame:Int):Bitmap? {
         val key=AssetKey(libId, action, frame)
         frameCache.get(key)?.let { return it }
-        val resolved=providerChain.resolve(libId, action, frame) ?: return null
+        val resolved=resolvedAssets[key]
+        if (resolved == null) {
+            scheduleAsset(key)
+            return null
+        }
         val bitmap=providerChain.bitmap(resolved) ?: return null
         frameCache.put(key, bitmap, takeOwnership=false)
         return bitmap
     }
 
     fun shadowBitmap(libId:String, action:Int, frame:Int):Bitmap? {
-        val resolved=providerChain.resolve(libId, action, frame) ?: return null
+        val key=AssetKey(libId, action, frame)
+        val resolved=resolvedAssets[key]
+        if (resolved == null) {
+            scheduleAsset(key)
+            return null
+        }
         return providerChain.shadowBitmap(resolved)
     }
 
-    fun palette(libId:String):IntArray? = providerChain.palette(libId)
+    /** Palette reads are also deferred so a first-use lookup cannot block rendering. */
+    fun palette(libId:String):IntArray? {
+        paletteCache[libId]?.let { return it.copyOf() }
+        if (pendingPalettes.add(libId)) {
+            assetExecutor.execute {
+                try {
+                    providerChain.palette(libId)?.let { paletteCache[libId] = it.copyOf() }
+                } finally {
+                    pendingPalettes.remove(libId)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun scheduleAsset(key:AssetKey) {
+        if (!pendingAssets.add(key)) return
+        assetExecutor.execute {
+            try {
+                providerChain.resolve(key.libId, key.action, key.frame)?.let { resolved ->
+                    resolvedAssets[key] = resolved
+                    providerChain.bitmap(resolved)?.let { bitmap ->
+                        frameCache.put(key, bitmap, takeOwnership=false)
+                    }
+                }
+            } finally {
+                pendingAssets.remove(key)
+            }
+        }
+    }
 
     /** Called by the host Activity from lifecycle/memory callbacks; no GL calls occur here. */
     fun onPauseAssets() { frameCache.onPause(recycleOwned=true) }
 
     fun onTrimMemoryAssets(level:Int) {
         frameCache.onTrimMemory(level)
-        if(level>=ComponentCallbacks2.TRIM_MEMORY_MODERATE) providerChain.clearDecoded(recycle=true)
+        if(level>=ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
+            resolvedAssets.clear()
+            providerChain.clearDecoded(recycle=true)
+        }
     }
     private data class LoadTask(val name:String,val file:File,val mapSlot:Int=-1)
 
@@ -164,6 +220,11 @@ class Libraries(private val root:File) {
     }
     fun close() {
         executor.shutdownNow()
+        assetExecutor.shutdownNow()
+        pendingAssets.clear()
+        pendingPalettes.clear()
+        resolvedAssets.clear()
+        paletteCache.clear()
         frameCache.clear(recycleOwned=true)
         providerChain.close()
         (named.values+login.values).distinct().forEach { it.disposeAll() }
