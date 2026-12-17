@@ -510,7 +510,7 @@ public class Mir2TcpSessionBackendTest {
                             later.stream().anyMatch(event ->
                                     event.ident == 28 && event.param == 131
                                             && event.tag == 128 && event.series == 2));
-                    java.util.List<Mir2SessionResponse> itemEvents = new java.util.ArrayList<>();
+                    java.util.List<Mir2SessionResponse> itemEvents = new java.util.ArrayList<>(later);
                     long itemHideDeadline = System.nanoTime()
                             + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
                     while (System.nanoTime() < itemHideDeadline
