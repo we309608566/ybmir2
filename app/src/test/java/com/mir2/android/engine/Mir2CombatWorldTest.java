@@ -41,6 +41,23 @@ public class Mir2CombatWorldTest {
         assertEquals(9, world.monster(id).animationFrame);
     }
 
+    @Test public void raceSpecificDeathAnimationStopsAtTheLastAvailableFrame() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 40);
+        int ma19 = world.spawnMonster("鹿", 5, 3, 2, 10, 52, 0);
+        assertTrue(world.attack(ma19, Mir2CombatWorld.ATTACK_HEAVY));
+        world.advanceAnimation(1400);
+        assertEquals(Mir2MonsterSpriteResolver.Action.DEATH, world.monster(ma19).action);
+        world.advanceAnimation(140);
+        assertEquals(0, world.monster(ma19).animationFrame);
+
+        int ma20 = world.spawnMonster("怪物", 5, 2, 3, 10, 41, 0);
+        assertTrue(world.attack(ma20, Mir2CombatWorld.ATTACK_HEAVY));
+        world.advanceAnimation(1000);
+        assertEquals(Mir2MonsterSpriteResolver.Action.DEATH, world.monster(ma20).action);
+        world.advanceAnimation(1700);
+        assertEquals(9, world.monster(ma20).animationFrame);
+    }
+
     @Test public void normalAndHeavyAttacksDamageNearbyMonstersAndAwardExperienceOnce() {
         Mir2CombatWorld world = new Mir2CombatWorld(10, 10, 100, 40);
         int monster = world.spawnMonster("稻草人", 28, 11, 10, 25);
