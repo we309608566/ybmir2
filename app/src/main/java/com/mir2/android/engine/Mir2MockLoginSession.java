@@ -306,26 +306,6 @@ public final class Mir2MockLoginSession {
         current.selectMerchantDialog(npcId, tag);
     }
 
-    /** Sends the selected original NPC dialogue link to the active server session. */
-    public void merchantDialogSelect(int npcId, String tag) throws java.io.IOException {
-        Mir2SessionBackend current;
-        synchronized (this) {
-            requireStage(Stage.WORLD);
-            current = protocolServer;
-        }
-        current.merchantDialogSelect(npcId, tag);
-    }
-
-    /** Sends a server-issued merchant link tag without mutating local mock state. */
-    public void merchantDialogSelect(int npcId, String tag) throws java.io.IOException {
-        Mir2SessionBackend current;
-        synchronized (this) {
-            requireStage(Stage.WORLD);
-            current = protocolServer;
-        }
-        current.merchantDialogSelect(npcId, tag);
-    }
-
     /** The external MAP collision grid supplies a safe spawn for the local mock RunGate. */
     public synchronized boolean enterWorld(Mir2ResourcePaths paths) throws java.io.IOException {
         requireStage(Stage.CHARACTER_SELECT);
