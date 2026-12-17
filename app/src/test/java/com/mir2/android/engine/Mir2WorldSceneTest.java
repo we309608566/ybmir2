@@ -183,7 +183,7 @@ public class Mir2WorldSceneTest {
             byte[] targetX = new byte[] { 1, 0, 0, 0 };
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
-                            1, 1, 2, 1,
+                            1, 1, 1, 0x0102,
                             new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1))));
             world.advanceAnimation(16);
 
