@@ -6,7 +6,7 @@ import android.graphics.Paint
 import com.mir2.ui.HudJoystick
 import com.mir2.ui.WalkRunToggle
 
-class SceneGame : Scene {
+class SceneGame(private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> }) : Scene {
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -14,6 +14,7 @@ class SceneGame : Scene {
         private set
     var playerY = 100f
         private set
+    private var movementSendAccumulator = 0L
 
     fun pointerDown(x: Float, y: Float): Boolean {
         if (walkRun.hit(x, y)) return true
@@ -25,11 +26,16 @@ class SceneGame : Scene {
 
     override fun update(deltaNanos: Long) {
         val v = joystick.vector
-        if (!v.active) return
+        if (!v.active) { movementSendAccumulator = 0L; return }
         val speed = if (walkRun.isRunning) 0.11f else 0.055f
         val dtMs = deltaNanos / 1_000_000f
         playerX = (playerX + v.x * speed * dtMs).coerceIn(0f, 255f)
         playerY = (playerY + v.y * speed * dtMs).coerceIn(0f, 255f)
+        movementSendAccumulator += deltaNanos
+        if (movementSendAccumulator >= 200_000_000L) {
+            movementSendAccumulator %= 200_000_000L
+            onMove(v.direction8, playerX.toInt(), playerY.toInt(), walkRun.isRunning)
+        }
     }
 
     override fun draw(canvas: Canvas) {
