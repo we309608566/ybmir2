@@ -17,6 +17,8 @@ data class SmTile(
 data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
     fun tile(x: Int, y: Int): SmTile? =
         if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
+
+    fun isWalkable(x: Int, y: Int): Boolean = tile(x, y)?.passability?.let { it != 0 } ?: false
 }
 
 object MapReader {
