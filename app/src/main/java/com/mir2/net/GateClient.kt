@@ -34,11 +34,13 @@ class GateClient(
                     SocketChannel.open().use { socket ->
                         channel = socket
                         socket.configureBlocking(false)
-                        socket.connect(InetSocketAddress(host, port))
-                        val key = socket.register(sel, SelectionKey.OP_CONNECT)
+                        val connectedImmediately = socket.connect(InetSocketAddress(host, port))
+                        val initialOps = if (connectedImmediately) SelectionKey.OP_READ else SelectionKey.OP_CONNECT
+                        val key = socket.register(sel, initialOps)
                         selectionKey = key
                         val incoming = ByteBuffer.allocate(131072)
-                        var connectedCallbackSent = false
+                        var connectedCallbackSent = connectedImmediately
+                        if (connectedImmediately) onConnected()
 
                         while (open.get()) {
                             sel.select(500)
