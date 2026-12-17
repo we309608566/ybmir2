@@ -61,14 +61,7 @@ class CrystalLibProvider(private val root: AssetRoot) : AssetProvider, AssetBitm
     fun close() { clearDecoded(recycle = true) }
 
     private fun findLibrary(name: String): File? {
-        val directories = listOf(File(root.directory, "Data"), File(root.directory, "data"), root.directory)
-        for (directory in directories) {
-            if (!directory.isDirectory) continue
-            val file = directory.listFiles()?.firstOrNull {
-                it.isFile && it.name.equals("$name.Lib", ignoreCase = true)
-            }
-            if (file != null) return file
-        }
-        return null
+        if (name.contains('/') || name.contains('\\\\')) return root.find("$name.Lib")
+        return root.find("Data/$name.Lib") ?: root.find("$name.Lib")
     }
 }
