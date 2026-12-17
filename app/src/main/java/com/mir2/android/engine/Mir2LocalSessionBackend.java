@@ -37,6 +37,10 @@ public final class Mir2LocalSessionBackend implements Mir2SessionBackend {
     @Override public Mir2SessionResponse attack(int messageId, int direction) {
         return adapt(server.attack(messageId, direction));
     }
+    @Override public Mir2SessionResponse attack(
+            int messageId, int tileX, int tileY, int direction) {
+        return adapt(server.attack(messageId, tileX, tileY, direction));
+    }
     @Override public Mir2SessionResponse move(int direction, boolean run,
                                                Mir2MapCollision collision) throws IOException {
         return adapt(server.move(direction, run, collision));
