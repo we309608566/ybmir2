@@ -25,8 +25,10 @@ class FallbackChain(libraries: Map<String, WzlLibrary>) {
             Log.e(TAG, "Library missing name=$libraryName")
         }
         val categoryOrder = when {
-            libraryName.contains("tile", true) -> listOf("Tiles", "SmTiles", "Prguse")
-            else -> listOf("Prguse", "Tiles", "SmTiles")
+            libraryName.contains("tile", true) -> listOf("Tiles", "SmTiles")
+            libraryName.contains("prguse", true) || libraryName.contains("ui", true) ->
+                listOf("Prguse", "Prguse2", "Prguse3")
+            else -> emptyList()
         }
         for (name in categoryOrder) {
             val lib = libraries[name.lowercase()] ?: continue
