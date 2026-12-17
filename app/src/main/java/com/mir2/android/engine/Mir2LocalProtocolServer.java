@@ -285,27 +285,52 @@ public final class Mir2LocalProtocolServer {
         return response;
     }
 
-    /** Sends a real CM_WALK/CM_RUN message and returns the simulated authoritative SM movement. */
-    public synchronized Response move(int direction, boolean run, Mir2MapCollision collision) throws java.io.IOException {
+    /** Compatibility overload computes the Delphi destination from the mock server position. */
+    public synchronized Response move(int direction, boolean run, Mir2MapCollision collision)
+            throws java.io.IOException {
+        if (direction < 0 || direction > 7) {
+            throw new IllegalArgumentException("direction must be 0..7");
+        }
+        int steps = run ? 2 : 1;
+        return move(direction, run, worldX + DX[direction] * steps,
+                worldY + DY[direction] * steps, collision);
+    }
+
+    /** Sends Delphi CM_WALK/CM_RUN with MakeLong(targetX,targetY) in Recog. */
+    public synchronized Response move(int direction, boolean run, int targetX, int targetY,
+                                      Mir2MapCollision collision) throws java.io.IOException {
         require(State.IN_WORLD);
-        if (direction < 0 || direction > 7 || collision == null) {
-            throw new IllegalArgumentException("valid direction and collision map are required");
+        if (direction < 0 || direction > 7 || targetX < 0 || targetY < 0 || collision == null) {
+            throw new IllegalArgumentException("valid direction, destination tile, and collision map are required");
         }
         int cm = run ? CM_RUN : CM_WALK;
         int sm = run ? SM_RUN : SM_WALK;
-        byte[] request = Mir2ProtocolCodec.encodeMessage(cm, 0, direction, 0, 0);
+        int packedTile = (targetY << 16) | (targetX & 0xffff);
+        byte[] request = Mir2ProtocolCodec.encodeMessage(cm, packedTile, 0, direction, 0);
         int sequence = nextClientSequence();
         byte[] framed = Mir2ProtocolCodec.clientFrame(request, sequence);
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
-        if (decoded[1] != cm || decoded[2] != direction) throw new IllegalStateException("invalid movement request frame");
+        if (decoded[0] != packedTile || decoded[1] != cm
+                || decoded[2] != 0 || decoded[3] != direction || decoded[4] != 0) {
+            throw new IllegalStateException("invalid movement request frame");
+        }
         int steps = run ? 2 : 1;
-        int targetX = worldX, targetY = worldY;
+        int expectedX = worldX + DX[direction] * steps;
+        int expectedY = worldY + DY[direction] * steps;
+        if (targetX != expectedX || targetY != expectedY) {
+            Response failed = serverResponse(SM_MOVE_FAIL, 1, worldX, worldY, worldDirection, "");
+            trace.add("#" + sequence + " CM_" + cm + " invalid destination " + targetX + "," + targetY);
+            trace.add("+FAIL");
+            return failed;
+        }
+        int checkX = worldX, checkY = worldY;
         for (int i = 0; i < steps; i++) {
-            targetX += DX[direction];
-            targetY += DY[direction];
-            if (!collision.canWalkAt(targetX * 48f + 24f, targetY * 32f + 16f)) {
+            checkX += DX[direction];
+            checkY += DY[direction];
+            if (!collision.canWalkAt(checkX * 48f + 24f, checkY * 32f + 16f)) {
                 Response failed = serverResponse(SM_MOVE_FAIL, 1, worldX, worldY, worldDirection, "");
-                trace.add("#" + sequence + " CM_" + cm + " dir=" + direction + " -> SM_MOVEFAIL at " + worldX + "," + worldY);
+                trace.add("#" + sequence + " CM_" + cm + " dir=" + direction
+                        + " -> SM_MOVEFAIL at " + worldX + "," + worldY);
                 trace.add("+FAIL");
                 return failed;
             }
@@ -314,8 +339,8 @@ public final class Mir2LocalProtocolServer {
         worldY = targetY;
         worldDirection = direction;
         Response accepted = serverResponse(sm, 1, worldX, worldY, worldDirection, "");
-        trace.add("#" + sequence + " CM_" + cm + " dir=" + direction + " -> SM_" + sm
-                + " x=" + accepted.param + " y=" + accepted.tag + " dir=" + accepted.series);
+        trace.add("#" + sequence + " CM_" + cm + " x=" + targetX + " y=" + targetY
+                + " dir=" + direction + " -> SM_" + sm);
         trace.add("+GOOD");
         return accepted;
     }
