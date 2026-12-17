@@ -5,11 +5,9 @@ import static org.junit.Assert.*;
 
 public class Mir2MagicEffectManagerTest {
     private Mir2MagicFireEventDecoder.Event event(int caster, int type, int number) {
-        byte[] targetId = new byte[] { 1, 0, 0, 0 };
         return Mir2MagicFireEventDecoder.decode(new Mir2SessionResponse(
                 Mir2ProtocolMessageIds.SM_MAGIC_FIRE, caster, 2, 3,
-                (number << 8) | type,
-                new String(targetId, java.nio.charset.StandardCharsets.ISO_8859_1)));
+                (number << 8) | type, ""));
     }
 
     @Test public void fliesToTargetThenPlaysExplosionAndExpires() {
