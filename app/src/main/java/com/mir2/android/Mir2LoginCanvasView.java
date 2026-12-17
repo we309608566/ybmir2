@@ -1099,11 +1099,11 @@ public final class Mir2LoginCanvasView extends View {
                                     worldScene.applyServerVitals(event.param, event.tag, event.series);
                                 } else if (event.ident == Mir2ProtocolMessageIds.SM_STRUCK
                                         && worldScene != null && event.recog == session.worldActorId()) {
-                                    worldScene.applyServerHitPoints(event.param, event.tag);
+                                    worldScene.applyServerPlayerStruck(event.param, event.tag);
                                 } else if ((event.ident == Mir2ProtocolMessageIds.SM_DEATH
                                         || event.ident == Mir2ProtocolMessageIds.SM_NOW_DEATH)
                                         && worldScene != null && event.recog == session.worldActorId()) {
-                                    worldScene.applyServerDeath();
+                                    worldScene.applyServerPlayerDeath();
                                 } else if (event.ident == Mir2ProtocolMessageIds.SM_ITEM_SHOW && worldScene != null) {
                                     worldScene.upsertServerGroundItem(event.recog,
                                             event.body.isEmpty() ? "地面物品" : event.body,
