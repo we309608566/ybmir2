@@ -3,7 +3,10 @@ package com.mir2.android.engine;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.Iterator;
 import java.util.List;
 
 
@@ -16,6 +19,7 @@ public final class Mir2WorldScene implements Closeable {
     private final String mapName;
     private Mir2CombatWorld combatWorld;
     private final CameraSystem camera;
+    private final Deque<Mir2MagicFireEventDecoder.Event> pendingServerMagicFire = new ArrayDeque<>();
     private boolean runMode;
     private int lastFootstepSoundIndex = -1;
     private boolean nextFootstepLeft = true;
@@ -612,6 +616,33 @@ public final class Mir2WorldScene implements Closeable {
     public synchronized void applyServerAbility(byte[] body) throws IOException {
         ensureOpen();
         combatWorld.applyServerAbility(body);
+    }
+
+    /** Queues decoded SM_MAGICFIRE records for the scene's effect renderer. */
+    public synchronized void enqueueServerMagicFire(Mir2MagicFireEventDecoder.Event event)
+            throws IOException {
+        ensureOpen();
+        if (event == null) throw new IllegalArgumentException("magic-fire event is required");
+        if (pendingServerMagicFire.size() >= 64) pendingServerMagicFire.removeFirst();
+        pendingServerMagicFire.addLast(event);
+    }
+
+    /** Transfers pending magic-fire events to the renderer without blocking the network receiver. */
+    public synchronized List<Mir2MagicFireEventDecoder.Event> drainServerMagicFireEvents()
+            throws IOException {
+        ensureOpen();
+        List<Mir2MagicFireEventDecoder.Event> events =
+                new ArrayList<>(pendingServerMagicFire);
+        pendingServerMagicFire.clear();
+        return events;
+    }
+
+    public synchronized void clearServerMagicFireEventsForCaster(int casterId) throws IOException {
+        ensureOpen();
+        Iterator<Mir2MagicFireEventDecoder.Event> iterator = pendingServerMagicFire.iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next().casterId == casterId) iterator.remove();
+        }
     }
 
     /** Applies SM_STRUCK HP/MaxHP fields to the current player. */
