@@ -1313,6 +1313,36 @@ public final class Mir2LoginCanvasView extends View {
         invalidate();
     }
 
+    /** Summarizes discovered external archives when login assets cannot be opened. */
+    private static String resourceCatalogDiagnostic(Mir2ResourcePaths paths) {
+        try {
+            Mir2ResourceCatalog.Catalog catalog = new Mir2ResourceCatalog(paths).scan();
+            StringBuilder detail = new StringBuilder();
+            detail.append("；资源配对=").append(catalog.pairs.size())
+                    .append("，缺少索引=").append(catalog.missingIndexes.size())
+                    .append("，孤立索引=").append(catalog.orphanIndexes.size());
+            int shown = 0;
+            for (Mir2ResourceCatalog.Pair pair : catalog.pairs) {
+                if (shown++ >= 8) break;
+                detail.append("；配对:").append(pair.image.getName())
+                        .append("+").append(pair.index.getName());
+            }
+            shown = 0;
+            for (java.io.File file : catalog.missingIndexes) {
+                if (shown++ >= 4) break;
+                detail.append("；缺索引:").append(file.getName());
+            }
+            shown = 0;
+            for (java.io.File file : catalog.orphanIndexes) {
+                if (shown++ >= 4) break;
+                detail.append("；孤立索引:").append(file.getName());
+            }
+            return detail.toString();
+        } catch (IOException | RuntimeException diagnosticError) {
+            return "；资源目录扫描失败:" + diagnosticError.getMessage();
+        }
+    }
+
     /** Re-run after the platform storage permission flow returns. */
     public synchronized void reloadResources() {
         if (frameCache == null || frameCache.isClosed()) {
@@ -1365,7 +1395,8 @@ public final class Mir2LoginCanvasView extends View {
             playOriginalBgm("log-in-long2.wav");
         } catch (IOException | RuntimeException error) {
             closeAssets();
-            loadError = "原版登录素材加载失败：" + error.getMessage();
+            loadError = "原版登录素材加载失败：" + error.getMessage()
+                    + resourceCatalogDiagnostic(paths);
         }
         invalidate();
     }
