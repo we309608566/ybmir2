@@ -50,6 +50,6 @@ class HotZoneViewportTest {
 
     @Test fun rejectsLetterboxBars() {
         val viewport = HotZoneViewport(800f, 600f, 2f)
-        assertNull(viewport.screenPxToLogical(10f, 300f))
+        assertNull(viewport.screenPxToLogical(800f, 10f))
     }
 }
