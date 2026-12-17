@@ -80,6 +80,30 @@ public final class Mir2MonsterSpriteResolver {
         return new FrameRef(library, offset + info.frame(direction, animationFrame));
     }
 
+    public static int frameCount(int race, Action action) {
+        if (action == null) return 0;
+        ActionInfo info = actionInfo(race, action);
+        return info == null ? 0 : info.frames;
+    }
+
+    private static ActionInfo actionInfo(int race, Action action) {
+        boolean ma14 = race == 13 || race == 14 || race == 17 || race == 18 || race == 23;
+        boolean ma19 = race == 19 || race == 20 || race == 21 || race == 37 || race == 40
+                || race == 45 || race == 52 || race == 53 || (race >= 64 && race <= 69)
+                || race == 73 || race == 74 || race == 79;
+        boolean ma20 = race == 41 || race == 42;
+        if (!ma14 && !ma19 && !ma20) return null;
+        switch (action) {
+            case STAND: return MA14_STAND;
+            case WALK: return MA14_WALK;
+            case ATTACK: return MA14_ATTACK;
+            case STRUCK: return MA14_STRUCK;
+            case DIE: return MA14_DIE;
+            case DEATH: return ma19 ? new ActionInfo(340, 1, 0, 140) : MA14_DEATH;
+            default: return null;
+        }
+    }
+
     /** Original Delphi action tick interval in milliseconds for supported race families. */
     public static int frameDurationMs(int race, Action action) {
         if (action == null) return 0;
