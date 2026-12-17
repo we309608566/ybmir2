@@ -493,7 +493,10 @@ class Mir2DatabaseWriter(
                 it.completeExceptionally(DatabaseExecutorClosedException())
             }
         }
-        return writer.submit(Callable { operation(repository) })
+        return writer.submit(Callable {
+            writer.assertWorkerThread()
+            operation(repository)
+        })
     }
 
     fun closeAsync(): CompletableFuture<Unit> {
