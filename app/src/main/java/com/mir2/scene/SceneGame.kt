@@ -24,16 +24,16 @@ class SceneGame(
     val effectLayer = EffectLayer()
     val weatherLayer = WeatherLayer()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    var playerX = 100f
+    @Volatile var playerX = 100f
         private set
-    var playerY = 100f
+    @Volatile var playerY = 100f
         private set
     private var movementSendAccumulator = 0L
-    private var playerName = playerInfo?.name ?: "测试勇者"
-    private var playerHp = playerInfo?.hp ?: 100
-    private var playerMaxHp = playerInfo?.maxHp ?: 100
-    private var playerMp = playerInfo?.mp ?: 50
-    private var playerMaxMp = playerInfo?.maxMp ?: 50
+    @Volatile private var playerName = playerInfo?.name ?: "测试勇者"
+    @Volatile private var playerHp = playerInfo?.hp ?: 100
+    @Volatile private var playerMaxHp = playerInfo?.maxHp ?: 100
+    @Volatile private var playerMp = playerInfo?.mp ?: 50
+    @Volatile private var playerMaxMp = playerInfo?.maxMp ?: 50
 
     fun applyServerPosition(x: Int, y: Int) {
         playerX = x.coerceIn(0f, 255f)
