@@ -34,7 +34,7 @@ public class Mir2MerchantDialogTest {
         Mir2MerchantDialog dialog = Mir2MerchantDialog.decode(2, "NPC/<C>居中</C><选项/action>");
         assertTrue(dialog.lines.get(0).centered);
         assertEquals("居中选项", dialog.lines.get(0).plainText());
-        assertFalse(dialog.lines.get(0).segments.get(0).link.isEmpty());
+        assertTrue(dialog.lines.get(0).segments.get(0).link.isEmpty());
         assertEquals("action", dialog.lines.get(0).segments.get(1).link);
     }
 }
