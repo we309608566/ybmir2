@@ -18,7 +18,7 @@ public class Mir2TcpSessionBackendTest {
         byte[] encodedDescriptor = Mir2ProtocolCodec.encode6Bit(descriptor);
         byte[] encodedName = Mir2ProtocolCodec.encodeString("249/Guard\\description");
         byte[] header = Mir2ProtocolCodec.encodeMessage(
-                8100, Mir2ProtocolMessageIds.SM_TURN, 12, 34, 5);
+                Mir2ProtocolMessageIds.SM_TURN, 8100, 12, 34, 5);
         byte[] payload = new byte[header.length + encodedDescriptor.length + encodedName.length];
         System.arraycopy(header, 0, payload, 0, header.length);
         System.arraycopy(encodedDescriptor, 0, payload, header.length, encodedDescriptor.length);
