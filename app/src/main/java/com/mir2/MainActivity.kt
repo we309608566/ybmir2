@@ -8,6 +8,10 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import com.mir2.res.MirAssetStore
+import com.mir2.res.MapInfoReader
+import com.mir2.res.MapReader
+import com.mir2.res.WzlFrameStore
+import com.mir2.scene.MapSceneRenderer
 import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -40,6 +44,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var gameScene: SceneGame? = null
     private var assetStore: MirAssetStore? = null
     private var resourceLoadAttempted = false
+    private var frameStore: WzlFrameStore? = null
+    private var mapRenderer: MapSceneRenderer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -135,7 +141,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) return
         resourceLoadAttempted = true
         try {
-            assetStore = MirAssetStore().also { it.openLibraries() }
+            val store = MirAssetStore()
+            assetStore = store
+            store.openLibraries()
+            frameStore = store.createFrameStore()
+            val mapEntries = MapInfoReader.read(store.mapDirectory())
+            val bichMap = mapEntries.firstOrNull { it.id == 0 }
+            if (bichMap != null && bichMap.mapFile.isFile) {
+                val mapData = MapReader.readMap(bichMap.mapFile)
+                val frames = frameStore
+                mapRenderer = MapSceneRenderer(mapData) { layer, frameId ->
+                    val preferred = if (layer == 0) "SmTiles" else "Tiles"
+                    frames?.frame(preferred, frameId)
+                        ?: frames?.frame(if (preferred == "Tiles") "SmTiles" else "Tiles", frameId)
+                }
+                Log.i("Mir2", "Loaded map id=0 name=${bichMap.name} dimensions=${mapData.width}x${mapData.height}")
+            } else {
+                Log.e("Mir2", "Bich map id=0 not found in ${store.mapDirectory().absolutePath}")
+            }
         } catch (t: Throwable) {
             Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/Data", t)
         }
@@ -152,7 +175,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             LoginFlow.State.SERVER_SELECT -> scenes.switchTo(SceneSelect { loginFlow.selectServer(1) })
             LoginFlow.State.CHARACTER_SELECT -> scenes.switchTo(SceneSelectChar { loginFlow.enterMap() })
             LoginFlow.State.IN_GAME -> {
-                gameScene = SceneGame { direction, x, y, running -> loginFlow.walk(direction, x, y, running) }
+                gameScene = SceneGame(
+                    onMove = { direction, x, y, running -> loginFlow.walk(direction, x, y, running) },
+                    mapRenderer = mapRenderer
+                )
                 scenes.switchTo(gameScene!!)
             }
             LoginFlow.State.ERROR -> Log.e("Mir2", "Login flow failed")
