@@ -71,7 +71,7 @@ Do not infer unsupported format variants from an unrelated implementation. The t
 
 ## Current implementation boundary
 
-Implemented: fixed external directory resolution, Android storage permission flow, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, legacy WIL/WIX frame decoding, decoded-frame and Android bitmap caches, login/server/character UI scene rendering, and synthetic-fixture unit tests.
+Implemented: fixed external directory resolution, Android storage permission flow, canonical-path traversal protection, recursive WZL/WZX and WIL/WIX pair discovery, bounded WZL/WZX frame decoding for the listed profile, legacy WIL/WIX frame decoding, decoded-frame and Android bitmap caches, login/server/character UI scene rendering, source-derived monster/NPC frame lookup, ground-item look-index rendering, and synthetic-fixture unit tests.
 
 Not yet implemented or validated: verification against the actual ten-anniversary asset files, comparison of legacy WIL/WIX fallback output against older real archives, exact on-device visual comparison of original login screens, and real-server TCP integration into the interactive UI. The current interactive flow uses the in-process mock protocol backend.
 
