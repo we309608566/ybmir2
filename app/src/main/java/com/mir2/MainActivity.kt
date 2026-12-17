@@ -89,6 +89,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun onResume() {
         super.onResume()
         initializeResources()
+        if (::surface.isInitialized && surface.holder.surface.isValid) startRenderLoop(surface.holder)
     }
 
     private fun onLoginState(state: LoginFlow.State) {
@@ -104,8 +105,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        loop?.stop()
+    override fun surfaceCreated(holder: SurfaceHolder) = startRenderLoop(holder)
+
+    private fun startRenderLoop(holder: SurfaceHolder) {
+        if (loop != null || !holder.surface.isValid) return
         loop = Loop(holder, update = { delta -> scenes.update(delta) }) { canvas ->
             canvas2D.begin(canvas) { logical, _ -> scenes.draw(logical) }
         }.also { it.start() }
