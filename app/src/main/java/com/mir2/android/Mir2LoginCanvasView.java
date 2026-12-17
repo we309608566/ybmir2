@@ -347,6 +347,12 @@ public final class Mir2LoginCanvasView extends View {
         com.mir2.android.engine.Mir2DelphiActorEventDecoder.ActorUpdate update =
                 com.mir2.android.engine.Mir2DelphiActorEventDecoder.decode(event);
         if (update == null) return;
+        String actorName = decodeActorNameSuffix(event.body);
+        if (!actorName.isEmpty()) {
+            worldScene.renameServerMonster(actorId, actorName);
+            worldScene.renameServerHuman(actorId, actorName);
+            worldScene.renameServerNpc(actorId, actorName);
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_ALIVE
                 || event.ident == Mir2ProtocolMessageIds.SM_SKELETON) {
             com.mir2.android.engine.Mir2CombatWorld.Actor existing =
@@ -433,6 +439,16 @@ public final class Mir2LoginCanvasView extends View {
                 worldScene.updateServerMonsterVitals(actorId, 0, Math.max(1, actor.maxHp));
             }
         }
+    }
+
+    private static String decodeActorNameSuffix(String body) {
+        if (body == null || body.length() <= 8) return "";
+        String suffix = body.substring(8).trim();
+        int slash = suffix.indexOf('/');
+        if (slash >= 0) suffix = suffix.substring(slash + 1);
+        int backslash = suffix.indexOf('\\');
+        if (backslash >= 0) suffix = suffix.substring(0, backslash);
+        return suffix.trim();
     }
 
     /** Starts the bounded RunGate receiver only for a real TCP world session. */
