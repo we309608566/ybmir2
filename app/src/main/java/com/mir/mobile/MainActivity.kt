@@ -13,7 +13,16 @@ class MainActivity : Activity() {
         loop = MirGameLoop(this)
         setContentView(loop.view)
     }
-    override fun onResume() { super.onResume(); if (::loop.isInitialized) loop.start() }
-    override fun onPause() { if (::loop.isInitialized) loop.stop(); super.onPause() }
-    override fun onDestroy() { if (::loop.isInitialized) loop.release(); super.onDestroy() }
+    override fun onResume() {
+        super.onResume()
+        if (::loop.isInitialized) { loop.view.onResume(); loop.start() }
+    }
+    override fun onPause() {
+        if (::loop.isInitialized) { loop.stop(); loop.view.onPause() }
+        super.onPause()
+    }
+    override fun onDestroy() {
+        if (::loop.isInitialized) loop.release()
+        super.onDestroy()
+    }
 }
