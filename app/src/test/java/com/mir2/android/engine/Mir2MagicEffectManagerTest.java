@@ -22,6 +22,26 @@ public class Mir2MagicEffectManagerTest {
         assertEquals(0, manager.activeCount());
     }
 
+    @Test public void rendersDelphiExplosionAndSpecialMonsterMagicTypes() {
+        Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
+        byte[] target = new byte[] { 8, 0, 0, 0 };
+        Mir2MagicFireEventDecoder.Event explosion = Mir2MagicFireEventDecoder.decode(
+                new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                        10, 77, 2, 1,
+                        new String(target, java.nio.charset.StandardCharsets.ISO_8859_1)));
+        assertTrue(explosion.delphiBodyLayout);
+        assertEquals(0, explosion.renderEffectType());
+        assertTrue(manager.add(explosion, 24, 16, 40, 32));
+
+        Mir2MagicFireEventDecoder.Event monsterMagic = Mir2MagicFireEventDecoder.decode(
+                new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                        10, 77, 13, 32,
+                        new String(target, java.nio.charset.StandardCharsets.ISO_8859_1)));
+        assertEquals(15, monsterMagic.renderEffectType());
+        assertTrue(manager.add(monsterMagic, 24, 16, 40, 32));
+        assertEquals(2, manager.activeCount());
+    }
+
     @Test public void noEffectTypeIsIgnoredAndCasterFailureCancelsOnlyItsEffects() {
         Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
         assertFalse(manager.add(event(10, 4, 1), 24, 16));
