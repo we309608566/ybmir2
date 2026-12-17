@@ -15,10 +15,12 @@ import com.mir2.android.server.transport.AuthenticatedLocalSocketTransport
 import com.mir2.android.server.transport.LocalSocketHost
 import com.mir2.core.server.LogicalServiceRegistry
 import com.mir2.core.server.LogicalServiceState
+import com.mir2.core.protocol.PacketSessionRegistry
 import com.mir2.core.transport.ByteStreamConnection
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * M0 host lifecycle plus authenticated local stream dispatch.
@@ -31,6 +33,9 @@ class ServerHostService : Service() {
     @Volatile private var localSocketHost: LocalSocketHost? = null
     private val authenticatedConnections = ArrayBlockingQueue<ByteStreamConnection>(AUTHENTICATED_CONNECTION_CAPACITY)
     private val localBinder = HostBinder()
+    @Volatile private var packetSessionRegistry: PacketSessionRegistry? = null
+    @Volatile private var packetDispatcher: Thread? = null
+    private val packetDispatcherRunning = AtomicBoolean(false)
     private val serviceRegistry = LogicalServiceRegistry { event ->
         val state = if (event.state == LogicalServiceState.READY) "SKELETON_READY" else "SKELETON_STOPPED"
         Log.i(TAG, "$state service=${event.service.displayName} ordinal=${event.ordinal}")
@@ -56,6 +61,16 @@ class ServerHostService : Service() {
             require(timeoutMillis >= 0) { "timeoutMillis must not be negative" }
             return authenticatedConnections.poll(timeoutMillis, TimeUnit.MILLISECONDS)
         }
+
+        /** Installs the configured packet-session owner and starts its dedicated IO dispatcher. */
+        @Synchronized
+        fun startPacketSessionDispatch(registry: PacketSessionRegistry) {
+            check(packetSessionRegistry == null) { "packet session dispatcher already configured" }
+            check(packetDispatcherRunning.compareAndSet(false, true)) { "packet session dispatcher is stopping" }
+            packetSessionRegistry = registry
+            packetDispatcher = Thread({ dispatchAuthenticatedConnections(registry) }, "Mir2PacketSessionDispatch")
+                .apply { isDaemon = true; start() }
+        }
     }
 
     override fun onCreate() {
@@ -77,6 +92,37 @@ class ServerHostService : Service() {
         }
     }
 
+    private fun dispatchAuthenticatedConnections(registry: PacketSessionRegistry) {
+        try {
+            while (packetDispatcherRunning.get()) {
+                val connection = authenticatedConnections.poll(DISPATCH_POLL_MILLIS, TimeUnit.MILLISECONDS)
+                    ?: continue
+                if (!packetDispatcherRunning.get()) {
+                    connection.close()
+                    break
+                }
+                try {
+                    val sessionId = registry.register(connection)
+                    if (sessionId == null) {
+                        Log.w(TAG, "PACKET_SESSION_REJECTED capacity_or_shutdown")
+                    } else {
+                        Log.i(TAG, "PACKET_SESSION_STARTED id=$sessionId active=${registry.activeSessionCount()}")
+                    }
+                } catch (error: Throwable) {
+                    Log.e(TAG, "PACKET_SESSION_START_FAILED", error)
+                    try { connection.close() } catch (_: Throwable) { }
+                }
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } finally {
+            while (true) {
+                val pending = authenticatedConnections.poll() ?: break
+                try { pending.close() } catch (_: Throwable) { }
+            }
+        }
+    }
+
     private fun enqueueAuthenticatedConnection(connection: ByteStreamConnection) {
         if (!authenticatedConnections.offer(connection)) {
             Log.w(TAG, "LOCAL_SOCKET_SESSION_QUEUE_FULL")
@@ -93,6 +139,14 @@ class ServerHostService : Service() {
 
     override fun onDestroy() {
         Log.i(TAG, "HOST_STOPPING")
+        localSocketHost?.close()
+        localSocketHost = null
+        packetDispatcherRunning.set(false)
+        packetDispatcher?.interrupt()
+        packetDispatcher?.join(DISPATCHER_JOIN_TIMEOUT_MILLIS)
+        packetDispatcher = null
+        packetSessionRegistry?.close()
+        packetSessionRegistry = null
         val stopped = CountDownLatch(1)
         val posted = handler?.post {
             try {
@@ -157,6 +211,8 @@ class ServerHostService : Service() {
         private const val NOTIFICATION_ID = 27001
         private const val AUTHENTICATED_CONNECTION_CAPACITY = 16
         private const val CLEANUP_TIMEOUT_SECONDS = 3L
+        private const val DISPATCH_POLL_MILLIS = 100L
+        private const val DISPATCHER_JOIN_TIMEOUT_MILLIS = 2_000L
         private const val WORKER_JOIN_TIMEOUT_MILLIS = 2_000L
     }
 }
