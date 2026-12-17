@@ -52,7 +52,7 @@ class Gate(private val dbWorld: World) {
                     }
                     val moved = dbWorld.move(session, x, y, running)
                     if (moved == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("角色未进入地图"))
-                    else dbWorld.broadcastMove(frame.sequence, moved.x, moved.y)
+                    else dbWorld.sendMove(channel, frame.sequence, moved.x, moved.y)
                 }
             }
             Protocol.Command.CHAT -> dbWorld.broadcastChat(frame.sequence, frame.payload)
