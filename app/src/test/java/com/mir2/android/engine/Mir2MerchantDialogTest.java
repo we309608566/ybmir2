@@ -9,7 +9,7 @@ import org.junit.Test;
 public class Mir2MerchantDialogTest {
     @Test public void parsesNpcNameTaggedLinksAndLineBreaks() {
         Mir2MerchantDialog dialog = Mir2MerchantDialog.decode(
-                42, "比奇药店老板/<C>欢迎光临\\\\<购买药水/buy_potion> 或 <修理装备/repair>");
+                42, "比奇药店老板/<C>欢迎光临\\<购买药水/buy_potion> 或 <修理装备/repair>");
         assertEquals(42, dialog.npcId);
         assertEquals("比奇药店老板", dialog.npcName);
         assertEquals(2, dialog.lines.size());
@@ -33,7 +33,7 @@ public class Mir2MerchantDialogTest {
     @Test public void distinguishesCenteredTagsFromClickableLinks() {
         Mir2MerchantDialog dialog = Mir2MerchantDialog.decode(2, "NPC/<C>居中</C><选项/action>");
         assertTrue(dialog.lines.get(0).centered);
-        assertFalse(dialog.lines.get(0).segments.get(0).link.isEmpty());
+        assertFalse(dialog.lines.get(1).segments.get(0).link.isEmpty());
         assertEquals("action", dialog.lines.get(0).segments.get(0).link);
     }
 }
