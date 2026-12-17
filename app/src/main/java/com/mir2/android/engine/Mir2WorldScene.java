@@ -848,6 +848,19 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.updateServerMonsterVitals(id, hp, maxHp);
     }
 
+    /** Applies authoritative HP and struck animation from a server SM_STRUCK event. */
+    public synchronized boolean applyServerMonsterStruck(Mir2StruckEventDecoder.Update update)
+            throws IOException {
+        ensureOpen();
+        if (update == null) throw new IllegalArgumentException("struck update is required");
+        if (!combatWorld.updateServerMonsterVitals(update.actorId, update.hp, update.maxHp)) {
+            return false;
+        }
+        Mir2CombatWorld.Actor actor = combatWorld.monster(update.actorId);
+        return actor != null && combatWorld.updateServerMonsterAction(update.actorId,
+                actor.direction, Mir2MonsterSpriteResolver.Action.STRUCK);
+    }
+
     public synchronized boolean renameServerMonster(int id, String name) throws IOException {
         ensureOpen();
         return combatWorld.renameServerMonster(id, name);
