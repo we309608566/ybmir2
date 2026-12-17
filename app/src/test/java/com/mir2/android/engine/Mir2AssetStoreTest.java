@@ -53,6 +53,33 @@ public class Mir2AssetStoreTest {
         }
     }
 
+
+    @Test public void resolvesUniqueLibraryBasenameInsideNestedDataDirectory() throws Exception {
+        Path root = Files.createTempDirectory("mir2-store-nested-basename");
+        Path data = Files.createDirectories(root.resolve("data"));
+        createPair(data, "ui/ChrSel.wzl");
+        try (Mir2AssetStore store = new Mir2AssetStore(new Mir2ResourcePaths(root.toFile()), 2)) {
+            WzlWzxLibrary.Frame frame = store.readFrame("ChrSel.wzl", 0);
+            assertNotNull(frame);
+            assertEquals(0xff010203, frame.pixel(0, 0));
+        }
+    }
+
+    @Test public void rejectsAmbiguousBasenameInsteadOfChoosingArbitraryLibrary() throws Exception {
+        Path root = Files.createTempDirectory("mir2-store-ambiguous-basename");
+        Path data = Files.createDirectories(root.resolve("data"));
+        createPair(data, "ui-a/ChrSel.wzl");
+        createPair(data, "ui-b/ChrSel.wzl");
+        try (Mir2AssetStore store = new Mir2AssetStore(new Mir2ResourcePaths(root.toFile()), 2)) {
+            try {
+                store.readFrame("ChrSel.wzl", 0);
+                fail("ambiguous basename must not select an arbitrary library");
+            } catch (java.io.IOException expected) {
+                assertTrue(expected.getMessage().contains("Ambiguous resource basename"));
+            }
+        }
+    }
+
     @Test public void reusesImmutableDecodedFrameFromFrameCache() throws Exception {
         Path root = Files.createTempDirectory("mir2-store-cache");
         Path data = Files.createDirectories(root.resolve("data"));
