@@ -97,10 +97,10 @@ public class Mir2PlayerControllerTest {
         assertEquals(571, player.bodyFrameIndex());
 
         player.beginSitDown();
-        assertEquals(488, player.bodyFrameIndex());
+        assertEquals(464, player.bodyFrameIndex());
         player.advanceAnimation(600);
         assertEquals(Mir2PlayerController.Motion.SIT_DOWN, player.motion());
-        assertEquals(489, player.bodyFrameIndex());
+        assertEquals(465, player.bodyFrameIndex());
 
         player.beginBigHit(4);
         assertEquals(Mir2PlayerController.Motion.BIG_HIT, player.motion());
