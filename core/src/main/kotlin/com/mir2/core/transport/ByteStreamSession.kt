@@ -16,6 +16,8 @@ class ByteStreamSession(
     private val onClosed: (Throwable?) -> Unit = {}
 ) : AutoCloseable {
     private val running = AtomicBoolean(false)
+    private val started = AtomicBoolean(false)
+    private val terminated = AtomicBoolean(false)
     private val closeNotified = AtomicBoolean(false)
     private val outbound = ArrayBlockingQueue<OutboundBytes>(outboundCapacity)
     private val reader = Thread(::readLoop, "Mir2TransportReader").apply { isDaemon = true }
@@ -26,7 +28,9 @@ class ByteStreamSession(
     }
 
     fun start() {
-        check(running.compareAndSet(false, true)) { "session already started or closed" }
+        check(!terminated.get()) { "session is closed" }
+        check(started.compareAndSet(false, true)) { "session already started" }
+        check(running.compareAndSet(false, true)) { "session cannot be started" }
         reader.start()
         writer.start()
     }
@@ -76,16 +80,16 @@ class ByteStreamSession(
     }
 
     private fun terminate(cause: Throwable?) {
-        if (running.getAndSet(false)) {
-            outbound.clear()
-            try {
-                connection.close()
-            } catch (closeError: IOException) {
-                if (cause == null) onCloseOnce(closeError) else onCloseOnce(cause)
-                return
-            }
+        if (!terminated.compareAndSet(false, true)) return
+        running.set(false)
+        outbound.clear()
+        val reported = try {
+            connection.close()
+            cause
+        } catch (closeError: IOException) {
+            cause ?: closeError
         }
-        onCloseOnce(cause)
+        onCloseOnce(reported)
     }
 
     private fun onCloseOnce(cause: Throwable?) {
