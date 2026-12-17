@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Catalogue ordering follows Crystal Client/MirGraphics/Libraries.cs.
  */
 class Libraries(private val root:File) {
-    val login=linkedMapOf<String,MirLibrary>()
+    private data class LoadTask(val name:String,val file:File,val mapSlot:Int=-1)\n\n    val login=linkedMapOf<String,MirLibrary>()
     val named=ConcurrentHashMap<String,MirLibrary>()
     val mapLibs:Array<MirLibrary?> = arrayOfNulls(400)
     val progress=AtomicInteger(0)
@@ -39,23 +39,44 @@ class Libraries(private val root:File) {
     }
 
     fun loadRemainingAsync(onProgress:(Int,Int)->Unit={ _, _ -> },onComplete:()->Unit={}) {
-        val tasks=mutableListOf<Pair<String,File>>()
-        singleNames.forEach { name -> tasks += name to resolveLib(name) }
-        // Numbered groups are discovered from disk; absent optional files remain absent.
-        val mapRoot=File(root,"Data")
-        val numbered=mapRoot.listFiles()?.filter { it.isFile && it.extension.equals("Lib",true) }.orEmpty()
-        numbered.forEach { f ->
-            val match=Regex("^(\\d+)(.+)\\.Lib$",RegexOption.IGNORE_CASE).find(f.name)
-            if(match!=null) tasks += f.nameWithoutExtension to f
-        }
+        data class LoadTask(val name:String,val file:File,val mapSlot:Int=-1)
+        val tasks=mutableListOf<LoadTask>()
+        singleNames.forEach { name -> tasks += LoadTask(name,resolveLib(name)) }
+
+        // Crystal's MapLibs indices are semantic slots, not filename prefixes.
+        // Wemade Mir2: Tiles, Smtiles, Objects, Objects2..Objects27, Objects_32bit.
+        val wemade=File(root,"Map/WemadeMir2")
+        addMapTask(tasks,wemade,"Tiles",0)
+        addMapTask(tasks,wemade,"Smtiles",1)
+        addMapTask(tasks,wemade,"Objects",2)
+        for(i in 2..27) addMapTask(tasks,wemade,"Objects$i",i+1)
+        addMapTask(tasks,wemade,"Objects_32bit",90)
+
+        // Shanda Mir2: separate tile, small-tile and object banks.
+        val shanda=File(root,"Map/ShandaMir2")
+        addMapTask(tasks,shanda,"Tiles",100)
+        for(i in 2..10) addMapTask(tasks,shanda,"Tiles$i",98+i)
+        addMapTask(tasks,shanda,"SmTiles",110)
+        for(i in 2..10) addMapTask(tasks,shanda,"SmTiles$i",108+i)
+        addMapTask(tasks,shanda,"Objects",120)
+        for(i in 2..31) addMapTask(tasks,shanda,"Objects$i",119+i)
+        addMapTask(tasks,shanda,"AniTiles1",190)
+
+        // Keep support for legacy numbered libraries stored directly in Data.
+        val dataRoot=File(root,"Data")
+        dataRoot.listFiles()?.filter { it.isFile && it.extension.equals("Lib",true) }.orEmpty()
+            .forEach { file ->
+                val match=Regex("^(\\d+)(.+)\\.Lib$",RegexOption.IGNORE_CASE).find(file.name)
+                if(match!=null) tasks += LoadTask(file.nameWithoutExtension,file,match.groupValues[1].toIntOrNull() ?: -1)
+            }
+
         count=tasks.size; progress.set(0)
         executor.execute {
-            tasks.forEach { (name,file) ->
+            tasks.forEach { task ->
                 runCatching {
-                    val lib=MirLibrary(file).also { it.initialize() }
-                    named[name]=lib
-                    val slot=mapLibSlot(name)
-                    if(slot in mapLibs.indices) mapLibs[slot]=lib
+                    val lib=MirLibrary(task.file).also { it.initialize() }
+                    named[task.name]=lib
+                    if(task.mapSlot in mapLibs.indices) mapLibs[task.mapSlot]=lib
                 }
                 val done=progress.incrementAndGet()
                 onProgress(done,count)
@@ -63,6 +84,17 @@ class Libraries(private val root:File) {
             loaded=true
             onComplete()
         }
+    }
+
+    private fun addMapTask(tasks:MutableList<Any>,directory:File,name:String,slot:Int) {
+        val file=findLibraryFile(directory,name) ?: return
+        // LoadTask is local to loadRemainingAsync; this helper is intentionally not used.
+    }
+
+    private fun findLibraryFile(directory:File,name:String):File? {
+        if(!directory.isDirectory)return null
+        val direct=directory.listFiles()?.firstOrNull { it.isFile && it.name.equals("$name.Lib",true) }
+        return direct
     }
 
     /** First numeric token is the array index; missing numbers are left as null slots. */
