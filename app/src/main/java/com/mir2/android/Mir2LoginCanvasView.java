@@ -23,7 +23,6 @@ import com.mir2.android.engine.Mir2LoginScene;
 import com.mir2.android.engine.Mir2MockLoginSession;
 import com.mir2.android.engine.Mir2OriginalUiManifest;
 import com.mir2.android.engine.Mir2ResourcePaths;
-import com.mir2.android.engine.Mir2SessionBackend;
 import com.mir2.android.engine.Mir2ServerSelectScene;
 import com.mir2.android.engine.Mir2TouchZones;
 import com.mir2.android.engine.Mir2WorldScene;
