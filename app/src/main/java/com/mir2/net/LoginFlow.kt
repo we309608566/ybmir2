@@ -13,7 +13,8 @@ class LoginFlow(
     private val gate: GateClient,
     private val onState: (State) -> Unit,
     private val onMagicList: (List<com.mir2.ui.MagicSlot>) -> Unit = {},
-    private val onPlayerInfo: (PlayerInfo) -> Unit = {}
+    private val onPlayerInfo: (PlayerInfo) -> Unit = {},
+    private val onMovement: (x: Int, y: Int) -> Unit = { _, _ -> }
 ) {
     enum class State { DISCONNECTED, CONNECTING, LOGIN, SERVER_SELECT, CHARACTER_SELECT, ENTERING, IN_GAME, ERROR }
 
@@ -56,6 +57,10 @@ class LoginFlow(
             Protocol.Command.MAP_INFO -> { state = State.ENTERING; onState(state) }
             Protocol.Command.PLAYER_LIST -> { parsePlayerInfo(frame.payload)?.let(onPlayerInfo); state = State.IN_GAME; onState(state) }
             Protocol.Command.MAGIC_LIST -> onMagicList(parseMagicList(frame.payload))
+            Protocol.Command.MOVE -> if (frame.payload.size >= 8) {
+                val position = ByteBuffer.wrap(frame.payload).order(ByteOrder.BIG_ENDIAN)
+                onMovement(position.int, position.int)
+            }
             Protocol.Command.ERROR -> { state = State.ERROR; onState(state) }
             else -> Unit
         }
