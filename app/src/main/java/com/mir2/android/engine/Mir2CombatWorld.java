@@ -195,6 +195,9 @@ public final class Mir2CombatWorld {
 
     private int nextEntityId(boolean monster) {
         int id = monster ? nextMonsterId : nextItemId;
+        while (id > 0 && (monster ? monsters.containsKey(id) : items.containsKey(id))) {
+            id = id == Integer.MAX_VALUE ? 0 : id + 1;
+        }
         if (id <= 0) throw new IllegalStateException("mock entity identifier space exhausted");
         if (monster) nextMonsterId = id == Integer.MAX_VALUE ? 0 : id + 1;
         else nextItemId = id == Integer.MAX_VALUE ? 0 : id + 1;
@@ -236,6 +239,28 @@ public final class Mir2CombatWorld {
         int id=nextEntityId(false);
         items.put(id, new Item(id, name.trim(), count, tileX, tileY, lookIndex));
         return id;
+    }
+
+    /**
+     * Inserts or refreshes a server-owned ground item using SM_ITEM_SHOW fields:
+     * Recog=id, Param=x, Tag=y, Series=Looks, body=name.
+     */
+    public synchronized void upsertServerGroundItem(int id, String name, int tileX, int tileY,
+                                                    int lookIndex) {
+        if (id <= 0 || name == null || name.trim().isEmpty()
+                || lookIndex < 0 || lookIndex > 0xffff) {
+            throw new IllegalArgumentException("invalid server ground item");
+        }
+        requireValidTile(tileX, tileY);
+        if (!items.containsKey(id) && items.size() >= MAX_ITEMS) {
+            throw new IllegalStateException("ground item capacity reached");
+        }
+        items.put(id, new Item(id, name.trim(), 1, tileX, tileY, lookIndex));
+    }
+
+    /** Removes the exact server-owned ground item referenced by SM_ITEM_HIDE. */
+    public synchronized boolean removeGroundItem(int id) {
+        return items.remove(id) != null;
     }
 
     public synchronized void addNpc(int id, String name, int tileX, int tileY,
