@@ -105,16 +105,28 @@ class Libraries(private val root:File) {
      * No GL calls occur here, so the host must separately clear GL names on its GL thread.
      */
     fun onPauseAssets() {
-        frameCache.onPause(recycleOwned=true)
-        resolvedAssets.clear()
-        providerChain.clearDecoded(recycle=true)
+        // Serialize provider teardown behind in-flight decodes. Clearing from the
+        // Activity thread could race a worker that is about to publish a decoded frame.
+        runCatching {
+            assetExecutor.execute {
+                frameCache.onPause(recycleOwned=true)
+                resolvedAssets.clear()
+                providerChain.clearDecoded(recycle=true)
+            }
+        }
     }
 
     fun onTrimMemoryAssets(level:Int) {
+        // Cache accounting is synchronized; provider-owned images are cleared on the
+        // same worker that resolves/decodes them to avoid a publish-after-clear race.
         frameCache.onTrimMemory(level)
         if(level>=ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
-            resolvedAssets.clear()
-            providerChain.clearDecoded(recycle=true)
+            runCatching {
+                assetExecutor.execute {
+                    resolvedAssets.clear()
+                    providerChain.clearDecoded(recycle=true)
+                }
+            }
         }
     }
     private data class LoadTask(
