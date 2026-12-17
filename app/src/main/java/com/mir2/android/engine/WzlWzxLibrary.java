@@ -127,7 +127,7 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
         // Its metadata starts at byte 41 (count, colors, palette size, version),
         // followed by the 1024-byte palette. Only route to that decoder when
         // the complete legacy header/palette and sane metadata are present.
-        if (prefix.length < 57 || file.length() < 1081L) return false;
+        if (prefix.length < 57 || file.length() < 1077L) return false;
         ByteBuffer fields = ByteBuffer.wrap(prefix).order(ByteOrder.LITTLE_ENDIAN);
         int count = fields.getInt(41);
         int colors = fields.getInt(45);
