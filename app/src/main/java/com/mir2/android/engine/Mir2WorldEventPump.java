@@ -67,10 +67,11 @@ public final class Mir2WorldEventPump implements AutoCloseable {
                     callbackExecutor.execute(() -> {
                         if (running.get()) listener.onEvents(immutable);
                     });
-                } else if (received.isEmpty() && pollTimeoutMs < 50) {
+                } else if (received.isEmpty()) {
                     // Avoid a hot loop for backends that complete empty polls immediately.
+                    // A short yield is negligible after a normal socket timeout.
                     try {
-                        Thread.sleep(Math.max(1, pollTimeoutMs));
+                        Thread.sleep(Math.min(10, pollTimeoutMs));
                     } catch (InterruptedException stopped) {
                         Thread.currentThread().interrupt();
                         break;
