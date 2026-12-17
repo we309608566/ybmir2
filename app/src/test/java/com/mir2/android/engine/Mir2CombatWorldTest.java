@@ -8,6 +8,15 @@ import java.util.Collections;
 import static org.junit.Assert.*;
 
 public class Mir2CombatWorldTest {
+    @Test public void tracksAuthoritativeServerGoldChanges() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        assertEquals(0, world.player().gold);
+        assertEquals(0, world.updateServerGold(500));
+        assertEquals(500, world.player().gold);
+        assertEquals(500, world.updateServerGold(450));
+        assertEquals(450, world.player().gold);
+    }
+
     @Test public void exposesAuthoritativeStandardItemDefinitionsToBagActions() {
         byte[] raw = new byte[2 + 38 + 5];
         java.nio.ByteBuffer data = java.nio.ByteBuffer.wrap(raw)
