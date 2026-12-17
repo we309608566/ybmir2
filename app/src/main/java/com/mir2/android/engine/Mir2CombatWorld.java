@@ -214,6 +214,20 @@ public final class Mir2CombatWorld {
         experience = (int) Math.min(Integer.MAX_VALUE, newExperience);
     }
 
+    /** Applies the HP/MaxHP fields carried by a server SM_STRUCK message. */
+    public synchronized void applyServerHitPoints(int newHp, int newMaxHp) {
+        if (newHp < 0 || newMaxHp <= 0 || newHp > newMaxHp) {
+            throw new IllegalArgumentException("SM_STRUCK contains invalid HP values");
+        }
+        hp = newHp;
+        maxHp = newMaxHp;
+    }
+
+    /** Marks the local player dead after SM_DEATH or SM_NOWDEATH. */
+    public synchronized void applyServerDeath() {
+        hp = 0;
+    }
+
     /** Applies SM_HEALTHSPELLCHANGED for the local player (HP, MP, MaxHP). */
     public synchronized void applyServerVitals(int newHp, int newMp, int newMaxHp) {
         if (newHp < 0 || newMaxHp <= 0 || newHp > newMaxHp
