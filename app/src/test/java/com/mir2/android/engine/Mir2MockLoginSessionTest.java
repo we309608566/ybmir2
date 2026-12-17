@@ -335,6 +335,43 @@ public class Mir2MockLoginSessionTest {
                 Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE).name);
     }
 
+    @Test public void registeredAccountCompletesPasswordChangeCharacterManagementAndWorldEntry() {
+        Mir2MockLoginSession session = new Mir2MockLoginSession();
+        String[] profile = {
+                "fullflow01", "secret1", "secret1", "Test User", "ID123456",
+                "1990/01/01", "Question one", "Answer one",
+                "Question two", "Answer two", "", "", "user@example.test"
+        };
+
+        assertTrue(session.registerAccount("fullflow01", "secret1", "secret1", profile));
+        assertTrue(session.changePassword("fullflow01", "secret1", "newpass1", "newpass1"));
+        assertFalse(session.submitLogin("fullflow01", "secret1"));
+        assertTrue(session.submitLogin("fullflow01", "newpass1"));
+        assertEquals(Mir2MockLoginSession.Stage.SERVER_SELECT, session.stage());
+        assertTrue(session.selectServer(0));
+        assertEquals(Mir2MockLoginSession.Stage.CHARACTER_SELECT, session.stage());
+        assertTrue(session.characters().isEmpty());
+
+        Mir2MockLoginSession.CharacterInfo first = session.createCharacter(
+                "FirstHero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        Mir2MockLoginSession.CharacterInfo second = session.createCharacter(
+                "SecondHero", Mir2MockLoginSession.Job.TAOIST, Mir2MockLoginSession.Gender.FEMALE);
+        assertEquals(2, session.characters().size());
+        assertTrue(session.deleteCharacter(first.id));
+        assertEquals(1, session.characters().size());
+        assertTrue(session.selectCharacter(second.id));
+        assertTrue(session.enterWorld());
+
+        assertEquals(Mir2MockLoginSession.Stage.WORLD, session.stage());
+        assertEquals("Biqi", session.worldMapName());
+        assertEquals(Mir2MockLoginSession.Job.TAOIST.ordinal(), session.worldJob());
+        assertEquals(1, session.worldGender());
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_2003")));
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_101")));
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("CM_102")));
+        assertTrue(session.protocolTrace().stream().anyMatch(line -> line.contains("RAW_RUN_LOGIN")));
+    }
+
     @Test public void supportsCreateDeleteSelectAndEnterWorld() {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertTrue(session.submitLogin("111111", "111111"));
