@@ -592,6 +592,17 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.upsertServerMonster(id, tileX, tileY, direction, feature, action);
     }
 
+    public synchronized boolean updateServerMonsterAction(int id, int direction,
+                                                                Mir2MonsterSpriteResolver.Action action) throws IOException {
+        ensureOpen();
+        return combatWorld.updateServerMonsterAction(id, direction, action);
+    }
+
+    public synchronized boolean updateServerMonsterFeature(int id, int feature) throws IOException {
+        ensureOpen();
+        return combatWorld.updateServerMonsterFeature(id, feature);
+    }
+
     public synchronized boolean updateServerMonsterVitals(int id, int hp, int maxHp) throws IOException {
         ensureOpen();
         return combatWorld.updateServerMonsterVitals(id, hp, maxHp);
