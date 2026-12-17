@@ -145,11 +145,10 @@ public class Mir2WorldSceneTest {
             assertEquals(2, pending.get(0).casterId);
             assertEquals(65, pending.get(63).casterId);
 
-            byte[] target = new byte[] { 1, 0, 0, 0 };
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
                             700, 1, 1, 0x0101,
-                            new String(target, java.nio.charset.StandardCharsets.ISO_8859_1))));
+                            "")));
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
                             701, 1, 1, 0x0101,
@@ -186,11 +185,10 @@ public class Mir2WorldSceneTest {
             CountingRenderTarget baseline = new CountingRenderTarget();
             renderer.render(world.buildCommands(), world.camera(), baseline);
 
-            byte[] targetId = new byte[] { 1, 0, 0, 0 };
             world.enqueueServerMagicFire(Mir2MagicFireEventDecoder.decode(
                     new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
                             1, 1, 1, 0x0100,
-                            new String(targetId, java.nio.charset.StandardCharsets.ISO_8859_1))));
+                            "")));
             world.advanceAnimation(16);
 
             CountingRenderTarget withMagic = new CountingRenderTarget();
