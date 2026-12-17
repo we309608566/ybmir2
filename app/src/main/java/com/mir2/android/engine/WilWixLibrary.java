@@ -62,16 +62,15 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
             String magic = new String(prefix, 0, 5, java.nio.charset.StandardCharsets.US_ASCII);
             boolean iLib = "#ILIB".equals(magic);
             boolean compactHeader = "WMAGC".equals(magic);
-            boolean delphiHeader = !iLib && !compactHeader && isDelphiTitle(prefix);
-            // The proven Delphi client reader accepts the ordinary 41-byte
-            // title layout without requiring a particular vendor string.
-            // Keep the stricter Pascal-title test only for the palette variant;
-            // unknown-but-well-formed titles still use the standard layout.
+            // Match the proven native client baseline: non-magic archives
+            // have a 5-byte signature followed by 36 reserved/title bytes;
+            // metadata therefore begins at byte 41, not byte 44.
+            boolean delphiHeader = false;
 
             int bitVersion;
             int imageCount;
             int colorCount;
-            boolean delphiPaletted = delphiHeader;
+            boolean delphiPaletted = false;
             if (iLib) {
                 image.seek(40L);
                 int versionFlag = readInt(image);
@@ -80,7 +79,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
                 readInt(image); // paletteSize is informational in this variant.
                 bitVersion = versionFlag == 0 ? 0 : 1;
             } else {
-                image.seek(delphiHeader ? 44L : 5L + 36L);
+                image.seek(5L + 36L);
                 imageCount = readInt(image);
                 colorCount = readInt(image);
                 readInt(image); // paletteSize
@@ -126,15 +125,6 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         }
     }
 
-    private static boolean isDelphiTitle(byte[] prefix) {
-        int length = prefix[0] & 0xff;
-        if (length <= 0 || length > 40 || 1 + length > prefix.length) return false;
-        // Compact WMAGC/WIMAG headers are handled before this method.
-        // A Delphi ShortString title is identified by its bounded length byte,
-        // not by a vendor-specific title value (custom clients commonly rename it).
-        return true;
-    }
-
     private static long[] loadWix(File wixFile, int expectedCount, int bitVersion) throws IOException {
         try (RandomAccessFile index = new RandomAccessFile(wixFile, "r")) {
             if (wixFile.length() < 44L) throw new IOException("WIX header is truncated");
@@ -143,14 +133,13 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
             String magic = new String(prefix, 0, 5, java.nio.charset.StandardCharsets.US_ASCII);
             boolean iIndx = "#INDX".equals(magic);
             boolean compactHeader = "WIMAG".equals(magic);
-            boolean delphiHeader = !iIndx && !compactHeader && isDelphiTitle(prefix);
-            // As in the original client, non-magic WIX files use the 5+36
-            // byte title followed by count/version and the offset table.
+            // Match the native baseline's 5+36-byte non-magic WIX layout.
+            boolean delphiHeader = false;
 
             if (iIndx) {
                 index.seek(44L);
             } else {
-                index.seek(delphiHeader ? 44L : 5L + 36L);
+                index.seek(5L + 36L);
             }
             int count = readInt(index);
             if (!iIndx) {
