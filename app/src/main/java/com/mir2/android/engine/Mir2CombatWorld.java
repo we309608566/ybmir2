@@ -166,6 +166,7 @@ public final class Mir2CombatWorld {
     private final Map<Integer, Npc> npcs = new LinkedHashMap<>();
     private final Map<String, Integer> inventory = new LinkedHashMap<>();
     private final List<Mir2BagItemsDecoder.Item> serverBagItems = new ArrayList<>();
+    private final Map<Integer, Mir2StandardItemDecoder.ItemDef> serverStandardItems = new LinkedHashMap<>();
     private final Map<Integer, Mir2StandardItemDecoder.ItemDef> serverItemDefs = new LinkedHashMap<>();
     private final List<Mir2MerchantGoodsDecoder.Good> serverMerchantGoods = new ArrayList<>();
     private final List<Mir2MerchantDetailGoodsDecoder.Good> serverMerchantDetailGoods = new ArrayList<>();
@@ -930,6 +931,18 @@ public final class Mir2CombatWorld {
 
     public synchronized List<Mir2BagItemsDecoder.Item> serverBagItems() {
         return Collections.unmodifiableList(new ArrayList<>(serverBagItems));
+    }
+
+    public synchronized void updateServerStandardItems(
+            Map<Integer, Mir2StandardItemDecoder.ItemDef> definitions) {
+        serverStandardItems.clear();
+        if (definitions != null) serverStandardItems.putAll(definitions);
+    }
+
+    public synchronized String serverItemName(int itemIndex) {
+        Mir2StandardItemDecoder.ItemDef item = serverStandardItems.get(itemIndex);
+        return item == null || item.name == null || item.name.isEmpty()
+                ? "物品 #" + itemIndex : item.name;
     }
 
     public synchronized void updateServerItemDefs(
