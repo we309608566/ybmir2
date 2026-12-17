@@ -65,7 +65,8 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2WorldScene worldScene;
     private Mir2WorldEventPump worldEventPump;
     private android.app.AlertDialog merchantDialog;
-    private volatile boolean bagSyncPending;
+    private final com.mir2.android.engine.Mir2SnapshotRefreshGate bagSyncGate =
+            new com.mir2.android.engine.Mir2SnapshotRefreshGate();
     // Distinguishes a confirmed empty server bag from a snapshot not received yet.
     private volatile boolean serverBagSnapshotReceived;
     private volatile boolean serverEquipmentSnapshotReceived;
@@ -257,7 +258,7 @@ public final class Mir2LoginCanvasView extends View {
                     com.mir2.android.engine.Mir2BagItemsDecoder.decode(event);
             worldScene.updateServerBagItems(items);
             serverBagSnapshotReceived = true;
-            bagSyncPending = false;
+            if (bagSyncGate.complete()) requestRemoteBagSync();
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_SEND_GOODS_LIST) {
@@ -582,28 +583,17 @@ public final class Mir2LoginCanvasView extends View {
     /** Shows Delphi tagged merchant links and forwards the selected server tag unchanged. */
     /** Coalesces inventory refresh requests while a server snapshot is outstanding. */
     private void requestRemoteBagSync() {
-        if (session == null || !session.hasRemoteWorldEventStream() || bagSyncPending
-                || sessionCommands.isClosed()) return;
-        // Inventory events can arrive while another command is pending. Submit
-        // directly to the serial executor so the refresh is queued behind that
-        // command instead of being silently dropped by executeSessionCommand.
-        bagSyncPending = true;
-        try {
-            sessionCommands.submit(() -> {
-                session.queryBagItems();
-                return Boolean.TRUE;
-            }, mainHandler::post, (sent, failure) -> {
-                if (failure != null) {
-                    bagSyncPending = false;
-                    loadError = "背包同步请求失败：" + failure.getMessage();
-                    invalidate();
-                }
-            });
-        } catch (RuntimeException rejected) {
-            bagSyncPending = false;
-            loadError = "背包同步请求未能排队：" + rejected.getMessage();
-            invalidate();
-        }
+        if (!session.hasRemoteWorldEventStream() || !bagSyncGate.begin()) return;
+        executeSessionCommand(() -> {
+            session.queryBagItems();
+            return Boolean.TRUE;
+        }, (sent, failure) -> {
+            if (failure != null) {
+                loadError = "背包同步请求失败：" + failure.getMessage();
+                invalidate();
+                if (bagSyncGate.fail()) requestRemoteBagSync();
+            }
+        });
     }
 
     private void submitTakeOnItem(int makeIndex, int slot) {
@@ -833,11 +823,8 @@ public final class Mir2LoginCanvasView extends View {
                                             return Boolean.TRUE;
                                         }, (sent, failure) -> {
                                             if (failure != null) loadError = "卸下装备失败：" + failure.getMessage();
-                                            else {
-                                                Toast.makeText(getContext(), "已提交卸下装备请求",
-                                                        Toast.LENGTH_SHORT).show();
-                                                requestRemoteBagSync();
-                                            }
+                                            else Toast.makeText(getContext(), "已提交卸下装备请求",
+                                                    Toast.LENGTH_SHORT).show();
                                             invalidate();
                                         }))
                                 .setNegativeButton("取消", null)
@@ -911,7 +898,6 @@ public final class Mir2LoginCanvasView extends View {
                                                 Toast.makeText(getContext(), repair
                                                         ? "已提交修理请求" : "已提交出售请求",
                                                         Toast.LENGTH_SHORT).show();
-                                                requestRemoteBagSync();
                                             }
                                             invalidate();
                                         }))
@@ -963,11 +949,8 @@ public final class Mir2LoginCanvasView extends View {
                             return Boolean.TRUE;
                         }, (sent, failure) -> {
                             if (failure != null) loadError = "购买请求失败：" + failure.getMessage();
-                            else {
-                                Toast.makeText(getContext(), "已提交购买请求：" + good.name,
-                                        Toast.LENGTH_SHORT).show();
-                                requestRemoteBagSync();
-                            }
+                            else Toast.makeText(getContext(), "已提交购买请求：" + good.name,
+                                    Toast.LENGTH_SHORT).show();
                             invalidate();
                         });
                     }
@@ -1000,11 +983,8 @@ public final class Mir2LoginCanvasView extends View {
                         return Boolean.TRUE;
                     }, (sent, failure) -> {
                         if (failure != null) loadError = "购买请求失败：" + failure.getMessage();
-                        else {
-                            Toast.makeText(getContext(), "已提交购买请求：" + good.name,
-                                    Toast.LENGTH_SHORT).show();
-                            requestRemoteBagSync();
-                        }
+                        else Toast.makeText(getContext(), "已提交购买请求：" + good.name,
+                                Toast.LENGTH_SHORT).show();
                         invalidate();
                     });
                 })
@@ -1274,7 +1254,7 @@ public final class Mir2LoginCanvasView extends View {
         closeAssets();
         savedCombatWorld = null;
         savedRunMode = false;
-        bagSyncPending = false;
+        bagSyncGate.reset();
         serverBagSnapshotReceived = false;
         serverEquipmentSnapshotReceived = false;
         closeWorldScene();
@@ -1650,7 +1630,7 @@ public final class Mir2LoginCanvasView extends View {
                                         }
                                         // The gate's SM_NEWMAP + SM_LOGON response is authoritative.
                                         try {
-                                            bagSyncPending = false;
+                                            bagSyncGate.reset();
                                             serverBagSnapshotReceived = false;
                                             serverEquipmentSnapshotReceived = false;
                                             worldScene = Mir2WorldScene.openMap(Mir2ResourcePaths.defaultLocation(),
