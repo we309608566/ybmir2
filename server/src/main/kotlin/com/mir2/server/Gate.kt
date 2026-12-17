@@ -19,6 +19,11 @@ class Gate(private val dbWorld: World) {
                 } else send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("账号或密码错误"))
             }
             Protocol.Command.SELECT_SERVER -> {
+                val serverId = if (frame.payload.size >= 4) ByteBuffer.wrap(frame.payload).int else -1
+                if (serverId != 1) {
+                    send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("服务器编号无效"))
+                    return
+                }
                 val character = dbWorld.selectCharacter(session)
                 if (character == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("角色不存在"))
                 else send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString()))
