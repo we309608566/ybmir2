@@ -195,8 +195,11 @@ public final class Mir2LoginCanvasView extends View {
                         session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
                 Mir2CombatWorld saved = savedCombatWorld;
                 savedCombatWorld = null;
-                if (saved != null) worldScene.restoreCombatWorld(saved);
-                else worldScene.seedLocalMockScenario();
+                if (saved != null && worldScene.canRestoreCombatWorld(saved)) {
+                    worldScene.restoreCombatWorld(saved);
+                } else {
+                    worldScene.seedLocalMockScenario();
+                }
                 lastWorldFrameTime = SystemClock.uptimeMillis();
                 stopOriginalBgm();
                 onServerMapDescription(session.worldMapMusicId());
