@@ -78,9 +78,19 @@ public final class Mir2CombatWorld {
         public final int appearance;
         public final String greeting;
         public final List<String> options;
+        private int animationFrame;
+        private long animationElapsedMs;
         private Npc(int id, String name, int x, int y, int appearance, String greeting, List<String> options) {
             this.id = id; this.name = name; tileX = x; tileY = y; this.appearance = appearance;
             this.greeting = greeting; this.options = Collections.unmodifiableList(new ArrayList<>(options));
+        }
+        public int animationFrame() { return animationFrame; }
+        private void advanceAnimation(long elapsedMs) {
+            if (appearance < 0 || elapsedMs <= 0) return;
+            long total = animationElapsedMs + Math.min(elapsedMs, 60_000L);
+            long ticks = total / 200L;
+            animationElapsedMs = total % 200L;
+            animationFrame = (int) ((animationFrame + ticks) % 4L);
         }
     }
 
@@ -434,6 +444,8 @@ public final class Mir2CombatWorld {
                 }
             }
         }
+        // NPC MA35/MA36/MA37/MA41 idle bands all cycle four frames at 200 ms.
+        for (Npc npc : npcs.values()) npc.advanceAnimation(elapsedMs);
     }
 
     private void faceMonsterTowardPlayer(Monster monster) {
