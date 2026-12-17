@@ -854,6 +854,12 @@ public final class Mir2WorldScene implements Closeable {
         combatWorld.updateServerBagItems(items);
     }
 
+    public synchronized void updateServerItemDefs(
+            java.util.Map<Integer, Mir2StandardItemDecoder.ItemDef> definitions) throws IOException {
+        ensureOpen();
+        combatWorld.updateServerItemDefs(definitions);
+    }
+
     public synchronized void updateServerMerchantGoods(int npcId,
             java.util.List<Mir2MerchantGoodsDecoder.Good> goods) throws IOException {
         ensureOpen();
