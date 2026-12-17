@@ -88,6 +88,14 @@ public class Mir2CombatWorldTest {
         assertNull(world.monster(7001));
     }
 
+    @Test public void removesMonsterRenderWhenServerFeatureChangesToHumanRace() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        assertTrue(world.upsertServerMonster(9002, 3, 3, 4, 18 | (27 << 16),
+                Mir2MonsterSpriteResolver.Action.STAND));
+        assertTrue(world.updateServerMonsterFeature(9002, 0));
+        assertNull(world.monster(9002));
+    }
+
     @Test public void doesNotInsertHumanRaceIntoMonsterCollection() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         assertFalse(world.upsertServerMonster(9001, 3, 3, 4, 0,
