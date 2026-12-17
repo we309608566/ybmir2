@@ -7,10 +7,10 @@ Kotlin / Android native migration foundation. First-stage implementation is in p
 - 1024×600 logical design canvas with centered letterboxing.
 - OpenGL ES 2.0.
 - Same-process server and client, separate threads, loopback TCP only.
-- Resource root: application-private `mir2/`; `.Lib` files are read directly.
+- Resource format: paired official `*.WIL` + `*.WIX` only; Crystal `.Lib` and PNG fallback providers are disabled. External `/storage/emulated/0/mir2` access is the next integration task.
 
 ## Current implementation boundary
-Resource header/image decoding, basic library management, frame packet framing, loopback handshake, A* grid pathfinding and core scene types are present. Full map record decoding, full Crystal packet payload coverage, sprite rendering, original UI layouts, character creation/deletion, movement packet authority, and in-game map startup are not yet complete. The project must not be described as first-stage complete until these are implemented and the acceptance checks pass.
+WIL/WIX header/index and image decoding, frame packet framing, loopback handshake, A* grid pathfinding and core scene types are present. Full map record decoding, full Crystal packet payload coverage, sprite rendering, original UI layouts, character creation/deletion, movement packet authority, and in-game map startup are not yet complete. The project must not be described as first-stage complete until these are implemented and the acceptance checks pass.
 
 Test credentials for the current local handshake: `demo / demo`.
 
