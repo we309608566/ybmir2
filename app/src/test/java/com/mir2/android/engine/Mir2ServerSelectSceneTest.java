@@ -74,15 +74,15 @@ public class Mir2ServerSelectSceneTest {
         assertFalse(requestedFrames.contains(Mir2ServerSelectScene.BUTTON_NORMAL_FRAME));
     }
 
-    @Test public void hitTestingUsesTheSameCenteredButtonGeometry() throws Exception {
+    @Test public void hitTestingUsesTheSamePanelLocalGeometry() throws Exception {
         Mir2MapScene.FrameProvider frames = fixture();
         Mir2ServerSelectScene scene = new Mir2ServerSelectScene(frames,
                 Arrays.asList(new Mir2ServerSelectScene.Server("一区", 1)));
-        // The panel and normal button each have nonzero WZL offsets. The
-        // button is centered within the visible panel, and hit testing follows
-        // the final rectangle after the frame offset is applied.
-        assertEquals(0, scene.hitServer(320f, 403.2f));
-        assertEquals(-1, scene.hitServer(320f, 404f));
+        // The panel and normal button each have nonzero WZL offsets.
+        // Baseline button origin is panel-local (65,100); hit testing must
+        // follow the final visible rectangle after the frame offset is applied.
+        assertEquals(0, scene.hitServer(371.7f, 320.5f));
+        assertEquals(-1, scene.hitServer(371.7f, 321.3f));
         assertEquals(-1, scene.hitServer(20, 20));
     }
 
@@ -91,9 +91,9 @@ public class Mir2ServerSelectSceneTest {
                 new Mir2ServerSelectScene.Server("一区", 1),
                 new Mir2ServerSelectScene.Server("二区", 2),
                 new Mir2ServerSelectScene.Server("三区", 3)));
-        assertEquals(0, scene.hitServer(320f, 320f));
-        assertEquals(1, scene.hitServer(320f, 356f));
-        assertEquals(2, scene.hitServer(320f, 392f));
+        assertEquals(0, scene.hitServer(371.7f, 320.5f));
+        assertEquals(1, scene.hitServer(371.7f, 356.5f));
+        assertEquals(2, scene.hitServer(371.7f, 392.5f));
     }
 
     @Test public void bakedCloseIconUsesOriginalTransparentHitZone() throws Exception {
