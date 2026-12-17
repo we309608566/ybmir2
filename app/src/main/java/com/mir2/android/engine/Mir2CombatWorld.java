@@ -298,7 +298,8 @@ public final class Mir2CombatWorld {
         int weapon = (feature >>> 8) & 0xff;
         int hair = (feature >>> 16) & 0xff;
         int dress = (feature >>> 24) & 0xff;
-        int sex = dress & 1;
+        // Delphi Actor.pas derives sex from the hair byte, not the dress index.
+        int sex = hair & 1;
         RemoteHuman human = remoteHumans.get(id);
         if (human == null && remoteHumans.size() >= MAX_REMOTE_HUMANS) {
             throw new IllegalStateException("remote human actor capacity reached");
@@ -897,6 +898,10 @@ public final class Mir2CombatWorld {
 
     public synchronized int inventoryCount(String name) {
         return inventory.getOrDefault(name, 0);
+    }
+
+    public synchronized Npc npc(int id) {
+        return npcs.get(id);
     }
 
     public synchronized List<Npc> npcs() {
