@@ -459,7 +459,7 @@ public final class Mir2WorldScene implements Closeable {
         }
         if (!nearby.isEmpty()) {
             int[] first = nearby.get(0);
-            // Original race 18 / appearance 27 maps to Mon2 frame range 2520+.
+            // Original MA14 race / appearance 27 maps to Mon3 frame range 2520+.
             combatWorld.spawnMonster("稻草人", 28, first[0], first[1], 25, 18, 27);
             combatWorld.dropItem("金创药", 1, first[0], first[1]);
         }
