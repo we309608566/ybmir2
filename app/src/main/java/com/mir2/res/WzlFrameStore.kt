@@ -27,9 +27,9 @@ class WzlFrameStore(
 
     @Synchronized
     fun frame(libraryName: String, frameIndex: Int): Bitmap? {
-        val canonical = byName[libraryName.lowercase()] ?: run {
-            Log.e(TAG, "Unknown WZL library=$libraryName")
-            return null
+        val canonical = byName[libraryName.lowercase()] ?: return fallback.resolve(libraryName, frameIndex) { library, index ->
+            val entry = library.entries.getOrNull(index) ?: return@resolve null
+            PicDecoder.decode(library.file, entry.dataOffset.toLong(), bitmapPool)?.bitmap
         }
         val libraryIndex = names.indexOf(canonical)
         val handle = (libraryIndex shl 24) or (frameIndex and 0x00ffffff)
