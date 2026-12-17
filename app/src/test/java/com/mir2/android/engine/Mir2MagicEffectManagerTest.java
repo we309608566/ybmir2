@@ -66,6 +66,18 @@ public class Mir2MagicEffectManagerTest {
         assertEquals(1, manager.activeCount());
     }
 
+    @Test public void boundsActiveEffectListAndKeepsNewestServerEvents() {
+        Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
+        for (int caster = 1; caster <= 129; caster++) {
+            assertTrue(manager.add(event(caster, 0, 1), 24, 16));
+        }
+        assertEquals(128, manager.activeCount());
+        manager.clearForCaster(1);
+        assertEquals("oldest overflow effect is discarded first", 128, manager.activeCount());
+        manager.clearForCaster(2);
+        assertEquals(127, manager.activeCount());
+    }
+
     @Test public void noEffectTypeIsIgnoredAndCasterFailureCancelsOnlyItsEffects() {
         Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
         assertFalse(manager.add(event(10, 4, 1), 24, 16));
