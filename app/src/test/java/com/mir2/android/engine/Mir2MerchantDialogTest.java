@@ -14,9 +14,9 @@ public class Mir2MerchantDialogTest {
         assertEquals("比奇药店老板", dialog.npcName);
         assertEquals(2, dialog.lines.size());
         assertTrue(dialog.lines.get(0).centered);
-        assertEquals(1, dialog.lines.get(0).segments.size());
-        assertFalse(dialog.lines.get(0).segments.get(0).link.isEmpty());
-        assertEquals("action", dialog.lines.get(0).segments.get(0).link);
+        assertEquals("欢迎光临", dialog.lines.get(0).plainText());
+        assertEquals("购买药水 或 修理装备", dialog.lines.get(1).plainText());
+        assertEquals("buy_potion", dialog.lines.get(1).segments.get(0).link);
         assertEquals("repair", dialog.lines.get(1).segments.get(2).link);
     }
 
@@ -34,12 +34,7 @@ public class Mir2MerchantDialogTest {
         Mir2MerchantDialog dialog = Mir2MerchantDialog.decode(2, "NPC/<C>居中</C><选项/action>");
         assertTrue(dialog.lines.get(0).centered);
         assertEquals("居中选项", dialog.lines.get(0).plainText());
-        boolean foundChoice = false;
-        for (Mir2MerchantDialog.Segment segment : dialog.lines.get(0).segments) {
-            if ("选项".equals(segment.text) && "action".equals(segment.link)) {
-                foundChoice = true;
-            }
-        }
-        assertTrue(foundChoice);
+        assertFalse(dialog.lines.get(0).segments.get(0).link.isEmpty());
+        assertEquals("action", dialog.lines.get(0).segments.get(1).link);
     }
 }
