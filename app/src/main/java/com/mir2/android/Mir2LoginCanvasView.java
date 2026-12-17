@@ -678,6 +678,7 @@ public final class Mir2LoginCanvasView extends View {
                                             .show());
                             details.setNegativeButton("返回", null).show();
                         })
+                        .setNeutralButton("装备栏", (dialog, which) -> showEquipmentDialog())
                         .setNegativeButton("关闭", null)
                         .create();
             } else {
@@ -699,6 +700,75 @@ public final class Mir2LoginCanvasView extends View {
         } catch (IOException | RuntimeException error) {
             loadError = "打开背包失败：" + error.getMessage();
             invalidate();
+        }
+    }
+
+    private void showEquipmentDialog() {
+        final Mir2WorldScene scene = worldScene;
+        if (scene == null) return;
+        try {
+            List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> items =
+                    scene.combatWorld().serverEquippedItems();
+            if (items.isEmpty()) {
+                Toast.makeText(getContext(), "当前没有已装备物品或装备数据尚未同步",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String[] labels = new String[items.size()];
+            for (int i = 0; i < items.size(); i++) {
+                com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(i);
+                com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
+                        scene.combatWorld().serverItemDefinition(item.itemIndex);
+                String name = definition == null ? "物品 #" + item.itemIndex : definition.name;
+                labels[i] = equipmentSlotName(item.slot) + "  " + name + "  "
+                        + item.durability + "/" + item.maxDurability;
+            }
+            merchantDialog = new android.app.AlertDialog.Builder(getContext())
+                    .setTitle("已装备物品")
+                    .setItems(labels, (dialog, which) -> {
+                        if (which < 0 || which >= items.size()) return;
+                        com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(which);
+                        new android.app.AlertDialog.Builder(getContext())
+                                .setMessage("确认卸下 " + labels[which] + "？")
+                                .setPositiveButton("卸下", (ignored, selected) ->
+                                        executeSessionCommand(() -> {
+                                            session.takeOffItem(item.slot);
+                                            return Boolean.TRUE;
+                                        }, (sent, failure) -> {
+                                            if (failure != null) loadError = "卸下装备失败：" + failure.getMessage();
+                                            else Toast.makeText(getContext(), "已提交卸下装备请求",
+                                                    Toast.LENGTH_SHORT).show();
+                                            invalidate();
+                                        }))
+                                .setNegativeButton("取消", null)
+                                .show();
+                    })
+                    .setNegativeButton("返回背包", null)
+                    .create();
+            merchantDialog.setOnDismissListener(ignored -> merchantDialog = null);
+            merchantDialog.show();
+        } catch (IOException | RuntimeException error) {
+            loadError = "读取装备栏失败：" + error.getMessage();
+            invalidate();
+        }
+    }
+
+    private static String equipmentSlotName(int slot) {
+        switch (slot) {
+            case 0: return "衣服";
+            case 1: return "武器";
+            case 2: return "右手";
+            case 3: return "项链";
+            case 4: return "头盔";
+            case 5: return "左手镯";
+            case 6: return "右手镯";
+            case 7: return "左戒指";
+            case 8: return "右戒指";
+            case 9: return "护符";
+            case 10: return "腰带";
+            case 11: return "靴子";
+            case 12: return "宝石";
+            default: return "装备槽 " + slot;
         }
     }
 
