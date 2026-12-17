@@ -274,7 +274,7 @@ public class Mir2WorldSceneTest {
             int westernTarget = world.combatWorld().spawnMonster("西侧目标", 28,
                     world.playerTileX() - 1, world.playerTileY(), 10);
             assertEquals(westernTarget, world.combatWorld().selectMonsterAt(
-                    world.playerTileX(), world.playerTileY(), 1));
+                    world.playerTileX() - 1, world.playerTileY(), 0));
             assertEquals(6, world.attackDirection());
         }
     }
