@@ -3,7 +3,7 @@ package com.mir2.res
 import java.io.File
 import java.io.RandomAccessFile
 
-data class MapInfoEntry(val id: Int, val name: String, val safeZone: Boolean, val mapFile: File)
+data class MapInfoEntry(val id: Int, val name: String, val safeZone: Boolean, val mapFile: File, val backdropName: String? = null)
 
 object MapInfoReader {
     fun read(mapDirectory: File): List<MapInfoEntry> {
@@ -12,7 +12,7 @@ object MapInfoReader {
         return infoFile.readLines(Charsets.UTF_8).mapIndexedNotNull { lineIndex, raw ->
             val line = raw.substringBefore('#').trim()
             if (line.isEmpty()) return@mapIndexedNotNull null
-            val parts = line.split(Regex("\\s+"), limit = 3)
+            val parts = line.split(Regex("\\s+"), limit = 4)
             require(parts.size >= 2) { "Invalid MapInfo line=${lineIndex + 1} file=${infoFile.name}: $raw" }
             val id = parts[0].toIntOrNull()
                 ?: throw IllegalArgumentException("Invalid map id line=${lineIndex + 1} file=${infoFile.name}")
@@ -20,7 +20,7 @@ object MapInfoReader {
             val safe = parts.getOrNull(2)?.let { it == "1" || it.equals("true", true) } ?: false
             val mapFile = sequenceOf(File(mapDirectory, "$id.map"), File(mapDirectory, "$id.MAP"))
                 .firstOrNull { it.isFile } ?: File(mapDirectory, "$id.map")
-            MapInfoEntry(id, name, safe, mapFile)
+            MapInfoEntry(id, name, safe, mapFile, parts.getOrNull(3)?.takeIf { it.isNotBlank() })
         }
     }
 }
