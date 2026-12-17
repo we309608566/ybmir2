@@ -39,7 +39,7 @@ v5 规定 Compose 三页（客户端设置、M2 服务器设置、服务运行�
 | LocalSocket | 部分实现 | 随机 abstract name、UID、一次性票据、有限握手线程、认证连接队列及 PacketSessionRegistry 分发已实现；业务 opcode handler 未接入 |
 | TCP | 未实现 | 无随机端口监听、来源校验与 TCP ticket handshake |
 | Transport 抽象 | 部分实现 | 当前是 byte-stream transport/connect；尚无统一 send/onRecv/close 消息接口 |
-| Packet/LE framing | 部分实现 | 内部 7 字节 PacketFrame 编解码/流解码已实现但 checksum 未验证；另有独立 legacy 6-bit、TDefaultMessage、`#...!` 帧、LegacyStreamSession/Registry、原始 body 保留和分段 TUserEntry/TUserEntryAdd 编解码，均未接入业务 handler |
+| Packet/LE framing | 部分实现 | 内部 7 字节 PacketFrame 编解码/流解码已实现但 checksum 未验证；另有独立 legacy 6-bit、TDefaultMessage、`#...!` 帧、LegacyStreamSession/Registry、原始 body 保留和分段 TUserEntry/TUserEntryAdd 编解码和已核实登录 body parser，均未接入业务 handler |
 | Token bucket | 部分实现 | PacketStreamSession 与 LegacyStreamSession 已按完整入站包/帧挂限流；TCP listener 尚未实现 |
 | Service 生命周期 | 部分实现 | 启动/销毁在同一生命周期锁下串行化；LocalSocket accept loop 异常退出自动关闭；onDestroy 先关闭描述符并异步自然收尾，不在主线程 join/等待；业务服务和数据库仍未实现 |
 | PathResolver | 已实现 | Mir2PathResolver 统一外部只读 `/sdcard/mir2`、APK assets 兜底和应用私有数据路径；Bitmap 仓库已有成对 WIL/WIX 读取 |
