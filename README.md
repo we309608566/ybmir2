@@ -35,4 +35,4 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
 - Compare source-derived MA9–MA47 and race-50 monster frame offsets against the actual 10th-anniversary archives before treating them as visually verified. Unsupported races, NPCs, and item appearances still use diagnostic markers.
 - Connect real RunGate combat messages and asynchronous world-entity updates through a persistent TCP event pump; current combat, skills, loot, and NPC dialogue are local mock simulation only.
 
-See [docs/canvas-contract.md](docs/canvas-contract.md) and [docs/resource-loading.md](docs/resource-loading.md).
+See [docs/canvas-contract.md](docs/canvas-contract.md), [docs/resource-loading.md](docs/resource-loading.md), and [docs/server-config.md](docs/server-config.md).
