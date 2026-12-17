@@ -89,10 +89,15 @@ public final class Mir2CombatWorld {
             if (appearance < 0 || elapsedMs <= 0) return;
             int frameDurationMs = Mir2NpcSpriteResolver.animationFrameDurationMs(appearance);
             int frameCount = Mir2NpcSpriteResolver.animationFrameCount(appearance);
-            long total = animationElapsedMs + Math.min(elapsedMs, 60_000L);
-            long ticks = total / frameDurationMs;
-            animationElapsedMs = total % frameDurationMs;
-            animationFrame = (int) ((animationFrame + ticks) % frameCount);
+            long ticks = elapsedMs / frameDurationMs;
+            long remainder = elapsedMs % frameDurationMs;
+            long accumulated = animationElapsedMs + remainder;
+            if (accumulated >= frameDurationMs) {
+                ticks++;
+                accumulated -= frameDurationMs;
+            }
+            animationElapsedMs = accumulated;
+            animationFrame = (int) ((animationFrame + ticks % frameCount) % frameCount);
         }
     }
 
