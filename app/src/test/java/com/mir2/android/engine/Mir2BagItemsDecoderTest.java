@@ -41,7 +41,8 @@ public class Mir2BagItemsDecoderTest {
     }
 
     @Test public void rejectsWrongMessageTruncationAndExcessiveCount() {
-        expectInvalid(new Mir2SessionResponse(200, 0, 0, 0, 0, "\\0\\0"));
+        expectInvalid(new Mir2SessionResponse(200, 0, 0, 0, 0,
+                new String(new byte[]{0, 0}, StandardCharsets.ISO_8859_1)));
         expectInvalid(new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_BAG_ITEMS, 1, 0, 0, 0,
                 new String(new byte[]{1, 0}, StandardCharsets.ISO_8859_1)));
         expectInvalid(new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_BAG_ITEMS, 65, 0, 0, 0,
