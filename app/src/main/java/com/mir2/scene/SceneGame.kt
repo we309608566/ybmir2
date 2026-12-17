@@ -15,6 +15,14 @@ class SceneGame : Scene {
     var playerY = 100f
         private set
 
+    fun pointerDown(x: Float, y: Float): Boolean {
+        if (walkRun.hit(x, y)) return true
+        return joystick.pointerDown(x, y)
+    }
+
+    fun pointerMove(x: Float, y: Float) { joystick.pointerMove(x, y) }
+    fun pointerUp() { joystick.pointerUp() }
+
     override fun update(deltaNanos: Long) {
         val v = joystick.vector
         if (!v.active) return
