@@ -296,6 +296,16 @@ public final class Mir2MockLoginSession {
         current.clickNpc(npcId);
     }
 
+    /** Sends a selected server-owned merchant dialogue link without local state mutation. */
+    public void selectMerchantDialog(int npcId, String tag) throws java.io.IOException {
+        Mir2SessionBackend current;
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+            current = protocolServer;
+        }
+        current.selectMerchantDialog(npcId, tag);
+    }
+
     /** Sends the selected original NPC dialogue link to the active server session. */
     public void merchantDialogSelect(int npcId, String tag) throws java.io.IOException {
         Mir2SessionBackend current;
