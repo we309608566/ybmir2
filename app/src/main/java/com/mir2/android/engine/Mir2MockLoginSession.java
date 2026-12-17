@@ -258,15 +258,23 @@ public final class Mir2MockLoginSession {
                 "**" + account + "/" + character.name + "/" + protocolServer.certification() + "/120040918/9");
         if (world.ident != Mir2LocalProtocolServer.SM_SEND_NOTICE) return false;
         Mir2SessionResponse[] startMessages = protocolServer.acknowledgeLoginNotice();
-        if (startMessages == null || startMessages.length != 3
-                || startMessages[0] == null || startMessages[1] == null || startMessages[2] == null
+        if (startMessages == null || (startMessages.length != 2 && startMessages.length != 3)
+                || startMessages[0] == null || startMessages[1] == null
                 || startMessages[0].ident != Mir2LocalProtocolServer.SM_NEW_MAP
                 || !"Biqi".equalsIgnoreCase(startMessages[0].body)
                 || startMessages[1].ident != Mir2LocalProtocolServer.SM_LOGON
                 || startMessages[1].param < 0 || startMessages[1].tag < 0
-                || (startMessages[1].series & 0xff) > 7
-                || startMessages[2].ident != Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
-                || startMessages[2].recog < -1) return false;
+                || (startMessages[1].series & 0xff) > 7) return false;
+        // The local mock emits SM_MAPDESCRIPTION with the initial sequence.
+        // A real TCP gate may send it asynchronously after SM_NEWMAP + SM_LOGON;
+        // do not reject a valid world entry while that event pump is pending.
+        int mapMusicId = -1;
+        if (startMessages.length == 3) {
+            if (startMessages[2] == null
+                    || startMessages[2].ident != Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
+                    || startMessages[2].recog < -1) return false;
+            mapMusicId = startMessages[2].recog;
+        }
         byte[] logonBody = startMessages[1].body.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
         if (logonBody.length < 12) return false;
         java.nio.ByteBuffer appearance = java.nio.ByteBuffer.wrap(logonBody)
@@ -282,7 +290,7 @@ public final class Mir2MockLoginSession {
         // Commit world state only after the complete map/logon pair and its
         // packed appearance block have passed validation.
         worldMapName = startMessages[0].body;
-        worldMapMusicId = startMessages[2].recog;
+        worldMapMusicId = mapMusicId;
         worldSpawnX = startMessages[1].param;
         worldSpawnY = startMessages[1].tag;
         worldDirection = startMessages[1].series & 0xff;
