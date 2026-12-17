@@ -77,9 +77,11 @@ public final class Mir2AssetStore implements Closeable {
             evictIfNeeded();
         }
         WzlWzxLibrary.Frame frame = library.readFrame(frameIndex);
-        if (frame != null && frame.pixelCount() <= maxCachedPixels) {
+        // Remember sparse/empty frames too: repeatedly asking for a zero-offset
+        // WZX entry should not reopen the same frame lookup on every render pass.
+        if (frame == null || frame.pixelCount() <= maxCachedPixels) {
             frameCache.put(frameKey, frame);
-            cachedPixels += frame.pixelCount();
+            if (frame != null) cachedPixels += frame.pixelCount();
             evictFramesIfNeeded();
         }
         return frame;
@@ -101,7 +103,7 @@ public final class Mir2AssetStore implements Closeable {
         while (frameCache.size() > maxCachedFrames || cachedPixels > maxCachedPixels) {
             Iterator<Map.Entry<String, WzlWzxLibrary.Frame>> iterator = frameCache.entrySet().iterator();
             Map.Entry<String, WzlWzxLibrary.Frame> eldest = iterator.next();
-            cachedPixels -= eldest.getValue().pixelCount();
+            if (eldest.getValue() != null) cachedPixels -= eldest.getValue().pixelCount();
             iterator.remove();
         }
     }
