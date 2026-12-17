@@ -555,6 +555,58 @@ public final class Mir2LoginCanvasView extends View {
         });
     }
 
+    private void showMerchantBagSelectionDialog(boolean repair) {
+        if (worldScene == null) return;
+        try {
+            List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> items =
+                    worldScene.combatWorld().serverBagItems();
+            if (items.isEmpty()) {
+                Toast.makeText(getContext(), "背包中没有可操作物品", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String[] labels = new String[items.size()];
+            for (int i = 0; i < items.size(); i++) {
+                com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(i);
+                labels[i] = "物品 #" + item.itemIndex + "  耐久 " + item.durability
+                        + "/" + item.maxDurability;
+            }
+            merchantDialog = new android.app.AlertDialog.Builder(getContext())
+                    .setTitle(repair ? "选择修理物品" : "选择出售物品")
+                    .setItems(labels, (dialog, which) -> {
+                        if (which < 0 || which >= items.size()) return;
+                        com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(which);
+                        new android.app.AlertDialog.Builder(getContext())
+                                .setMessage((repair ? "确认修理" : "确认出售") + " 物品 #"
+                                        + item.itemIndex + "？")
+                                .setPositiveButton("确认", (ignored, result) ->
+                                        executeSessionCommand(() -> {
+                                            if (repair) session.repairMerchantItem(item.makeIndex);
+                                            else session.sellMerchantItem(item.makeIndex);
+                                            return Boolean.TRUE;
+                                        }, (sent, failure) -> {
+                                            if (failure != null) {
+                                                loadError = (repair ? "修理" : "出售")
+                                                        + "请求失败：" + failure.getMessage();
+                                            } else {
+                                                Toast.makeText(getContext(), repair
+                                                        ? "已提交修理请求" : "已提交出售请求",
+                                                        Toast.LENGTH_SHORT).show();
+                                            }
+                                            invalidate();
+                                        }))
+                                .setNegativeButton("取消", null)
+                                .show();
+                    })
+                    .setNegativeButton("关闭", null)
+                    .create();
+            merchantDialog.setOnDismissListener(ignored -> merchantDialog = null);
+            merchantDialog.show();
+        } catch (IOException | RuntimeException error) {
+            loadError = "读取服务器背包失败：" + error.getMessage();
+            invalidate();
+        }
+    }
+
     private void showMerchantGoodsDialog(int npcId,
             List<com.mir2.android.engine.Mir2MerchantGoodsDecoder.Good> goods) {
         if (merchantDialog != null) merchantDialog.dismiss();
