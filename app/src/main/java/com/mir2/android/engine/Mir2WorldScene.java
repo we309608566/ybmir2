@@ -641,6 +641,11 @@ public final class Mir2WorldScene implements Closeable {
 
     public synchronized void clearServerMagicFireEventsForCaster(int casterId) throws IOException {
         ensureOpen();
+        if (casterId <= 0) {
+            pendingServerMagicFire.clear();
+            magicEffects.clear();
+            return;
+        }
         Iterator<Mir2MagicFireEventDecoder.Event> iterator = pendingServerMagicFire.iterator();
         while (iterator.hasNext()) {
             if (iterator.next().casterId == casterId) iterator.remove();
