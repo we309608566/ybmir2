@@ -42,6 +42,8 @@ public class Mir2WorldSceneTest {
         writeLibrary(data, "SmTiles", 1, 0);
         writeLibrary(data, "Objects", 1, 0);
         writeLibrary(data, "Hum", 600, 32, 96, 160, 232, 296);
+        writeLibrary(data, "Npc", 5000, 60);
+        writeLibrary(data, "Items", 128, 42);
         ByteBuffer mapData = ByteBuffer.allocate(52 + 4 * 4 * 12).order(ByteOrder.LITTLE_ENDIAN);
         mapData.putShort((short) 4).putShort((short) 4);
         byte[] title = "Biqi".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
@@ -55,6 +57,44 @@ public class Mir2WorldSceneTest {
         }
         Files.write(map.resolve("city.map"), mapData.array());
         return new Mir2ResourcePaths(root.toFile());
+    }
+
+    private static final class CountingRenderTarget implements SceneRenderer.RenderTarget {
+        int frameDraws;
+        private final SceneRenderer.DrawSurface surface = new SceneRenderer.DrawSurface() {
+            @Override public void fillRect(float l, float t, float r, float b, int c) { }
+            @Override public void strokeRect(float l, float t, float r, float b, int c, float w) { }
+            @Override public void line(float x1, float y1, float x2, float y2, int c, float w) { }
+            @Override public void text(String value, float x, float y, float size, int color) { }
+            @Override public void circle(float x, float y, float radius, int color, float stroke) { }
+            @Override public void drawFrame(WzlWzxLibrary.Frame frame, float x, float y) { frameDraws++; }
+            @Override public void drawFrameScaled(WzlWzxLibrary.Frame frame, float x, float y,
+                                                  float scaleX, float scaleY) { frameDraws++; }
+        };
+        @Override public void beginPass(SceneRenderer.Pass pass) { }
+        @Override public void applyCamera(CameraSystem camera) { }
+        @Override public void clearCamera() { }
+        @Override public SceneRenderer.DrawSurface drawSurface() { return surface; }
+        @Override public void endFrame() { }
+    }
+
+    @Test public void rendersOriginalNpcAndGroundItemFramesWhenServerLooksArePresent() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resources(), character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+
+            Mir2CombatWorld combat = world.combatWorld();
+            combat.addNpc(7, "比奇城守卫", 1, 1, 1, "欢迎来到比奇城。",
+                    java.util.Collections.singletonList("离开"));
+            combat.dropItem("疗伤药", 1, 1, 2, 42);
+
+            CountingRenderTarget withEntities = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), withEntities);
+            assertEquals(baseline.frameDraws + 2, withEntities.frameDraws);
+        }
     }
 
     @Test public void opensBiqiAndBuildsMapPlusOriginalHumanSpriteCommands() throws Exception {
