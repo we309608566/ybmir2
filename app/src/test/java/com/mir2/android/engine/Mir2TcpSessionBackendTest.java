@@ -437,7 +437,14 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(0, npcHeader[3]);
                         assertEquals(0, npcHeader[4]);
                         writeResponse(peer.getOutputStream(), Mir2ProtocolMessageIds.SM_MERCHANT_SAY,
-                                8200, "你好，勇士");
+                                8200, "比奇商人/欢迎光临\\<购买/buy>");
+                        byte[] choice = readClientFrame(peer.getInputStream());
+                        int[] choiceHeader = requestHeader(choice);
+                        assertEquals(Mir2LocalProtocolServer.CM_MERCHANT_DIALOG_SELECT, choiceHeader[1]);
+                        assertEquals(8200, choiceHeader[0]);
+                        assertEquals("buy", requestBody(choice));
+                        writeResponse(peer.getOutputStream(),
+                                Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE, 8200, "");
                         while (peer.getInputStream().read() != -1) { }
                     }
                 } catch (Throwable failure) {
@@ -545,7 +552,22 @@ public class Mir2TcpSessionBackendTest {
                     assertTrue("CM_CLICKNPC should receive the server merchant dialogue",
                             npcEvents.stream().anyMatch(event ->
                                     event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_SAY
-                                            && event.recog == 8200 && "你好，勇士".equals(event.body)));
+                                            && event.recog == 8200
+                                            && "比奇商人/欢迎光临\\<购买/buy>".equals(event.body)));
+                    backend.merchantDialogSelect(8200, "buy");
+                    java.util.List<Mir2SessionResponse> closeEvents = new java.util.ArrayList<>();
+                    long closeDeadline = System.nanoTime()
+                            + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+                    while (System.nanoTime() < closeDeadline
+                            && closeEvents.stream().noneMatch(event ->
+                                    event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE
+                                            && event.recog == 8200)) {
+                        closeEvents.addAll(backend.pollServerEvents(100));
+                    }
+                    assertTrue("merchant link selection should close or advance the server dialogue",
+                            closeEvents.stream().anyMatch(event ->
+                                    event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE
+                                            && event.recog == 8200));
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
