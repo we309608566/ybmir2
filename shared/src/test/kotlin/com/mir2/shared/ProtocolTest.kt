@@ -1,0 +1,27 @@
+package com.mir2.shared
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ProtocolTest {
+    @Test
+    fun encodesSixByteBigEndianHeader() {
+        val frame = Protocol.Frame(Protocol.Command.LOGIN, 0x1234, byteArrayOf(1, 2, 3))
+        val bytes = Protocol.encode(frame)
+        assertArrayEquals(byteArrayOf(0, 9, 0, 1, 0x12, 0x34, 1, 2, 3), bytes)
+        val (length, command, sequence) = Protocol.decodeHeader(bytes.copyOfRange(0, Protocol.HEADER_SIZE))
+        assertEquals(9, length)
+        assertEquals(Protocol.Command.LOGIN.id, command)
+        assertEquals(0x1234, sequence)
+    }
+
+    @Test
+    fun decodesEmptyPayloadFrame() {
+        val bytes = Protocol.encode(Protocol.Frame(Protocol.Command.PING, 7, byteArrayOf()))
+        val decoded = Protocol.decodeHeader(bytes.copyOfRange(0, Protocol.HEADER_SIZE))
+        assertEquals(Protocol.HEADER_SIZE, decoded.first)
+        assertEquals(Protocol.Command.PING.id, decoded.second)
+        assertEquals(7, decoded.third)
+    }
+}
