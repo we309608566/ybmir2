@@ -237,14 +237,26 @@ public final class Mir2LoginCanvasView extends View {
         if (update == null) return;
         if (event.ident == Mir2ProtocolMessageIds.SM_ALIVE
                 || event.ident == Mir2ProtocolMessageIds.SM_SKELETON) {
-            worldScene.updateServerMonsterAction(actorId, update.direction, update.action);
-            if (event.tag > 0 && event.param <= event.tag) {
-                worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
+            com.mir2.android.engine.Mir2CombatWorld.Actor existing =
+                    worldScene.combatWorld().monster(actorId);
+            if (existing != null) {
+                // Delphi uses Series for damage on these messages, not direction.
+                worldScene.updateServerMonsterAction(actorId, existing.direction, update.action);
+                if (event.tag > 0 && event.param <= event.tag) {
+                    worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
+                }
             }
             return;
         }
+        int actorDirection = update.direction;
+        if (event.ident == Mir2ProtocolMessageIds.SM_DEATH
+                || event.ident == Mir2ProtocolMessageIds.SM_NOW_DEATH) {
+            com.mir2.android.engine.Mir2CombatWorld.Actor existing =
+                    worldScene.combatWorld().monster(actorId);
+            actorDirection = existing == null ? 4 : existing.direction;
+        }
         worldScene.upsertServerMonster(update.id, update.tileX, update.tileY,
-                update.direction, update.feature, update.action);
+                actorDirection, update.feature, update.action);
         if (event.ident == Mir2ProtocolMessageIds.SM_DEATH
                 || event.ident == Mir2ProtocolMessageIds.SM_NOW_DEATH) {
             com.mir2.android.engine.Mir2CombatWorld.Actor actor =
