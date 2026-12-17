@@ -14,6 +14,6 @@ public class Mir2GroundItemSpriteResolverTest {
 
     @Test public void rejectsMissingOrOutOfRangeGroundItemLooks() {
         assertNull(Mir2GroundItemSpriteResolver.resolve(-1));
-        assertNull(Mir2GroundItemSpriteResolver.resolve(WzlWzxLibrary.MAX_FRAMES));
+        assertNull(Mir2GroundItemSpriteResolver.resolve(0x1_0000));
     }
 }
