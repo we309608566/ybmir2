@@ -591,9 +591,16 @@ public final class Mir2LoginCanvasView extends View {
                         .setItems(labels, (dialog, which) -> {
                             if (which < 0 || which >= items.size()) return;
                             com.mir2.android.engine.Mir2BagItemsDecoder.Item item = items.get(which);
-                            com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
-                                    scene.combatWorld().serverItemDefinition(item.itemIndex);
-                            String name = definition == null ? "物品 #" + item.itemIndex : definition.name;
+                            String name;
+                            try {
+                                com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef definition =
+                                        scene.combatWorld().serverItemDefinition(item.itemIndex);
+                                name = definition == null ? "物品 #" + item.itemIndex : definition.name;
+                            } catch (IOException | RuntimeException error) {
+                                loadError = "读取物品定义失败：" + error.getMessage();
+                                invalidate();
+                                return;
+                            }
                             new android.app.AlertDialog.Builder(getContext())
                                     .setTitle(name)
                                     .setMessage("耐久：" + item.durability + "/" + item.maxDurability
