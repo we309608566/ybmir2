@@ -203,8 +203,8 @@ public class Mir2CombatWorldTest {
         assertEquals(itemId, item.id);
         assertEquals(417, item.lookIndex);
         assertEquals(35, npc.appearance);
-        assertEquals(-1, world.dropItem("无外观物品", 1, 2, 2) > 0
-                ? world.groundItems().get(1).lookIndex : 0);
+        assertTrue(world.dropItem("无外观物品", 1, 2, 2) > 0);
+        assertEquals(-1, world.groundItems().get(1).lookIndex);
     }
 
     @Test public void rejectsInvalidEntitiesAndCapsWorldCollections() {
