@@ -185,6 +185,40 @@ public final class Mir2WorldScene implements Closeable {
                 // Weapon is optional for the default mock character.
             }
         }
+        for (Mir2CombatWorld.RemoteHuman remote : combatWorld.remoteHumans()) {
+            Mir2PlayerController controller = remote.controller();
+            float remoteX = controller.worldX();
+            float remoteY = controller.worldY();
+            float remoteSortY = remoteY + Mir2MapScene.CELL_HEIGHT / 2f;
+            try {
+                WzlWzxLibrary.Frame remoteBody = mapRuntime.readFrame(
+                        "Hum.wzl", controller.bodyFrameIndex());
+                commands.add(frameCommand(remoteBody, remoteX, remoteY, remoteSortY));
+            } catch (IOException | IndexOutOfBoundsException missingRemoteBody) {
+                // Preserve other actors if this archive lacks the selected human frame.
+            }
+            int remoteHairIndex = controller.hairFrameIndex();
+            if (remoteHairIndex >= 0) {
+                try {
+                    WzlWzxLibrary.Frame remoteHair = mapRuntime.readFrame("Hair.wzl", remoteHairIndex);
+                    if (remoteHair != null) commands.add(frameCommand(remoteHair, remoteX, remoteY, remoteSortY));
+                } catch (IOException | IndexOutOfBoundsException missingRemoteHair) { }
+            }
+            int remoteWeaponIndex = controller.weaponFrameIndex();
+            if (remoteWeaponIndex >= 0) {
+                try {
+                    WzlWzxLibrary.Frame remoteWeapon = mapRuntime.readFrame("Weapon.wzl", remoteWeaponIndex);
+                    if (remoteWeapon != null) commands.add(frameCommand(remoteWeapon, remoteX, remoteY, remoteSortY));
+                } catch (IOException | IndexOutOfBoundsException missingRemoteWeapon) { }
+            }
+            commands.add(new SceneRenderer.DrawCommand() {
+                @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
+                @Override public float worldY() { return remoteSortY; }
+                @Override public void draw(SceneRenderer.RenderContext context) {
+                    context.surface().text(remote.name(), remoteX + 12, remoteY - 24, 10, 0xffe0f2f1);
+                }
+            });
+        }
         for (Mir2CombatWorld.Actor monster : combatWorld.monsters()) {
             Mir2MonsterSpriteResolver.FrameRef sprite = Mir2MonsterSpriteResolver.resolve(
                     monster.race, monster.appearance, monster.direction, monster.action, monster.animationFrame);
