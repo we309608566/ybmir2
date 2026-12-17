@@ -17,6 +17,7 @@ class MapSceneRenderer(
     private val tileWidth: Float = 48f,
     private val tileHeight: Float = 32f,
     private val backdrop: Bitmap? = null,
+    private val frameOffset: (layer: Int, frameId: Int) -> Pair<Int, Int>? = { _, _ -> null },
     private val frameFor: (layer: Int, frameId: Int) -> Bitmap?
 ) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -55,10 +56,11 @@ class MapSceneRenderer(
                     if (screenCenterX < -tileWidth || screenCenterX > LOGICAL_WIDTH + tileWidth ||
                         screenCenterY < -tileHeight || screenCenterY > LOGICAL_HEIGHT + tileHeight) continue
                     val bitmap = frameFor(layer, id) ?: continue
+                    val offset = frameOffset(layer, id) ?: (0 to 0)
                     canvas.drawBitmap(
                         bitmap,
-                        screenCenterX - bitmap.width / 2f,
-                        screenCenterY - bitmap.height / 2f,
+                        screenCenterX - bitmap.width / 2f + offset.first,
+                        screenCenterY - bitmap.height / 2f + offset.second,
                         paint
                     )
                 }
