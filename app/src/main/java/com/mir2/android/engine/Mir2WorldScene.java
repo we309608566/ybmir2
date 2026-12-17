@@ -898,6 +898,16 @@ public final class Mir2WorldScene implements Closeable {
         }
     }
 
+    /** Test/server adapter for an explicitly identified door when a caller has its ID. */
+    public synchronized void updateServerDoor(int doorId, int tileX, int tileY,
+            boolean open, boolean locked) throws IOException {
+        updateServerDoor(tileX, tileY, open);
+        if (doorId > 0) {
+            long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
+            serverDoors.put(key, new DoorState(doorId, tileX, tileY, open, locked));
+        }
+    }
+
     public synchronized DoorState nearestServerDoor(int maxDistance) throws IOException {
         ensureOpen();
         if (maxDistance < 0) return null;
@@ -914,11 +924,21 @@ public final class Mir2WorldScene implements Closeable {
                 if (doorId <= 0 || mapRuntime.isDoorOpenAt(tileX, tileY)) continue;
                 long key = ((long) tileX << 32) | (tileY & 0xffffffffL);
                 DoorState tracked = serverDoors.get(key);
-                if (tracked != null && tracked.locked) continue;
+                if (tracked != null && (tracked.locked || tracked.open)) continue;
                 if (distance < nearestDistance) {
-                    nearest = new DoorState(doorId, tileX, tileY, false, false);
+                    nearest = tracked != null ? tracked
+                            : new DoorState(doorId, tileX, tileY, false, false);
                     nearestDistance = distance;
                 }
+            }
+        }
+        for (DoorState tracked : serverDoors.values()) {
+            if (tracked.locked || tracked.open) continue;
+            int distance = Math.abs(tracked.tileX - state.tileX)
+                    + Math.abs(tracked.tileY - state.tileY);
+            if (distance <= maxDistance && distance < nearestDistance) {
+                nearest = tracked;
+                nearestDistance = distance;
             }
         }
         return nearest;
