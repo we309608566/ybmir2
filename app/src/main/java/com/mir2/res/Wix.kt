@@ -3,18 +3,33 @@ package com.mir2.res
 import java.io.File
 import java.io.RandomAccessFile
 
-data class WixIndex(val offsets: IntArray) {
+data class WixIndex(
+    val title: String,
+    val versionFlag: Int,
+    val offsets: IntArray
+) {
     val size: Int get() = offsets.size
     operator fun get(index: Int): Int = offsets[index]
 }
 
 object Wix {
-    fun read(file: File, maxEntries: Int = 2_000_000): WixIndex {
+    private const val TITLE_BYTES = 40
+    private const val INDEX_HEADER_BYTES = 48
+    private const val MAX_ENTRIES = 2_000_000
+
+    /** P0 TWMIndexHeader: 40-byte short title, IndexCount, VerFlag, then int32 offsets. */
+    fun read(file: File, headerBytes: Int = INDEX_HEADER_BYTES): WixIndex {
         require(file.isFile) { "WIX missing: ${file.absolutePath}" }
+        require(headerBytes >= INDEX_HEADER_BYTES) { "WIX header size too small: $headerBytes" }
         RandomAccessFile(file, "r").use { raf ->
-            require(raf.length() >= 4) { "WIX header truncated: ${file.name}" }
+            require(raf.length() >= headerBytes) { "WIX header truncated: ${file.name}" }
+            val titleBytes = ByteArray(TITLE_BYTES)
+            raf.readFully(titleBytes)
+            val title = titleBytes.takeWhile { it.toInt() != 0 }.toByteArray().toString(Charsets.ISO_8859_1)
             val count = readIntLE(raf)
-            require(count in 0..maxEntries) { "WIX invalid entry count=$count file=${file.name}" }
+            val versionFlag = readIntLE(raf)
+            require(count in 0..MAX_ENTRIES) { "WIX invalid entry count=$count file=${file.name}" }
+            raf.seek(headerBytes.toLong())
             val bytesNeeded = count.toLong() * 4L
             require(raf.filePointer + bytesNeeded <= raf.length()) {
                 "WIX offset table truncated: ${file.name}, count=$count"
@@ -26,7 +41,7 @@ object Wix {
                 }
                 value
             }
-            return WixIndex(offsets)
+            return WixIndex(title, versionFlag, offsets)
         }
     }
 
