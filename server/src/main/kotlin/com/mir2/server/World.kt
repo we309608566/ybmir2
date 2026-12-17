@@ -5,6 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
 import com.mir2.shared.Protocol
 import com.mir2.shared.MovementCodec
+import com.mir2.shared.MovementCodec
 
 class World(private val db: Db, private val collisionMap: CollisionMap? = null) {
     data class Session(var account: String? = null, var character: Db.Character? = null)
