@@ -353,10 +353,17 @@ public final class Mir2MockLoginSession {
         synchronized (this) {
             requireStage(Stage.WORLD);
         }
-        // A movement request can wait on a remote RunGate socket. Do not retain
-        // the session monitor while waiting; scene teardown and status reads
-        // must remain responsive during that network round trip.
         return protocolServer.move(direction, run, collision);
+    }
+
+    /** Sends Delphi movement with the destination tile captured by the world scene. */
+    public Mir2SessionResponse move(int direction, boolean run, int targetX, int targetY,
+                                    Mir2MapCollision collision) throws java.io.IOException {
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+        }
+        // Keep the session monitor free while a remote RunGate confirms the movement.
+        return protocolServer.move(direction, run, targetX, targetY, collision);
     }
 
     /** Receives unsolicited world-state messages from the active RunGate backend. */
