@@ -4,14 +4,17 @@ import android.graphics.Bitmap
 import android.util.Log
 
 class WzlFrameStore(
-    libraries: List<WzlLibrary>,
+    libraries: Map<String, WzlLibrary>,
     cacheBytes: Int = (Runtime.getRuntime().maxMemory() / 8L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 ) {
-    private val byIndex = libraries.take(256)
+    private val names = libraries.keys.sortedBy { it.lowercase() }
+    private val byName = names.associateBy { it.lowercase() }
     private val handles = HandleTable(cacheBytes)
 
     init {
-        byIndex.forEachIndexed { libraryIndex, library ->
+        names.forEachIndexed { libraryIndex, name ->
+            val library = libraries.getValue(name)
+            require(libraryIndex <= 255) { "Too many WZL libraries: ${names.size}" }
             library.entries.forEach { entry ->
                 val handle = (libraryIndex shl 24) or (entry.index and 0x00ffffff)
                 handles.register(handle, FrameMeta(library.file, entry))
@@ -20,13 +23,18 @@ class WzlFrameStore(
         }
     }
 
-    /** Metadata is indexed eagerly; bitmap pixels are decoded only on first request. */
     @Synchronized
-    fun frame(handle: Int): Bitmap? {
+    fun frame(libraryName: String, frameIndex: Int): Bitmap? {
+        val canonical = byName[libraryName.lowercase()] ?: run {
+            Log.e(TAG, "Unknown WZL library=$libraryName")
+            return null
+        }
+        val libraryIndex = names.indexOf(canonical)
+        val handle = (libraryIndex shl 24) or (frameIndex and 0x00ffffff)
         handles.bitmap(handle)?.let { return it }
         val meta = handles.metadata(handle)
         if (meta == null) {
-            Log.e(TAG, "Unknown frame handle=0x${handle.toUInt().toString(16)}")
+            Log.e(TAG, "Unknown frame library=$libraryName index=$frameIndex")
             return null
         }
         val bitmap = PicDecoder.decode(meta.library, meta.entry.dataOffset.toLong())?.bitmap
