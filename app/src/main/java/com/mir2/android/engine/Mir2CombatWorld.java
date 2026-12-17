@@ -572,7 +572,7 @@ public final class Mir2CombatWorld {
     }
 
     public static boolean isNpcRace(int race) {
-        return race == 10 || race == 12 || race == 15 || race == 50;
+        return race == 50;
     }
 
     public synchronized void addNpc(int id, String name, int tileX, int tileY,
