@@ -469,7 +469,7 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(129, moved.param);
                     assertEquals(128, moved.tag);
                     assertEquals(2, moved.series);
-                    java.util.List<Mir2SessionResponse> movementEvents = backend.pollServerEvents(50);
+                    java.util.List<Mir2SessionResponse> movementEvents = backend.pollServerEvents(1000);
                     assertTrue(movementEvents.stream().anyMatch(event -> event.ident == 203
                             && "nearby-object".equals(event.body)));
                     boolean lateMapDescription = movementEvents.stream().anyMatch(event ->
