@@ -563,8 +563,8 @@ public class Mir2CombatWorldTest {
         Mir2CombatWorld.Npc npc = world.npc(77);
         assertNotNull(npc);
         assertEquals("比奇城守卫", npc.name);
-        assertEquals(23, npc.hp);
-        assertEquals(40, npc.maxHp);
+        assertEquals(23, npc.hp());
+        assertEquals(40, npc.maxHp());
         assertEquals(5, npc.tileX);
         assertEquals(6, npc.tileY);
         assertEquals(7, npc.direction);
@@ -572,8 +572,8 @@ public class Mir2CombatWorldTest {
 
         assertTrue(world.updateServerNpcAppearance(77, 50 | (43 << 16)));
         assertEquals("比奇城守卫", npc.name);
-        assertEquals(23, npc.hp);
-        assertEquals(40, npc.maxHp);
+        assertEquals(23, npc.hp());
+        assertEquals(40, npc.maxHp());
         assertEquals(43, npc.appearance);
     }
 
