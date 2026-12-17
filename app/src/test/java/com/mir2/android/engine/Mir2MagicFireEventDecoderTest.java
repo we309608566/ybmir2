@@ -21,15 +21,15 @@ public class Mir2MagicFireEventDecoderTest {
     @Test public void decodesDelphiBodyLayoutAndNormalizesEffectType() {
         byte[] targetX = new byte[] { 4, 3, 2, 1 };
         Mir2SessionResponse message = new Mir2SessionResponse(
-                Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 99, 0x11223344, 2, 6,
+                Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 99, 2, 6, 0x0102,
                 new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1));
         Mir2MagicFireEventDecoder.Event event = Mir2MagicFireEventDecoder.decode(message);
         assertEquals(99, event.casterId);
         assertEquals(2, event.effectType);
         assertEquals(6, event.effectNumber);
-        assertEquals(0x01020304, event.targetX);
-        assertEquals(0, event.targetY);
-        assertEquals(0x11223344, event.targetId);
+        assertEquals(2, event.targetX);
+        assertEquals(6, event.targetY);
+        assertEquals(0x01020304, event.targetId);
         assertTrue(event.delphiBodyLayout);
         assertEquals(0, event.renderEffectType()); // Delphi mtExplosion
     }
