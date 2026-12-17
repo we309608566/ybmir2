@@ -210,6 +210,7 @@ public final class Mir2LoginCanvasView extends View {
                 || event.ident == Mir2ProtocolMessageIds.SM_DISAPPEAR) {
             worldScene.removeServerMonster(actorId);
             worldScene.removeServerHuman(actorId);
+            worldScene.removeServerNpc(actorId);
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_USERNAME) {
@@ -218,6 +219,7 @@ public final class Mir2LoginCanvasView extends View {
             if (separator >= 0) name = name.substring(0, separator);
             worldScene.renameServerMonster(actorId, name);
             worldScene.renameServerHuman(actorId, name);
+            worldScene.renameServerNpc(actorId, name);
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_FEATURE_CHANGED) {
@@ -227,20 +229,50 @@ public final class Mir2LoginCanvasView extends View {
                     worldScene.combatWorld().monster(actorId);
             com.mir2.android.engine.Mir2CombatWorld.RemoteHuman human =
                     worldScene.combatWorld().remoteHuman(actorId);
-            if (newRace == 0 && monster != null) {
-                worldScene.removeServerMonster(actorId);
-                worldScene.upsertServerHuman(actorId, monster.tileX, monster.tileY,
-                        monster.direction, feature,
-                        com.mir2.android.engine.Mir2PlayerController.Motion.STAND);
-            } else if (newRace != 0 && human != null) {
-                com.mir2.android.engine.Mir2PlayerController controller = human.controller();
-                worldScene.removeServerHuman(actorId);
-                worldScene.upsertServerMonster(actorId, controller.tileX(), controller.tileY(),
-                        controller.direction(), feature,
-                        com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.STAND);
+            com.mir2.android.engine.Mir2CombatWorld.Npc npc =
+                    worldScene.combatWorld().npc(actorId);
+            if (newRace == 0) {
+                if (monster != null) {
+                    worldScene.removeServerMonster(actorId);
+                    worldScene.upsertServerHuman(actorId, monster.tileX, monster.tileY,
+                            monster.direction, feature,
+                            com.mir2.android.engine.Mir2PlayerController.Motion.STAND);
+                } else if (npc != null) {
+                    worldScene.removeServerNpc(actorId);
+                    worldScene.upsertServerHuman(actorId, npc.tileX, npc.tileY,
+                            npc.direction, feature,
+                            com.mir2.android.engine.Mir2PlayerController.Motion.STAND);
+                } else {
+                    worldScene.updateServerHumanFeature(actorId, feature);
+                }
+            } else if (com.mir2.android.engine.Mir2CombatWorld.isNpcRace(newRace)) {
+                if (monster != null) {
+                    worldScene.removeServerMonster(actorId);
+                    worldScene.upsertServerNpc(actorId, monster.tileX, monster.tileY,
+                            monster.direction, (feature >>> 16) & 0xffff);
+                } else if (human != null) {
+                    com.mir2.android.engine.Mir2PlayerController controller = human.controller();
+                    worldScene.removeServerHuman(actorId);
+                    worldScene.upsertServerNpc(actorId, controller.tileX(), controller.tileY(),
+                            controller.direction(), (feature >>> 16) & 0xffff);
+                } else {
+                    worldScene.updateServerNpcAppearance(actorId, feature);
+                }
             } else {
-                worldScene.updateServerMonsterFeature(actorId, feature);
-                worldScene.updateServerHumanFeature(actorId, feature);
+                if (npc != null) {
+                    worldScene.removeServerNpc(actorId);
+                    worldScene.upsertServerMonster(actorId, npc.tileX, npc.tileY,
+                            npc.direction, feature,
+                            com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.STAND);
+                } else if (human != null) {
+                    com.mir2.android.engine.Mir2PlayerController controller = human.controller();
+                    worldScene.removeServerHuman(actorId);
+                    worldScene.upsertServerMonster(actorId, controller.tileX(), controller.tileY(),
+                            controller.direction(), feature,
+                            com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.STAND);
+                } else {
+                    worldScene.updateServerMonsterFeature(actorId, feature);
+                }
             }
             return;
         }
@@ -315,9 +347,24 @@ public final class Mir2LoginCanvasView extends View {
                             com.mir2.android.engine.Mir2PlayerController.Motion.STAND);
                 }
             }
+            com.mir2.android.engine.Mir2CombatWorld.Npc npc =
+                    worldScene.combatWorld().npc(actorId);
+            if (npc != null && event.ident == Mir2ProtocolMessageIds.SM_ALIVE) {
+                worldScene.upsertServerNpc(actorId, update.tileX, update.tileY,
+                        update.direction, update.appearance);
+            }
             return;
         }
-        if (update.race == 0) {
+        if (update.isNpc()) {
+            worldScene.removeServerMonster(actorId);
+            worldScene.removeServerHuman(actorId);
+            worldScene.upsertServerNpc(update.id, update.tileX, update.tileY,
+                    update.direction, update.appearance);
+            return;
+        }
+        if (update.isHuman()) {
+            worldScene.removeServerMonster(actorId);
+            worldScene.removeServerNpc(actorId);
             com.mir2.android.engine.Mir2PlayerController.Motion motion;
             if (update.action == com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.WALK) {
                 motion = (event.ident == Mir2ProtocolMessageIds.SM_RUN
@@ -343,6 +390,8 @@ public final class Mir2LoginCanvasView extends View {
                     update.direction, update.feature, motion);
             return;
         }
+        worldScene.removeServerHuman(actorId);
+        worldScene.removeServerNpc(actorId);
         int actorDirection = update.direction;
         if (event.ident == Mir2ProtocolMessageIds.SM_DEATH
                 || event.ident == Mir2ProtocolMessageIds.SM_NOW_DEATH) {
