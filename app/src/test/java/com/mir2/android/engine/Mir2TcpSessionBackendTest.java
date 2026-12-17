@@ -130,16 +130,9 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(Mir2LocalProtocolServer.CM_HIT, header[1]);
                     assertEquals(3, header[2]);
 
-                    byte[] unrelated = Mir2ProtocolCodec.encodeMessage(
-                            Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, 0, 0, 0, 0);
-                    out.write(Mir2ProtocolCodec.serverFrame(
-                            Mir2ProtocolCodec.encodeString("Biqi").length == 0
-                                    ? unrelated : concat(unrelated,
-                                            Mir2ProtocolCodec.encodeString("Biqi"))));
-                    byte[] ack = Mir2ProtocolCodec.encodeMessage(
-                            Mir2LocalProtocolServer.SM_HIT, 0, 0, 0, 3);
-                    out.write(Mir2ProtocolCodec.serverFrame(ack));
-                    out.flush();
+                    writeResponse(out, Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, 0, "Biqi");
+                    writeResponseWithPosition(out, Mir2LocalProtocolServer.SM_HIT,
+                            0, 0, 0, 3);
                     while (in.read() != -1) { }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
