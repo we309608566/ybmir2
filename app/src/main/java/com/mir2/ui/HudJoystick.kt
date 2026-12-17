@@ -22,7 +22,7 @@ class HudJoystick(
             get() {
                 if (!active) return -1
                 val angle = Math.toDegrees(kotlin.math.atan2(y.toDouble(), x.toDouble()))
-                return (((angle + 360.0 + 22.5) % 360.0) / 45.0).toInt() % 8
+                return (((angle + 90.0 + 360.0 + 22.5) % 360.0) / 45.0).toInt() % 8
             }
     }
 
