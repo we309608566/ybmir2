@@ -252,11 +252,9 @@ public final class Mir2LoginCanvasView extends View {
             } else if (event.ident == Mir2ProtocolMessageIds.SM_DEATH
                     || event.ident == Mir2ProtocolMessageIds.SM_NOW_DEATH) {
                 worldScene.applyServerPlayerDeath();
-            } else if (event.ident == Mir2ProtocolMessageIds.SM_HIT
-                    || event.ident == Mir2ProtocolMessageIds.SM_HEAVY_HIT
-                    || event.ident == Mir2ProtocolMessageIds.SM_BIG_HIT) {
-                worldScene.applyServerPlayerAttack(event.ident, event.series & 0xff);
             }
+            // Delphi ClMain deliberately ignores SM_HIT-family echoes for g_MySelf:
+            // the local attack animation already began when CM_HIT was sent.
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_HIDE
