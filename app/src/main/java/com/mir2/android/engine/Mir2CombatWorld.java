@@ -49,6 +49,23 @@ public final class Mir2CombatWorld {
         }
     }
 
+    /** Remote human actor driven by server movement/action packets and original Hum/Hair/Weapon frames. */
+    public static final class RemoteHuman {
+        public final int id;
+        private String name;
+        private int feature;
+        private Mir2PlayerController controller;
+        private RemoteHuman(int id, String name, int feature, Mir2PlayerController controller) {
+            this.id = id;
+            this.name = name;
+            this.feature = feature;
+            this.controller = controller;
+        }
+        public String name() { return name; }
+        public int feature() { return feature; }
+        public Mir2PlayerController controller() { return controller; }
+    }
+
     public static final class GroundItem {
         public final int id;
         public final String name;
@@ -143,6 +160,7 @@ public final class Mir2CombatWorld {
     }
 
     private final Map<Integer, Monster> monsters = new LinkedHashMap<>();
+    private final Map<Integer, RemoteHuman> remoteHumans = new LinkedHashMap<>();
     private final Map<Integer, Item> items = new LinkedHashMap<>();
     private final Map<Integer, Npc> npcs = new LinkedHashMap<>();
     private final Map<String, Integer> inventory = new LinkedHashMap<>();
@@ -264,6 +282,76 @@ public final class Mir2CombatWorld {
      * Applies a source-decoded Delphi actor update. Only non-human races are inserted
      * into the monster renderer; the local player remains owned by Mir2PlayerController.
      */
+    /** Applies Delphi race-0 actor appearance and movement to the remote-human renderer. */
+    public synchronized boolean upsertServerHuman(int id, int tileX, int tileY, int direction,
+                                                  int feature, Mir2PlayerController.Motion motion) {
+        if (id <= 0 || direction < 0 || direction > 7 || motion == null) {
+            throw new IllegalArgumentException("invalid remote human update");
+        }
+        requireValidTile(tileX, tileY);
+        int race = feature & 0xff;
+        if (race != 0) {
+            remoteHumans.remove(id);
+            return false;
+        }
+        int weapon = (feature >>> 8) & 0xff;
+        int hair = (feature >>> 16) & 0xff;
+        int dress = (feature >>> 24) & 0xff;
+        int sex = dress & 1;
+        RemoteHuman human = remoteHumans.get(id);
+        if (human == null || human.feature != feature) {
+            Mir2PlayerController controller = new Mir2PlayerController(
+                    tileX, tileY, direction, dress, weapon, hair, sex);
+            human = new RemoteHuman(id, "玩家#" + id, feature, controller);
+            remoteHumans.put(id, human);
+        }
+        switch (motion) {
+            case WALK:
+                human.controller.applyServerPosition(tileX, tileY, direction, false);
+                break;
+            case RUN:
+                human.controller.applyServerPosition(tileX, tileY, direction, true);
+                break;
+            case ATTACK:
+                human.controller.beginAttack(Mir2LocalProtocolServer.CM_HIT, direction);
+                break;
+            case HEAVY_HIT:
+                human.controller.beginAttack(Mir2LocalProtocolServer.CM_HEAVY_HIT, direction);
+                break;
+            case SPELL:
+                human.controller.beginSpell();
+                break;
+            case STAND:
+            default:
+                human.controller.face(direction);
+                break;
+        }
+        return true;
+    }
+
+    public synchronized boolean renameServerHuman(int id, String name) {
+        RemoteHuman human = remoteHumans.get(id);
+        if (human == null || name == null || name.trim().isEmpty()) return false;
+        human.name = name.trim();
+        return true;
+    }
+
+    public synchronized boolean removeServerHuman(int id) {
+        return remoteHumans.remove(id) != null;
+    }
+
+    public synchronized List<RemoteHuman> remoteHumans() {
+        return Collections.unmodifiableList(new ArrayList<>(remoteHumans.values()));
+    }
+
+    public synchronized boolean updateServerHumanFeature(int id, int feature) {
+        RemoteHuman human = remoteHumans.get(id);
+        if (human == null) return false;
+        Mir2PlayerController old = human.controller;
+        Mir2PlayerController.Motion motion = old.motion();
+        return upsertServerHuman(id, old.tileX(), old.tileY(), old.direction(), feature, motion);
+    }
+
     public synchronized boolean upsertServerMonster(int id, int tileX, int tileY,
                                                     int direction, int feature,
                                                     Mir2MonsterSpriteResolver.Action action) {
