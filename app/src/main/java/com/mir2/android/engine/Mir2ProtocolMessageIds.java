@@ -39,6 +39,8 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_USERNAME = 42;
     public static final int SM_DIG_UP = 20;
     public static final int SM_MAGIC_FIRE = 638;
+    public static final int SM_MERCHANT_SAY = 643;
+    public static final int SM_MERCHANT_DIALOG_CLOSE = 644;
     public static final int SM_ITEM_SHOW = 610;
     public static final int SM_ITEM_HIDE = 611;
     public static final int SM_CLEAR_OBJECTS = 633;
