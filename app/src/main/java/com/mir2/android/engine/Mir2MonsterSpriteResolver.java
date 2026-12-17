@@ -272,7 +272,12 @@ public final class Mir2MonsterSpriteResolver {
 
     /** Original Delphi action tick interval in milliseconds for supported race families. */
     public static int frameDurationMs(int race, Action action) {
-        ActionInfo info = actionInfo(race, action);
+        return frameDurationMs(race, 0, action);
+    }
+
+    /** Appearance-aware duration for races whose animation family varies by appearance. */
+    public static int frameDurationMs(int race, int appearance, Action action) {
+        ActionInfo info = actionInfo(race, appearance, action);
         return info == null ? 0 : info.durationMs;
     }
 
