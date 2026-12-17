@@ -11,7 +11,7 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
 
     private data class Entry(val reader: WilReader)
     private val libraries = ConcurrentHashMap<String, Entry>()
-    private val decoded = ConcurrentHashMap<String, Bitmap>()
+    private val decoded = ConcurrentHashMap<String, WilReader.Frame>()
 
     override fun lib(id: String): AssetLibrary? {
         val normalized = id.substringBeforeLast('.', id).trim()
@@ -31,15 +31,18 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
         // whose action table has already resolved the absolute frame number.
         val index = frame
         val key = "${lib.id.lowercase()}:$index"
-        val bitmap = decoded[key] ?: runCatching {
-            entry.reader.decode(index).bitmap
+        val decodedFrame = decoded[key] ?: runCatching {
+            entry.reader.decode(index)
         }.getOrNull() ?: return null
-        decoded.putIfAbsent(key, bitmap)
-        return SpriteFrame(0, 0, bitmap.width, bitmap.height, null, key)
+        val frameData = decoded.putIfAbsent(key, decodedFrame) ?: decodedFrame
+        val shadowRect = frameData.shadow?.let { Rect(0, 0, frameData.width, frameData.height) }
+        return SpriteFrame(frameData.x, frameData.y, frameData.width, frameData.height, shadowRect, key)
     }
 
     /** CPU bitmap lookup used by the upload stage; GL upload must remain on the GL thread. */
-    override fun bitmap(textureKey: String): Bitmap? = decoded[textureKey]
+    override fun bitmap(textureKey: String): Bitmap? = decoded[textureKey]?.bitmap
+
+    override fun shadowBitmap(textureKey: String): Bitmap? = decoded[textureKey]?.shadow
 
     override fun palette(id: String): IntArray? {
         val library = lib(id) ?: return null
@@ -49,7 +52,10 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
     fun clearDecoded(recycle: Boolean = true) {
         val values = decoded.values.toList()
         decoded.clear()
-        if (recycle) values.distinct().forEach { if (!it.isRecycled) it.recycle() }
+        if (recycle) values.distinct().forEach {
+            if (!it.bitmap.isRecycled) it.bitmap.recycle()
+            it.shadow?.let { shadow -> if (!shadow.isRecycled) shadow.recycle() }
+        }
     }
 
     /** Release provider-held indexes and decoded frames during catalogue shutdown. */
