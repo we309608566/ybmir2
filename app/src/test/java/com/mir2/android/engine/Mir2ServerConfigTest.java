@@ -33,12 +33,21 @@ public class Mir2ServerConfigTest {
         assertInvalid("host=login.example.com\nport=7000\n");
         assertInvalid("host=login.example.com\nhost=other.example.com\nport=7000\nserver_name=一区\n");
         assertInvalid("host=login.example.com/path\nport=7000\nserver_name=一区\n");
+        assertInvalid("host=-login.example.com\nport=7000\nserver_name=一区\n");
+        assertInvalid("host=login-.example.com\nport=7000\nserver_name=一区\n");
+        assertInvalid("host=" + repeat('a', 64) + ".example.com\nport=7000\nserver_name=一区\n");
     }
 
     @Test public void rejectsInvalidPortsTimeoutsAndUnknownKeys() throws Exception {
         assertInvalid("host=login.example.com\nport=0\nserver_name=一区\n");
         assertInvalid("host=login.example.com\nport=7000\nserver_name=一区\nconnect_timeout_ms=100\n");
         assertInvalid("host=login.example.com\nport=7000\nserver_name=一区\npassword=secret\n");
+    }
+
+    private static String repeat(char value, int count) {
+        StringBuilder result = new StringBuilder(count);
+        for (int i = 0; i < count; i++) result.append(value);
+        return result.toString();
     }
 
     private static File write(String contents) throws Exception {
