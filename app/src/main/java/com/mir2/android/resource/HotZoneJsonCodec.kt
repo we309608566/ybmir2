@@ -8,7 +8,14 @@ import org.json.JSONObject
 /** Parses the documented hotzone JSON schema without changing its 320x200 coordinates. */
 object HotZoneJsonCodec {
     fun parse(json: String): List<HotZone> {
-        val root = JSONArray(json)
+        val trimmed = json.trimStart()
+        val root = if (trimmed.startsWith("[")) {
+            JSONArray(json)
+        } else {
+            val objectRoot = JSONObject(json)
+            if (objectRoot.has("zones")) objectRoot.getJSONArray("zones")
+            else JSONArray().put(objectRoot)
+        }
         return buildList(root.length()) {
             for (i in 0 until root.length()) {
                 val item = root.getJSONObject(i)
