@@ -56,8 +56,13 @@ class SceneGame(
         if (!v.active) { movementSendAccumulator = 0L; return }
         val speed = if (walkRun.isRunning) 0.005f else 0.0025f
         val dtMs = deltaNanos / 1_000_000f
-        playerX = (playerX + v.x * speed * dtMs).coerceIn(0f, 255f)
-        playerY = (playerY + v.y * speed * dtMs).coerceIn(0f, 255f)
+        val nextX = (playerX + v.x * speed * dtMs).coerceIn(0f, 255f)
+        val nextY = (playerY + v.y * speed * dtMs).coerceIn(0f, 255f)
+        val map = mapRenderer?.map
+        if (map == null || map.isWalkable(nextX.toInt(), nextY.toInt())) {
+            playerX = nextX
+            playerY = nextY
+        }
         movementSendAccumulator += deltaNanos
         if (movementSendAccumulator >= 200_000_000L) {
             movementSendAccumulator %= 200_000_000L
