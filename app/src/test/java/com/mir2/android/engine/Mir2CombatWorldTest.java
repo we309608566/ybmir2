@@ -162,6 +162,14 @@ public class Mir2CombatWorldTest {
         assertEquals(2, npc.options.size());
     }
 
+    @Test public void savedWorldCompatibilityRequiresMatchingMapIdentityAndDimensions() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8, "Biqi");
+        assertTrue(world.matchesMap("biqi", 8, 8));
+        assertFalse(world.matchesMap("Gong", 8, 8));
+        assertFalse(world.matchesMap("Biqi", 7, 8));
+        assertFalse(new Mir2CombatWorld(2, 2, 100, 50, 8, 8).matchesMap("Biqi", 8, 8));
+    }
+
     @Test public void entitySnapshotsAreImmutableAndNpcSnapshotsAreExposed() {
         Mir2CombatWorld world = new Mir2CombatWorld(0, 0, 100, 20);
         world.addNpc(7, "铁匠", 1, 0, "需要修理装备吗？", Arrays.asList("修理", "离开"));
