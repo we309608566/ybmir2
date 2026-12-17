@@ -13,6 +13,20 @@ Native Android client project for the Mir2 10th-anniversary resource and protoco
   - `/storage/emulated/0/mir2/Music` (optional map MP3 tracks)
 - The APK contains application code and the dragon-stone launcher icon, not the user's original resource archives.
 
+## Optional remote login gate
+
+When a real login gate is available, create `/storage/emulated/0/mir2/server.cfg`:
+
+```ini
+host=your-login-gate-host
+port=7000
+server_name=your-server-selection-name
+connect_timeout_ms=5000
+response_timeout_ms=10000
+```
+
+The host, port, and server-selection name must match the actual server configuration. Credentials are entered on the login screen and are not stored in this file. If the file is absent or invalid, the app keeps using the local mock server. The example values above are placeholders, not a working public server.
+
 ## Implemented in code
 
 - Native Android Canvas adapter and four-pass scene renderer (ground, decor, y-sorted objects, overlay).
