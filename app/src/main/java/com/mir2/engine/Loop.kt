@@ -1,29 +1,35 @@
 package com.mir2.engine
 
+import android.graphics.Canvas
 import android.view.SurfaceHolder
 import java.util.concurrent.atomic.AtomicBoolean
 
 class Loop(
     private val holder: SurfaceHolder,
     private val update: (Long) -> Unit,
-    private val render: (android.graphics.Canvas) -> Unit
+    private val render: (Canvas) -> Unit
 ) {
     private val running = AtomicBoolean(false)
-    private var thread: Thread? = null
+    @Volatile private var logicThread: Thread? = null
+    @Volatile private var renderThread: Thread? = null
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
-        thread = Thread(::runLoop, "mir2-render-loop").also { it.start() }
+        logicThread = Thread(::runLogic, "mir2-logic-loop").also { it.start() }
+        renderThread = Thread(::runRender, "mir2-render-loop").also { it.start() }
     }
 
     fun stop() {
         running.set(false)
-        thread?.interrupt()
-        try { thread?.join(1500) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
-        thread = null
+        logicThread?.interrupt()
+        renderThread?.interrupt()
+        join(logicThread)
+        join(renderThread)
+        logicThread = null
+        renderThread = null
     }
 
-    private fun runLoop() {
+    private fun runLogic() {
         val stepNs = 16_666_667L
         var previous = System.nanoTime()
         var accumulator = 0L
@@ -32,33 +38,57 @@ class Loop(
             accumulator += (now - previous).coerceAtMost(stepNs * 10)
             previous = now
             var steps = 0
-            while (accumulator >= stepNs && steps < MAX_CATCH_UP_STEPS) {
-                update(stepNs)
+            while (accumulator >= stepNs && steps < MAX_CATCH_UP_STEPS && running.get()) {
+                try {
+                    update(stepNs)
+                } catch (t: Throwable) {
+                    android.util.Log.e(TAG, "Logic update failed", t)
+                }
                 accumulator -= stepNs
                 steps++
             }
             if (steps == MAX_CATCH_UP_STEPS && accumulator >= stepNs) accumulator = 0
-            var canvas: android.graphics.Canvas? = null
+            sleepUntilNextStep(stepNs - accumulator.coerceAtMost(stepNs))
+        }
+    }
+
+    private fun runRender() {
+        val frameNs = 16_666_667L
+        while (running.get()) {
+            val started = System.nanoTime()
+            var canvas: Canvas? = null
             try {
                 canvas = holder.lockCanvas()
                 if (canvas != null) render(canvas)
             } catch (t: Throwable) {
-                if (running.get()) android.util.Log.e("Mir2Loop", "Render loop failed", t)
+                if (running.get()) android.util.Log.e(TAG, "Render loop failed", t)
             } finally {
                 if (canvas != null) {
                     try { holder.unlockCanvasAndPost(canvas) } catch (t: Throwable) {
-                        android.util.Log.e("Mir2Loop", "Post canvas failed", t)
+                        android.util.Log.e(TAG, "Post canvas failed", t)
                     }
                 }
             }
-            val elapsed = System.nanoTime() - now
-            val sleepNs = (stepNs - elapsed).coerceAtLeast(0L)
-            if (sleepNs > 0) {
-                try { Thread.sleep(sleepNs / 1_000_000L, (sleepNs % 1_000_000L).toInt()) }
-                catch (_: InterruptedException) { /* lifecycle stop */ }
-            }
+            sleepUntilNextStep(frameNs - (System.nanoTime() - started))
         }
     }
 
-    companion object { private const val MAX_CATCH_UP_STEPS = 5 }
+    private fun sleepUntilNextStep(nanos: Long) {
+        if (nanos <= 0L) return
+        try {
+            Thread.sleep(nanos / 1_000_000L, (nanos % 1_000_000L).toInt())
+        } catch (_: InterruptedException) {
+            // Lifecycle stop wakes both loops immediately.
+        }
+    }
+
+    private fun join(thread: Thread?) {
+        try { thread?.join(1500) }
+        catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+    }
+
+    companion object {
+        private const val MAX_CATCH_UP_STEPS = 5
+        private const val TAG = "Mir2Loop"
+    }
 }
