@@ -88,50 +88,24 @@ class WilWixBitmapRepository(
         val diskAccess = Mir2StorageAccess.canReadFixedResourceDirectory()
         if (!diskAccess) Log.w(TAG, "MIR2_STORAGE_PERMISSION_REQUIRED path=${root.absolutePath}")
 
-        fun resolve(read: (String) -> ByteArray?): Pair<ByteArray, ByteArray>? {
-            var wil: ByteArray? = null
-            var wix: ByteArray? = null
-
-            fun accept(name: String, expected: Mir2ArchiveKind? = null) {
-                val raw = read(name) ?: return
-                try {
-                    val detected = Mir2ArchiveDetector.decodeContainer(raw)
-                    when (detected.kind) {
-                        Mir2ArchiveKind.WIL -> {
-                            if (expected == null || expected == Mir2ArchiveKind.WIL) wil = detected.bytes
-                            else Log.e(TAG, "RESOURCE_TYPE_MISMATCH file=$name expected=$expected actual=WIL")
-                        }
-                        Mir2ArchiveKind.WIX -> {
-                            if (expected == null || expected == Mir2ArchiveKind.WIX) wix = detected.bytes
-                            else Log.e(TAG, "RESOURCE_TYPE_MISMATCH file=$name expected=$expected actual=WIX")
-                        }
-                        Mir2ArchiveKind.UNKNOWN ->
-                            Log.e(TAG, "RESOURCE_FORMAT_UNKNOWN file=$name code=1206")
-                    }
-                } catch (error: Exception) {
-                    Log.e(TAG, "RESOURCE_CONTAINER_DECODE_FAILED file=$name code=1207", error)
-                }
-            }
-
-            // Explicit extensions are validated by content, not trusted by name.
-            accept("$baseName.wil", Mir2ArchiveKind.WIL)
-            accept("$baseName.wix", Mir2ArchiveKind.WIX)
-            // A .zl may contain either kind; its payload decides which side it fills.
-            accept("$baseName.zl")
-            val data = wil
-            val index = wix
-            return if (data != null && index != null) data to index else null
+        fun readPairFrom(read: (String) -> ByteArray?): Pair<ByteArray, ByteArray>? {
+            val wil = read("$baseName.wil")
+            val wix = read("$baseName.wix")
+            if (wil == null || wix == null) return null
+            return wil to wix
         }
 
+        // The original client format is strictly the WIX index + WIL data pair.
+        // No .zl probing, decompression, content auto-detection, or mixed-source pair.
         if (diskAccess) {
-            resolve { name ->
+            readPairFrom { name ->
                 val file = File(root, name)
                 if (file.isFile && file.canRead()) file.readBytes() else null
             }?.let { return it }
         }
 
-        // APK fallback is treated as a complete pair; never mix disk and asset members.
-        resolve(::readAsset)?.let { return it }
+        // APK fallback is a complete pair; never mix disk and asset members.
+        readPairFrom(::readAsset)?.let { return it }
         Log.e(TAG, "WIL_WIX_PAIR_MISSING code=1201 base=$baseName")
         return null
     }
