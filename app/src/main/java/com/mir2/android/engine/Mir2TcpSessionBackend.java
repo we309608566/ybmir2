@@ -224,10 +224,11 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         // Nearby-world updates may be interleaved ahead of the movement ACK.
         // Keep receiving until the authoritative movement response is found,
         // preserving every unrelated packet for the world-event pump.
-        List<Mir2ProtocolPacket> packets = transport.exchangeRequestUntil(
-                message, 0, direction, 0, 0, new byte[0], responseTimeoutMs, expectedResponse);
+        List<Mir2ProtocolPacket> packets = transport.exchangeRequestUntilAny(
+                message, 0, direction, 0, 0, new byte[0], responseTimeoutMs,
+                expectedResponse, Mir2LocalProtocolServer.SM_MOVE_FAIL);
         Mir2SessionResponse result = responseWithIdent(
-                packets, expectedResponse, "CM_" + message);
+                packets, expectedResponse, Mir2LocalProtocolServer.SM_MOVE_FAIL, "CM_" + message);
         trace.add("CM_" + message + " dir=" + direction + " -> SM_" + result.ident);
         return result;
     }
@@ -314,22 +315,23 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
     }
 
     private Mir2SessionResponse responseWithIdent(List<Mir2ProtocolPacket> packets,
-                                                    int expectedIdent, String operation)
-            throws IOException {
+                                                    int expectedIdent, int alternateIdent,
+                                                    String operation) throws IOException {
         if (packets == null || packets.isEmpty()) {
             throw new SocketTimeoutException(operation + " returned no complete response packet");
         }
         Mir2SessionResponse response = null;
         for (Mir2ProtocolPacket packet : packets) {
             Mir2SessionResponse message = adapt(packet);
-            if (message.ident == expectedIdent && response == null) {
+            if ((message.ident == expectedIdent || message.ident == alternateIdent) && response == null) {
                 response = message;
             } else {
                 queueServerEvent(message);
             }
         }
         if (response == null) {
-            throw new IOException(operation + " omitted expected SM_" + expectedIdent);
+            throw new IOException(operation + " omitted movement response SM_"
+                    + expectedIdent + " or SM_" + alternateIdent);
         }
         return response;
     }
