@@ -41,9 +41,9 @@ v5 规定 Compose 三页（客户端设置、M2 服务器设置、服务运行�
 | Transport 抽象 | 部分实现 | 当前是 byte-stream transport/connect；尚无统一 send/onRecv/close 消息接口 |
 | Packet/LE framing | 部分实现 | 内部 7 字节 PacketFrame 编解码/流解码已实现但 checksum 未验证；另有独立 legacy 6-bit、TDefaultMessage、`#...!` 帧与 LegacyStreamSession，均未接入业务 handler |
 | Token bucket | 部分实现 | PacketStreamSession 与 LegacyStreamSession 已按完整入站包/帧挂限流；TCP listener 尚未实现 |
-| Service 生命周期 | 部分实现 | HandlerThread 和清理等待已加；持久化事务回滚、数据库尚未实现 |
+| Service 生命周期 | 部分实现 | 启动/销毁在同一生命周期锁下串行化；LocalSocket accept loop 异常退出自动关闭；onDestroy 先关闭描述符并异步自然收尾，不在主线程 join/等待；业务服务和数据库仍未实现 |
 | PathResolver | 已实现 | Mir2PathResolver 统一外部只读 `/sdcard/mir2`、APK assets 兜底和应用私有数据路径；Bitmap 仓库已有成对 WIL/WIX 读取 |
-| 配置热更 | 部分实现 | 热区 JSON reload 有骨架；统一 app.json、版本广播和缓存失效未闭环 |
+| 配置热更 | 部分实现 | 热区 JSON 优先级 reload、last-good 保留、文件观察、自有 executor 生命周期已实现；统一 app.json、版本广播和资源缓存失效未闭环 |
 | Compose 三页 | 未实现 | 当前 MainActivity 仍为原生 View 设置页 |
 | Choreographer/IRenderer | 未实现 | 尚无游戏场景渲染后端 |
 | SQLite 单写线程 | 部分实现 | core 已有有界 FIFO SerialDatabaseExecutor（单 worker、队列满拒绝、异常隔离、优雅 drain）；SQLiteOpenHelper/schema/迁移和业务 repository 尚未接入。 |
