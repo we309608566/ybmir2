@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.content.ComponentCallbacks2
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -23,6 +25,7 @@ class Libraries(private val root:File) {
     private val assetExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "MirAssetDecode").apply { isDaemon = true }
     }
+    private val closed = AtomicBoolean(false)
     private val pendingAssets = ConcurrentHashMap.newKeySet<AssetKey>()
     private val resolvedAssets = ConcurrentHashMap<AssetKey, ResolvedSprite>()
     // Non-owning references: the provider owns and recycles decoded shadow bitmaps.
@@ -36,6 +39,7 @@ class Libraries(private val root:File) {
      * work and returns null; later calls receive the completed frame metadata.
      */
     fun resolveSprite(libId:String, action:Int, frame:Int):ResolvedSprite? {
+        if (closed.get()) return null
         val key=AssetKey(libId, action, frame)
         resolvedAssets[key]?.let { return it }
         scheduleAsset(key)
@@ -44,6 +48,7 @@ class Libraries(private val root:File) {
 
     /** Returns a decoded CPU bitmap when ready; never performs disk I/O on the caller thread. */
     fun bitmap(libId:String, action:Int, frame:Int):Bitmap? {
+        if (closed.get()) return null
         val key=AssetKey(libId, action, frame)
         frameCache.get(key)?.let { return it }
         // A cache miss must never trigger provider decoding on the render caller.
@@ -53,6 +58,7 @@ class Libraries(private val root:File) {
     }
 
     fun shadowBitmap(libId:String, action:Int, frame:Int):Bitmap? {
+        if (closed.get()) return null
         val key=AssetKey(libId, action, frame)
         shadowCache[key]?.let { return it }
         // A completed lookup with no shadow must not trigger a decode on every render.
@@ -67,22 +73,23 @@ class Libraries(private val root:File) {
 
     /** Palette reads are also deferred so a first-use lookup cannot block rendering. */
     fun palette(libId:String):IntArray? {
+        if (closed.get()) return null
         paletteCache[libId]?.let { return it.copyOf() }
         if (pendingPalettes.add(libId)) {
-            assetExecutor.execute {
+            if (!submitAsset {
                 try {
                     providerChain.palette(libId)?.let { paletteCache[libId] = it.copyOf() }
                 } finally {
                     pendingPalettes.remove(libId)
                 }
-            }
+            }) pendingPalettes.remove(libId)
         }
         return null
     }
 
     private fun scheduleAsset(key:AssetKey) {
-        if (!pendingAssets.add(key)) return
-        assetExecutor.execute {
+        if (closed.get() || !pendingAssets.add(key)) return
+        if (!submitAsset {
             try {
                 providerChain.resolve(key.libId, key.action, key.frame)?.let { resolved ->
                     resolvedAssets[key] = resolved
@@ -100,6 +107,17 @@ class Libraries(private val root:File) {
             } finally {
                 pendingAssets.remove(key)
             }
+        }) pendingAssets.remove(key)
+    }
+
+    /** Submit safely so late render/lifecycle callbacks cannot leak pending keys after close. */
+    private fun submitAsset(task: () -> Unit): Boolean {
+        if (closed.get()) return false
+        return try {
+            assetExecutor.execute(task)
+            true
+        } catch (_: RejectedExecutionException) {
+            false
         }
     }
 
@@ -290,6 +308,7 @@ class Libraries(private val root:File) {
         return match ?: direct
     }
     fun close() {
+        if (!closed.compareAndSet(false, true)) return
         executor.shutdownNow()
         assetExecutor.shutdownNow()
         pendingAssets.clear()
