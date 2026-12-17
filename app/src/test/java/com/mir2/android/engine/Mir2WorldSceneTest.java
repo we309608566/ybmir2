@@ -101,6 +101,18 @@ public class Mir2WorldSceneTest {
                     java.util.Collections.singletonList("离开"));
             combat.addNpc(8, "MA46特效NPC", 1, 2, 42, "欢迎。",
                     java.util.Collections.singletonList("离开"));
+            assertTrue(world.updateNpcFacing(7, 6));
+            assertEquals(6, combat.npcs().get(0).direction);
+            assertFalse(world.updateNpcFacing(999, 3));
+            boolean invalidDirectionRejected = false;
+            try {
+                world.updateNpcFacing(7, 8);
+            } catch (IllegalArgumentException expected) {
+                invalidDirectionRejected = true;
+            }
+            assertTrue(invalidDirectionRejected);
+            assertEquals("invalid updates must not mutate scene entity facing",
+                    6, combat.npcs().get(0).direction);
             combat.dropItem("疗伤药", 1, 1, 2, 42);
             combat.advanceAnimation(200);
 
