@@ -133,7 +133,7 @@ public final class Mir2LoginCanvasView extends View {
             engine.stopMapMusic();
             return;
         }
-        try { engine.playMapMusic(mapMusicId + ".mp3"); }
+        try { engine.playMapMusic(mapMusicId); }
         catch (IOException | RuntimeException ignored) {
             // Missing optional Music/<id>.mp3 never blocks world entry or movement.
         }
