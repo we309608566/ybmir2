@@ -9,7 +9,8 @@ class WzlFrameStore(
 ) {
     private val names = libraries.keys.sortedBy { it.lowercase() }
     private val byName = names.associateBy { it.lowercase() }
-    private val handles = HandleTable(cacheBytes)
+    private val bitmapPool = BitmapPool((cacheBytes / 4).coerceAtLeast(1024))
+    private val handles = HandleTable(cacheBytes) { bitmapPool.release(it) }
     private val fallback = FallbackChain(libraries)
 
     init {
@@ -35,14 +36,14 @@ class WzlFrameStore(
         handles.bitmap(handle)?.let { return it }
         val bitmap = fallback.resolve(canonical, frameIndex) { library, index ->
             val entry = library.entries.getOrNull(index) ?: return@resolve null
-            PicDecoder.decode(library.file, entry.dataOffset.toLong())?.bitmap
+            PicDecoder.decode(library.file, entry.dataOffset.toLong(), bitmapPool)?.bitmap
         }
         if (bitmap != null) handles.putBitmap(handle, bitmap)
         return bitmap
     }
 
     fun clearDecoded() = handles.clearDecoded()
-    fun clear() = handles.clear()
+    fun clear() { handles.clear(); bitmapPool.clear() }
 
     companion object { private const val TAG = "Mir2FrameStore" }
 }
