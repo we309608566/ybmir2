@@ -118,6 +118,7 @@ public final class Mir2LoginCanvasView extends View {
         stopWorldEventPump();
         if (session != null) session.close();
         session = newSession;
+        learnedMagics = Collections.emptyList();
         selectedServerName = null;
         showingServerSelect = false;
         showingCharacterSelect = false;
@@ -744,6 +745,7 @@ public final class Mir2LoginCanvasView extends View {
         resetJoystickState();
         if (session != null) session.close();
         session = new Mir2MockLoginSession();
+        learnedMagics = Collections.emptyList();
         loginCommands = Collections.emptyList();
         loginAccount = Mir2LoginScene.DEFAULT_ACCOUNT;
         loginPassword = Mir2LoginScene.DEFAULT_PASSWORD;
