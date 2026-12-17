@@ -162,8 +162,35 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
         }
     }
 
+    /** Sends one request and waits through interleaved events for any accepted response ID. */
+    public List<Mir2ProtocolPacket> exchangeRequestUntilAny(int ident, int recog, int param, int tag,
+                                                             int series, byte[] encodedBody,
+                                                             int responseTimeoutMs, int... terminalIdents)
+            throws IOException {
+        if (responseTimeoutMs < 1 || terminalIdents == null || terminalIdents.length == 0) {
+            throw new IllegalArgumentException("response timeout and terminal message IDs are required");
+        }
+        for (int terminalIdent : terminalIdents) {
+            if (terminalIdent < 0 || terminalIdent > 0xffff) {
+                throw new IllegalArgumentException("terminal message ID is outside uint16 range");
+            }
+        }
+        synchronized (exchangeLock) {
+            sendRequest(ident, recog, param, tag, series, encodedBody);
+            return readUntilAny(responseTimeoutMs, terminalIdents, "MIR2 gate response");
+        }
+    }
+
     private List<Mir2ProtocolPacket> readUntilIdent(int responseTimeoutMs, int terminalIdent,
                                                      String operation) throws IOException {
+        return readUntilAny(responseTimeoutMs, new int[]{terminalIdent}, operation);
+    }
+
+    private List<Mir2ProtocolPacket> readUntilAny(int responseTimeoutMs, int[] terminalIdents,
+                                                  String operation) throws IOException {
+        if (terminalIdents == null || terminalIdents.length == 0) {
+            throw new IllegalArgumentException("at least one terminal message identifier is required");
+        }
         final Socket active;
         final int previousTimeout;
         synchronized (this) {
@@ -192,7 +219,9 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
                 if (chunk.isEmpty()) continue;
                 collected.addAll(chunk);
                 for (Mir2ProtocolPacket packet : chunk) {
-                    if (packet.ident == terminalIdent) return collected;
+                    for (int terminalIdent : terminalIdents) {
+                        if (packet.ident == terminalIdent) return collected;
+                    }
                 }
             }
         } catch (IOException failure) {
