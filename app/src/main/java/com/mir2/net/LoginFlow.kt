@@ -9,7 +9,8 @@ import java.nio.ByteOrder
 
 class LoginFlow(
     private val gate: GateClient,
-    private val onState: (State) -> Unit
+    private val onState: (State) -> Unit,
+    private val onMagicList: (List<com.mir2.ui.MagicSlot>) -> Unit = {}
 ) {
     enum class State { DISCONNECTED, CONNECTING, LOGIN, SERVER_SELECT, CHARACTER_SELECT, ENTERING, IN_GAME, ERROR }
 
@@ -45,6 +46,7 @@ class LoginFlow(
             Protocol.Command.SELECT_CHAR -> { state = State.CHARACTER_SELECT; onState(state) }
             Protocol.Command.MAP_INFO -> { state = State.ENTERING; onState(state) }
             Protocol.Command.PLAYER_LIST -> { state = State.IN_GAME; onState(state) }
+            Protocol.Command.MAGIC_LIST -> onMagicList(parseMagicList(frame.payload))
             Protocol.Command.ERROR -> { state = State.ERROR; onState(state) }
             else -> Unit
         }
@@ -65,6 +67,19 @@ class LoginFlow(
         val payload = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)
             .put(direction.toByte()).putShort(targetX.toShort()).putShort(targetY.toShort()).put(if (running) 1 else 0).putShort(0).array()
         gate.send(Protocol.Command.MOVE, payload)
+    }
+
+    private fun parseMagicList(payload: ByteArray): List<com.mir2.ui.MagicSlot> {
+        if (payload.size < 2) return emptyList()
+        val buffer = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN)
+        val count = buffer.short.toInt() and 0xffff
+        require(count <= 64 && buffer.remaining() >= count * 7) { "Invalid MAGIC_LIST payload size=${payload.size} count=$count" }
+        return List(count) {
+            val id = buffer.short.toInt() and 0xffff
+            val handle = buffer.int
+            val enabled = buffer.get().toInt() != 0
+            com.mir2.ui.MagicSlot(id, handle, enabled)
+        }
     }
 
     private fun writeString(out: DataOutputStream, value: String) {
