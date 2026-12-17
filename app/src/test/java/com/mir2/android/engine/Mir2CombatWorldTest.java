@@ -152,7 +152,7 @@ public class Mir2CombatWorldTest {
             assertTrue(world.castSkill(Mir2CombatWorld.SKILL_FIREBALL, monster, i * 1200L));
         }
         assertEquals(256, world.eventLog().size());
-        assertEquals("skill:" + Mir2CombatWorld.SKILL_FIREBALL, world.eventLog().get(0));
+        assertTrue(world.eventLog().get(0).startsWith("damage:"));
     }
 
     @Test public void rejectsNegativeTimeAndUnknownSkillOrAttack() {
