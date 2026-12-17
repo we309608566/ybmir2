@@ -317,28 +317,36 @@ public final class Mir2CombatWorld {
                 human.controller.applyServerPosition(tileX, tileY, direction, true);
                 break;
             case ATTACK:
+                human.controller.applyServerPosition(tileX, tileY, direction, false);
                 human.controller.beginAttack(Mir2LocalProtocolServer.CM_HIT, direction);
                 break;
             case HEAVY_HIT:
+                human.controller.applyServerPosition(tileX, tileY, direction, false);
                 human.controller.beginAttack(Mir2LocalProtocolServer.CM_HEAVY_HIT, direction);
                 break;
             case BIG_HIT:
+                human.controller.applyServerPosition(tileX, tileY, direction, false);
                 human.controller.beginBigHit(direction);
                 break;
             case SPELL:
+                human.controller.applyServerPosition(tileX, tileY, direction, false);
                 human.controller.beginSpell();
                 break;
             case STRUCK:
+                human.controller.applyServerPosition(tileX, tileY, direction, false);
                 human.controller.beginStruck();
                 break;
             case DIE:
+                human.controller.applyServerPosition(tileX, tileY, direction, false);
                 human.controller.beginDeath();
                 break;
             case SIT_DOWN:
+                human.controller.applyServerPosition(tileX, tileY, direction, false);
                 human.controller.beginSitDown();
                 break;
             case STAND:
             default:
+                human.controller.applyServerPosition(tileX, tileY, direction, false);
                 human.controller.face(direction);
                 break;
         }
