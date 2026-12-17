@@ -111,7 +111,13 @@ public final class Mir2AssetStore implements Closeable {
             openLibraries.put(key, library);
             evictIfNeeded();
         }
-        WzlWzxLibrary.Frame frame = library.readFrame(frameIndex);
+        WzlWzxLibrary.Frame frame;
+        try {
+            frame = library.readFrame(frameIndex);
+        } catch (IOException failure) {
+            throw new IOException("Unable to decode " + pair.image.getAbsolutePath()
+                    + " frame[" + frameIndex + "]: " + failure.getMessage(), failure);
+        }
         // Remember sparse/empty frames too: repeatedly asking for a zero-offset
         // WZX entry should not reopen the same frame lookup on every render pass.
         if (frame == null || frame.pixelCount() <= maxCachedPixels) {
