@@ -36,6 +36,10 @@ public interface Mir2SessionBackend {
     default void pickup() throws IOException {
         throw new UnsupportedOperationException("ground-item pickup is not supported by this backend");
     }
+    /** Sends Delphi CM_CLICKNPC with the server-owned NPC object ID. */
+    default void clickNpc(int npcId) throws IOException {
+        throw new UnsupportedOperationException("NPC interaction is not supported by this backend");
+    }
     /** True when the backend can submit the original fixed-layout registration payload. */
     default boolean supportsRegistrationProfile() { return false; }
     /** Sends CM_ADDNEWUSER with the original TUserEntry + TUserEntryAdd buffers. */
