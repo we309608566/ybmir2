@@ -26,6 +26,8 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
     private int runPort;
     private int certification;
     private boolean protocolVersionSent;
+    private Mir2SessionResponse pendingNewMap;
+    private final List<Mir2SessionResponse> pendingServerEvents = new ArrayList<>();
 
     public Mir2TcpSessionBackend(String loginHost, int loginPort) {
         this(loginHost, loginPort, 5000, 10000);
@@ -141,39 +143,66 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
                 throw new IOException("RunGate endpoint was not supplied by SM_STARTPLAY");
             }
             transport.close();
+            protocolVersionSent = false;
+            pendingNewMap = null;
+            pendingServerEvents.clear();
             transport.connect(runHost, runPort, connectTimeoutMs, responseTimeoutMs);
-            List<Mir2ProtocolPacket> packets = transport.exchangeRawRequest(
-                    Mir2ProtocolCodec.encodeString(raw), responseTimeoutMs);
-            Mir2SessionResponse result = firstResponse(packets, "RAW_RUN_LOGIN");
-            trace.add("RAW_RUN_LOGIN -> SM_" + result.ident);
-            return result;
+            // RunGate is a new TCP connection and requires its own CM_PROTOCOL negotiation.
+            ensureProtocolVersionSent();
+            List<Mir2ProtocolPacket> packets = transport.exchangeRawRequestUntil(
+                    Mir2ProtocolCodec.encodeString(raw), responseTimeoutMs,
+                    Mir2LocalProtocolServer.SM_SEND_NOTICE);
+            Mir2SessionResponse notice = null;
+            for (Mir2ProtocolPacket packet : packets) {
+                Mir2SessionResponse message = adapt(packet);
+                if (message.ident == Mir2LocalProtocolServer.SM_NEW_MAP) {
+                    pendingNewMap = message;
+                } else if (message.ident == Mir2LocalProtocolServer.SM_SEND_NOTICE) {
+                    notice = message;
+                } else {
+                    queueServerEvent(message);
+                }
+            }
+            if (pendingNewMap == null || notice == null || pendingNewMap.body.isEmpty()) {
+                throw new IOException("RunGate login omitted SM_NEWMAP or SM_SEND_NOTICE");
+            }
+            trace.add("RAW_RUN_LOGIN -> SM_NEWMAP + SM_SEND_NOTICE");
+            return notice;
         } catch (IOException failure) {
+            protocolVersionSent = false;
             throw new IllegalStateException("MIR2 RunGate login failed", failure);
         }
     }
 
     @Override public synchronized Mir2SessionResponse[] acknowledgeLoginNotice() {
         try {
-            List<Mir2ProtocolPacket> packets = transport.exchangeRequest(
+            List<Mir2ProtocolPacket> packets = transport.exchangeRequestUntil(
                     Mir2LocalProtocolServer.CM_LOGIN_NOTICE_OK, 0, 0, 0, 0,
-                    new byte[0], responseTimeoutMs, 3);
-            if (packets.size() < 3) {
-                throw new IOException("RunGate notice acknowledgement returned fewer than three start packets");
+                    new byte[0], responseTimeoutMs, Mir2LocalProtocolServer.SM_MAP_DESCRIPTION);
+            Mir2SessionResponse logon = null;
+            Mir2SessionResponse mapDescription = null;
+            for (Mir2ProtocolPacket packet : packets) {
+                Mir2SessionResponse message = adapt(packet);
+                if (message.ident == Mir2LocalProtocolServer.SM_NEW_MAP && pendingNewMap == null) {
+                    pendingNewMap = message;
+                } else if (message.ident == Mir2LocalProtocolServer.SM_LOGON) {
+                    logon = message;
+                } else if (message.ident == Mir2LocalProtocolServer.SM_MAP_DESCRIPTION) {
+                    mapDescription = message;
+                } else {
+                    queueServerEvent(message);
+                }
             }
-            Mir2SessionResponse[] result = new Mir2SessionResponse[3];
-            result[0] = adapt(packets.get(0));
-            result[1] = adapt(packets.get(1));
-            result[2] = adapt(packets.get(2));
-            if (result[0].ident != Mir2LocalProtocolServer.SM_NEW_MAP
-                    || result[1].ident != Mir2LocalProtocolServer.SM_LOGON
-                    || result[2].ident != Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
-                    || result[2].body.trim().isEmpty()) {
-                throw new IOException("RunGate start packet order or map music description is invalid");
+            if (pendingNewMap == null || logon == null || mapDescription == null
+                    || pendingNewMap.body.isEmpty() || mapDescription.recog < -1) {
+                throw new IOException("RunGate notice acknowledgement omitted map, logon or map description");
             }
-            trace.add("CM_LOGIN_NOTICE_OK -> SM_" + result[0].ident + "+SM_" + result[1].ident
-                    + "+SM_" + result[2].ident);
+            Mir2SessionResponse[] result = new Mir2SessionResponse[]{pendingNewMap, logon, mapDescription};
+            pendingNewMap = null;
+            trace.add("CM_LOGIN_NOTICE_OK -> SM_NEWMAP + SM_LOGON + SM_MAPDESCRIPTION");
             return result;
         } catch (IOException failure) {
+            protocolVersionSent = false;
             throw new IllegalStateException("MIR2 RunGate start sequence failed", failure);
         }
     }
@@ -217,6 +246,18 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
 
     @Override public String[] registrationProfile(String account) {
         return null;
+    }
+
+    private void queueServerEvent(Mir2SessionResponse message) {
+        if (pendingServerEvents.size() == 512) pendingServerEvents.remove(0);
+        pendingServerEvents.add(message);
+    }
+
+    /** Drains non-transition SM packets received during the login handshake for the future event pump. */
+    public synchronized List<Mir2SessionResponse> drainServerEvents() {
+        List<Mir2SessionResponse> result = new ArrayList<>(pendingServerEvents);
+        pendingServerEvents.clear();
+        return Collections.unmodifiableList(result);
     }
 
     @Override public synchronized List<String> trace() {
