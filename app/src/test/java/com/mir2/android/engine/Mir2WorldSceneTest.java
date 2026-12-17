@@ -489,6 +489,25 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void seededMockWorldUsesOriginalStrawmanAndBaseNpcFramesWhenAvailable() throws Exception {
+        Mir2ResourcePaths paths = resources();
+        writeLibrary(paths.data().toPath(), "Mon3", 2561, 2560);
+        writeLibrary(paths.data().toPath(), "Npc", 1, 0);
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(paths, character, 4, 128)) {
+            SceneRenderer renderer = new SceneRenderer();
+            CountingRenderTarget baseline = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), baseline);
+
+            world.seedLocalMockScenario();
+            CountingRenderTarget withEntities = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), withEntities);
+            assertEquals("the strawman and mock guard should use original WZL frames",
+                    baseline.frameDraws + 2, withEntities.frameDraws);
+        }
+    }
+
     @Test public void localMockScenarioSeedsOnlyWalkableEntitiesAndIsIdempotent() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
