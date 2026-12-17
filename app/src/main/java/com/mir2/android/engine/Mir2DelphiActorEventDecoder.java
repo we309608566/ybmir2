@@ -62,15 +62,6 @@ public final class Mir2DelphiActorEventDecoder {
             case Mir2ProtocolMessageIds.SM_BACKSTEP:
             case Mir2ProtocolMessageIds.SM_HORSE_RUN:
                 return Mir2MonsterSpriteResolver.Action.WALK;
-            case Mir2ProtocolMessageIds.SM_HIT:
-            case Mir2ProtocolMessageIds.SM_HEAVY_HIT:
-            case Mir2ProtocolMessageIds.SM_BIG_HIT:
-            case Mir2ProtocolMessageIds.SM_POWER_HIT:
-            case Mir2ProtocolMessageIds.SM_LONG_HIT:
-            case Mir2ProtocolMessageIds.SM_WIDE_HIT:
-            case Mir2ProtocolMessageIds.SM_CRUSH_HIT:
-            case Mir2ProtocolMessageIds.SM_TWIN_HIT:
-                return Mir2MonsterSpriteResolver.Action.ATTACK;
             case Mir2ProtocolMessageIds.SM_DEATH:
                 return Mir2MonsterSpriteResolver.Action.DIE;
             case Mir2ProtocolMessageIds.SM_NOW_DEATH:
