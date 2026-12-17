@@ -23,22 +23,24 @@ public final class Mir2MonsterSpriteResolver {
         final int start;
         final int frames;
         final int skip;
-        ActionInfo(int start, int frames, int skip) {
+        final int durationMs;
+        ActionInfo(int start, int frames, int skip, int durationMs) {
             this.start = start;
             this.frames = frames;
             this.skip = skip;
+            this.durationMs = durationMs;
         }
         int frame(int direction, int animationFrame) {
             return start + direction * (frames + skip) + animationFrame;
         }
     }
 
-    private static final ActionInfo MA14_STAND = new ActionInfo(0, 4, 6);
-    private static final ActionInfo MA14_WALK = new ActionInfo(80, 6, 4);
-    private static final ActionInfo MA14_ATTACK = new ActionInfo(160, 6, 4);
-    private static final ActionInfo MA14_STRUCK = new ActionInfo(240, 2, 0);
-    private static final ActionInfo MA14_DIE = new ActionInfo(260, 10, 0);
-    private static final ActionInfo MA14_DEATH = new ActionInfo(340, 10, 0);
+    private static final ActionInfo MA14_STAND = new ActionInfo(0, 4, 6, 200);
+    private static final ActionInfo MA14_WALK = new ActionInfo(80, 6, 4, 160);
+    private static final ActionInfo MA14_ATTACK = new ActionInfo(160, 6, 4, 100);
+    private static final ActionInfo MA14_STRUCK = new ActionInfo(240, 2, 0, 100);
+    private static final ActionInfo MA14_DIE = new ActionInfo(260, 10, 0, 120);
+    private static final ActionInfo MA14_DEATH = new ActionInfo(340, 10, 0, 100);
 
     private Mir2MonsterSpriteResolver() { }
 
@@ -67,6 +69,22 @@ public final class Mir2MonsterSpriteResolver {
         // ResourceManager.Mon is zero-based, while disk libraries are named Mon1..Mon28.
         String library = "Mon" + (libraryNumber + 1) + ".wzl";
         return new FrameRef(library, offset + info.frame(direction, animationFrame));
+    }
+
+    /** Original MA14 Delphi action tick interval in milliseconds. */
+    public static int frameDurationMs(int race, Action action) {
+        if (race != 13 && race != 14 && race != 17 && race != 18 && race != 23 || action == null) {
+            return 0;
+        }
+        switch (action) {
+            case STAND: return MA14_STAND.durationMs;
+            case WALK: return MA14_WALK.durationMs;
+            case ATTACK: return MA14_ATTACK.durationMs;
+            case STRUCK: return MA14_STRUCK.durationMs;
+            case DIE: return MA14_DIE.durationMs;
+            case DEATH: return MA14_DEATH.durationMs;
+            default: return 0;
+        }
     }
 
     /** Legacy actor appearance offsets; appearance 27 is the original straw-man set. */
