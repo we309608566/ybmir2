@@ -39,7 +39,8 @@ The TCP event pump currently applies these source-confirmed server messages:
 - Race-50 `TNpcActor` messages: render from `Npc.wzl` and apply movement, appearance, name, hide and cleanup updates.
 - `SM_ABILITY` / `SM_HEALTHSPELLCHANGED`, `SM_STRUCK`, `SM_DEATH`, `SM_NOWDEATH`, and `SM_ALIVE`: update local-player attributes, HP, revive, and death state.
 - `SM_SPELL`: starts the confirmed spell-cast animation for the local player or a remote human actor.
+- `SM_MAGICFIRE`: decodes both Delphi and packed RunGate field layouts, resolves the caster/target, and renders the source-mapped Magic/Magic2/WMon21/WMon22 flight, ground, explosion, lightning, and monster-magic frames through the world object's Y-sorted render pass. Effect timing and caster-failure cleanup are bounded.
 - `SM_MERCHANTSAY` and merchant-dialog-close: surface server text/closure notices to the player.
 - `SM_CLEAROBJECTS`: clears remote actors without clearing the local player or ground drops.
 
-Unknown messages remain opaque events; their meanings are not guessed. Merchant dialog choices/trading, authoritative attack and skill damage/effects, inventory/loot operations, `SM_MAGIC_FIRE` visual effect resolution, remaining action effects, and additional map-object messages still require protocol implementation. The local mock continues to provide deterministic account, character, movement, combat, skills, inventory, and NPC-dialogue flows when no valid `server.cfg` is present.
+Unknown messages remain opaque events; their meanings are not guessed. Merchant dialog choices/trading, authoritative attack and skill damage/effects, inventory/loot operations, remaining uncommon MagicFire effect families and action effects, and additional map-object messages still require protocol implementation. The local mock continues to provide deterministic account, character, movement, combat, skills, inventory, and NPC-dialogue flows when no valid `server.cfg` is present.
