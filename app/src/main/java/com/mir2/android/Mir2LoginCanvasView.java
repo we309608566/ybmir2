@@ -1742,6 +1742,14 @@ public final class Mir2LoginCanvasView extends View {
 
     private void performWorldInteraction() {
         if (worldScene == null) return;
+        // Remote drops and NPCs are server-owned. Do not let the local mock
+        // inventory/dialogue mutate them until CM_PICKUP and merchant choices
+        // have their source-confirmed wire payloads and acknowledgements.
+        if (session.hasRemoteWorldEventStream()) {
+            Toast.makeText(getContext(), "当前远程连接尚未接通拾取与商人交互请求",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
         try {
             int item = worldScene.combatWorld().nearestItemId(1);
             if (item >= 0 && worldScene.pickupGroundItem(item)) {
