@@ -209,7 +209,9 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_SAY) {
-            String message = event.body == null ? "" : event.body.trim();
+            com.mir2.android.engine.Mir2MerchantDialog dialog =
+                    com.mir2.android.engine.Mir2MerchantDialog.decode(event.recog, event.body);
+            String message = dialog.plainText().trim();
             if (!message.isEmpty()) {
                 Toast.makeText(getContext(), message, Toast.LENGTH_LONG).show();
             }
