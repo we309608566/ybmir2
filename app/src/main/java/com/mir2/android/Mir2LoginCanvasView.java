@@ -582,18 +582,28 @@ public final class Mir2LoginCanvasView extends View {
     /** Shows Delphi tagged merchant links and forwards the selected server tag unchanged. */
     /** Coalesces inventory refresh requests while a server snapshot is outstanding. */
     private void requestRemoteBagSync() {
-        if (!session.hasRemoteWorldEventStream() || bagSyncPending) return;
+        if (session == null || !session.hasRemoteWorldEventStream() || bagSyncPending
+                || sessionCommands.isClosed()) return;
+        // Inventory events can arrive while another command is pending. Submit
+        // directly to the serial executor so the refresh is queued behind that
+        // command instead of being silently dropped by executeSessionCommand.
         bagSyncPending = true;
-        executeSessionCommand(() -> {
-            session.queryBagItems();
-            return Boolean.TRUE;
-        }, (sent, failure) -> {
-            if (failure != null) {
-                bagSyncPending = false;
-                loadError = "背包同步请求失败：" + failure.getMessage();
-                invalidate();
-            }
-        });
+        try {
+            sessionCommands.submit(() -> {
+                session.queryBagItems();
+                return Boolean.TRUE;
+            }, mainHandler::post, (sent, failure) -> {
+                if (failure != null) {
+                    bagSyncPending = false;
+                    loadError = "背包同步请求失败：" + failure.getMessage();
+                    invalidate();
+                }
+            });
+        } catch (RuntimeException rejected) {
+            bagSyncPending = false;
+            loadError = "背包同步请求未能排队：" + rejected.getMessage();
+            invalidate();
+        }
     }
 
     private void submitTakeOnItem(int makeIndex, int slot) {
