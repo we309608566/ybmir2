@@ -17,9 +17,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class Libraries(private val root:File) {
     private val assetRoot = AssetRoot.fromDirectory(root)
     private val wilProvider = WilWixProvider(assetRoot)
-    private val crystalProvider = CrystalLibProvider(assetRoot)
-    private val pngProvider = PngAtlasProvider(assetRoot)
-    val providerChain = ProviderChain(wilProvider, crystalProvider, pngProvider)
+    // Only the official paired WIL/WIX provider is active; no .Lib/PNG fallback.
+    val providerChain = ProviderChain(wilProvider)
     private val frameCache = FrameCache()
     // All provider lookup, index reads and CPU decoding are serialized away from the GL thread.
     private val assetExecutor = Executors.newSingleThreadExecutor { runnable ->
