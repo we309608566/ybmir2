@@ -6,7 +6,7 @@ import static org.junit.Assert.*;
 public class Mir2DelphiActorEventDecoderTest {
     @Test public void decodesPackedLittleEndianCharDescAndDirectionLightBytes() {
         byte[] body = new byte[] {
-                18, 0, 0, 0, 27, 0, 0, 0
+                18, 0, 27, 0, 9, 0, 0, 0
         };
         Mir2SessionResponse message = new Mir2SessionResponse(
                 Mir2ProtocolMessageIds.SM_WALK, 9001, 12, 34, 0x0305,
@@ -20,6 +20,7 @@ public class Mir2DelphiActorEventDecoderTest {
         assertEquals(3, update.light);
         assertEquals(18, update.race);
         assertEquals(27, update.appearance);
+        assertEquals(9, update.status);
         assertEquals(Mir2MonsterSpriteResolver.Action.WALK, update.action);
     }
 
