@@ -36,6 +36,7 @@ public final class Mir2CombatWorld {
         public final boolean poisoned;
         public final int race;
         public final int appearance;
+        public final int direction;
         public final int animationFrame;
         public final Mir2MonsterSpriteResolver.Action action;
 
@@ -80,7 +81,6 @@ public final class Mir2CombatWorld {
     public static final class PlayerState {
         public final int tileX;
         public final int tileY;
-        public final int direction;
         public final int direction;
         public final int hp;
         public final int maxHp;
