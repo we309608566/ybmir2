@@ -40,6 +40,7 @@ class GateClient(
                         selectionKey = key
                         val incoming = ByteBuffer.allocate(131072)
                         var connectedCallbackSent = connectedImmediately
+                        var lastPingNanos = System.nanoTime()
                         if (connectedImmediately) onConnected()
 
                         while (open.get()) {
@@ -65,6 +66,15 @@ class GateClient(
                                     if (count > 0) dispatchFrames(incoming)
                                 }
                                 if (selected.isWritable) flushOutbound(sc, selected)
+                            }
+                            val now = System.nanoTime()
+                            if (connectedCallbackSent && now - lastPingNanos >= 15_000_000_000L) {
+                                outbound.add(ByteBuffer.wrap(Protocol.encode(Protocol.Frame(
+                                    Protocol.Command.PING,
+                                    sequence.getAndIncrement() and 0xffff,
+                                    byteArrayOf()
+                                ))))
+                                lastPingNanos = now
                             }
                             if (outbound.isNotEmpty() && key.isValid && socket.isConnected) {
                                 key.interestOps(key.interestOps() or SelectionKey.OP_WRITE or SelectionKey.OP_READ)
