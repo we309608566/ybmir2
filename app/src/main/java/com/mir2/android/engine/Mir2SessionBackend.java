@@ -53,6 +53,10 @@ public interface Mir2SessionBackend {
     default void dropItem(int makeIndex, int quantity) throws IOException {
         throw new UnsupportedOperationException("item drop is not supported by this backend");
     }
+    /** Drops an amount of server-owned gold through Delphi CMDROPGOLD. */
+    default void dropGold(int amount) throws IOException {
+        throw new UnsupportedOperationException("gold drop is not supported by this backend");
+    }
     default void pickup() throws IOException {
         throw new UnsupportedOperationException("ground-item pickup is not supported by this backend");
     }
