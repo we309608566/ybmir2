@@ -14,10 +14,15 @@ import android.view.SurfaceView
 import android.content.pm.ActivityInfo
 import android.view.MotionEvent
 import android.view.View
+import android.app.AlertDialog
+import android.text.InputType
+import android.widget.EditText
+import android.widget.LinearLayout
 import com.mir2.engine.Canvas2D
 import com.mir2.engine.Loop
 import com.mir2.net.GateClient
 import com.mir2.net.LoginFlow
+import com.mir2.net.ServerConfig
 import com.mir2.scene.Scene
 import com.mir2.scene.SceneGame
 import com.mir2.scene.SceneLogin
@@ -45,24 +50,74 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         )
 
-        lateinit var flowRef: LoginFlow
-        gateClient = GateClient(
-            onFrame = { frame -> flowRef.onFrame(frame) },
-            onError = { error -> runOnUiThread { Log.e("Mir2", "服务器连接失败", error) } }
-        )
-        flowRef = LoginFlow(
-            gateClient,
-            onState = { state -> runOnUiThread { onLoginState(state) } },
-            onMagicList = { slots -> runOnUiThread { gameScene?.skillBar?.setMagicList(slots) } }
-        )
-        loginFlow = flowRef
-        scenes = SceneManager(SceneLogin { loginFlow.connectAndLogin() })
+        configureNetwork()
+        scenes = SceneManager(createLoginScene())
 
         surface = SurfaceView(this)
         surface.holder.addCallback(this)
         surface.setOnTouchListener { _, event -> routeTouch(event) }
         setContentView(surface)
         requestResourceAccessIfNeeded()
+    }
+
+    private fun configureNetwork() {
+        lateinit var flowRef: LoginFlow
+        val endpoint = ServerConfig.load(this)
+        val gate = GateClient(
+            host = endpoint.host,
+            port = endpoint.port,
+            onFrame = { frame -> flowRef.onFrame(frame) },
+            onError = { error -> runOnUiThread { Log.e("Mir2", "服务器连接失败", error) } }
+        )
+        flowRef = LoginFlow(
+            gate,
+            onState = { state -> runOnUiThread { onLoginState(state) } },
+            onMagicList = { slots -> runOnUiThread { gameScene?.skillBar?.setMagicList(slots) } }
+        )
+        gateClient = gate
+        loginFlow = flowRef
+    }
+
+    private fun createLoginScene() = SceneLogin(
+        onLogin = { loginFlow.connectAndLogin() },
+        onSettings = { showServerSettings() }
+    )
+
+    private fun showServerSettings() {
+        val endpoint = ServerConfig.load(this)
+        val hostInput = EditText(this).apply {
+            setSingleLine(true)
+            hint = "服务器 IP / 主机名"
+            setText(endpoint.host)
+        }
+        val portInput = EditText(this).apply {
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "端口"
+            setText(endpoint.port.toString())
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (18 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            addView(hostInput)
+            addView(portInput)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("服务器连接")
+            .setView(layout)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存") { _, _ ->
+                try {
+                    ServerConfig.save(this, hostInput.text.toString(), portInput.text.toString().toInt())
+                    gateClient.close()
+                    configureNetwork()
+                    scenes.switchTo(createLoginScene())
+                } catch (t: Throwable) {
+                    Log.e("Mir2", "服务器地址设置无效", t)
+                }
+            }
+            .show()
     }
 
     private fun requestResourceAccessIfNeeded() {
