@@ -28,7 +28,7 @@ class WilWixBitmapRepository(
     private val archiveLocks = ConcurrentHashMap<String, Any>()
     private val archiveCache = object : LruCache<String, WilArchive>(archiveBudgetKb()) {
         override fun sizeOf(key: String, value: WilArchive): Int =
-            ((value.wilBytes.size.toLong() + value.index.imageCount.toLong() * 8L) / 1024L)
+            ((value.wilBytes.size.toLong() + value.index.imageCount.toLong() * 16L) / 1024L)
                 .coerceAtLeast(1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
