@@ -31,8 +31,7 @@ object WilFrameDecoder {
     fun decode(
         bytes: ByteArray,
         offset: Int = 0,
-        length: Int = bytes.size - offset,
-        externalPalette: IntArray? = null
+        length: Int = bytes.size - offset
     ): WilFrame {
         if (offset < 0 || length < 0 || offset.toLong() + length > bytes.size) {
             fail(WilDecodeError.INVALID_SLICE, "invalid frame slice")
@@ -56,27 +55,21 @@ object WilFrameDecoder {
         if (pixelCountLong > MAX_PIXELS) fail(WilDecodeError.INVALID_DIMENSIONS, "frame too large")
         val pixelCount = pixelCountLong.toInt()
 
-        // paletteCount is retained as header metadata. The original frame palette
-        // occupies a fixed 256-entry BGRA table; an external table is only a fallback
-        // for legacy frames whose paletteCount is zero and whose slice omits the table.
+        // The original frame palette is always a fixed 256-entry BGRA table.
+        // paletteCount is header metadata only; it never changes the frame layout.
         val paletteBytes = PALETTE_ENTRIES * PALETTE_ENTRY_BYTES
-        val palette: IntArray
-        if (input.remaining() >= paletteBytes) {
-            palette = IntArray(PALETTE_ENTRIES)
-            for (i in 0 until PALETTE_ENTRIES) {
-                val b = input.get().toInt() and 0xff
-                val g = input.get().toInt() and 0xff
-                val r = input.get().toInt() and 0xff
-                val a = input.get().toInt() and 0xff
-                palette[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
-            }
-            palette[0] = 0
-        } else if (paletteCount == 0 && externalPalette != null && externalPalette.size >= PALETTE_ENTRIES) {
-            palette = externalPalette.copyOf(PALETTE_ENTRIES)
-            palette[0] = 0
-        } else {
+        if (input.remaining() < paletteBytes) {
             fail(WilDecodeError.PALETTE_TRUNCATED, "256-entry BGRA palette missing")
         }
+        val palette = IntArray(PALETTE_ENTRIES)
+        for (i in 0 until PALETTE_ENTRIES) {
+            val b = input.get().toInt() and 0xff
+            val g = input.get().toInt() and 0xff
+            val r = input.get().toInt() and 0xff
+            val a = input.get().toInt() and 0xff
+            palette[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        palette[0] = 0
 
         val pixels = IntArray(pixelCount)
         var position = 0
