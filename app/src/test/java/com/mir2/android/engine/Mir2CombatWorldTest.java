@@ -36,6 +36,16 @@ public class Mir2CombatWorldTest {
         assertEquals(70, stats.maxMp);
     }
 
+    @Test public void appliesServerDamageAndDeathToPlayerHitPoints() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        world.applyServerHitPoints(37, 120);
+        assertEquals(37, world.player().hp);
+        assertEquals(120, world.player().maxHp);
+        world.applyServerDeath();
+        assertEquals(0, world.player().hp);
+        assertEquals(120, world.player().maxHp);
+    }
+
     @Test public void rejectsTruncatedOrInconsistentServerAbilityRecords() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         try {
