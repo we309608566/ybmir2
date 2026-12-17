@@ -28,6 +28,26 @@ class HotZoneViewportTest {
         }
     }
 
+    @Test fun matchesSameHotzoneOn1080p2kAndFoldableDisplays() {
+        // Dimensions are real display pixels converted to dp by their respective density.
+        val displays = listOf(
+            Triple(1920f, 1080f, 3f),
+            Triple(2560f, 1440f, 4f),
+            Triple(2208f, 1840f, 3f)
+        )
+        for ((widthPx, heightPx, density) in displays) {
+            val viewport = HotZoneViewport(widthPx / density, heightPx / density, density)
+            val logical = LogicalHotPoint(120f, 180f)
+            val scaleDp = minOf(widthPx / density / 320f, heightPx / density / 200f)
+            val xPx = ((widthPx / density - 320f * scaleDp) / 2f + logical.x * scaleDp) * density
+            val yPx = ((heightPx / density - 200f * scaleDp) / 2f + logical.y * scaleDp) * density
+            val mapped = viewport.screenPxToLogical(xPx, yPx)
+            assertNotNull(mapped)
+            assertEquals(logical.x, mapped!!.x, 0.01f)
+            assertEquals(logical.y, mapped.y, 0.01f)
+        }
+    }
+
     @Test fun rejectsLetterboxBars() {
         val viewport = HotZoneViewport(800f, 600f, 2f)
         assertNull(viewport.screenPxToLogical(10f, 300f))
