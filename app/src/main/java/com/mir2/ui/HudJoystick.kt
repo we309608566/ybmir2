@@ -44,19 +44,29 @@ class HudJoystick(
         private set
     @Volatile var isPressed: Boolean = false
         private set
+    @Volatile private var activePointerId: Int = -1
 
-    fun pointerDown(x: Float, y: Float): Boolean {
-        if (hypot(x - centerX, y - centerY) > radius * 1.45f) return false
+    fun pointerDown(pointerId: Int, x: Float, y: Float): Boolean {
+        if (isPressed || hypot(x - centerX, y - centerY) > radius * 1.45f) return false
+        activePointerId = pointerId
         isPressed = true
         update(x, y)
         return true
     }
 
-    fun pointerMove(x: Float, y: Float) {
-        if (isPressed) update(x, y)
+    fun pointerMove(pointerId: Int, x: Float, y: Float) {
+        if (isPressed && pointerId == activePointerId) update(x, y)
+    }
+
+    fun pointerUp(pointerId: Int) {
+        if (!isPressed || pointerId != activePointerId) return
+        activePointerId = -1
+        isPressed = false
+        vector = Vector(0f, 0f)
     }
 
     fun pointerUp() {
+        activePointerId = -1
         isPressed = false
         vector = Vector(0f, 0f)
     }
