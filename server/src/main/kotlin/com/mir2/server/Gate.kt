@@ -55,6 +55,7 @@ class Gate(private val dbWorld: World) {
                     else dbWorld.broadcastMove(frame.sequence, moved.x, moved.y)
                 }
             }
+            Protocol.Command.CHAT -> dbWorld.broadcastChat(frame.sequence, frame.payload)
             Protocol.Command.PING -> send(channel, Protocol.Command.PING, frame.sequence, frame.payload)
             else -> send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("Unsupported command ${frame.command}"))
         }
