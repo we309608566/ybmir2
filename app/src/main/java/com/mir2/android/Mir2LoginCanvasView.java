@@ -442,7 +442,7 @@ public final class Mir2LoginCanvasView extends View {
                 }
                 lastWorldFrameTime = now;
                 try {
-                    loginCommands = characterScene.buildCommands();
+                    rebuildCharacterCommands();
                     postInvalidateOnAnimation();
                 } catch (IOException error) {
                     loadError = "角色选择动画素材加载失败：" + error.getMessage();
@@ -486,7 +486,7 @@ public final class Mir2LoginCanvasView extends View {
                 try {
                     characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
                     gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
-                    loginCommands = characterScene.buildCommands();
+                    rebuildCharacterCommands();
                 } catch (IOException error) {
                     loadError = "角色按钮取消素材加载失败：" + error.getMessage();
                 }
@@ -496,7 +496,7 @@ public final class Mir2LoginCanvasView extends View {
                 pressedServerClose = false;
                 gestureStartServerIndex = -1;
                 gestureStartServerClose = false;
-                try { loginCommands = serverScene.buildCommands(); }
+                try { rebuildServerCommands(); }
                 catch (IOException error) { loadError = "区服按钮取消素材加载失败：" + error.getMessage(); }
             }
             invalidate();
@@ -590,7 +590,7 @@ public final class Mir2LoginCanvasView extends View {
             if (action == MotionEvent.ACTION_CANCEL) {
                 pressedServerIndex = -1;
                 pressedServerClose = false;
-                try { loginCommands = serverScene.buildCommands(); }
+                try { rebuildServerCommands(); }
                 catch (IOException error) { loadError = "区服按钮素材加载失败：" + error.getMessage(); }
                 invalidate();
                 return true;
@@ -605,7 +605,7 @@ public final class Mir2LoginCanvasView extends View {
                         gestureStartCharacterAction = pressedCharacterAction;
                     }
                     characterScene.setPressedAction(pressedCharacterAction);
-                    loginCommands = characterScene.buildCommands();
+                    rebuildCharacterCommands();
                 } catch (IOException error) {
                     loadError = "角色按钮按下素材加载失败：" + error.getMessage();
                 }
@@ -617,7 +617,7 @@ public final class Mir2LoginCanvasView extends View {
                 gestureStartCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                 try {
                     characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
-                    loginCommands = characterScene.buildCommands();
+                    rebuildCharacterCommands();
                 } catch (IOException error) {
                     loadError = "角色按钮恢复素材加载失败：" + error.getMessage();
                 }
@@ -630,7 +630,7 @@ public final class Mir2LoginCanvasView extends View {
                 pressedCharacterAction = Mir2CharacterSelectScene.Action.NONE;
                 try {
                     characterScene.setPressedAction(Mir2CharacterSelectScene.Action.NONE);
-                    loginCommands = characterScene.buildCommands();
+                    rebuildCharacterCommands();
                 } catch (IOException error) {
                     loadError = "角色按钮释放素材加载失败：" + error.getMessage();
                     invalidate();
@@ -660,7 +660,7 @@ public final class Mir2LoginCanvasView extends View {
                         int slot = action == Mir2CharacterSelectScene.Action.SELECT_FIRST ? 0 : 1;
                         if (characterScene.select(slot)) {
                             // Slot highlighting is local UI state; CM_SELCHR is sent only by START.
-                            loginCommands = characterScene.buildCommands();
+                            rebuildCharacterCommands();
                         }
                         break;
                     case CREATE:
@@ -669,7 +669,7 @@ public final class Mir2LoginCanvasView extends View {
                             break;
                         }
                         characterScene.beginCreate();
-                        loginCommands = characterScene.buildCommands();
+                        rebuildCharacterCommands();
                         break;
                     case CREATE_OK:
                         // Submit to the mock server first; only rebuild the visible slots after CM_NEWCHR
@@ -698,33 +698,33 @@ public final class Mir2LoginCanvasView extends View {
                             characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                                     session.selectedServer(), session.characters());
                             characterScene.select(session.characters().size() - 1);
-                            loginCommands = characterScene.buildCommands();
+                            rebuildCharacterCommands();
                         });
                         break;
                     case CREATE_CLOSE:
                         hideLoginKeyboard();
                         characterScene.cancelCreate();
-                        loginCommands = characterScene.buildCommands();
+                        rebuildCharacterCommands();
                         break;
                     case JOB_WARRIOR:
                         characterScene.setCreateJob(Mir2MockLoginSession.Job.WARRIOR);
-                        loginCommands = characterScene.buildCommands();
+                        rebuildCharacterCommands();
                         break;
                     case JOB_MAGE:
                         characterScene.setCreateJob(Mir2MockLoginSession.Job.MAGE);
-                        loginCommands = characterScene.buildCommands();
+                        rebuildCharacterCommands();
                         break;
                     case JOB_TAOIST:
                         characterScene.setCreateJob(Mir2MockLoginSession.Job.TAOIST);
-                        loginCommands = characterScene.buildCommands();
+                        rebuildCharacterCommands();
                         break;
                     case GENDER_MALE:
                         characterScene.setCreateGender(Mir2MockLoginSession.Gender.MALE);
-                        loginCommands = characterScene.buildCommands();
+                        rebuildCharacterCommands();
                         break;
                     case GENDER_FEMALE:
                         characterScene.setCreateGender(Mir2MockLoginSession.Gender.FEMALE);
-                        loginCommands = characterScene.buildCommands();
+                        rebuildCharacterCommands();
                         break;
                     case START:
                         int startIndex = characterScene.selectedIndex();
@@ -759,7 +759,7 @@ public final class Mir2LoginCanvasView extends View {
                         }
                         break;
                     case DELETE:
-                        if (characterScene.requestDelete()) loginCommands = characterScene.buildCommands();
+                        if (characterScene.requestDelete()) rebuildCharacterCommands();
                         break;
                     case DELETE_CONFIRM:
                         int selectedIndex = characterScene.selectedIndex();
@@ -772,14 +772,14 @@ public final class Mir2LoginCanvasView extends View {
                                         if (failure != null) {
                                             Toast.makeText(getContext(), "删除角色通信失败：" + failure.getMessage(),
                                                     Toast.LENGTH_LONG).show();
-                                            loginCommands = characterScene.buildCommands();
+                                            rebuildCharacterCommands();
                                         } else if (Boolean.TRUE.equals(deleted)) {
                                             characterScene.confirmDelete();
                                             characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                                                     session.selectedServer(), session.characters());
-                                            loginCommands = characterScene.buildCommands();
+                                            rebuildCharacterCommands();
                                         } else {
-                                            loginCommands = characterScene.buildCommands();
+                                            rebuildCharacterCommands();
                                         }
                                     });
                         }
@@ -787,7 +787,7 @@ public final class Mir2LoginCanvasView extends View {
                     case DELETE_NO:
                     case DELETE_CANCEL:
                         characterScene.cancelDelete();
-                        loginCommands = characterScene.buildCommands();
+                        rebuildCharacterCommands();
                         break;
                     case EXIT:
                         closeLoginClient();
@@ -821,7 +821,7 @@ public final class Mir2LoginCanvasView extends View {
                             selectedServerName = session.selectedServer();
                             characterScene = new Mir2CharacterSelectScene(assets::readFrame,
                                     selectedServerName, session.characters());
-                            loginCommands = characterScene.buildCommands();
+                            rebuildCharacterCommands();
                             showingServerSelect = false;
                             showingCharacterSelect = true;
                             playOriginalBgm("sellect-loop2.wav");
@@ -832,7 +832,7 @@ public final class Mir2LoginCanvasView extends View {
                 } else if (hadPressedServer) {
                     // Restore the normal button frame when a press is released
                     // outside a server row, rather than leaving it visually stuck.
-                    loginCommands = serverScene.buildCommands();
+                    rebuildServerCommands();
                     invalidate();
                 }
             } else {
@@ -934,7 +934,7 @@ public final class Mir2LoginCanvasView extends View {
                                         Toast.makeText(getContext(), "登录通信失败：" + failure.getMessage(),
                                                 Toast.LENGTH_LONG).show();
                                     } else if (Boolean.TRUE.equals(success)) {
-                                        loginCommands = serverScene.buildCommands();
+                                        rebuildServerCommands();
                                         showingServerSelect = true;
                                     } else {
                                         Toast.makeText(getContext(), "账号或密码错误", Toast.LENGTH_SHORT).show();
@@ -1330,7 +1330,7 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private void refreshCharacterCommands() {
-        try { loginCommands = characterScene.buildCommands(); }
+        try { rebuildCharacterCommands(); }
         catch (IOException error) { loadError = "创角素材加载失败：" + error.getMessage(); }
         invalidate();
     }
