@@ -62,7 +62,7 @@ class LoginFlow(
     fun enterMap() { gate.send(Protocol.Command.ENTER_MAP) }
 
     fun walk(direction: Int, targetX: Int, targetY: Int, running: Boolean) {
-        val payload = ByteBuffer.allocate(9).order(ByteOrder.BIG_ENDIAN)
+        val payload = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)
             .put(direction.toByte()).putShort(targetX.toShort()).putShort(targetY.toShort()).put(if (running) 1 else 0).putShort(0).array()
         gate.send(Protocol.Command.MOVE, payload)
     }
