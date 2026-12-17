@@ -76,12 +76,16 @@ public final class Mir2CombatWorld {
         public final int tileY;
         /** Original Npc library appearance index, or -1 when unavailable. */
         public final int appearance;
+        /** Eight-way Delphi map direction used to select the original NPC body frame. */
+        public final int direction;
         public final String greeting;
         public final List<String> options;
         private int animationFrame;
         private long animationElapsedMs;
-        private Npc(int id, String name, int x, int y, int appearance, String greeting, List<String> options) {
+        private Npc(int id, String name, int x, int y, int appearance, int direction,
+                    String greeting, List<String> options) {
             this.id = id; this.name = name; tileX = x; tileY = y; this.appearance = appearance;
+            this.direction = direction;
             this.greeting = greeting; this.options = Collections.unmodifiableList(new ArrayList<>(options));
         }
         public int animationFrame() { return animationFrame; }
@@ -242,8 +246,15 @@ public final class Mir2CombatWorld {
     /** Adds an NPC with its original Npc library appearance when supplied by the server. */
     public synchronized void addNpc(int id, String name, int tileX, int tileY, int appearance,
                                     String greeting, List<String> options) {
+        addNpc(id, name, tileX, tileY, appearance, 0, greeting, options);
+    }
+
+    /** Adds an NPC with its original appearance and eight-way facing direction. */
+    public synchronized void addNpc(int id, String name, int tileX, int tileY, int appearance,
+                                    int direction, String greeting, List<String> options) {
         if (id <= 0 || name == null || name.trim().isEmpty()
-                || appearance < -1 || greeting == null || options == null) {
+                || appearance < -1 || direction < 0 || direction > 7
+                || greeting == null || options == null) {
             throw new IllegalArgumentException("invalid NPC");
         }
         requireValidTile(tileX, tileY);
@@ -255,7 +266,7 @@ public final class Mir2CombatWorld {
         if (!npcs.containsKey(id) && npcs.size() >= MAX_NPCS) {
             throw new IllegalStateException("mock NPC capacity reached");
         }
-        npcs.put(id, new Npc(id, name.trim(), tileX, tileY, appearance, greeting, clean));
+        npcs.put(id, new Npc(id, name.trim(), tileX, tileY, appearance, direction, greeting, clean));
     }
 
     /** Selects the nearest living monster at the supplied map tile within the requested radius. */
