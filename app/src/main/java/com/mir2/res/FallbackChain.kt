@@ -13,20 +13,12 @@ class FallbackChain(libraries: Map<String, WzlLibrary>) {
                 return it
             }
             Log.w(TAG, "fallback=exact-miss handle=$handle library=$libraryName")
-            for (adjacent in listOf(handle - 1, handle + 1)) {
-                if (adjacent < 0) continue
-                val bitmap = decoder(requested, adjacent)
-                if (bitmap != null) {
-                    Log.w(TAG, "fallback=adjacent handle=$handle selected=$adjacent library=$libraryName")
-                    return bitmap
-                }
-            }
         } else {
             Log.e(TAG, "Library missing name=$libraryName")
         }
         val categoryOrder = when {
             libraryName.contains("tile", true) -> listOf("Tiles", "SmTiles")
-            libraryName.contains("prguse", true) || libraryName.contains("ui", true) ->
+            libraryName.contains("prguse", true) ->
                 listOf("Prguse", "Prguse2", "Prguse3")
             else -> emptyList()
         }
