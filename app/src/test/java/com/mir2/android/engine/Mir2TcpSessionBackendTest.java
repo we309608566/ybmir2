@@ -585,6 +585,9 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(128, moved.tag);
                     assertEquals(2, moved.series);
                     java.util.List<Mir2SessionResponse> movementEvents = new java.util.ArrayList<>();
+                    // The map-description event may arrive with the initial world-start batch
+                    // or interleaved with the first one-way movement acknowledgement.
+                    if (start.length == 3) movementEvents.add(start[2]);
                     long mapDescriptionDeadline = System.nanoTime()
                             + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
                     while (System.nanoTime() < mapDescriptionDeadline
