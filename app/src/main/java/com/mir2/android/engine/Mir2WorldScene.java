@@ -483,18 +483,20 @@ public final class Mir2WorldScene implements Closeable {
     public synchronized boolean attack(int messageId, int direction, Mir2MockLoginSession session) throws IOException {
         ensureOpen();
         if (session == null) throw new IllegalArgumentException("mock session is required");
-        return applyAttackResponse(session.attack(messageId, direction), messageId, direction);
+        return applyAttackResponse(session.attack(messageId, direction), messageId, direction,
+                !session.hasRemoteWorldEventStream());
     }
 
     /** Backend-oriented attack entry point for local or future RunGate implementations. */
     public synchronized boolean attack(int messageId, int direction, Mir2SessionBackend backend) throws IOException {
         ensureOpen();
         if (backend == null) throw new IllegalArgumentException("session backend is required");
-        return applyAttackResponse(backend.attack(messageId, direction), messageId, direction);
+        return applyAttackResponse(backend.attack(messageId, direction), messageId, direction,
+                backend instanceof Mir2LocalProtocolServer);
     }
 
-    private boolean applyAttackResponse(Mir2SessionResponse response, int messageId, int direction)
-            throws IOException {
+    private boolean applyAttackResponse(Mir2SessionResponse response, int messageId, int direction,
+                                        boolean applyMockDamage) throws IOException {
         if (direction < 0 || direction > 7) throw new IllegalArgumentException("direction must be 0..7");
         if (player.motion() != Mir2PlayerController.Motion.STAND) return false;
         int expected;
@@ -510,12 +512,14 @@ public final class Mir2WorldScene implements Closeable {
             throw new IOException("attack acknowledgement does not match requested action");
         }
         player.beginAttack(messageId, direction);
-        int targetId = combatWorld.selectedMonsterId();
-        if (targetId <= 0) targetId = combatWorld.nearestMonsterId(1);
-        if (targetId > 0) {
-            int attackType = messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT
-                    ? Mir2CombatWorld.ATTACK_HEAVY : Mir2CombatWorld.ATTACK_NORMAL;
-            combatWorld.attack(targetId, attackType);
+        if (applyMockDamage) {
+            int targetId = combatWorld.selectedMonsterId();
+            if (targetId <= 0) targetId = combatWorld.nearestMonsterId(1);
+            if (targetId > 0) {
+                int attackType = messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT
+                        ? Mir2CombatWorld.ATTACK_HEAVY : Mir2CombatWorld.ATTACK_NORMAL;
+                combatWorld.attack(targetId, attackType);
+            }
         }
         return true;
     }
