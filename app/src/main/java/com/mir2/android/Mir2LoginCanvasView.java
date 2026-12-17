@@ -198,7 +198,7 @@ public final class Mir2LoginCanvasView extends View {
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_USERNAME) {
             String name = event.body == null ? "" : event.body.trim();
-            int separator = name.indexOf('\\\\');
+            int separator = name.indexOf('\\');
             if (separator >= 0) name = name.substring(0, separator);
             worldScene.renameServerMonster(actorId, name);
             return;
