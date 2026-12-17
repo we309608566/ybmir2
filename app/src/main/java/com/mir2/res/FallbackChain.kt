@@ -14,10 +14,13 @@ class FallbackChain(private val libraries: Map<String, WzlLibrary>) {
                 return it
             }
             Log.w(TAG, "fallback=exact-miss handle=$handle library=$libraryName")
-            val adjacent = listOf(handle - 1, handle + 1).firstOrNull { it >= 0 && decoder(requested, it) != null }
-            if (adjacent != null) {
-                Log.w(TAG, "fallback=adjacent handle=$handle selected=$adjacent library=$libraryName")
-                return decoder(requested, adjacent)
+            for (adjacent in listOf(handle - 1, handle + 1)) {
+                if (adjacent < 0) continue
+                val bitmap = decoder(requested, adjacent)
+                if (bitmap != null) {
+                    Log.w(TAG, "fallback=adjacent handle=$handle selected=$adjacent library=$libraryName")
+                    return bitmap
+                }
             }
         } else {
             Log.e(TAG, "Library missing name=$libraryName")
