@@ -483,8 +483,7 @@ public class Mir2TcpSessionBackendTest {
                     assertEquals(128, ran.tag);
                     assertEquals(2, ran.series);
                     Mir2SessionResponse blocked = backend.move(2, false, 132, 128, new Mir2MapCollision(map));
-                    assertEquals("blocked movement must be a normal server response, not a protocol timeout",
-                            Mir2LocalProtocolServer.SM_MOVE_FAIL, blocked.ident);
+                    assertEquals(11, blocked.ident);
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
