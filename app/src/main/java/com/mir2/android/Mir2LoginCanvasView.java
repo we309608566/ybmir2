@@ -26,6 +26,7 @@ import com.mir2.android.engine.Mir2ResourcePaths;
 import com.mir2.android.engine.Mir2ServerSelectScene;
 import com.mir2.android.engine.Mir2TouchZones;
 import com.mir2.android.engine.Mir2WorldScene;
+import com.mir2.android.engine.Mir2WorldEventPump;
 import com.mir2.android.engine.SceneRenderer;
 
 import java.io.IOException;
@@ -57,6 +58,7 @@ public final class Mir2LoginCanvasView extends View {
     private String selectedServerName;
     private Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2WorldScene worldScene;
+    private Mir2WorldEventPump worldEventPump;
     private Mir2CombatWorld savedCombatWorld;
     private boolean savedRunMode;
     private boolean joystickActive;
@@ -114,6 +116,38 @@ public final class Mir2LoginCanvasView extends View {
     public synchronized void closeSession() {
         if (session != null) session.close();
     }
+    /** Starts the bounded RunGate receiver only for a real TCP world session. */
+    private synchronized void startWorldEventPump() {
+        stopWorldEventPump();
+        if (session == null || !session.hasRemoteWorldEventStream()) return;
+        worldEventPump = new Mir2WorldEventPump(session, command -> post(command),
+                new Mir2WorldEventPump.Listener() {
+                    @Override public void onEvents(List<com.mir2.android.engine.Mir2SessionResponse> events) {
+                        for (com.mir2.android.engine.Mir2SessionResponse event : events) {
+                            // SM_MAPDESCRIPTION is documented by the original client; other
+                            // event identifiers remain opaque until their semantics are verified.
+                            if (event.ident == com.mir2.android.engine.Mir2LocalProtocolServer.SM_MAP_DESCRIPTION) {
+                                onServerMapDescription(event.recog);
+                            }
+                        }
+                        invalidate();
+                    }
+
+                    @Override public void onFailure(IOException failure) {
+                        loadError = "RunGate 消息接收中断：" + failure.getMessage();
+                        invalidate();
+                    }
+                }, 50);
+        worldEventPump.start();
+    }
+
+    private synchronized void stopWorldEventPump() {
+        if (worldEventPump != null) {
+            worldEventPump.close();
+            worldEventPump = null;
+        }
+    }
+
 
     /** Supplies the Activity-owned audio service; a missing WAV table degrades to silence. */
     public synchronized void setAudioEngine(Mir2AudioEngine engine) {
@@ -220,6 +254,7 @@ public final class Mir2LoginCanvasView extends View {
                 worldScene = Mir2WorldScene.openMap(paths, session.worldMapName(), selected, 4, 192,
                         session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                         session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
+                startWorldEventPump();
                 Mir2CombatWorld saved = savedCombatWorld;
                 savedCombatWorld = null;
                 if (saved != null && worldScene.canRestoreCombatWorld(saved)) {
@@ -636,6 +671,7 @@ public final class Mir2LoginCanvasView extends View {
                                         session.worldMapName(), selectedCharacter, 4, 192,
                                         session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                                         session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
+                                startWorldEventPump();
                                 worldScene.seedLocalMockScenario();
                                 lastWorldFrameTime = SystemClock.uptimeMillis();
                                 stopOriginalBgm();
@@ -1291,6 +1327,7 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     private synchronized void closeWorldScene() {
+        stopWorldEventPump();
         resetJoystickState();
         if (worldScene != null) {
             // SM_WALK/SM_RUN responses have advanced the session's local gate.
