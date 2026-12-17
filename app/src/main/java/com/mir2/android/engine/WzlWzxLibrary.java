@@ -151,8 +151,11 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
         if (prefix.length < 49) return false;
         ByteBuffer fields = ByteBuffer.wrap(prefix).order(ByteOrder.LITTLE_ENDIAN);
         int count = fields.getInt(41);
-        return count > 0 && count <= WilWixLibrary.MAX_FRAMES
-                && file.length() == 49L + (long) count * 4L;
+        int version = fields.getInt(45);
+        if (count <= 0 || count > WilWixLibrary.MAX_FRAMES
+                || (version != 0 && version != 1)) return false;
+        long tableStart = version == 0 ? 49L : 45L;
+        return file.length() == tableStart + (long) count * 4L;
     }
 
     private static byte[] readPrefix(File file, int maximum) throws IOException {
