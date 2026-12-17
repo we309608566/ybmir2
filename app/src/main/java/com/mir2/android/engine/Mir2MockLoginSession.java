@@ -326,6 +326,32 @@ public final class Mir2MockLoginSession {
         current.selectMerchantDialog(npcId, tag);
     }
 
+    public void queryMerchantSellPrice(int makeIndex) throws java.io.IOException {
+        activeWorldBackend().queryMerchantSellPrice(makeIndex);
+    }
+    public void sellMerchantItem(int makeIndex) throws java.io.IOException {
+        activeWorldBackend().sellMerchantItem(makeIndex);
+    }
+    public void buyMerchantItem(int npcId, int makeIndex, String itemName) throws java.io.IOException {
+        activeWorldBackend().buyMerchantItem(npcId, makeIndex, itemName);
+    }
+    public void getMerchantDetailItems(int npcId, int offset, String menuName) throws java.io.IOException {
+        activeWorldBackend().getMerchantDetailItems(npcId, offset, menuName);
+    }
+    public void queryMerchantRepairCost(int makeIndex) throws java.io.IOException {
+        activeWorldBackend().queryMerchantRepairCost(makeIndex);
+    }
+    public void repairMerchantItem(int makeIndex) throws java.io.IOException {
+        activeWorldBackend().repairMerchantItem(makeIndex);
+    }
+
+    private Mir2SessionBackend activeWorldBackend() {
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+            return protocolServer;
+        }
+    }
+
     /** The external MAP collision grid supplies a safe spawn for the local mock RunGate. */
     public synchronized boolean enterWorld(Mir2ResourcePaths paths) throws java.io.IOException {
         requireStage(Stage.CHARACTER_SELECT);
