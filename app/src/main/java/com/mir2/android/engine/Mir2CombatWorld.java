@@ -34,10 +34,13 @@ public final class Mir2CombatWorld {
         public final int maxHp;
         public final boolean alive;
         public final boolean poisoned;
+        public final int race;
+        public final int appearance;
 
         private Actor(Monster m) {
             id = m.id; name = m.name; tileX = m.x; tileY = m.y;
             hp = m.hp; maxHp = m.maxHp; alive = m.hp > 0; poisoned = m.poisoned;
+            race = m.race; appearance = m.appearance;
         }
     }
 
@@ -88,9 +91,11 @@ public final class Mir2CombatWorld {
 
     private static final class Monster {
         final int id; final String name; final int maxHp; final int x; final int y; final int experience;
+        final int race; final int appearance;
         int hp; boolean poisoned;
-        Monster(int id, String name, int hp, int x, int y, int experience) {
+        Monster(int id, String name, int hp, int x, int y, int experience, int race, int appearance) {
             this.id=id; this.name=name; maxHp=hp; this.hp=hp; this.x=x; this.y=y; this.experience=experience;
+            this.race=race; this.appearance=appearance;
         }
     }
 
