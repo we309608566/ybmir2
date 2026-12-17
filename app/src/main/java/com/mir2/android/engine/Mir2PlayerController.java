@@ -4,7 +4,7 @@ import java.io.IOException;
 
 /** Local player movement and Delphi human-frame selection for the mock world session. */
 public final class Mir2PlayerController {
-    public enum Motion { STAND, WALK, RUN, ATTACK, HEAVY_HIT }
+    public enum Motion { STAND, WALK, RUN, ATTACK, HEAVY_HIT, SPELL }
 
     public static final int HUMAN_FRAME_STRIDE = 600;
     private static final int[] DX = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -119,6 +119,12 @@ public final class Mir2PlayerController {
         resetAnimation();
     }
 
+    /** Starts the original six-frame human spell action (ActSpell, frame base 392). */
+    public synchronized void beginSpell() {
+        motion = Motion.SPELL;
+        resetAnimation();
+    }
+
     /** Applies the coordinates acknowledged by SM_WALK/SM_RUN, not a client prediction. */
     public synchronized void applyServerPosition(int x, int y, int newDirection, boolean run) {
         if (x < 0 || y < 0 || newDirection < 0 || newDirection > 7) {
@@ -155,6 +161,7 @@ public final class Mir2PlayerController {
             case RUN: frameDuration = 120; frameCount = 6; looping = true; break;
             case ATTACK: frameDuration = 85; frameCount = 6; looping = false; break;
             case HEAVY_HIT: frameDuration = 90; frameCount = 6; looping = false; break;
+            case SPELL: frameDuration = 60; frameCount = 6; looping = false; break;
             default: return;
         }
         // Reduce elapsed time before accumulation so even Long.MAX_VALUE cannot overflow.
@@ -187,6 +194,7 @@ public final class Mir2PlayerController {
             case RUN: actionStart = 128; actionFrames = 6; actionSkip = 2; break;
             case ATTACK: actionStart = 200; actionFrames = 6; actionSkip = 2; break;
             case HEAVY_HIT: actionStart = 264; actionFrames = 6; actionSkip = 2; break;
+            case SPELL: actionStart = 392; actionFrames = 6; actionSkip = 2; break;
             case STAND:
             default: actionStart = 0; actionFrames = 4; actionSkip = 4; break;
         }
