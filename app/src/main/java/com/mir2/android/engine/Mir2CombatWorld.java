@@ -22,6 +22,7 @@ public final class Mir2CombatWorld {
 
     private static final int MAX_INVENTORY_STACKS = 128;
     private static final int MAX_MONSTERS = 256;
+    private static final int MAX_REMOTE_HUMANS = 256;
     private static final int MAX_ITEMS = 256;
     private static final int MAX_NPCS = 128;
     private static final int MAX_EVENT_LOG = 256;
@@ -299,6 +300,9 @@ public final class Mir2CombatWorld {
         int dress = (feature >>> 24) & 0xff;
         int sex = dress & 1;
         RemoteHuman human = remoteHumans.get(id);
+        if (human == null && remoteHumans.size() >= MAX_REMOTE_HUMANS) {
+            throw new IllegalStateException("remote human actor capacity reached");
+        }
         if (human == null || human.feature != feature) {
             Mir2PlayerController controller = new Mir2PlayerController(
                     tileX, tileY, direction, dress, weapon, hair, sex);
