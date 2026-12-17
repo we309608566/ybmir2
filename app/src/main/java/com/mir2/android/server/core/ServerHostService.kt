@@ -13,6 +13,11 @@ import android.os.IBinder
 import android.util.Log
 import com.mir2.android.server.transport.AuthenticatedLocalSocketTransport
 import com.mir2.android.server.transport.LocalSocketHost
+import com.mir2.core.config.PacketSessionConfig
+import com.mir2.core.protocol.PacketFrame
+import com.mir2.core.config.PacketSessionConfig
+import com.mir2.core.protocol.PacketFrame
+import com.mir2.core.protocol.PacketSessionRegistry
 import com.mir2.core.server.LogicalServiceRegistry
 import com.mir2.core.server.LogicalServiceState
 import com.mir2.core.protocol.PacketSessionRegistry
@@ -64,9 +69,20 @@ class ServerHostService : Service() {
 
         /** Installs the configured packet-session owner and starts its dedicated IO dispatcher. */
         @Synchronized
-        fun startPacketSessionDispatch(registry: PacketSessionRegistry) {
+        fun startPacketSessionDispatch(
+            config: PacketSessionConfig,
+            onPacket: (Long, PacketFrame) -> Unit
+        ) {
             check(packetSessionRegistry == null) { "packet session dispatcher already configured" }
             check(packetDispatcherRunning.compareAndSet(false, true)) { "packet session dispatcher is stopping" }
+            val registry = PacketSessionRegistry.configured(
+                config = config,
+                onPacket = onPacket,
+                onSessionClosed = { id, cause ->
+                    if (cause == null) Log.i(TAG, "PACKET_SESSION_CLOSED id=$id")
+                    else Log.w(TAG, "PACKET_SESSION_CLOSED_WITH_ERROR id=$id", cause)
+                }
+            )
             packetSessionRegistry = registry
             packetDispatcher = Thread({ dispatchAuthenticatedConnections(registry) }, "Mir2PacketSessionDispatch")
                 .apply { isDaemon = true; start() }
