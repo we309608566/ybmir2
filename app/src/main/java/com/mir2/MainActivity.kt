@@ -184,7 +184,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                                     ?: loadedFrames.frameOffset(when (layer) { 0 -> "SmTiles"; 1 -> "Tiles"; else -> "Objects2" }, frameId)
                             }
                         ) { layer, frameId ->
-                            val preferred = if (layer == 0) "SmTiles" else "Tiles"
+                            val preferred = when (layer) { 0 -> "Tiles"; 1 -> "SmTiles"; else -> "Objects" }
                             loadedFrames.frame(preferred, frameId)
                                 ?: loadedFrames.frame(when (layer) { 0 -> "SmTiles"; 1 -> "Tiles"; else -> "Objects2" }, frameId)
                         }.also {
@@ -201,7 +201,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 mapRenderer = bundle.mapRenderer
                 gameScene?.updateMapRenderer(bundle.mapRenderer)
             } catch (t: Throwable) {
-                Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/Data", t)
+                Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/data", t)
             }
         }
     }
