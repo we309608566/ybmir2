@@ -1198,7 +1198,11 @@ public final class Mir2LoginCanvasView extends View {
                             target, SystemClock.uptimeMillis())
                     : worldScene.castMockSkill(com.mir2.android.engine.Mir2CombatWorld.SKILL_HEAL,
                             0, SystemClock.uptimeMillis());
-            if (!cast) Toast.makeText(getContext(), "技能暂不可用：检查魔法值、目标距离或冷却", Toast.LENGTH_SHORT).show();
+            if (!cast) {
+                Toast.makeText(getContext(), "技能暂不可用：检查魔法值、目标距离或冷却", Toast.LENGTH_SHORT).show();
+            } else {
+                worldScene.beginSpell();
+            }
         } catch (IOException | RuntimeException error) {
             loadError = "技能释放失败：" + error.getMessage();
         }
