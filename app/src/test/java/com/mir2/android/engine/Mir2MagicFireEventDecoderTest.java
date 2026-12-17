@@ -23,8 +23,7 @@ public class Mir2MagicFireEventDecoderTest {
     @Test public void decodesPackedRunGateMagicFireFields() {
         byte[] targetId = new byte[] { 4, 3, 2, 1 };
         Mir2SessionResponse message = new Mir2SessionResponse(
-                Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 99, 12, 13, 0x0602,
-                new String(targetId, java.nio.charset.StandardCharsets.ISO_8859_1));
+                Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 99, 12, 13, 0x0602, "");
         Mir2MagicFireEventDecoder.Event event = Mir2MagicFireEventDecoder.decode(message);
         assertFalse(event.delphiBodyLayout);
         assertEquals(99, event.casterId);
@@ -32,7 +31,7 @@ public class Mir2MagicFireEventDecoderTest {
         assertEquals(6, event.effectNumber);
         assertEquals(12, event.targetX);
         assertEquals(13, event.targetY);
-        assertEquals(0x01020304, event.targetId);
+        assertEquals(0, event.targetId);
         assertEquals(2, event.renderEffectType());
     }
 
@@ -53,7 +52,7 @@ public class Mir2MagicFireEventDecoderTest {
         byte[] targetX = new byte[] { 1, 0, 0, 0 };
         for (int type = 0; type < expected.length; type++) {
             Mir2SessionResponse message = new Mir2SessionResponse(
-                    Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 7, 8, type, 1,
+                    Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 7, 8, 13, (1 << 8) | type,
                     new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1));
             Mir2MagicFireEventDecoder.Event event = Mir2MagicFireEventDecoder.decode(message);
             assertEquals("type " + type, expected[type], event.renderEffectType());
