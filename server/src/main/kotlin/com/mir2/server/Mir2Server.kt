@@ -8,7 +8,9 @@ import java.nio.channels.SocketChannel
 
 fun main() {
     val db = Db()
-    val collisionMap = CollisionMap.load(java.io.File("mir2/Map/0.map"))
+    val mapFile = sequenceOf(java.io.File("mir2/Map/0.map"), java.io.File("../mir2/Map/0.map"))
+        .firstOrNull { it.isFile } ?: java.io.File("mir2/Map/0.map")
+    val collisionMap = CollisionMap.load(mapFile)
     val world = World(db, collisionMap)
     val gate = Gate(world)
     val server = ServerSocketChannel.open()
