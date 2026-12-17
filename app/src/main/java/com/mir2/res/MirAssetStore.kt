@@ -45,6 +45,7 @@ class MirAssetStore(private val root: File = File("/sdcard/mir2")) {
 
     fun library(name: String): WzlLibrary? = opened[name]
     fun createFrameStore(): WzlFrameStore = WzlFrameStore(opened.toMap())
+    fun dataDirectory(): File = File(requireRoot(), "Data")
     fun mapDirectory(): File = File(requireRoot(), "Map")
     fun soundDirectory(): File = File(requireRoot(), "Sound")
     fun musicDirectory(): File = File(requireRoot(), "Music")
