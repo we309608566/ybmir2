@@ -41,7 +41,7 @@ public class WilWixLibraryTest {
         }
     }
 
-    @Test public void decodesOriginalDelphiPascalTitleHeadersForBothVersions() throws Exception {
+    @Test public void decodesLegacyFivePlusThirtySixByteTitleHeadersForBothVersions() throws Exception {
         for (int bitVersion : new int[]{0, 1}) {
             PairFiles files = writeDelphiPair(
                     Files.createTempDirectory("delphi-wil-v" + bitVersion), bitVersion);
@@ -61,7 +61,7 @@ public class WilWixLibraryTest {
         }
     }
 
-    @Test public void acceptsCustomDelphiPascalTitlesWithoutVendorName() throws Exception {
+    @Test public void acceptsCustomLegacyTitlesWithoutVendorName() throws Exception {
         for (int bitVersion : new int[]{0, 1}) {
             PairFiles files = writeDelphiPair(
                     Files.createTempDirectory("custom-delphi-wil-v" + bitVersion),
@@ -75,7 +75,7 @@ public class WilWixLibraryTest {
         }
     }
 
-    @Test public void routesCustomDelphiPascalTitleWzlWzxPairsToLegacyDecoder() throws Exception {
+    @Test public void routesCustomLegacyTitleWzlWzxPairsToLegacyDecoder() throws Exception {
         for (int bitVersion : new int[]{0, 1}) {
             PairFiles legacy = writeDelphiPair(
                     Files.createTempDirectory("custom-delphi-wzl-v" + bitVersion),
@@ -302,12 +302,11 @@ public class WilWixLibraryTest {
     }
 
     private static void writePascalTitle(ByteArrayOutputStream out, String title) {
+        // The known-good native reader consumes a 5-byte signature plus
+        // 36 reserved bytes: metadata begins at byte 41.
         byte[] bytes = title.getBytes(StandardCharsets.US_ASCII);
-        if (bytes.length > 40) throw new IllegalArgumentException("Delphi shortstring title is too long");
-        out.write(bytes.length);
-        out.write(bytes, 0, bytes.length);
-        for (int i = bytes.length; i < 40; i++) out.write(0);
-        out.write(0); out.write(0); out.write(0); // Delphi record alignment to DWORD at byte 44.
+        for (int i = 0; i < 5; i++) out.write(i < bytes.length ? bytes[i] : 0);
+        for (int i = 0; i < 36; i++) out.write(0);
     }
 
     private static PairFiles writeRgb565Pair(Path directory, int bitVersion) throws Exception {
