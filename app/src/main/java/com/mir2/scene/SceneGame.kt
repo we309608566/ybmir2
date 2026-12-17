@@ -7,6 +7,7 @@ import com.mir2.ui.HudJoystick
 import com.mir2.ui.WalkRunToggle
 import com.mir2.ui.SkillBar
 import com.mir2.ui.InventoryGrid
+import com.mir2.ui.MiniMap
 import com.mir2.objects.Drawable
 
 class SceneGame(
@@ -15,7 +16,8 @@ class SceneGame(
     playerInfo: com.mir2.net.PlayerInfo? = null
 ) : Scene {
     @Volatile private var mapRenderer: MapSceneRenderer? = mapRenderer
-    fun updateMapRenderer(value: MapSceneRenderer?) { mapRenderer = value }
+    @Volatile private var miniMap: MiniMap? = mapRenderer?.map?.let { MiniMap(it) }
+    fun updateMapRenderer(value: MapSceneRenderer?) { mapRenderer = value; miniMap = value?.map?.let { MiniMap(it) } }
 
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
@@ -102,5 +104,6 @@ class SceneGame(
         walkRun.draw(canvas)
         skillBar.draw(canvas)
         inventory.draw(canvas)
+        miniMap?.draw(canvas, playerX, playerY)
     }
 }
