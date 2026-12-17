@@ -481,9 +481,19 @@ public class Mir2TcpSessionBackendTest {
                     Mir2SessionResponse blocked = backend.move(2, false, 132, 128, new Mir2MapCollision(map));
                     assertEquals(11, blocked.ident);
                     java.util.List<Mir2SessionResponse> later = backend.pollServerEvents(1000);
-                    assertTrue(later.stream().anyMatch(event ->
-                            event.ident == 28 && event.param == 131
-                                    && event.tag == 128 && event.series == 2));
+                    server.join(1000);
+                    if (serverFailure.get() != null) {
+                        throw new AssertionError("RunGate test fixture failed before sending SM_MOVEFAIL",
+                                serverFailure.get());
+                    }
+                    String receivedEvents = later.stream().map(event -> event.ident + ":"
+                            + event.recog + "," + event.param + "," + event.tag + "," + event.series)
+                            .collect(java.util.stream.Collectors.joining(";"));
+                    assertTrue("expected authoritative SM_MOVEFAIL (28,131,128,2); received="
+                                    + receivedEvents + "; fixtureAlive=" + server.isAlive(),
+                            later.stream().anyMatch(event ->
+                                    event.ident == 28 && event.param == 131
+                                            && event.tag == 128 && event.series == 2));
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
