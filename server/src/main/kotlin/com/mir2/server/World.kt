@@ -5,7 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
 import com.mir2.shared.Protocol
 
-class World(private val db: Db) {
+class World(private val db: Db, private val collisionMap: CollisionMap? = null) {
     data class Session(var account: String? = null, var character: Db.Character? = null)
     private val sessions = ConcurrentHashMap<String, Session>()
     private val connections = ConcurrentHashMap<String, SocketChannel>()
@@ -41,6 +41,7 @@ class World(private val db: Db) {
         val ny = y.coerceIn(0, 255)
         val maxStep = if (running) 2 else 1
         if (kotlin.math.abs(nx - character.x) > maxStep || kotlin.math.abs(ny - character.y) > maxStep) return null
+        if (collisionMap != null && !collisionMap.isWalkable(nx, ny)) return null
         db.updatePosition(character.name, nx, ny)
         return character.copy(x = nx, y = ny).also { session.character = it }
     }
