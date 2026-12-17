@@ -5,7 +5,10 @@ import com.mir2.shared.Protocol
 import java.io.Closeable
 import java.net.InetSocketAddress
 import java.nio.ByteBuffer
+import java.nio.channels.SelectionKey
+import java.nio.channels.Selector
 import java.nio.channels.SocketChannel
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -17,27 +20,55 @@ class GateClient(
 ) : Closeable {
     private val open = AtomicBoolean(false)
     private val sequence = AtomicInteger(1)
+    private val outbound = ConcurrentLinkedQueue<ByteBuffer>()
     @Volatile private var channel: SocketChannel? = null
+    @Volatile private var selector: Selector? = null
+    @Volatile private var selectionKey: SelectionKey? = null
 
     fun connect(onConnected: () -> Unit = {}) {
         if (!open.compareAndSet(false, true)) return
         Thread({
             try {
-                val socket = SocketChannel.open()
-                socket.configureBlocking(true)
-                socket.socket().tcpNoDelay = true
-                socket.connect(InetSocketAddress(host, port))
-                channel = socket
-                onConnected()
-                while (open.get() && socket.isConnected) {
-                    val header = ByteBuffer.allocate(Protocol.HEADER_SIZE)
-                    if (!readFully(socket, header)) break
-                    val (length, commandId, seq) = Protocol.decodeHeader(header.array())
-                    val payloadBuffer = ByteBuffer.allocate(length - Protocol.HEADER_SIZE)
-                    if (!readFully(socket, payloadBuffer)) break
-                    val command = Protocol.Command.fromId(commandId)
-                        ?: throw IllegalStateException("Unknown server command=$commandId")
-                    onFrame(Protocol.Frame(command, seq, payloadBuffer.array()))
+                Selector.open().use { sel ->
+                    selector = sel
+                    SocketChannel.open().use { socket ->
+                        channel = socket
+                        socket.configureBlocking(false)
+                        socket.connect(InetSocketAddress(host, port))
+                        val key = socket.register(sel, SelectionKey.OP_CONNECT)
+                        selectionKey = key
+                        val incoming = ByteBuffer.allocate(131072)
+                        var connectedCallbackSent = false
+
+                        while (open.get()) {
+                            sel.select(500)
+                            val iterator = sel.selectedKeys().iterator()
+                            while (iterator.hasNext()) {
+                                val selected = iterator.next()
+                                iterator.remove()
+                                if (!selected.isValid) continue
+                                val sc = selected.channel() as SocketChannel
+                                if (selected.isConnectable) {
+                                    if (sc.finishConnect()) {
+                                        selected.interestOps(SelectionKey.OP_READ)
+                                        if (!connectedCallbackSent) {
+                                            connectedCallbackSent = true
+                                            onConnected()
+                                        }
+                                    }
+                                }
+                                if (selected.isReadable) {
+                                    val count = sc.read(incoming)
+                                    if (count < 0) throw IllegalStateException("Gate server closed the connection")
+                                    if (count > 0) dispatchFrames(incoming)
+                                }
+                                if (selected.isWritable) flushOutbound(sc, selected)
+                            }
+                            if (outbound.isNotEmpty() && key.isValid && key.isConnected) {
+                                key.interestOps(key.interestOps() or SelectionKey.OP_WRITE or SelectionKey.OP_READ)
+                            }
+                        }
+                    }
                 }
             } catch (t: Throwable) {
                 if (open.get()) {
@@ -47,31 +78,69 @@ class GateClient(
             } finally {
                 open.set(false)
                 try { channel?.close() } catch (_: Throwable) { }
+                try { selector?.close() } catch (_: Throwable) { }
                 channel = null
+                selector = null
+                selectionKey = null
+                outbound.clear()
             }
         }, "mir2-gate-client").start()
     }
 
     @Synchronized
     fun send(command: Protocol.Command, payload: ByteArray = byteArrayOf()) {
-        val socket = channel ?: throw IllegalStateException("Gate is not connected")
+        check(open.get()) { "Gate is not connected" }
         val bytes = Protocol.encode(Protocol.Frame(command, sequence.getAndIncrement() and 0xffff, payload))
-        val buffer = ByteBuffer.wrap(bytes)
-        while (buffer.hasRemaining()) socket.write(buffer)
+        outbound.add(ByteBuffer.wrap(bytes))
+        selector?.wakeup()
+        selectionKey?.let { key ->
+            if (key.isValid && key.isConnected) {
+                try { key.interestOps(key.interestOps() or SelectionKey.OP_WRITE or SelectionKey.OP_READ) }
+                catch (t: Throwable) { Log.w(TAG, "Unable to schedule socket write", t) }
+            }
+        }
     }
 
     override fun close() {
         open.set(false)
+        selector?.wakeup()
         try { channel?.close() } catch (t: Throwable) { Log.w(TAG, "Close gate failed", t) }
+        try { selector?.close() } catch (_: Throwable) { }
         channel = null
     }
 
-    private fun readFully(socket: SocketChannel, buffer: ByteBuffer): Boolean {
-        while (buffer.hasRemaining()) {
-            val n = socket.read(buffer)
-            if (n < 0) return false
+    private fun flushOutbound(socket: SocketChannel, key: SelectionKey) {
+        while (true) {
+            val next = outbound.peek() ?: break
+            socket.write(next)
+            if (next.hasRemaining()) break
+            outbound.poll()
         }
-        return true
+        if (outbound.isEmpty() && key.isValid) {
+            key.interestOps(key.interestOps() and SelectionKey.OP_WRITE.inv())
+        }
+    }
+
+    private fun dispatchFrames(buffer: ByteBuffer) {
+        buffer.flip()
+        while (buffer.remaining() >= Protocol.HEADER_SIZE) {
+            buffer.mark()
+            val header = ByteArray(Protocol.HEADER_SIZE)
+            buffer.get(header)
+            val (length, commandId, seq) = Protocol.decodeHeader(header)
+            val payloadLength = length - Protocol.HEADER_SIZE
+            if (buffer.remaining() < payloadLength) {
+                buffer.reset()
+                break
+            }
+            val payload = ByteArray(payloadLength)
+            buffer.get(payload)
+            val command = Protocol.Command.fromId(commandId)
+                ?: throw IllegalStateException("Unknown server command=$commandId")
+            onFrame(Protocol.Frame(command, seq, payload))
+        }
+        buffer.compact()
+        if (!buffer.hasRemaining()) throw IllegalStateException("Gate receive buffer exhausted")
     }
 
     companion object { private const val TAG = "Mir2GateClient" }
