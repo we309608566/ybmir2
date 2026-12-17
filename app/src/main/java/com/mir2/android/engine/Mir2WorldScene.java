@@ -254,9 +254,9 @@ public final class Mir2WorldScene implements Closeable {
                 float x = npc.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
                 float y = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
                 if (npcSprite.additive) {
-                    float drawX = x + npcSprite.anchorOffsetX;
-                    float drawY = y + npcSprite.anchorOffsetY;
-                    float npcSortY = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT;
+                    final float drawX = x + npcSprite.anchorOffsetX;
+                    final float drawY = y + npcSprite.anchorOffsetY;
+                    final float npcSortY = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT;
                     commands.add(new SceneRenderer.DrawCommand() {
                         @Override public SceneRenderer.Pass pass() { return SceneRenderer.Pass.OBJECT; }
                         @Override public float worldY() { return npcSortY; }
