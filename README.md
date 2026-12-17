@@ -1,32 +1,31 @@
 # Mir2 Android 同机共存框架引擎
 
-本仓库从零构建 Android 单 APK 内共存的 Mir2 客户端与服务端框架。
+本仓库构建 Android 单 APK 内共存的 Mir2 客户端与服务端框架。
 
-## 当前阶段
+## 当前代码状态（按已提交实现）
 
-- [x] 阶段 A：架构设计、模块边界、协议与 Opcode 草案
-- [x] 阶段 B / M0 初始骨架：Android 应用、共享 Kotlin 模块、前台 Service 宿主、六个逻辑服务生命周期注册
-- [ ] M0 完整验收：LocalSocket 握手、设置/服务管理 UI、资源目录诊断、设备冒烟测试
-- [ ] 阶段 C：M1—M8 业务里程碑
-- [ ] 阶段 D：全量测试、性能基线与最终 APK
+- `:app` Android 应用模块与 `:core` 平台无关 Kotlin 模块。
+- Android 前台 Service 宿主及六个逻辑服务生命周期注册。
+- LocalSocket 使用随机 abstract socket 名称、同 UID 检查和一次性票据认证。
+- 已认证连接进入有界队列；队列满时关闭连接。
+- 字节流层、Packet 编解码/流解码、限流和 Packet 会话注册表已有实现及部分 JVM 单元测试。
+- Packet 会话注册表支持容量限制、主动关闭、连接断开清理。
+- 服务启动读取 `/sdcard/mir2/app.json` 中的 `packetSession` 配置；缺少配置或参数无效时不会启动 LocalSocket 监听。
+- 服务端收到数据包目前只记录未接入业务处理器的日志，不代表登录或游戏协议可用。
 
-## 当前已实现（按代码）
+## 尚未完成
 
-- `:app` Android 应用模块，minSdk 26 / targetSdk 35。
-- `:core` 平台无关 Kotlin 模块。
-- 原生 Android 设置页，应用启动时自动请求启动本地服务宿主。
-- `ServerHostService` 前台服务及单独 `HandlerThread` 宿主线程。
-- `LogicalServiceRegistry`：六个逻辑服务按声明顺序进入 READY，停服时逆序退出；重复启动不会重复注册。
-- 两项 JVM 单元测试覆盖服务启动顺序、幂等启动、逆序停止与重新启动。
-- GitHub Actions：Debug APK 编译、单元测试和 Android Emulator 冒烟测试。
+- app.json 全局配置覆盖服务器、客户端、DB、资源、TCP 等所有模块；当前仅接入 packetSession 五项参数。
+- TCP 局域网服务端、远端安全认证/TLS。
+- 原版 Mir2 协议字段、校验算法、opcode、加密/压缩和 Gate 差异核验。
+- LoginSrv 账号认证、角色管理、World Tick、地图/移动/战斗、DB 持久化等业务。
+- OpenGL ES 场景渲染、WIL/WIX 素材解析、登录/选角界面和游戏内输入。
+- 六个逻辑服务当前仍是生命周期骨架，不代表六套业务已实现。
+- M0—M8、T1—T12 全量验收及最终 APK 交付。
 
-## 尚未实现
+## 配置
 
-- 六个逻辑服务目前只有生命周期注册，不代表 Gate、登录、World 或 DB 业务已运行。
-- LocalSocket/TCP Transport、鉴权握手、PacketCodec、队列与 Tick 尚未实现。
-- `/sdcard/mir2` 资源权限/诊断、WIL/WIX/WZL/WZS/PAK/MAP 解析尚未实现。
-- OpenGL ES 场景渲染、登录/选角、地图与移动尚未实现。
-- 当前没有可交付 APK；必须以 CI 构建成功并完成设备验收为准。
+配置字段与类型见 [app.json 运行配置](docs/app-json.md)。所有数值均须由确认的协议/部署参数提供，代码不提供未经核实的默认值。
 
 ## 文档
 
@@ -34,5 +33,6 @@
 - [协议与服务消息草案](docs/protocol.md)
 - [Opcode 分配表](docs/opcode.csv)
 - [里程碑与验收计划](docs/milestones.md)
+- [app.json 运行配置](docs/app-json.md)
 
-原版协议、端口、数值与资源格式细节须待参考仓库/抓包/用户资源样本核验后才能冻结。临时 Opcode 仅为工程内部编号，不代表原版协议。
+原版协议、端口、数值与资源格式细节须待参考仓库、抓包和用户资源样本核验后才能冻结。临时 Opcode 与 7 字节包头仅为内部草案，不代表原版 Mir2 协议。
