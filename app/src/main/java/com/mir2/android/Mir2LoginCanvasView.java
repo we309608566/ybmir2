@@ -125,7 +125,14 @@ public final class Mir2LoginCanvasView extends View {
     public synchronized void closeSession() {
         stopWorldEventPump();
         sessionCommands.close();
-        if (session != null) session.close();
+        final Mir2MockLoginSession closingSession = session;
+        if (closingSession != null) {
+            // Socket teardown can wait behind an in-flight synchronized TCP
+            // exchange. Activity destruction must not wait on that network I/O.
+            Thread cleanup = new Thread(closingSession::close, "mir2-session-close");
+            cleanup.setDaemon(true);
+            cleanup.start();
+        }
     }
 
     /**
