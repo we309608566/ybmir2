@@ -941,6 +941,24 @@ public class Mir2WorldSceneTest {
         }
     }
 
+    @Test public void successfulDoorReplyClearsPendingLockAttribution() throws Exception {
+        Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
+                "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        try (Mir2WorldScene world = Mir2WorldScene.openBiqi(resourcesWithDoor(), character, 4, 128)) {
+            int x = world.playerTileX() + 1;
+            int y = world.playerTileY();
+            world.updateServerDoor(1, x, y, false, false);
+            Mir2WorldScene.DoorState door = world.nearestServerDoor(1);
+            assertNotNull(door);
+            world.noteDoorOpenRequest(door);
+            world.updateServerDoor(x, y, true);
+            world.updateServerDoor(x, y, false);
+            world.markPendingDoorLocked();
+            assertNotNull("a late lock packet must not relock a door after its open reply cleared the request",
+                    world.nearestServerDoor(1));
+        }
+    }
+
     @Test public void walkRunAndCameraFollowUseMapCollision() throws Exception {
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
