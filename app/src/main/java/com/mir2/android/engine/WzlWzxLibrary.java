@@ -117,19 +117,42 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
     }
 
     private static boolean hasClassicImageSignature(File file) throws IOException {
-        byte[] prefix = readPrefix(file, 44);
+        byte[] prefix = readPrefix(file, 57);
         String firstFive = new String(prefix, 0, Math.min(5, prefix.length),
                 java.nio.charset.StandardCharsets.US_ASCII);
         if ("#ILIB".equals(firstFive) || "WMAGC".equals(firstFive)) return true;
-        return isWemaDEPascalTitle(prefix);
+        if (isWemaDEPascalTitle(prefix)) return true;
+
+        // The original Delphi client also accepts a plain 5+36 byte title.
+        // Its metadata starts at byte 41 (count, colors, palette size, version),
+        // followed by the 1024-byte palette. Only route to that decoder when
+        // the complete legacy header/palette and sane metadata are present.
+        if (prefix.length < 57 || file.length() < 1081L) return false;
+        ByteBuffer fields = ByteBuffer.wrap(prefix).order(ByteOrder.LITTLE_ENDIAN);
+        int count = fields.getInt(41);
+        int colors = fields.getInt(45);
+        int paletteSize = fields.getInt(49);
+        int version = fields.getInt(53);
+        return count > 0 && count <= WilWixLibrary.MAX_FRAMES
+                && colors >= 0 && colors <= 65536
+                && paletteSize >= 0 && paletteSize <= 4096
+                && (version == 0 || version == 1);
     }
 
     private static boolean hasClassicIndexSignature(File file) throws IOException {
-        byte[] prefix = readPrefix(file, 44);
+        byte[] prefix = readPrefix(file, 49);
         String firstFive = new String(prefix, 0, Math.min(5, prefix.length),
                 java.nio.charset.StandardCharsets.US_ASCII);
         if ("#INDX".equals(firstFive) || "WIMAG".equals(firstFive)) return true;
-        return isWemaDEPascalTitle(prefix);
+        if (isWemaDEPascalTitle(prefix)) return true;
+
+        // Plain-title legacy WIX stores count/version at 41/45 and offsets at
+        // 49. Require an exact offset-table length before selecting this path.
+        if (prefix.length < 49) return false;
+        ByteBuffer fields = ByteBuffer.wrap(prefix).order(ByteOrder.LITTLE_ENDIAN);
+        int count = fields.getInt(41);
+        return count > 0 && count <= WilWixLibrary.MAX_FRAMES
+                && file.length() == 49L + (long) count * 4L;
     }
 
     private static byte[] readPrefix(File file, int maximum) throws IOException {
