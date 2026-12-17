@@ -565,6 +565,17 @@ public final class Mir2LoginCanvasView extends View {
         });
     }
 
+    private void submitTakeOnItem(int makeIndex, int slot) {
+        executeSessionCommand(() -> {
+            session.takeOnItem(makeIndex, slot);
+            return Boolean.TRUE;
+        }, (sent, failure) -> {
+            if (failure != null) loadError = "装备物品失败：" + failure.getMessage();
+            else Toast.makeText(getContext(), "已提交装备请求", Toast.LENGTH_SHORT).show();
+            invalidate();
+        });
+    }
+
     private void showWorldBagDialog() {
         final Mir2WorldScene scene = worldScene;
         if (scene == null) return;
@@ -608,7 +619,22 @@ public final class Mir2LoginCanvasView extends View {
                                             .setTitle(name)
                                             .setMessage("耐久：" + item.durability + "/" + item.maxDurability
                                                     + "\nMakeIndex：" + item.makeIndex);
-                            if (stdMode >= 0 && (stdMode <= 4 || stdMode == 31)) {
+                            int[] equipSlots =
+                                    com.mir2.android.engine.Mir2EquipmentSlotResolver.slotsFor(stdMode);
+                            if (equipSlots.length > 0) {
+                                details.setPositiveButton("装备", (ignored, result) -> {
+                                    if (equipSlots.length == 1) {
+                                        submitTakeOnItem(item.makeIndex, equipSlots[0]);
+                                    } else {
+                                        new android.app.AlertDialog.Builder(getContext())
+                                                .setTitle("选择装备位置")
+                                                .setItems(new String[]{"左侧", "右侧"}, (choice, selected) ->
+                                                        submitTakeOnItem(item.makeIndex, equipSlots[selected]))
+                                                .setNegativeButton("取消", null)
+                                                .show();
+                                    }
+                                });
+                            } else if (stdMode >= 0 && (stdMode <= 4 || stdMode == 31)) {
                                 details.setPositiveButton("使用", (ignored, result) ->
                                         executeSessionCommand(() -> {
                                             session.useItem(item.makeIndex);
