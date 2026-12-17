@@ -34,6 +34,10 @@ object MapReader {
             throw UnsupportedOperationException("Wemade anti-hack map type 4 is not supported")
         if((bytes[0].toInt() and 255)==0x10&&(bytes[2].toInt() and 255)==0x61&&(bytes[7].toInt() and 255)==0x31&&(bytes[14].toInt() and 255)==0x31)
             return readType1(bytes)
+        val width=b.getShort(0).toInt()
+        val height=b.getShort(2).toInt()
+        require(width in 1..4096&&height in 1..4096) { "Invalid map dimensions $width x $height" }
+        val count=width.toLong()*height.toLong()
         if(((bytes[4].toInt() and 255)==0x0f || (bytes[4].toInt() and 255)==0x03) &&
             (bytes[18].toInt() and 255)==0x0d&&(bytes[19].toInt() and 255)==0x0a) {
             val recordBytes=if(bytes.size>HEADER_SIZE+count*14L) 40 else 14
