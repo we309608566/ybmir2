@@ -1843,6 +1843,10 @@ public final class Mir2LoginCanvasView extends View {
     /** Called by the host Activity when Android backgrounds or pauses the game. */
     public synchronized void pauseInput() {
         if (worldScene != null) stopJoystick();
+        if (merchantDialog != null) {
+            merchantDialog.dismiss();
+            merchantDialog = null;
+        }
         invalidate();
     }
 
