@@ -1937,6 +1937,10 @@ public final class Mir2LoginCanvasView extends View {
                     invalidate();
                     return;
                 }
+                if (Mir2TouchZones.isBagButton(logicalX, logicalY)) {
+                    showWorldBagDialog();
+                    return;
+                }
                 if (Mir2TouchZones.isInteractButton(logicalX, logicalY)) {
                     performWorldInteraction();
                     return;
