@@ -64,6 +64,7 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2WorldScene worldScene;
     private Mir2WorldEventPump worldEventPump;
+    private android.app.AlertDialog merchantDialog;
     private final Mir2SessionCommandExecutor sessionCommands = new Mir2SessionCommandExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean sessionCommandPending;
@@ -209,16 +210,18 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_SAY) {
-            com.mir2.android.engine.Mir2MerchantDialog dialog =
+            final com.mir2.android.engine.Mir2MerchantDialog dialog =
                     com.mir2.android.engine.Mir2MerchantDialog.decode(event.recog, event.body);
-            String message = dialog.plainText().trim();
-            if (!message.isEmpty()) {
-                Toast.makeText(getContext(), message, Toast.LENGTH_LONG).show();
-            }
+            post(() -> showMerchantDialog(dialog));
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE) {
-            Toast.makeText(getContext(), "商人对话已关闭", Toast.LENGTH_SHORT).show();
+            post(() -> {
+                if (merchantDialog != null) {
+                    merchantDialog.dismiss();
+                    merchantDialog = null;
+                }
+            });
             return;
         }
         final int actorId = event.recog;
@@ -475,6 +478,60 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     /** Starts the bounded RunGate receiver only for a real TCP world session. */
+    /** Shows Delphi tagged merchant links and forwards the selected server tag unchanged. */
+    private void showMerchantDialog(com.mir2.android.engine.Mir2MerchantDialog dialog) {
+        if (dialog == null) return;
+        if (merchantDialog != null) {
+            merchantDialog.dismiss();
+            merchantDialog = null;
+        }
+        int padding = Math.max(8, Math.round(16 * getResources().getDisplayMetrics().density));
+        android.widget.LinearLayout content = new android.widget.LinearLayout(getContext());
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        content.setPadding(padding, padding, padding, padding);
+        for (com.mir2.android.engine.Mir2MerchantDialog.Line line : dialog.lines) {
+            android.widget.LinearLayout row = new android.widget.LinearLayout(getContext());
+            row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            for (com.mir2.android.engine.Mir2MerchantDialog.Segment segment : line.segments) {
+                if (segment.link == null || segment.link.isEmpty()) {
+                    android.widget.TextView text = new android.widget.TextView(getContext());
+                    text.setText(segment.text);
+                    text.setTextSize(16);
+                    row.addView(text, new android.widget.LinearLayout.LayoutParams(
+                            0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                } else {
+                    final String linkTag = segment.link;
+                    android.widget.Button choice = new android.widget.Button(getContext());
+                    choice.setText(segment.text);
+                    choice.setOnClickListener(v -> {
+                        try {
+                            session.merchantDialogSelect(dialog.npcId, linkTag);
+                            if (merchantDialog != null) {
+                                merchantDialog.dismiss();
+                                merchantDialog = null;
+                            }
+                        } catch (IOException | RuntimeException error) {
+                            loadError = "商人选项发送失败：" + error.getMessage();
+                            invalidate();
+                        }
+                    });
+                    row.addView(choice);
+                }
+            }
+            content.addView(row);
+        }
+        android.widget.ScrollView scroll = new android.widget.ScrollView(getContext());
+        scroll.addView(content);
+        String title = dialog.npcName == null || dialog.npcName.isEmpty() ? "NPC" : dialog.npcName;
+        merchantDialog = new android.app.AlertDialog.Builder(getContext())
+                .setTitle(title)
+                .setView(scroll)
+                .setNegativeButton("关闭", (ignored, which) -> merchantDialog = null)
+                .create();
+        merchantDialog.setOnDismissListener(ignored -> merchantDialog = null);
+        merchantDialog.show();
+    }
+
     private synchronized void startWorldEventPump() {
         stopWorldEventPump();
         if (session == null || !session.hasRemoteWorldEventStream()) return;
