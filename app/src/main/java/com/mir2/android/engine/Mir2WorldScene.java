@@ -417,7 +417,7 @@ public final class Mir2WorldScene implements Closeable {
                 Mir2FootstepSoundSelector.baseIndex(stepCell), runMode, nextFootstepLeft);
         nextFootstepLeft = !nextFootstepLeft;
         player.applyServerPosition(response.param, response.tag, response.series, runMode);
-        combatWorld.movePlayer(player.tileX(), player.tileY());
+        combatWorld.movePlayer(player.tileX(), player.tileY(), player.direction());
         camera.setCenter(player.worldX(), player.worldY());
         return true;
     }
@@ -427,7 +427,7 @@ public final class Mir2WorldScene implements Closeable {
         ensureOpen();
         boolean moved = player.move(direction, runMode, collision);
         if (moved) {
-            combatWorld.movePlayer(player.tileX(), player.tileY());
+            combatWorld.movePlayer(player.tileX(), player.tileY(), player.direction());
             camera.setCenter(player.worldX(), player.worldY());
         }
         return moved;
@@ -487,7 +487,9 @@ public final class Mir2WorldScene implements Closeable {
         if (saved == null || !saved.matchesMap(mapRuntime.mapWidth(), mapRuntime.mapHeight())) {
             throw new IllegalArgumentException("saved combat world does not match the loaded MAP");
         }
-        saved.movePlayer(player.tileX(), player.tileY());
+        Mir2CombatWorld.PlayerState savedPlayer = saved.player();
+        player.restorePosition(savedPlayer.tileX, savedPlayer.tileY, savedPlayer.direction, collision);
+        camera.setCenter(player.worldX(), player.worldY());
         combatWorld = saved;
     }
 
