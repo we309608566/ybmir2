@@ -58,12 +58,23 @@ public final class Mir2WorldEventPump implements AutoCloseable {
         try {
             while (running.get()) {
                 List<Mir2SessionResponse> received = session.pollServerEvents(pollTimeoutMs);
+                if (received == null) {
+                    throw new IOException("RunGate event poll returned a null event list");
+                }
                 if (!received.isEmpty()) {
                     List<Mir2SessionResponse> immutable =
                             Collections.unmodifiableList(new ArrayList<>(received));
                     callbackExecutor.execute(() -> {
                         if (running.get()) listener.onEvents(immutable);
                     });
+                } else if (received.isEmpty() && pollTimeoutMs < 50) {
+                    // Avoid a hot loop for backends that complete empty polls immediately.
+                    try {
+                        Thread.sleep(Math.max(1, pollTimeoutMs));
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
                 }
             }
         } catch (IOException failure) {
