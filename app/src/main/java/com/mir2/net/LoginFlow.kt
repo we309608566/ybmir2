@@ -19,10 +19,8 @@ class LoginFlow(
     fun connectAndLogin(account: String = "123456", password: String = "123456") {
         state = State.CONNECTING
         onState(state)
-        gate.connect()
-        Thread({
+        gate.connect {
             try {
-                Thread.sleep(250)
                 val payload = ByteArrayOutputStream().also { bytes ->
                     DataOutputStream(bytes).use { out ->
                         writeString(out, account)
@@ -38,14 +36,13 @@ class LoginFlow(
                 state = State.ERROR
                 onState(state)
             }
-        }, "mir2-login-flow").start()
+        }
     }
 
     fun onFrame(frame: Protocol.Frame) {
         when (frame.command) {
             Protocol.Command.LOGIN_OK -> { state = State.SERVER_SELECT; onState(state) }
             Protocol.Command.SELECT_CHAR -> { state = State.CHARACTER_SELECT; onState(state) }
-            Protocol.Command.ENTER_MAP, Protocol.Command.LOGIN_OK -> Unit
             Protocol.Command.MAP_INFO -> { state = State.ENTERING; onState(state) }
             Protocol.Command.PLAYER_LIST -> { state = State.IN_GAME; onState(state) }
             Protocol.Command.ERROR -> { state = State.ERROR; onState(state) }
