@@ -446,6 +446,11 @@ public class Mir2WorldSceneTest {
     @Test public void rendersOriginalStrawmanSpriteFromMon3WhenVerifiedFrameExists() throws Exception {
         Mir2ResourcePaths paths = resources();
         writeLibrary(paths.data().toPath(), "Mon3", 2561, 2560);
+        try (Mir2AssetStore store = new Mir2AssetStore(paths, 4, 8)) {
+            WzlWzxLibrary.Frame frame = store.readFrame("Mon3.wzl", 2560);
+            assertNotNull("Mon3 WZL frame 2560 must be readable", frame);
+            assertEquals(2560, frame.index);
+        }
         Mir2MockLoginSession.CharacterInfo character = new Mir2MockLoginSession.CharacterInfo(
                 "mock-1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
         try (Mir2WorldScene world = Mir2WorldScene.openBiqi(paths, character, 4, 128)) {
@@ -475,7 +480,8 @@ public class Mir2WorldSceneTest {
                 @Override public void endFrame() { }
             };
             new SceneRenderer().render(world.buildCommands(), world.camera(), target);
-            assertTrue("verified Mon3 appearance frame must be rendered", drawnFrames.contains(2560));
+            assertTrue("verified Mon3 appearance frame must be rendered; actual frames=" + drawnFrames,
+                    drawnFrames.contains(2560));
         }
     }
 
