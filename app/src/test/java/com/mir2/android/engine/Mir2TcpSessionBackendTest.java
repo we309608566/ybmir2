@@ -14,6 +14,30 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
 public class Mir2TcpSessionBackendTest {
+    @Test public void rejectsMovementAndAttackCoordinatesOutsideUnsigned16BitFields() throws Exception {
+        Mir2TcpSessionBackend backend = new Mir2TcpSessionBackend("127.0.0.1", 7000);
+        try {
+            try {
+                backend.move(2, false, 65536, 10, null);
+                org.junit.Assert.fail("movement X must fit the packed unsigned 16-bit tile");
+            } catch (IllegalArgumentException expected) { }
+            try {
+                backend.move(2, true, 10, 65536, null);
+                org.junit.Assert.fail("movement Y must fit the packed unsigned 16-bit tile");
+            } catch (IllegalArgumentException expected) { }
+            try {
+                backend.attack(Mir2LocalProtocolServer.CM_HIT, 65536, 10, 2);
+                org.junit.Assert.fail("attack X must fit the packed unsigned 16-bit tile");
+            } catch (IllegalArgumentException expected) { }
+            try {
+                backend.attack(Mir2LocalProtocolServer.CM_HEAVY_HIT, 10, 65536, 2);
+                org.junit.Assert.fail("attack Y must fit the packed unsigned 16-bit tile");
+            } catch (IllegalArgumentException expected) { }
+        } finally {
+            backend.close();
+        }
+    }
+
     @Test public void decodesOptionalDelphiActorNameAfterPackedCharDesc() {
         byte[] descriptor = new byte[] { 18, 0, 27, 0, 9, 0, 0, 0 };
         byte[] encodedDescriptor = Mir2ProtocolCodec.encode6Bit(descriptor);
