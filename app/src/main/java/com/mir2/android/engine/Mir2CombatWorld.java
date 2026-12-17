@@ -151,11 +151,24 @@ public final class Mir2CombatWorld {
         public final int weight;
         public final int wearWeight;
         public final int handWeight;
+        public final boolean subAbilityKnown;
+        public final int antiMagic;
+        public final int hitPoint;
+        public final int speedPoint;
+        public final int antiPoison;
+        public final int poisonRecover;
+        public final int healthRecover;
+        public final int spellRecover;
         private PlayerState(int x, int y, int direction, int hp, int maxHp, int mp, int maxMp,
-                            int level, int exp, int gold, int weight, int wearWeight, int handWeight) {
+                            int level, int exp, int gold, int weight, int wearWeight, int handWeight,
+                            boolean subAbilityKnown, int antiMagic, int hitPoint, int speedPoint,
+                            int antiPoison, int poisonRecover, int healthRecover, int spellRecover) {
             tileX=x; tileY=y; this.direction=direction; this.hp=hp; this.maxHp=maxHp; this.mp=mp; this.maxMp=maxMp;
             this.level=level; experience=exp; this.gold=gold;
             this.weight=weight; this.wearWeight=wearWeight; this.handWeight=handWeight;
+            this.subAbilityKnown=subAbilityKnown; this.antiMagic=antiMagic; this.hitPoint=hitPoint;
+            this.speedPoint=speedPoint; this.antiPoison=antiPoison; this.poisonRecover=poisonRecover;
+            this.healthRecover=healthRecover; this.spellRecover=spellRecover;
         }
     }
 
@@ -214,6 +227,14 @@ public final class Mir2CombatWorld {
     private int weight;
     private int wearWeight;
     private int handWeight;
+    private boolean subAbilityKnown;
+    private int antiMagic;
+    private int hitPoint;
+    private int speedPoint;
+    private int antiPoison;
+    private int poisonRecover;
+    private int healthRecover;
+    private int spellRecover;
     private int selectedMonsterId;
 
     public Mir2CombatWorld(int tileX, int tileY, int maxHp, int maxMp) {
@@ -974,9 +995,22 @@ public final class Mir2CombatWorld {
         handWeight = hand;
     }
 
+    /** Applies the packed Delphi SM_SUBABILITY fields without sign extension. */
+    public synchronized void applyServerSubAbility(int recog, int param, int tag, int series) {
+        antiMagic = recog & 0xff;
+        hitPoint = param & 0xff;
+        speedPoint = (param >>> 8) & 0xff;
+        antiPoison = tag & 0xff;
+        poisonRecover = (tag >>> 8) & 0xff;
+        healthRecover = series & 0xff;
+        spellRecover = (series >>> 8) & 0xff;
+        subAbilityKnown = true;
+    }
+
     public synchronized PlayerState player() {
         return new PlayerState(playerX, playerY, playerDirection, hp, maxHp, mp, maxMp,
-                level, experience, gold, weight, wearWeight, handWeight);
+                level, experience, gold, weight, wearWeight, handWeight, subAbilityKnown,
+                antiMagic, hitPoint, speedPoint, antiPoison, poisonRecover, healthRecover, spellRecover);
     }
 
     public synchronized Actor monster(int id) {

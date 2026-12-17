@@ -397,6 +397,12 @@ public final class Mir2WorldScene implements Closeable {
                         12, 43, 11, 0xffffe082);
                 surface.text("负重 " + status.weight + "  装备 " + status.wearWeight
                         + "  手持 " + status.handWeight, 12, 60, 10, 0xffd7e5f5);
+                if (status.subAbilityKnown) {
+                    surface.text("抗魔 " + status.antiMagic + "  体力 " + status.hitPoint
+                            + "  攻速 " + status.speedPoint + "  抗毒 " + status.antiPoison
+                            + "  毒恢 " + status.poisonRecover + "  HP恢 " + status.healthRecover
+                            + "  MP恢 " + status.spellRecover, 12, 75, 9, 0xffc5d8e8);
+                }
 
             }
         });
@@ -970,6 +976,12 @@ public final class Mir2WorldScene implements Closeable {
             throws IOException {
         ensureOpen();
         combatWorld.applyServerWeight(weight, wearWeight, handWeight);
+    }
+
+    public synchronized void updateServerSubAbility(int recog, int param, int tag, int series)
+            throws IOException {
+        ensureOpen();
+        combatWorld.applyServerSubAbility(recog, param, tag, series);
     }
 
     public synchronized int updateServerGold(int gold) throws IOException {

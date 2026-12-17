@@ -41,6 +41,7 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_UPDATE_ITEM = 203;
     public static final int SM_SEND_USE_ITEMS = 621;
     public static final int SM_WEIGHT_CHANGED = 622;
+    public static final int SM_SUB_ABILITY = 752;
     public static final int SM_DEL_ITEMS = 709;
     public static final int SM_STD_ITEMS = 715;
     public static final int SM_SEND_MY_MAGIC = 211;
