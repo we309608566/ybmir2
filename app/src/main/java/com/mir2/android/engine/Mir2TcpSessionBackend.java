@@ -349,6 +349,19 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
     }
 
     static Mir2SessionResponse adapt(Mir2ProtocolPacket packet) {
+        if (hasOptionalDelphiActorName(packet.ident)) {
+            byte[] encodedBody = packet.encodedBodyBytes();
+            int descriptorEncodedLength = Mir2ProtocolCodec.encode6Bit(new byte[8]).length;
+            int descriptorLength = Math.min(descriptorEncodedLength, encodedBody.length);
+            byte[] descriptor = Mir2ProtocolCodec.decode6Bit(
+                    java.util.Arrays.copyOfRange(encodedBody, 0, descriptorLength));
+            String suffix = encodedBody.length > descriptorLength
+                    ? Mir2ProtocolCodec.decodeString(java.util.Arrays.copyOfRange(
+                            encodedBody, descriptorLength, encodedBody.length))
+                    : "";
+            String body = new String(descriptor, java.nio.charset.StandardCharsets.ISO_8859_1) + suffix;
+            return response(packet.ident, packet.recog, packet.param, packet.tag, packet.series, body);
+        }
         // SM_LOGON carries a packed binary feature block, not UTF-8 text.
         boolean binaryBody = packet.ident == Mir2LocalProtocolServer.SM_LOGON
                 || Mir2ProtocolMessageIds.hasBinaryBody(packet.ident);
@@ -356,6 +369,13 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
                 ? new String(packet.bodyBytes(), java.nio.charset.StandardCharsets.ISO_8859_1)
                 : packet.bodyUtf8();
         return response(packet.ident, packet.recog, packet.param, packet.tag, packet.series, body);
+    }
+
+    private static boolean hasOptionalDelphiActorName(int ident) {
+        return ident == Mir2ProtocolMessageIds.SM_TURN
+                || ident == Mir2ProtocolMessageIds.SM_BACKSTEP
+                || ident == Mir2ProtocolMessageIds.SM_SPACE_MOVE_SHOW
+                || ident == Mir2ProtocolMessageIds.SM_SPACE_MOVE_SHOW_2;
     }
 
     private static Mir2SessionResponse response(int ident, int recog, int param,
