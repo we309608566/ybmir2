@@ -1,0 +1,47 @@
+package com.mir2.res
+
+import java.io.File
+import java.io.RandomAccessFile
+
+data class MapInfoEntry(val id: Int, val name: String, val safeZone: Boolean, val mapFile: File)
+
+object MapInfoReader {
+    fun read(mapDirectory: File): List<MapInfoEntry> {
+        val infoFile = File(mapDirectory, "MapInfo.txt")
+        require(infoFile.isFile) { "MapInfo.txt missing: ${infoFile.absolutePath}" }
+        return infoFile.readLines(Charsets.UTF_8).mapIndexedNotNull { lineIndex, raw ->
+            val line = raw.substringBefore('#').trim()
+            if (line.isEmpty()) return@mapIndexedNotNull null
+            val parts = line.split(Regex("\\s+"), limit = 3)
+            require(parts.size >= 2) { "Invalid MapInfo line=${lineIndex + 1} file=${infoFile.name}: $raw" }
+            val id = parts[0].toIntOrNull()
+                ?: throw IllegalArgumentException("Invalid map id line=${lineIndex + 1} file=${infoFile.name}")
+            val name = parts[1]
+            val safe = parts.getOrNull(2)?.let { it == "1" || it.equals("true", true) } ?: false
+            val mapFile = sequenceOf(File(mapDirectory, "$id.map"), File(mapDirectory, "$id.MAP"))
+                .firstOrNull { it.isFile } ?: File(mapDirectory, "$id.map")
+            MapInfoEntry(id, name, safe, mapFile)
+        }
+    }
+}
+
+data class MapHeader(val width: Int, val height: Int, val raw: ByteArray)
+
+object MapHeaderReader {
+    const val HEADER_BYTES = 52
+
+    fun read(file: File): MapHeader {
+        require(file.isFile) { "Map file missing: ${file.absolutePath}" }
+        RandomAccessFile(file, "r").use { raf ->
+            require(raf.length() >= HEADER_BYTES) { "Map header truncated: ${file.name}" }
+            val raw = ByteArray(HEADER_BYTES)
+            raf.readFully(raw)
+            val width = (raw[0].toInt() and 0xff) or ((raw[1].toInt() and 0xff) shl 8)
+            val height = (raw[2].toInt() and 0xff) or ((raw[3].toInt() and 0xff) shl 8)
+            require(width in 1..4096 && height in 1..4096) {
+                "Invalid map header dimensions ${width}x$height file=${file.name}"
+            }
+            return MapHeader(width, height, raw)
+        }
+    }
+}
