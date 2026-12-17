@@ -29,7 +29,7 @@ class Gate(private val dbWorld: World) {
                 else {
                     send(channel, Protocol.Command.MAP_INFO, frame.sequence, ByteBuffer.allocate(12).putInt(c.mapId).putInt(c.x).putInt(c.y).array())
                     send(channel, Protocol.Command.PLAYER_LIST, frame.sequence, stringPayload(c.name, c.job, c.level.toString(), "100", "100", "50", "50"))
-                    send(channel, Protocol.Command.MAGIC_LIST, frame.sequence, ByteArray(0))
+                    send(channel, Protocol.Command.MAGIC_LIST, frame.sequence, byteArrayOf(0, 0))
                 }
             }
             Protocol.Command.MOVE -> {
