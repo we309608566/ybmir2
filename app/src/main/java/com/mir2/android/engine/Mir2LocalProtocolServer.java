@@ -21,7 +21,7 @@ public final class Mir2LocalProtocolServer {
     public static final int SM_HIT = 14, SM_HEAVY_HIT = 15;
     public static final long DEFAULT_WALK_INTERVAL_MS = 600L, DEFAULT_RUN_INTERVAL_MS = 600L;
     public static final int CM_LOGIN_NOTICE_OK = 1018;
-    public static final int SM_LOGON = 50, SM_NEW_MAP = 51, SM_WALK = 11, SM_RUN = 13, SM_MOVE_FAIL = 28;
+    public static final int SM_LOGON = 50, SM_NEW_MAP = 51, SM_MAP_DESCRIPTION = 54, SM_WALK = 11, SM_RUN = 13, SM_MOVE_FAIL = 28;
     public static final int SM_CERTIFICATION_SUCCESS = 500, SM_PASSWORD_FAIL = 503, SM_SEND_NOTICE = 658;
     // Original LegendOfMir2 Protocol.h response identifiers.
     public static final int SM_REGISTER_OK = 504, SM_REGISTER_FAIL = 505;
@@ -203,7 +203,7 @@ public final class Mir2LocalProtocolServer {
         byte[] framed = Mir2ProtocolCodec.clientFrame(request, sequence);
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
         if (decoded[1] != CM_LOGIN_NOTICE_OK) throw new IllegalStateException("invalid notice acknowledgement");
-        trace.add("#" + sequence + " CM_" + decoded[1] + " -> SM_NEWMAP + SM_LOGON");
+        trace.add("#" + sequence + " CM_" + decoded[1] + " -> SM_NEWMAP + SM_LOGON + SM_MAPDESCRIPTION");
         // Delphi/Go TDefaultMessage: SM_NEWMAP Recog=X, Param=Y, Tag=day brightness.
         Response map = serverResponse(SM_NEW_MAP, worldX, worldY, 0, 0, "Biqi");
         // Delphi-compatible 16-byte logon body: Feature, FeatureEx, Job, reserved.
@@ -213,10 +213,13 @@ public final class Mir2LocalProtocolServer {
                 .order(java.nio.ByteOrder.LITTLE_ENDIAN);
         logonBody.putInt(feature).putInt(0).putInt(selectedJob).putInt(0);
         Response logon = serverResponseBytes(SM_LOGON, 1, worldX, worldY, worldDirection, logonBody.array());
+        // The mock backend has no configured map soundtrack; -1 is an explicit stop/no-track value.
+        Response mapDescription = serverResponse(SM_MAP_DESCRIPTION, -1, "");
         trace.add("SM_NEWMAP map=" + map.body + " x=" + map.recog + " y=" + map.param);
         trace.add("SM_LOGON actor=" + logon.recog + " x=" + logon.param
                 + " y=" + logon.tag + " direction=" + logon.series);
-        return new Response[]{map, logon};
+        trace.add("SM_MAPDESCRIPTION musicId=" + mapDescription.recog);
+        return new Response[]{map, logon, mapDescription};
     }
 
     private static Response serverResponse(int ident, int recog, String body) {
