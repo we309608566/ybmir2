@@ -24,8 +24,11 @@ public final class Mir2MapCollision {
     }
 
     /** Applies authoritative SM_OPENDOOROK / SM_CLOSEDOOR collision state. */
-    public synchronized void setDoorOpen(int tileX, int tileY, boolean open) {
+    public synchronized void setDoorOpen(int tileX, int tileY, boolean open) throws IOException {
         if (tileX < 0 || tileY < 0 || tileX >= map.width() || tileY >= map.height()) return;
+        // A delayed, malformed, or misattributed server door packet must never
+        // turn an ordinary floor/wall tile into a synthetic door override.
+        if (!map.readCell(tileX, tileY).isDoor()) return;
         doorOverrides.put(doorKey(tileX, tileY), open);
     }
 
