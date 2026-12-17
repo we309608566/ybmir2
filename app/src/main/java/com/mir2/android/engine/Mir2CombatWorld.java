@@ -251,12 +251,7 @@ public final class Mir2CombatWorld {
         if (attackType == ATTACK_NORMAL) damage = 10;
         else if (attackType == ATTACK_HEAVY) damage = 18;
         else throw new IllegalArgumentException("unknown mock attack type");
-        faceMonsterTowardPlayer(target);
         damageMonster(target, damage);
-        target.action = target.hp == 0
-                ? Mir2MonsterSpriteResolver.Action.DIE : Mir2MonsterSpriteResolver.Action.STRUCK;
-        target.animationFrame = 0;
-        target.animationElapsedMs = 0;
         return true;
     }
 
@@ -334,7 +329,12 @@ public final class Mir2CombatWorld {
     }
 
     private void damageMonster(Monster target, int damage) {
+        faceMonsterTowardPlayer(target);
         target.hp = Math.max(0, target.hp - damage);
+        target.action = target.hp == 0
+                ? Mir2MonsterSpriteResolver.Action.DIE : Mir2MonsterSpriteResolver.Action.STRUCK;
+        target.animationFrame = 0;
+        target.animationElapsedMs = 0;
         if (target.hp == 0) {
             if (selectedMonsterId == target.id) selectedMonsterId = 0;
             experience = (int) Math.min(Integer.MAX_VALUE, (long) experience + target.experience);
