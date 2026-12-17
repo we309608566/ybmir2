@@ -26,6 +26,13 @@ class WilWixBitmapRepository(
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
     }
     private val inFlight = ConcurrentHashMap<String, CompletableFuture<Bitmap?>>()
+    private data class WilArchive(val wilBytes: ByteArray, val index: WixIndex)
+    private val archiveLocks = ConcurrentHashMap<String, Any>()
+    private val archiveCache = object : LruCache<String, WilArchive>(archiveBudgetKb()) {
+        override fun sizeOf(key: String, value: WilArchive): Int =
+            ((value.wilBytes.size.toLong() + value.index.imageCount.toLong() * 8L) / 1024L)
+                .coerceAtLeast(1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
 
     fun load(baseName: String, imageNumber: Int, scaleTier: String = "1x"): CompletableFuture<Bitmap?> {
         val key = "$baseName:$imageNumber:$scaleTier"
@@ -33,9 +40,8 @@ class WilWixBitmapRepository(
         return inFlight.computeIfAbsent(key) {
             CompletableFuture.supplyAsync({
                 try {
-                    val pair = readPair(baseName) ?: return@supplyAsync placeholder(key)
-                    val index = WixIndex.parse(pair.second, pair.first.size.toLong())
-                    val slice = index.frameSlice(imageNumber)
+                    val archive = loadArchive(baseName) ?: return@supplyAsync placeholder(key)
+                    val slice = archive.index.frameSlice(imageNumber)
                     if (slice == null) {
                         Log.w(TAG, "WIX_IMAGE_MISSING_OR_OUT_OF_RANGE file=$baseName image=$imageNumber")
                         return@supplyAsync placeholder(key)
@@ -44,7 +50,7 @@ class WilWixBitmapRepository(
                         Log.e(TAG, "WIL_SLICE_TOO_LARGE file=$baseName image=$imageNumber")
                         return@supplyAsync placeholder(key)
                     }
-                    val frame = WilFrameDecoder.decode(pair.first, slice.offset.toInt(), slice.length.toInt())
+                    val frame = WilFrameDecoder.decode(archive.wilBytes, slice.offset.toInt(), slice.length.toInt())
                     val bitmap = Bitmap.createBitmap(frame.argb, frame.width, frame.height, Bitmap.Config.ARGB_8888)
                     synchronized(cache) { cache.put(key, bitmap) }
                     bitmap
@@ -59,6 +65,24 @@ class WilWixBitmapRepository(
                     placeholder(key)
                 }
             }, executor).whenComplete { _, _ -> inFlight.remove(key) }
+        }
+    }
+
+    private fun loadArchive(baseName: String): WilArchive? {
+        synchronized(archiveCache) { archiveCache.get(baseName)?.let { return it } }
+        val lock = archiveLocks.computeIfAbsent(baseName) { Any() }
+        try {
+            synchronized(lock) {
+                synchronized(archiveCache) { archiveCache.get(baseName)?.let { return it } }
+                val pair = readPair(baseName) ?: return null
+                val index = WixIndex.parse(pair.second, pair.first.size.toLong())
+                val archive = WilArchive(pair.first, index)
+                synchronized(archiveCache) { archiveCache.put(baseName, archive) }
+                Log.i(TAG, "WIX_INDEX_CACHED file=$baseName entries=${index.imageCount}")
+                return archive
+            }
+        } finally {
+            archiveLocks.remove(baseName, lock)
         }
     }
 
@@ -149,6 +173,10 @@ class WilWixBitmapRepository(
     companion object {
         private const val TAG = "Mir2WIL"
         private const val MAX_INFLATED_BYTES = 256L * 1024L * 1024L
+        private fun archiveBudgetKb(): Int {
+            val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024).toInt()
+            return (maxMemoryKb / 16).coerceIn(2 * 1024, 32 * 1024)
+        }
         private fun cacheBudgetKb(): Int {
             val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024).toInt()
             return (maxMemoryKb / 8).coerceIn(4 * 1024, 64 * 1024)
