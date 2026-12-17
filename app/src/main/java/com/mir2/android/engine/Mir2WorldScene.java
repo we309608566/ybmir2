@@ -19,6 +19,7 @@ public final class Mir2WorldScene implements Closeable {
     private final String mapName;
     private Mir2CombatWorld combatWorld;
     private final CameraSystem camera;
+    private final Mir2MagicEffectManager magicEffects = new Mir2MagicEffectManager();
     private final Deque<Mir2MagicFireEventDecoder.Event> pendingServerMagicFire = new ArrayDeque<>();
     private boolean runMode;
     private int lastFootstepSoundIndex = -1;
@@ -371,6 +372,7 @@ public final class Mir2WorldScene implements Closeable {
 
             }
         });
+        magicEffects.appendDrawCommands(commands, mapRuntime);
         return commands;
     }
 
@@ -643,6 +645,7 @@ public final class Mir2WorldScene implements Closeable {
         while (iterator.hasNext()) {
             if (iterator.next().casterId == casterId) iterator.remove();
         }
+        magicEffects.clearForCaster(casterId);
     }
 
     /** Applies SM_STRUCK HP/MaxHP fields to the current player. */
@@ -846,6 +849,37 @@ public final class Mir2WorldScene implements Closeable {
         if (closed) return;
         player.advanceAnimation(elapsedMs);
         combatWorld.advanceAnimation(elapsedMs);
+        try {
+            for (Mir2MagicFireEventDecoder.Event event : drainServerMagicFireEvents()) {
+                float sourceX = player.worldX();
+                float sourceY = player.worldY();
+                Mir2CombatWorld.RemoteHuman human = combatWorld.remoteHuman(event.casterId);
+                if (human != null) {
+                    sourceX = human.controller().worldX();
+                    sourceY = human.controller().worldY();
+                } else {
+                    Mir2CombatWorld.Actor monster = combatWorld.monster(event.casterId);
+                    if (monster != null) {
+                        sourceX = monster.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                        sourceY = monster.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                    } else {
+                        Mir2CombatWorld.Npc npc = combatWorld.npc(event.casterId);
+                        if (npc != null) {
+                            sourceX = npc.tileX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+                            sourceY = npc.tileY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+                        }
+                    }
+                }
+                magicEffects.add(event, sourceX, sourceY);
+            }
+        } catch (IOException ignored) {
+            // Scene teardown can race the next animation tick.
+        }
+        magicEffects.advance(elapsedMs);
+    }
+
+    public synchronized int activeMagicEffectCount() {
+        return magicEffects.activeCount();
     }
 
     /** Updates the visible mobile joystick knob, clamped to its original touch radius. */
@@ -896,6 +930,7 @@ public final class Mir2WorldScene implements Closeable {
         if (closed) return;
         closed = true;
         pendingServerMagicFire.clear();
+        magicEffects.clear();
         IOException failure = null;
         try { collisionMapFile.close(); } catch (IOException e) { failure = e; }
         try { mapRuntime.close(); } catch (IOException e) {
