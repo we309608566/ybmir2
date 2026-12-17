@@ -304,40 +304,76 @@ public final class Mir2TcpProtocolTransport implements AutoCloseable {
     /** Reads one socket chunk; the protocol decoder retains partial frames for the next call. */
     public List<Mir2ProtocolPacket> readPackets() throws IOException {
         synchronized (exchangeLock) {
-            final InputStream stream;
+            return readPacketsLocked();
+        }
+    }
+
+    /**
+     * Reads one event-poll interval while holding the same exchange lock as
+     * request/response operations. This prevents the receiver from changing
+     * SO_TIMEOUT in the middle of a login, movement, or attack acknowledgement.
+     */
+    public List<Mir2ProtocolPacket> readPackets(int timeoutMs) throws IOException {
+        if (timeoutMs < 1 || timeoutMs > 60000) {
+            throw new IllegalArgumentException("event read timeout must be in 1..60000 ms");
+        }
+        synchronized (exchangeLock) {
             final Socket activeSocket;
+            final int previousTimeout;
             synchronized (this) {
                 ensureConnected();
-                stream = input;
                 activeSocket = socket;
+                previousTimeout = readTimeoutMs;
+                activeSocket.setSoTimeout(timeoutMs);
+                readTimeoutMs = timeoutMs;
             }
-            byte[] buffer = new byte[8192];
-            final int count;
             try {
-                // Do not hold this transport's monitor during a blocking read: close()
-                // must remain able to close the socket and unblock this operation.
-                count = stream.read(buffer);
-            } catch (SocketTimeoutException timeout) {
-                throw timeout;
-            } catch (IOException failure) {
+                return readPacketsLocked();
+            } finally {
                 synchronized (this) {
-                    if (socket == activeSocket) closeAfterFailure();
+                    if (socket == activeSocket && isConnected()) {
+                        activeSocket.setSoTimeout(previousTimeout);
+                        readTimeoutMs = previousTimeout;
+                    }
                 }
-                throw failure;
             }
-            if (count < 0) {
-                synchronized (this) {
-                    if (socket == activeSocket) closeAfterFailure();
-                }
-                throw new IOException("MIR2 gate closed the connection");
-            }
-            if (count == 0) return Collections.emptyList();
-            byte[] chunk = new byte[count];
-            System.arraycopy(buffer, 0, chunk, 0, count);
+        }
+    }
+
+    private List<Mir2ProtocolPacket> readPacketsLocked() throws IOException {
+        final InputStream stream;
+        final Socket activeSocket;
+        synchronized (this) {
+            ensureConnected();
+            stream = input;
+            activeSocket = socket;
+        }
+        byte[] buffer = new byte[8192];
+        final int count;
+        try {
+            // Do not hold this transport's monitor during a blocking read: close()
+            // must remain able to close the socket and unblock this operation.
+            count = stream.read(buffer);
+        } catch (SocketTimeoutException timeout) {
+            throw timeout;
+        } catch (IOException failure) {
             synchronized (this) {
-                if (socket != activeSocket) throw new IOException("MIR2 gate connection was replaced during read");
-                return protocol.receive(chunk);
+                if (socket == activeSocket) closeAfterFailure();
             }
+            throw failure;
+        }
+        if (count < 0) {
+            synchronized (this) {
+                if (socket == activeSocket) closeAfterFailure();
+            }
+            throw new IOException("MIR2 gate closed the connection");
+        }
+        if (count == 0) return Collections.emptyList();
+        byte[] chunk = new byte[count];
+        System.arraycopy(buffer, 0, chunk, 0, count);
+        synchronized (this) {
+            if (socket != activeSocket) throw new IOException("MIR2 gate connection was replaced during read");
+            return protocol.receive(chunk);
         }
     }
 
