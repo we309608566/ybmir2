@@ -286,6 +286,16 @@ public final class Mir2MockLoginSession {
         current.pickup();
     }
 
+    /** Sends a remote NPC click without changing local mock dialogue state. */
+    public void clickNpc(int npcId) throws java.io.IOException {
+        Mir2SessionBackend current;
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+            current = protocolServer;
+        }
+        current.clickNpc(npcId);
+    }
+
     /** The external MAP collision grid supplies a safe spawn for the local mock RunGate. */
     public synchronized boolean enterWorld(Mir2ResourcePaths paths) throws java.io.IOException {
         requireStage(Stage.CHARACTER_SELECT);
