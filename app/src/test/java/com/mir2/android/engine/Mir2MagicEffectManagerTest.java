@@ -42,6 +42,25 @@ public class Mir2MagicEffectManagerTest {
         assertEquals(2, manager.activeCount());
     }
 
+    @Test public void rendersSourceMappedDelphiExplosionAndSkipsDedicatedUnmappedWMon21() {
+        Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
+        byte[] targetX = new byte[] { 5, 0, 0, 0 };
+        Mir2MagicFireEventDecoder.Event explosion = Mir2MagicFireEventDecoder.decode(
+                new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                        20, 9001, 2, 1,
+                        new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1)));
+        assertTrue(manager.add(explosion, 24, 16));
+        assertEquals(1, manager.activeCount());
+
+        Mir2MagicFireEventDecoder.Event dedicatedWMon21 = Mir2MagicFireEventDecoder.decode(
+                new Mir2SessionResponse(Mir2ProtocolMessageIds.SM_MAGIC_FIRE,
+                        21, 9002, 13, 31,
+                        new String(targetX, java.nio.charset.StandardCharsets.ISO_8859_1)));
+        assertFalse("WMon21 effect must not be substituted with a generic Magic.wzl explosion",
+                manager.add(dedicatedWMon21, 24, 16));
+        assertEquals(1, manager.activeCount());
+    }
+
     @Test public void noEffectTypeIsIgnoredAndCasterFailureCancelsOnlyItsEffects() {
         Mir2MagicEffectManager manager = new Mir2MagicEffectManager();
         assertFalse(manager.add(event(10, 4, 1), 24, 16));
