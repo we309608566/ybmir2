@@ -214,6 +214,49 @@ class Mir2DatabaseRepository(private val helper: Mir2DatabaseHelper) : AutoClose
         }
     }
 
+    fun updateAccountPassword(username: String, passwordHash: String): Boolean {
+        require(username.isNotBlank()) { "username must not be blank" }
+        require(passwordHash.isNotBlank()) { "passwordHash must not be blank" }
+        val changed = helper.writableDatabase.update(
+            "accounts",
+            ContentValues().apply { put("password_hash", passwordHash) },
+            "username = ?",
+            arrayOf(username)
+        )
+        return changed == 1
+    }
+
+    fun updateAccountInfo(
+        username: String,
+        passwordHash: String,
+        registration: AccountRegistrationFields
+    ): Boolean {
+        require(username.isNotBlank()) { "username must not be blank" }
+        require(passwordHash.isNotBlank()) { "passwordHash must not be blank" }
+        val values = ContentValues().apply {
+            put("password_hash", passwordHash)
+            put("user_name", registration.userName)
+            put("ss_no", registration.ssNo)
+            put("phone", registration.phone)
+            put("quiz", registration.quiz)
+            put("answer", registration.answer)
+            put("email", registration.email)
+            put("quiz2", registration.quiz2)
+            put("answer2", registration.answer2)
+            put("birthday", registration.birthday)
+            put("mobile_phone", registration.mobilePhone)
+            put("memo", registration.memo)
+            put("memo2", registration.memo2)
+        }
+        val changed = helper.writableDatabase.update(
+            "accounts",
+            values,
+            "username = ?",
+            arrayOf(username)
+        )
+        return changed == 1
+    }
+
     fun createCharacter(accountId: Long, name: String, job: Int, sex: Int, hair: Int): Long {
         require(accountId > 0L) { "accountId must be positive" }
         require(name.isNotBlank()) { "character name must not be blank" }
@@ -373,6 +416,21 @@ class Mir2DatabaseWriter(
 
     fun findAccount(username: String): CompletableFuture<Mir2AccountRecord?> = submit {
         it.findAccount(username)
+    }
+
+    fun updateAccountPassword(
+        username: String,
+        passwordHash: String
+    ): CompletableFuture<Boolean> = submit {
+        it.updateAccountPassword(username, passwordHash)
+    }
+
+    fun updateAccountInfo(
+        username: String,
+        passwordHash: String,
+        registration: AccountRegistrationFields
+    ): CompletableFuture<Boolean> = submit {
+        it.updateAccountInfo(username, passwordHash, registration)
     }
 
     fun createCharacter(

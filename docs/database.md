@@ -24,6 +24,7 @@
 
 - 创建账号（调用方必须提供 password_hash；此层不接收或保存明文密码）。
 - 查询账号及注册资料。
+- 修改密码哈希、整条更新账号注册资料；legacy `TUserEntry`/`TUserEntryAdd` 已有字段映射。
 - 创建角色、列出账号角色。
 - 删除角色时在同一事务中删除关联 character_items。
 - 在同一事务中清除旧 selected 并设置指定角色 selected，且验证角色属于该账号。
