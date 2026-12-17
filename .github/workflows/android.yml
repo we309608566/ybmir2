@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 # Keep only the newest build for a branch; stale queued APK builds are not useful.
 concurrency:
@@ -40,3 +40,25 @@ jobs:
           name: ybmir2-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      # A release is created only by the final commit carrying [release].
+      # Normal development commits never publish an installable APK release.
+      - name: Prepare direct APK release
+        if: contains(github.event.head_commit.message, '[release]')
+        id: release_meta
+        shell: bash
+        run: |
+          VERSION="$(sed -n "s/^[[:space:]]*versionName[[:space:]]*'\\([^']*\\)'.*/\\1/p" app/build.gradle | head -n 1)"
+          test -n "$VERSION"
+          cp app/build/outputs/apk/debug/app-debug.apk "ybmir2-android-$VERSION.apk"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "name=ybmir2 Android $VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish direct APK release
+        if: contains(github.event.head_commit.message, '[release]')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: ${{ steps.release_meta.outputs.name }}
+          generate_release_notes: true
+          files: ybmir2-android-*.apk
