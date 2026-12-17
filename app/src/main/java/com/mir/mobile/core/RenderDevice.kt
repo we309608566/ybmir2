@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
+import com.mir.mobile.graphics.GpuTextureCache
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -12,6 +13,8 @@ class RenderDevice(private val onFrame:(SpriteBatch)->Unit={}): GLSurfaceView.Re
     data class Surface(val texture:Int,val framebuffer:Int,val width:Int,val height:Int)
     private val surfaces=mutableMapOf<Int,Surface>()
     private val batch=SpriteBatch()
+    // Texture names are valid only for the current EGL context and are owned by this renderer.
+    private val gpuTextures=GpuTextureCache()
     private val viewport=LogicalViewport()
     private var viewRect=ViewportRect(0,0,1,1,1f)
     var width=1; private set
@@ -20,6 +23,7 @@ class RenderDevice(private val onFrame:(SpriteBatch)->Unit={}): GLSurfaceView.Re
     override fun onSurfaceCreated(gl:GL10?,config:EGLConfig?) {
         // A newly-created EGL context invalidates every previous texture/FBO/program name.
         surfaces.clear()
+        gpuTextures.onContextLost()
         batch.onContextLost()
         GLES20.glClearColor(0f,0f,0f,1f)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
@@ -92,15 +96,37 @@ class RenderDevice(private val onFrame:(SpriteBatch)->Unit={}): GLSurfaceView.Re
         GLES20.glClearColor(r,g,b,a)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
     }
-    fun textureForBitmap(bitmap:Bitmap):Int {
+    /**
+     * Uploads a decoded CPU bitmap once per stable asset key. Must be called from the GL
+     * thread; the bitmap remains owned by the asset provider/cache and is never recycled here.
+     */
+    fun textureForBitmap(textureKey:String,bitmap:Bitmap):Int {
+        require(textureKey.isNotBlank())
+        gpuTextures.get(textureKey)?.let { return it }
         val t=IntArray(1)
         GLES20.glGenTextures(1,t,0)
+        check(t[0]!=0) { "Unable to allocate GL texture for $textureKey" }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,t[0])
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR)
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0)
-        return t[0]
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE)
+        try {
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0)
+            gpuTextures.put(textureKey,t[0])
+            return t[0]
+        } catch (failure:Throwable) {
+            GLES20.glDeleteTextures(1,t,0)
+            throw failure
+        }
     }
+
+    /** Deletes cached texture names. Invoke only while this EGL context is current. */
+    fun clearAssetTextures() {
+        gpuTextures.clear { texture -> GLES20.glDeleteTextures(1,intArrayOf(texture),0) }
+    }
+
+    fun cachedAssetTextureCount():Int = gpuTextures.size()
     fun setBlend(mode:Int,rate:Float=1f) {
         GLES20.glEnable(GLES20.GL_BLEND)
         when(mode) {
