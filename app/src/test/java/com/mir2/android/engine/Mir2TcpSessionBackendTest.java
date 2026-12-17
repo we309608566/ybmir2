@@ -421,7 +421,7 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(2, blockedHeader[3]);
                         assertEquals(0, blockedHeader[4]);
                         writeBinaryResponse(peer.getOutputStream(), 28, 1, 131, 128, 2, new byte[8]);
-                        Thread.sleep(250L);
+                        while (in.read() != -1) { }
                     }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
@@ -490,7 +490,6 @@ public class Mir2TcpSessionBackendTest {
                                             && event.tag == 128 && event.series == 2)) {
                         later.addAll(backend.pollServerEvents(100));
                     }
-                    server.join(1000);
                     if (serverFailure.get() != null) {
                         throw new AssertionError("RunGate test fixture failed before sending SM_MOVEFAIL",
                                 serverFailure.get());
