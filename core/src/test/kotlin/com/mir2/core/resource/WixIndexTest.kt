@@ -23,6 +23,13 @@ class WixIndexTest {
         assertNull(index.frameSlice(3))
     }
 
+    @Test fun rejectsOffsetsOutsideWilAndUnorderedOffsets() {
+        try { WixIndex.parse(wix(10, 20), 20); fail("expected failure") }
+        catch (e: WixIndexException) { assertEquals(WixError.OFFSET_OUT_OF_RANGE, e.error) }
+        try { WixIndex.parse(wix(20, 10), 30); fail("expected failure") }
+        catch (e: WixIndexException) { assertEquals(WixError.OFFSET_ORDER_INVALID, e.error) }
+    }
+
     @Test fun rejectsMalformedHeaderOrCount() {
         try { WixIndex.parse(byteArrayOf(1, 2, 3), 10); fail("expected failure") }
         catch (e: WixIndexException) { assertEquals(WixError.INVALID_INDEX_LENGTH, e.error) }
