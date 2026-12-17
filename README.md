@@ -2,9 +2,9 @@
 
 Native Android client project for the Mir2 10th-anniversary resource and protocol profile.
 
-Current Android app version: **0.0.11** (versionCode 27). The downloadable APK is debug-signed for sideload testing and is published only after the full unit-test suite and APK assembly pass.
+Current Android app version: **0.0.12** (versionCode 28). The APK is debug-signed for sideload testing and is published only after the full unit-test suite and APK assembly pass.
 
-Version 0.0.11 includes the native login-to-BiQi local mock flow, Delphi-compatible resource and scene handling, joystick walk/run, source-correct one-way RunGate movement, basic-attack, pickup, and NPC-click requests, asynchronous `SM_MOVEFAIL` correction, and serialized background network/event handling. Live merchant trading, server-authoritative combat/skills, and inventory synchronization remain separate server-integration work requiring the operator's actual `server.cfg`.
+Version 0.0.12 adds source-layout remote spell selection from the server's learned-magic list, Delphi tagged NPC dialogue parsing and link submission, server-authoritative struck HP/reaction updates, one-way ground pickup, and expanded RunGate integration tests. It retains the native login-to-BiQi flow, WZL/WZX resources, 640×480 scene canvas, joystick walk/run, asynchronous movement correction, and serialized background network/event handling.
 
 ## Runtime contract
 
