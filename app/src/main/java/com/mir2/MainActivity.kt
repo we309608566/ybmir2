@@ -2,6 +2,12 @@ package com.mir2
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Build
+import android.os.Environment
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import com.mir2.res.MirAssetStore
 import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -27,6 +33,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var loginFlow: LoginFlow
     private lateinit var scenes: SceneManager
     private var gameScene: SceneGame? = null
+    private var assetStore: MirAssetStore? = null
+    private var resourceLoadAttempted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +60,33 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         surface.holder.addCallback(this)
         surface.setOnTouchListener { _, event -> routeTouch(event) }
         setContentView(surface)
+        requestResourceAccessIfNeeded()
+    }
+
+    private fun requestResourceAccessIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+            } catch (t: Throwable) {
+                Log.e("Mir2", "Cannot open all-files access settings", t)
+            }
+        } else initializeResources()
+    }
+
+    private fun initializeResources() {
+        if (resourceLoadAttempted) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) return
+        resourceLoadAttempted = true
+        try {
+            assetStore = MirAssetStore().also { it.openLibraries() }
+        } catch (t: Throwable) {
+            Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/Data", t)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        initializeResources()
     }
 
     private fun onLoginState(state: LoginFlow.State) {
