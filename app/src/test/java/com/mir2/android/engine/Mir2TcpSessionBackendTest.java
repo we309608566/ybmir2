@@ -453,6 +453,19 @@ public class Mir2TcpSessionBackendTest {
                         assertEquals(26, spellHeader[2]);
                         assertEquals(129, spellHeader[3]);
                         assertEquals(130, spellHeader[4]);
+                        byte[] bagQuery = readClientFrame(peer.getInputStream());
+                        int[] bagHeader = requestHeader(bagQuery);
+                        assertEquals(Mir2LocalProtocolServer.CM_QUERY_BAG_ITEMS, bagHeader[1]);
+                        assertEquals(0, bagHeader[0]);
+                        assertEquals(0, bagHeader[2]);
+                        assertEquals(0, bagHeader[3]);
+                        assertEquals(0, bagHeader[4]);
+                        java.nio.ByteBuffer bag = java.nio.ByteBuffer.allocate(12)
+                                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                        bag.putShort((short) 1).putShort((short) 17).putShort((short) 100)
+                                .putShort((short) 100).putInt(5001);
+                        writeBinaryResponse(peer.getOutputStream(), Mir2ProtocolMessageIds.SM_BAG_ITEMS,
+                                1, 0, 0, 0, bag.array());
                         while (peer.getInputStream().read() != -1) { }
                     }
                 } catch (Throwable failure) {
@@ -568,6 +581,25 @@ public class Mir2TcpSessionBackendTest {
                     // closing the test session; this verifies the choice frame without
                     // relying on a timing-sensitive extra socket poll.
                     backend.castSpell(26, 129, 130);
+                    backend.queryBagItems();
+                    java.util.List<Mir2SessionResponse> bagEvents = new java.util.ArrayList<>();
+                    long bagDeadline = System.nanoTime()
+                            + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+                    while (System.nanoTime() < bagDeadline
+                            && bagEvents.stream().noneMatch(event ->
+                                    event.ident == Mir2ProtocolMessageIds.SM_BAG_ITEMS)) {
+                        bagEvents.addAll(backend.pollServerEvents(100));
+                    }
+                    Mir2SessionResponse bagEvent = bagEvents.stream()
+                            .filter(event -> event.ident == Mir2ProtocolMessageIds.SM_BAG_ITEMS)
+                            .findFirst().orElse(null);
+                    assertTrue("CM_QUERY_BAG_ITEMS should receive an authoritative bag snapshot",
+                            bagEvent != null);
+                    java.util.List<Mir2BagItemsDecoder.Item> bagItems =
+                            Mir2BagItemsDecoder.decode(bagEvent);
+                    assertEquals(1, bagItems.size());
+                    assertEquals(17, bagItems.get(0).itemIndex);
+                    assertEquals(5001, bagItems.get(0).makeIndex);
                 } finally {
                     java.nio.file.Files.deleteIfExists(collisionPath);
                 }
