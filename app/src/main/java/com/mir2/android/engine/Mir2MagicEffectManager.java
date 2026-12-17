@@ -65,13 +65,18 @@ public final class Mir2MagicEffectManager {
     /** Adds the effect described by a decoded server SM_MAGICFIRE packet. */
     public synchronized boolean add(Mir2MagicFireEventDecoder.Event event,
                                     float sourceX, float sourceY) {
+        float targetX = event.targetX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+        float targetY = event.targetY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+        return add(event, sourceX, sourceY, targetX, targetY);
+    }
+
+    public synchronized boolean add(Mir2MagicFireEventDecoder.Event event,
+                                    float sourceX, float sourceY, float targetX, float targetY) {
         if (event == null) throw new IllegalArgumentException("magic-fire event is required");
         int renderType = event.renderEffectType();
         if (renderType == 4) return false;
         int number = event.effectNumber;
         if (number < 1 || number > 255) return false;
-        float targetX = event.targetX * Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
-        float targetY = event.targetY * Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
         Effect effect = create(renderType, number, sourceX, sourceY, targetX, targetY);
         if (effect == null) return false;
         effect.casterId = event.casterId;
