@@ -492,13 +492,16 @@ public final class Mir2LoginCanvasView extends View {
         for (com.mir2.android.engine.Mir2MerchantDialog.Line line : dialog.lines) {
             android.widget.LinearLayout row = new android.widget.LinearLayout(getContext());
             row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            row.setGravity(line.centered
+                    ? android.view.Gravity.CENTER_HORIZONTAL : android.view.Gravity.START);
             for (com.mir2.android.engine.Mir2MerchantDialog.Segment segment : line.segments) {
                 if (segment.link == null || segment.link.isEmpty()) {
                     android.widget.TextView text = new android.widget.TextView(getContext());
                     text.setText(segment.text);
                     text.setTextSize(16);
                     row.addView(text, new android.widget.LinearLayout.LayoutParams(
-                            0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
                 } else {
                     final String linkTag = segment.link;
                     android.widget.Button choice = new android.widget.Button(getContext());
