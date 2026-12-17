@@ -106,8 +106,8 @@ public class Mir2WorldSceneTest {
 
             CountingRenderTarget withEntities = new CountingRenderTarget();
             renderer.render(world.buildCommands(), world.camera(), withEntities);
-            // Two NPC bodies, one extra MA46 additive overlay, and one ground item.
-            assertEquals(baseline.frameDraws + 4, withEntities.frameDraws);
+            // One normal NPC body, one MA46 additive effect-only actor, and one ground item.
+            assertEquals(baseline.frameDraws + 3, withEntities.frameDraws);
             assertEquals(1, withEntities.additiveFrameDraws);
             assertEquals("NPC appearances including MA46 and ground drops should use original sprites, not diagnostic circles",
                     baseline.circleDraws, withEntities.circleDraws);
