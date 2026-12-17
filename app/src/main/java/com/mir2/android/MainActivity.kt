@@ -3,6 +3,9 @@ package com.mir2.android
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.os.Environment
+import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.ViewGroup
@@ -16,6 +19,7 @@ import com.mir2.core.EngineIdentity
 
 class MainActivity : Activity() {
     private lateinit var serviceStatus: TextView
+    private var pendingHostStart = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,10 +82,7 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "启动六服务骨架"
             setOnClickListener {
-                val intent = Intent(this@MainActivity, ServerHostService::class.java)
-                startForegroundService(intent)
-                serviceStatus.text = "服务状态：启动请求已提交（查看 Mir2Server 日志）"
-                Log.i(CLIENT_TAG, "server host start requested")
+                requestStorageThenStartHost()
             }
         }, matchWidth())
 
@@ -102,12 +103,36 @@ class MainActivity : Activity() {
 
         setContentView(scroll)
 
-        // M0 acceptance: starting the client screen also starts the local server host.
-        startForegroundService(Intent(this, ServerHostService::class.java))
-        serviceStatus.text = "服务状态：启动请求已提交（查看 Mir2Server 日志）"
-        Log.i(CLIENT_TAG, "server host auto-start requested")
+        requestStorageThenStartHost()
     }
 
+    private fun requestStorageThenStartHost() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            pendingHostStart = true
+            serviceStatus.text = "服务状态：请授权访问 /sdcard/mir2"
+            val settingsIntent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + packageName))
+            try { startActivityForResult(settingsIntent, REQUEST_STORAGE_ACCESS) }
+            catch (error: Exception) { Log.e(CLIENT_TAG, "storage settings unavailable", error) }
+            return
+        }
+        startHostService()
+    }
+
+    private fun startHostService() {
+        pendingHostStart = false
+        startForegroundService(Intent(this, ServerHostService::class.java))
+        serviceStatus.text = "服务状态：启动请求已提交（检查 app.json 与 Mir2Server 日志）"
+        Log.i(CLIENT_TAG, "server host start requested")
+    }
+
+    @Deprecated("Deprecated in Android API; retained for compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_STORAGE_ACCESS && pendingHostStart) {
+            if (Environment.isExternalStorageManager()) startHostService()
+            else { pendingHostStart = false; serviceStatus.text = "服务状态：未授权，无法读取 app.json" }
+        }
+    }
     private fun label(value: String) = TextView(this).apply {
         text = value
         textSize = 14f
@@ -123,5 +148,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val CLIENT_TAG = "Mir2Client"
+        private const val REQUEST_STORAGE_ACCESS = 7102
     }
 }
