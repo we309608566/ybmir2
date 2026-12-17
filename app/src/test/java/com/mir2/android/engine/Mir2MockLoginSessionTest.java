@@ -287,6 +287,15 @@ public class Mir2MockLoginSessionTest {
         assertTrue(session.selectCharacter(hero.id));
         assertTrue(session.enterWorld());
         assertEquals(Mir2MockLoginSession.Stage.WORLD, session.stage());
+        assertTrue("local mock has no unsolicited packets",
+                session.pollServerEvents(50).isEmpty());
+        boolean invalidPollRejected = false;
+        try {
+            session.pollServerEvents(0);
+        } catch (IllegalArgumentException expected) {
+            invalidPollRejected = true;
+        }
+        assertTrue("invalid event-poll timeout must be rejected", invalidPollRejected);
         assertEquals("Biqi", session.worldMapName());
         assertEquals("Biqi", session.worldMapDescription());
         assertEquals(0, session.worldMapMusicId());
