@@ -219,8 +219,9 @@ public class Mir2WorldSceneTest {
         try (Mir2WorldScene first = Mir2WorldScene.openBiqi(paths, hero, 4, 128,
                 session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
             first.seedLocalMockScenario();
-            assertTrue(first.move(2));
-            assertEquals(3, first.playerTileX());
+            assertTrue(first.move(0));
+            assertEquals(2, first.playerTileX());
+            assertEquals(1, first.playerTileY());
             saved = first.combatWorld();
             Mir2CombatWorld.Actor monster = saved.monsters().get(0);
             monsterId = monster.id;
@@ -235,9 +236,9 @@ public class Mir2WorldSceneTest {
         try (Mir2WorldScene restored = Mir2WorldScene.openBiqi(paths, hero, 4, 128,
                 session.worldSpawnX(), session.worldSpawnY(), session.worldDirection())) {
             restored.restoreCombatWorld(saved);
-            assertEquals(3, restored.playerTileX());
-            assertEquals(2, restored.playerTileY());
-            assertEquals(2, restored.playerDirection());
+            assertEquals(2, restored.playerTileX());
+            assertEquals(1, restored.playerTileY());
+            assertEquals(0, restored.playerDirection());
             assertEquals(77, restored.combatWorld().player().hp);
             assertEquals(22, restored.combatWorld().player().mp);
             assertEquals(18, restored.combatWorld().monster(monsterId).hp);
