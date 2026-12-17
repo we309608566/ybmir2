@@ -23,12 +23,14 @@ import com.mir2.android.engine.Mir2LoginScene;
 import com.mir2.android.engine.Mir2MockLoginSession;
 import com.mir2.android.engine.Mir2OriginalUiManifest;
 import com.mir2.android.engine.Mir2ResourcePaths;
+import com.mir2.android.engine.Mir2SessionBackend;
 import com.mir2.android.engine.Mir2ServerSelectScene;
 import com.mir2.android.engine.Mir2TouchZones;
 import com.mir2.android.engine.Mir2WorldScene;
 import com.mir2.android.engine.SceneRenderer;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -84,6 +86,33 @@ public final class Mir2LoginCanvasView extends View {
         setFocusable(true);
         setFocusableInTouchMode(true);
         reloadResources();
+    }
+
+    private Mir2ServerSelectScene createServerSelectScene() {
+        List<Mir2ServerSelectScene.Server> choices = new ArrayList<>();
+        if (session != null) {
+            for (Mir2MockLoginSession.Server server : session.servers()) {
+                choices.add(new Mir2ServerSelectScene.Server(server.name, server.status));
+            }
+        }
+        return new Mir2ServerSelectScene(assets::readFrame, choices);
+    }
+
+    /** Installs the local mock or a configured remote protocol session before login begins. */
+    public synchronized void setSession(Mir2MockLoginSession newSession) {
+        if (newSession == null) throw new IllegalArgumentException("session is required");
+        if (worldScene != null) throw new IllegalStateException("cannot replace a session while in the world");
+        if (session != null) session.close();
+        session = newSession;
+        selectedServerName = null;
+        showingServerSelect = false;
+        showingCharacterSelect = false;
+        if (assets != null) serverScene = createServerSelectScene();
+        invalidate();
+    }
+
+    public synchronized void closeSession() {
+        if (session != null) session.close();
     }
 
     /** Supplies the Activity-owned audio service; a missing WAV table degrades to silence. */
@@ -168,9 +197,7 @@ public final class Mir2LoginCanvasView extends View {
             assets = new Mir2AssetStore(paths, 4, 192);
             Mir2LoginScene loginScene = new Mir2LoginScene(assets::readFrame);
             loginCommands = loginScene.buildCommands(loginAccount, loginPassword);
-            serverScene = new Mir2ServerSelectScene(assets::readFrame,
-                    java.util.Collections.singletonList(
-                            new Mir2ServerSelectScene.Server("本地模拟区", 1)));
+            serverScene = createServerSelectScene();
             showingServerSelect = session.stage() == Mir2MockLoginSession.Stage.SERVER_SELECT;
             showingCharacterSelect = session.stage() == Mir2MockLoginSession.Stage.CHARACTER_SELECT;
             selectedServerName = session.selectedServer();
@@ -229,6 +256,7 @@ public final class Mir2LoginCanvasView extends View {
         savedCombatWorld = null;
         closeWorldScene();
         resetJoystickState();
+        if (session != null) session.close();
         session = new Mir2MockLoginSession();
         loginCommands = Collections.emptyList();
         loginAccount = Mir2LoginScene.DEFAULT_ACCOUNT;
