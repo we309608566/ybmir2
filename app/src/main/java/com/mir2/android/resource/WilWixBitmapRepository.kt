@@ -9,8 +9,6 @@ import com.mir2.core.resource.WixIndexException
 import com.mir2.core.resource.WilFrameDecoder
 import com.mir2.core.resource.WixIndex
 import java.io.File
-import java.io.ByteArrayOutputStream
-import java.util.zip.InflaterInputStream
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -87,55 +85,55 @@ class WilWixBitmapRepository(
     }
 
     private fun readPair(baseName: String): Pair<ByteArray, ByteArray>? {
-        val wilName = "$baseName.wil"
-        val wixName = "$baseName.wix"
-        val zlName = "$baseName.zl"
-        return try {
-            val diskWil = File(root, wilName)
-            val diskWix = File(root, wixName)
-            val diskZl = File(root, zlName)
-            val diskAccess = Mir2StorageAccess.canReadFixedResourceDirectory()
-            if (!diskAccess) Log.w(TAG, "MIR2_STORAGE_PERMISSION_REQUIRED path=${root.absolutePath}")
-            if (diskAccess && diskWix.isFile && diskWix.canRead()) {
-                if (diskWil.isFile && diskWil.canRead()) return diskWil.readBytes() to diskWix.readBytes()
-                if (diskZl.isFile && diskZl.canRead()) {
-                    return inflateZlib(diskZl.readBytes()) to diskWix.readBytes()
+        val diskAccess = Mir2StorageAccess.canReadFixedResourceDirectory()
+        if (!diskAccess) Log.w(TAG, "MIR2_STORAGE_PERMISSION_REQUIRED path=${root.absolutePath}")
+
+        fun resolve(read: (String) -> ByteArray?): Pair<ByteArray, ByteArray>? {
+            var wil: ByteArray? = null
+            var wix: ByteArray? = null
+
+            fun accept(name: String, expected: Mir2ArchiveKind? = null) {
+                val raw = read(name) ?: return
+                try {
+                    val detected = Mir2ArchiveDetector.decodeContainer(raw)
+                    when (detected.kind) {
+                        Mir2ArchiveKind.WIL -> {
+                            if (expected == null || expected == Mir2ArchiveKind.WIL) wil = detected.bytes
+                            else Log.e(TAG, "RESOURCE_TYPE_MISMATCH file=$name expected=$expected actual=WIL")
+                        }
+                        Mir2ArchiveKind.WIX -> {
+                            if (expected == null || expected == Mir2ArchiveKind.WIX) wix = detected.bytes
+                            else Log.e(TAG, "RESOURCE_TYPE_MISMATCH file=$name expected=$expected actual=WIX")
+                        }
+                        Mir2ArchiveKind.UNKNOWN ->
+                            Log.e(TAG, "RESOURCE_FORMAT_UNKNOWN file=$name code=1206")
+                    }
+                } catch (error: Exception) {
+                    Log.e(TAG, "RESOURCE_CONTAINER_DECODE_FAILED file=$name code=1207", error)
                 }
             }
 
-            // APK fallback is treated as a complete pair; never mix disk and asset members.
-            val assetWix = readAsset(wixName) ?: run {
-                Log.e(TAG, "WIX_FILE_MISSING code=1202 file=$wixName")
-                return null
-            }
-            val assetWil = readAsset(wilName)
-            if (assetWil != null) return assetWil to assetWix
-            val assetZl = readAsset(zlName)
-            if (assetZl != null) return inflateZlib(assetZl) to assetWix
-
-            Log.e(TAG, "WIL_OR_ZL_FILE_MISSING code=1201 base=$baseName")
-            null
-        } catch (error: Exception) {
-            Log.e(TAG, "WIL_WIX_PAIR_READ_FAILED code=1204 base=$baseName", error)
-            null
+            // Explicit extensions are validated by content, not trusted by name.
+            accept("$baseName.wil", Mir2ArchiveKind.WIL)
+            accept("$baseName.wix", Mir2ArchiveKind.WIX)
+            // A .zl may contain either kind; its payload decides which side it fills.
+            accept("$baseName.zl")
+            val data = wil
+            val index = wix
+            return if (data != null && index != null) data to index else null
         }
-    }
 
-    /** .zl is treated as one zlib-compressed WIL data file, paired with its .wix index. */
-    private fun inflateZlib(compressed: ByteArray): ByteArray {
-        val output = ByteArrayOutputStream()
-        InflaterInputStream(compressed.inputStream()).use { input ->
-            val buffer = ByteArray(8192)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                if (output.size().toLong() + count > MAX_INFLATED_BYTES) {
-                    throw IllegalArgumentException("decompressed .zl exceeds safety limit")
-                }
-                output.write(buffer, 0, count)
-            }
+        if (diskAccess) {
+            resolve { name ->
+                val file = File(root, name)
+                if (file.isFile && file.canRead()) file.readBytes() else null
+            }?.let { return it }
         }
-        return output.toByteArray()
+
+        // APK fallback is treated as a complete pair; never mix disk and asset members.
+        resolve(::readAsset)?.let { return it }
+        Log.e(TAG, "WIL_WIX_PAIR_MISSING code=1201 base=$baseName")
+        return null
     }
 
     private fun readAsset(name: String): ByteArray? = try {
