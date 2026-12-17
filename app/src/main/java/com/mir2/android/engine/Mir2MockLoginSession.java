@@ -277,6 +277,16 @@ public final class Mir2MockLoginSession {
     }
 
     /** Sends a remote one-way CM_PICKUP request without mutating local inventory state. */
+    /** Requests the server-authoritative inventory snapshot. */
+    public void queryBagItems() throws java.io.IOException {
+        Mir2SessionBackend current;
+        synchronized (this) {
+            requireStage(Stage.WORLD);
+            current = protocolServer;
+        }
+        current.queryBagItems();
+    }
+
     public void pickup() throws java.io.IOException {
         Mir2SessionBackend current;
         synchronized (this) {
