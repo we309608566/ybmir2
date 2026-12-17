@@ -288,6 +288,25 @@ public class Mir2CharacterSelectSceneTest {
         assertTrue(scene.characters().isEmpty());
     }
 
+    @Test public void hugeFrameDeltaAdvancesAnimationsWithoutOverflowOrUnboundedLoops() {
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
+                Collections.emptyList());
+        scene.beginCreate();
+        scene.advanceAnimation(Long.MAX_VALUE);
+        assertEquals((int) ((Long.MAX_VALUE / 300L) % 16L), scene.createPreviewFrame());
+    }
+
+    @Test public void hugeFrameDeltaCompletesFreezeTransition() {
+        Mir2MockLoginSession.CharacterInfo hero = new Mir2MockLoginSession.CharacterInfo(
+                "c1", "Hero", Mir2MockLoginSession.Job.WARRIOR, Mir2MockLoginSession.Gender.MALE);
+        Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
+                Collections.singletonList(hero));
+        assertTrue(scene.select(0));
+        scene.select(0);
+        scene.advanceAnimation(Long.MAX_VALUE);
+        assertTrue(scene.characters().size() == 1);
+    }
+
     @Test public void hitZonesUseOriginal800By600CoordinatesMappedToLogicalCanvas() throws Exception {
         Mir2CharacterSelectScene scene = new Mir2CharacterSelectScene(frames(), "一区",
                 Collections.emptyList());
