@@ -11,8 +11,8 @@ class MapSceneRenderer(
     private val map: MapData,
     private val tileWidth: Float = 48f,
     private val tileHeight: Float = 32f,
-    private val frameFor: (layer: Int, frameId: Int) -> Bitmap?,
-    private val backdrop: Bitmap? = null
+    private val backdrop: Bitmap? = null,
+    private val frameFor: (layer: Int, frameId: Int) -> Bitmap?
 ) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
