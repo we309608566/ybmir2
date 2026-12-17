@@ -108,7 +108,7 @@ object MapReader {
         val offset=21
         val encodedW=b.getShort(offset).toInt();val xor=b.getShort(offset+2).toInt();val encodedH=b.getShort(offset+4).toInt()
         val w=encodedW xor xor;val h=encodedH xor xor
-        require(w in 1..4096&&h in 1..4096&&bytes.size>=54+w.toLong()*h*16L) { "Invalid or truncated 2010 map" }
+        require(w in 1..4096&&h in 1..4096&&bytes.size.toLong()>=54+w.toLong()*h*16L) { "Invalid or truncated 2010 map" }
         b.position(54)
         val cells=Array(h){Array(w){CellInfo()} }
         for(x in 0 until w)for(y in 0 until h) {
