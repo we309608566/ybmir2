@@ -54,6 +54,25 @@ public final class Mir2ProtocolMessageIds {
     public static final int SM_CHANGE_FACE = 1104;
     public static final int SM_HORSE_RUN = 5010;
 
+    /** Source-confirmed Delphi messages that invoke an actor's attack action handler. */
+    public static boolean isActorAttackAction(int ident) {
+        switch (ident) {
+            case SM_HIT:
+            case SM_HEAVY_HIT:
+            case SM_BIG_HIT:
+            case SM_POWER_HIT:
+            case SM_LONG_HIT:
+            case SM_WIDE_HIT:
+            case SM_CRUSH_HIT:
+            case SM_TWIN_HIT:
+            case SM_FLY_AXE:
+            case SM_LIGHTING:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /** Messages whose Delphi client handlers decode the body as packed binary records. */
     public static boolean hasBinaryBody(int ident) {
         switch (ident) {
