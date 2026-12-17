@@ -109,7 +109,11 @@ public class Mir2CombatWorldTest {
         assertEquals(6, actor.direction);
         assertEquals(18, actor.race);
         assertEquals(27, actor.appearance);
+        assertFalse("server monster must not claim HP is known before a vitals packet",
+                actor.hasServerVitals);
         assertTrue(world.updateServerMonsterVitals(7001, 17, 28));
+        assertTrue("server monster HP becomes known after its vitals packet",
+                world.monster(7001).hasServerVitals);
         assertTrue(world.renameServerMonster(7001, "稻草人"));
         assertTrue(world.updateServerMonsterAction(7001, 2,
                 Mir2MonsterSpriteResolver.Action.STRUCK));
