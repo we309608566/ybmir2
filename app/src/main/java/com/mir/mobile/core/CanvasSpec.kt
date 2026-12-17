@@ -1,11 +1,11 @@
 package com.mir.mobile.core
 
-/** Geometry aligned to Crystal Client/MirObjects/MapControl.cs. */
+/** Original-client logical canvas and map geometry. Screen scaling is handled by LogicalViewport. */
 object CanvasSpec {
     const val CELL_WIDTH = 48
     const val CELL_HEIGHT = 32
-    const val DESIGN_WIDTH = 1024
-    const val DESIGN_HEIGHT = 600
+    const val DESIGN_WIDTH = 640
+    const val DESIGN_HEIGHT = 480
     const val LIGHT_COUNT = 11
     const val VIEW_EXTRA = 6
 }
