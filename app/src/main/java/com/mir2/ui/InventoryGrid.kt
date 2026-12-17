@@ -17,19 +17,19 @@ class InventoryGrid(
     private val items = MutableList<InventoryItem?>(columns * rows) { null }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    fun setItems(value: List<InventoryItem>) {
+    @Synchronized fun setItems(value: List<InventoryItem>) {
         for (i in items.indices) items[i] = value.getOrNull(i)
     }
 
-    fun hitSlot(x: Float, y: Float): Int? {
+    @Synchronized fun hitSlot(x: Float, y: Float): Int? {
         if (!outer.contains(x, y)) return null
         for (i in items.indices) if (innerRect(i).contains(x, y)) return i
         return null
     }
 
-    fun itemAt(x: Float, y: Float): InventoryItem? = hitSlot(x, y)?.let { items[it] }
+    @Synchronized fun itemAt(x: Float, y: Float): InventoryItem? = hitSlot(x, y)?.let { items[it] }
 
-    fun draw(canvas: Canvas) {
+    @Synchronized fun draw(canvas: Canvas) {
         paint.color = Color.argb(215, 28, 23, 18)
         canvas.drawRoundRect(outer, 8f, 8f, paint)
         for (i in items.indices) {
