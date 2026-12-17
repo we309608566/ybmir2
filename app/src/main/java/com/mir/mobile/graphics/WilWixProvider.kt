@@ -83,7 +83,7 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
 
     private fun findFile(name: String, extension: String): File? {
         // Qualified IDs such as Map/WemadeMir2/Tiles resolve within the same asset root.
-        if (name.contains('/') || name.contains('\\')) {
+        if (name.contains('/')) {
             return root.find("$name.$extension")
         }
         return root.find("Data/$name.$extension")
