@@ -245,7 +245,9 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         if (actorId == session.worldActorId()) {
-            if (event.ident == Mir2ProtocolMessageIds.SM_ALIVE) {
+            if (event.ident == Mir2ProtocolMessageIds.SM_MOVE_FAIL) {
+                worldScene.applyServerMoveFail(event.param, event.tag, event.series);
+            } else if (event.ident == Mir2ProtocolMessageIds.SM_ALIVE) {
                 worldScene.applyServerPlayerAlive(event.param, event.tag);
             } else if (event.ident == Mir2ProtocolMessageIds.SM_STRUCK) {
                 worldScene.applyServerPlayerStruck(event.param, event.tag);
