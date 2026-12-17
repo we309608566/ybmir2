@@ -21,7 +21,7 @@ class AssetRoot private constructor(val directory: File, @Suppress("UNUSED_PARAM
     fun find(relativePath: String): File? {
         // resolve() validates traversal before we walk the actual on-disk casing.
         resolve(relativePath)
-        val parts = relativePath.replace('\\\\', '/').split('/').filter { it.isNotBlank() }
+        val parts = relativePath.replace('\\', '/').split('/').filter { it.isNotBlank() }
         var current = directory
         for (part in parts) {
             current = current.listFiles()?.firstOrNull { it.name.equals(part, ignoreCase = true) }
