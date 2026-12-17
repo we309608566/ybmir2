@@ -35,6 +35,10 @@ public class Mir2DelphiActorEventDecoderTest {
                 Mir2ProtocolMessageIds.SM_ALIVE, 1, 4, 5, 0, packed);
         assertEquals(Mir2MonsterSpriteResolver.Action.STAND,
                 Mir2DelphiActorEventDecoder.decode(alive).action);
+        Mir2SessionResponse spaceMoveShow = new Mir2SessionResponse(
+                Mir2ProtocolMessageIds.SM_SPACE_MOVE_SHOW, 2, 7, 8, 3, packed);
+        assertEquals(Mir2MonsterSpriteResolver.Action.STAND,
+                Mir2DelphiActorEventDecoder.decode(spaceMoveShow).action);
         Mir2SessionResponse item = new Mir2SessionResponse(
                 Mir2ProtocolMessageIds.SM_ITEM_SHOW, 1, 4, 5, 0, "drop");
         assertNull(Mir2DelphiActorEventDecoder.decode(item));
