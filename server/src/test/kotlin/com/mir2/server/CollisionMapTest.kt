@@ -16,7 +16,7 @@ class CollisionMapTest {
                 raf.write(ByteArray(48))
                 repeat(4) { index ->
                     raf.write(ByteArray(7))
-                    raf.write(if (index == 1) 0 else 1)
+                    raf.write(if (index == 2) 0 else 1)
                     raf.write(byteArrayOf(0, 0))
                 }
             }
