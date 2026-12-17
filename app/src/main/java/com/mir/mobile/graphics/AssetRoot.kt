@@ -3,8 +3,8 @@ package com.mir.mobile.graphics
 import java.io.File
 
 /** Single resolver for the private filesDir/mir2 resource tree. */
-class AssetRoot private constructor(val directory: File) {
-    constructor(filesDir: File) : this(File(filesDir, "mir2").canonicalFile)
+class AssetRoot private constructor(val directory: File, @Suppress("UNUSED_PARAMETER") marker: Unit) {
+    constructor(filesDir: File) : this(File(filesDir, "mir2").canonicalFile, Unit)
 
     fun resolve(relativePath: String): File {
         require(relativePath.isNotBlank()) { "Resource path is blank" }
@@ -18,6 +18,6 @@ class AssetRoot private constructor(val directory: File) {
 
     companion object {
         /** Use when the caller already holds the mir2 directory rather than filesDir. */
-        fun fromDirectory(directory: File): AssetRoot = AssetRoot(directory.canonicalFile)
+        fun fromDirectory(directory: File): AssetRoot = AssetRoot(directory.canonicalFile, Unit)
     }
 }
