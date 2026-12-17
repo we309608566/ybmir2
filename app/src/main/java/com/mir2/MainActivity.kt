@@ -1,6 +1,8 @@
 package com.mir2
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
 import android.os.Environment
@@ -136,7 +138,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             } catch (t: Throwable) {
                 Log.e("Mir2", "Cannot open all-files access settings", t)
             }
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R &&
+            checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 701)
         } else initializeResources()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 701 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) initializeResources()
+        else if (requestCode == 701) Log.e("Mir2", "External storage permission denied; cannot read /sdcard/mir2")
     }
 
     private fun initializeResources() {
