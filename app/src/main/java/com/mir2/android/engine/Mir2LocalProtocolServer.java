@@ -256,25 +256,31 @@ public final class Mir2LocalProtocolServer {
         return new Response(fields[1], fields[0], fields[2], fields[3], fields[4], decodedBody);
     }
 
-    /** Sends a basic Delphi CM_HIT/CM_HEAVYHIT action through the local RunGate mock. */
+    /** Compatibility entry point uses the mock server's current player tile. */
     public synchronized Response attack(int messageId, int direction) {
+        return attack(messageId, worldX, worldY, direction);
+    }
+
+    /** Sends a source-layout Delphi CM_HIT/CM_HEAVYHIT request (x, y, direction). */
+    public synchronized Response attack(int messageId, int tileX, int tileY, int direction) {
         require(State.IN_WORLD);
         if ((messageId != CM_HIT && messageId != CM_HEAVY_HIT)
-                || direction < 0 || direction > 7) {
-            throw new IllegalArgumentException("unsupported attack message or direction");
+                || tileX < 0 || tileY < 0 || direction < 0 || direction > 7) {
+            throw new IllegalArgumentException("unsupported attack message, tile, or direction");
         }
         int sequence = nextClientSequence();
-        byte[] request = Mir2ProtocolCodec.encodeMessage(messageId, 0, direction, 0, 0);
+        byte[] request = Mir2ProtocolCodec.encodeMessage(messageId, 0, tileX, tileY, direction);
         byte[] framed = Mir2ProtocolCodec.clientFrame(request, sequence);
         int[] decoded = Mir2ProtocolCodec.decodeMessage(Mir2ProtocolCodec.framePayload(framed, true));
-        if (decoded[1] != messageId || decoded[2] != direction) {
+        if (decoded[1] != messageId || decoded[2] != tileX
+                || decoded[3] != tileY || decoded[4] != direction) {
             throw new IllegalStateException("invalid attack request frame");
         }
         worldDirection = direction;
         int responseId = messageId == CM_HEAVY_HIT ? SM_HEAVY_HIT : SM_HIT;
         Response response = serverResponse(responseId, 1, worldX, worldY, direction, "");
-        trace.add("#" + sequence + " CM_" + messageId + " dir=" + direction
-                + " -> SM_" + responseId + " +GOOD");
+        trace.add("#" + sequence + " CM_" + messageId + " x=" + tileX + " y=" + tileY
+                + " dir=" + direction + " -> SM_" + responseId + " +GOOD");
         return response;
     }
 
