@@ -65,6 +65,7 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2WorldScene worldScene;
     private Mir2WorldEventPump worldEventPump;
     private android.app.AlertDialog merchantDialog;
+    private volatile List<com.mir2.android.engine.Mir2LearnedMagicDecoder.Magic> learnedMagics = Collections.emptyList();
     private final Mir2SessionCommandExecutor sessionCommands = new Mir2SessionCommandExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean sessionCommandPending;
@@ -547,6 +548,8 @@ public final class Mir2LoginCanvasView extends View {
                             try {
                                 if (event.ident == Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION) {
                                     onServerMapDescription(event.recog);
+                                } else if (event.ident == Mir2ProtocolMessageIds.SM_SEND_MY_MAGIC) {
+                                    learnedMagics = com.mir2.android.engine.Mir2LearnedMagicDecoder.decode(event.body);
                                 } else if (event.ident == Mir2ProtocolMessageIds.SM_ABILITY && worldScene != null) {
                                     worldScene.applyServerAbility(event.body.getBytes(
                                             java.nio.charset.StandardCharsets.ISO_8859_1));
@@ -1772,48 +1775,26 @@ public final class Mir2LoginCanvasView extends View {
     private void performWorldSkill() {
         if (worldScene == null) return;
         if (session.hasRemoteWorldEventStream()) {
-            try {
-            final Mir2WorldScene scene = worldScene;
-            int targetId = scene.combatWorld().selectedMonsterId();
-            if (targetId <= 0) targetId = scene.combatWorld().nearestMonsterId(5);
-            final int magicId;
-            final int targetX;
-            final int targetY;
-            if (targetId > 0) {
-                com.mir2.android.engine.Mir2CombatWorld.Actor target =
-                        scene.combatWorld().monster(targetId);
-                if (target == null || !target.alive) {
-                    Toast.makeText(getContext(), "没有有效的施法目标", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                magicId = com.mir2.android.engine.Mir2CombatWorld.SKILL_FIREBALL;
-                targetX = target.tileX;
-                targetY = target.tileY;
-            } else {
-                com.mir2.android.engine.Mir2CombatWorld.PlayerState player =
-                        scene.combatWorld().player();
-                magicId = com.mir2.android.engine.Mir2CombatWorld.SKILL_HEAL;
-                targetX = player.tileX;
-                targetY = player.tileY;
-            }
-            executeSessionCommand(() -> {
-                session.castSpell(magicId, targetX, targetY);
-                return Boolean.TRUE;
-            }, (sent, failure) -> {
-                if (worldScene != scene) return;
-                if (failure != null) {
-                    loadError = "施法请求失败：" + failure.getMessage();
-                } else if (Boolean.TRUE.equals(sent)) {
-                    Toast.makeText(getContext(), "施法请求已发送，等待服务器效果事件",
-                            Toast.LENGTH_SHORT).show();
-                }
-            });
-            return;
-            } catch (IOException | RuntimeException error) {
-                loadError = "施法目标读取失败：" + error.getMessage();
-                invalidate();
+            List<com.mir2.android.engine.Mir2LearnedMagicDecoder.Magic> available = learnedMagics;
+            if (available.isEmpty()) {
+                Toast.makeText(getContext(), "服务器尚未下发已学习的魔法列表", Toast.LENGTH_SHORT).show();
                 return;
             }
+            String[] labels = new String[available.size()];
+            for (int i = 0; i < available.size(); i++) {
+                com.mir2.android.engine.Mir2LearnedMagicDecoder.Magic magic = available.get(i);
+                labels[i] = magic.name + "  Lv." + magic.level;
+            }
+            new android.app.AlertDialog.Builder(getContext())
+                    .setTitle("选择技能")
+                    .setItems(labels, (dialog, which) -> {
+                        if (which >= 0 && which < available.size()) {
+                            castRemoteMagic(available.get(which));
+                        }
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
+            return;
         }
         try {
             int target = worldScene.combatWorld().selectedMonsterId();
@@ -1832,6 +1813,42 @@ public final class Mir2LoginCanvasView extends View {
             loadError = "技能释放失败：" + error.getMessage();
         }
         invalidate();
+    }
+
+    private void castRemoteMagic(com.mir2.android.engine.Mir2LearnedMagicDecoder.Magic magic) {
+        final Mir2WorldScene scene = worldScene;
+        if (scene == null || magic == null) return;
+        int targetId = scene.combatWorld().selectedMonsterId();
+        if (targetId <= 0) targetId = scene.combatWorld().nearestMonsterId(5);
+        int targetX, targetY;
+        if (targetId > 0) {
+            com.mir2.android.engine.Mir2CombatWorld.Actor target =
+                    scene.combatWorld().monster(targetId);
+            if (target == null || !target.alive) {
+                Toast.makeText(getContext(), "没有有效的施法目标", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            targetX = target.tileX;
+            targetY = target.tileY;
+        } else {
+            com.mir2.android.engine.Mir2CombatWorld.PlayerState player =
+                    scene.combatWorld().player();
+            targetX = player.tileX;
+            targetY = player.tileY;
+        }
+        final int x = targetX, y = targetY;
+        executeSessionCommand(() -> {
+            session.castSpell(magic.id, x, y);
+            return Boolean.TRUE;
+        }, (sent, failure) -> {
+            if (worldScene != scene) return;
+            if (failure != null) {
+                loadError = "施法请求失败：" + failure.getMessage();
+            } else if (Boolean.TRUE.equals(sent)) {
+                Toast.makeText(getContext(), "已发送 " + magic.name + "，等待服务器效果事件",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void performWorldInteraction() {
