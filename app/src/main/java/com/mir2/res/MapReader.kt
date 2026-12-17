@@ -40,16 +40,22 @@ object MapReader {
                 "Map tile data truncated file=${file.name} header=$headerBytes dimensions=${width}x$height"
             }
             raf.seek(headerBytes)
-            val tiles = Array(count) {
-                val background = Wix.readU16LE(raf)
-                val middle = Wix.readU16LE(raf)
-                val foreground = Wix.readU16LE(raf)
-                val door = raf.read()
-                val passability = raf.read()
-                val area = raf.read()
-                val light = raf.read()
-                require(light >= 0) { "Unexpected EOF in SmTile file=${file.name} tile=$it" }
-                SmTile(background, middle, foreground, door, passability, area, light)
+            val tiles = Array(count) { SmTile(0, 0, 0, 0, 0, 0, 0) }
+            // The original map stream is column-major: all Y cells for X=0, then X=1, etc.
+            for (x in 0 until width) {
+                for (y in 0 until height) {
+                    val background = Wix.readU16LE(raf)
+                    val middle = Wix.readU16LE(raf)
+                    val foreground = Wix.readU16LE(raf)
+                    val door = raf.read()
+                    val passability = raf.read()
+                    val area = raf.read()
+                    val light = raf.read()
+                    require(door >= 0 && passability >= 0 && area >= 0 && light >= 0) {
+                        "Unexpected EOF in SmTile file=${file.name} cell=($x,$y)"
+                    }
+                    tiles[y * width + x] = SmTile(background, middle, foreground, door, passability, area, light)
+                }
             }
             Log.i(TAG, "Loaded map tile data file=${file.name} dimensions=${width}x$height tiles=$count")
             return MapData(width, height, tiles)
