@@ -253,11 +253,36 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         pendingServerEvents.add(message);
     }
 
-    /** Drains non-transition SM packets received during the login handshake for the future event pump. */
+    /** Drains non-transition SM packets received during the login handshake or event polling. */
     public synchronized List<Mir2SessionResponse> drainServerEvents() {
         List<Mir2SessionResponse> result = new ArrayList<>(pendingServerEvents);
         pendingServerEvents.clear();
         return Collections.unmodifiableList(result);
+    }
+
+    /**
+     * Polls the active RunGate stream for unsolicited world events.
+     * Invoke only from a worker thread; a normal poll timeout is an empty result.
+     */
+    public synchronized List<Mir2SessionResponse> pollServerEvents(int timeoutMs) throws IOException {
+        if (timeoutMs < 1 || timeoutMs > 60000) {
+            throw new IllegalArgumentException("event poll timeout must be in 1..60000 ms");
+        }
+        if (!transport.isConnected()) return drainServerEvents();
+        int previousTimeout = transport.getReadTimeoutMs();
+        try {
+            transport.setReadTimeoutMs(timeoutMs);
+            try {
+                for (Mir2ProtocolPacket packet : transport.readPackets()) {
+                    queueServerEvent(adapt(packet));
+                }
+            } catch (SocketTimeoutException expectedPollTimeout) {
+                // No packet during this interval is normal for an idle world.
+            }
+        } finally {
+            if (transport.isConnected()) transport.setReadTimeoutMs(previousTimeout);
+        }
+        return drainServerEvents();
     }
 
     @Override public synchronized List<String> trace() {
