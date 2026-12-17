@@ -13,6 +13,22 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     fun attach(id: String, channel: SocketChannel) { connections[id] = channel }
     fun detach(id: String) { connections.remove(id); sessions.remove(id) }
 
+    fun broadcastChat(sequence: Int, payload: ByteArray) {
+        broadcast(Protocol.Frame(Protocol.Command.CHAT, sequence, payload))
+    }
+
+    private fun broadcast(frame: Protocol.Frame) {
+        val bytes = Protocol.encode(frame)
+        connections.values.forEach { channel ->
+            try {
+                synchronized(channel) {
+                    val buffer = ByteBuffer.wrap(bytes)
+                    while (buffer.hasRemaining() && channel.isOpen) channel.write(buffer)
+                }
+            } catch (_: Throwable) { /* disconnected peer is removed by its gate thread */ }
+        }
+    }
+
     fun broadcastMove(sequence: Int, x: Int, y: Int) {
         val bytes = Protocol.encode(Protocol.Frame(Protocol.Command.MOVE, sequence, ByteBuffer.allocate(8).putInt(x).putInt(y).array()))
         connections.values.forEach { channel ->
