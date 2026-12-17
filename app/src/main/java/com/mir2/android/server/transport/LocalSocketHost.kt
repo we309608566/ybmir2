@@ -62,6 +62,7 @@ class LocalSocketHost(
             Log.i(TAG, "LOCAL_SOCKET_LISTENING")
         } catch (error: Throwable) {
             running.set(false)
+            closed.set(true)
             try { listener?.close() } catch (_: IOException) { }
             server = null
             socketName = null
