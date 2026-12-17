@@ -505,7 +505,7 @@ public final class Mir2LoginCanvasView extends View {
                     choice.setText(segment.text);
                     choice.setOnClickListener(v -> {
                         try {
-                            session.merchantDialogSelect(dialog.npcId, linkTag);
+                            session.selectMerchantDialog(dialog.npcId, linkTag);
                             if (merchantDialog != null) {
                                 merchantDialog.dismiss();
                                 merchantDialog = null;
