@@ -36,7 +36,7 @@ class WixIndex private constructor(private val offsets: LongArray, private val w
             val entries = LongArray(wixBytes.size / 4)
             for (i in entries.indices) {
                 val value = buffer.int.toLong() and 0xffff_ffffL
-                if (value != 0L && value >= wilLength) {
+                if (value != 0L && value > wilLength) {
                     throw WixIndexException(WixError.OFFSET_OUT_OF_RANGE, "WIX entry $i offset $value exceeds WIL length $wilLength")
                 }
                 entries[i] = value
