@@ -272,6 +272,24 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         trace.add("CM_QUERY_BAG_ITEMS -> awaiting SM_BAG_ITEMS");
     }
 
+    /** Sends Delphi CMTakeOnItem: Recog=MakeIndex, Param=equipment slot. */
+    @Override public synchronized void takeOnItem(int makeIndex, int slot) throws IOException {
+        if (makeIndex <= 0 || slot < 0 || slot > 0xffff) {
+            throw new IllegalArgumentException("invalid equipment item or slot");
+        }
+        transport.sendRequest(Mir2LocalProtocolServer.CM_TAKE_ON_ITEM, makeIndex, slot, 0, 0,
+                new byte[0]);
+        trace.add("CM_TAKEONITEM makeIndex=" + makeIndex + " slot=" + slot);
+    }
+
+    /** Sends Delphi CMTakeOffItem: Param=equipment slot. */
+    @Override public synchronized void takeOffItem(int slot) throws IOException {
+        if (slot < 0 || slot > 0xffff) throw new IllegalArgumentException("invalid equipment slot");
+        transport.sendRequest(Mir2LocalProtocolServer.CM_TAKE_OFF_ITEM, 0, slot, 0, 0,
+                new byte[0]);
+        trace.add("CM_TAKEOFFITEM slot=" + slot);
+    }
+
     /** Sends Delphi's one-way CM_PICKUP; inventory/drop changes arrive as later SM events. */
     @Override public synchronized void pickup() throws IOException {
         transport.sendRequest(Mir2LocalProtocolServer.CM_PICKUP, 0, 0, 0, 0, new byte[0]);
