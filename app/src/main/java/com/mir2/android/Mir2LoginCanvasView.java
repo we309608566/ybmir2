@@ -590,6 +590,12 @@ public final class Mir2LoginCanvasView extends View {
             loadError = "背包同步响应超时，请重新打开背包重试";
         }
         if (!bagSyncGate.begin(now)) return;
+        mainHandler.postDelayed(() -> {
+            if (bagSyncGate.expire(SystemClock.uptimeMillis(), 30000L)) {
+                loadError = "背包同步响应超时，请重新打开背包重试";
+                invalidate();
+            }
+        }, 30000L);
         // Queue this refresh even while another command is active. The single
         // worker preserves wire order; executeSessionCommand intentionally
         // rejects concurrent UI actions and must not be used for sync traffic.
