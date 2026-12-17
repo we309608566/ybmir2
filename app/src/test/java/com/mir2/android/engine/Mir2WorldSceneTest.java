@@ -42,7 +42,10 @@ public class Mir2WorldSceneTest {
         writeLibrary(data, "SmTiles", 1, 0);
         writeLibrary(data, "Objects", 1, 0);
         writeLibrary(data, "Hum", 600, 32, 96, 160, 232, 296);
-        writeLibrary(data, "Npc", 5000, 60, 61, 62, 63);
+        int[] npcFrames = new int[24];
+        for (int i = 0; i < 4; i++) npcFrames[i] = 60 + i;
+        for (int i = 0; i < 20; i++) npcFrames[4 + i] = 2580 + i;
+        writeLibrary(data, "Npc", 5000, npcFrames);
         writeLibrary(data, "DnItems", 128, 42);
         ByteBuffer mapData = ByteBuffer.allocate(52 + 4 * 4 * 12).order(ByteOrder.LITTLE_ENDIAN);
         mapData.putShort((short) 4).putShort((short) 4);
@@ -62,6 +65,7 @@ public class Mir2WorldSceneTest {
     private static final class CountingRenderTarget implements SceneRenderer.RenderTarget {
         int frameDraws;
         int circleDraws;
+        int additiveFrameDraws;
         private final SceneRenderer.DrawSurface surface = new SceneRenderer.DrawSurface() {
             @Override public void fillRect(float l, float t, float r, float b, int c) { }
             @Override public void strokeRect(float l, float t, float r, float b, int c, float w) { }
@@ -71,6 +75,11 @@ public class Mir2WorldSceneTest {
             @Override public void drawFrame(WzlWzxLibrary.Frame frame, float x, float y) { frameDraws++; }
             @Override public void drawFrameScaled(WzlWzxLibrary.Frame frame, float x, float y,
                                                   float scaleX, float scaleY) { frameDraws++; }
+            @Override public void drawFrameAdditiveScaled(WzlWzxLibrary.Frame frame, float x, float y,
+                                                          float scaleX, float scaleY) {
+                frameDraws++;
+                additiveFrameDraws++;
+            }
         };
         @Override public void beginPass(SceneRenderer.Pass pass) { }
         @Override public void applyCamera(CameraSystem camera) { }
@@ -98,6 +107,7 @@ public class Mir2WorldSceneTest {
             CountingRenderTarget withEntities = new CountingRenderTarget();
             renderer.render(world.buildCommands(), world.camera(), withEntities);
             assertEquals(baseline.frameDraws + 3, withEntities.frameDraws);
+            assertEquals(1, withEntities.additiveFrameDraws);
             assertEquals("NPC appearances including MA46 and ground drops should use original sprites, not diagnostic circles",
                     baseline.circleDraws, withEntities.circleDraws);
         }
