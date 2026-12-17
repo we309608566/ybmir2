@@ -1213,7 +1213,7 @@ public final class Mir2LoginCanvasView extends View {
             stopJoystick();
             if (worldScene != null && worldScene.attack(
                     com.mir2.android.engine.Mir2LocalProtocolServer.CM_HIT,
-                    worldScene.playerDirection(), session)) {
+                    worldScene.attackDirection(), session)) {
                 playOriginalSound(50); // Delphi SoundUtil: sHitShort.
             }
         } catch (IOException | RuntimeException error) {
