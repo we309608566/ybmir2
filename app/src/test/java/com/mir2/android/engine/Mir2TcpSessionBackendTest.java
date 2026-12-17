@@ -33,6 +33,29 @@ public class Mir2TcpSessionBackendTest {
         assertEquals("249/Guard\\description", decoded.body.substring(8));
     }
 
+    @Test public void preservesAndDecodesBinaryRunGateMagicFireTargetRecognition() {
+        byte[] targetId = new byte[] { 4, 3, 2, 1 };
+        byte[] header = Mir2ProtocolCodec.encodeMessage(
+                Mir2ProtocolMessageIds.SM_MAGIC_FIRE, 99, 12, 13, 0x0602);
+        byte[] encodedBody = Mir2ProtocolCodec.encode6Bit(targetId);
+        byte[] payload = new byte[header.length + encodedBody.length];
+        System.arraycopy(header, 0, payload, 0, header.length);
+        System.arraycopy(encodedBody, 0, payload, header.length, encodedBody.length);
+
+        Mir2SessionResponse decoded = Mir2TcpSessionBackend.adapt(
+                Mir2ProtocolPacket.decode(payload));
+        assertEquals(new String(targetId, java.nio.charset.StandardCharsets.ISO_8859_1),
+                decoded.body);
+        Mir2MagicFireEventDecoder.Event event = Mir2MagicFireEventDecoder.decode(decoded);
+        assertEquals(99, event.casterId);
+        assertEquals(2, event.effectType);
+        assertEquals(6, event.effectNumber);
+        assertEquals(12, event.targetX);
+        assertEquals(13, event.targetY);
+        assertEquals(0x01020304, event.targetId);
+        assertEquals(0, event.renderEffectType());
+    }
+
     @Test public void preservesPackedDelphiMovementBodyBytesWithoutUtf8Replacement() {
         byte[] rawBody = new byte[] { 0x01, (byte) 0x80, 0x00, 0x7f,
                 (byte) 0xfe, 0x11, 0x22, 0x33 };
