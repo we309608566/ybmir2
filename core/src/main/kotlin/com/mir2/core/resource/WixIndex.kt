@@ -48,16 +48,17 @@ class WixIndex private constructor(private val offsets: LongArray, private val w
                 throw WixIndexException(WixError.INVALID_ENTRY_COUNT, "invalid WIX entry count $count")
             }
             val entries = LongArray(count.toInt())
+            var previousNonZero = 0L
             for (i in entries.indices) {
                 val value = buffer.int.toLong() and 0xffff_ffffL
                 if (value != 0L && value >= wilLength) {
                     throw WixIndexException(WixError.OFFSET_OUT_OF_RANGE, "WIX entry $i offset $value exceeds WIL length $wilLength")
                 }
                 if (value != 0L) {
-                    val previous = entries.take(i).lastOrNull { it != 0L }
-                    if (previous != null && value <= previous) {
-                        throw WixIndexException(WixError.OFFSET_ORDER_INVALID, "WIX entry $i offset $value is not after previous offset $previous")
+                    if (previousNonZero != 0L && value <= previousNonZero) {
+                        throw WixIndexException(WixError.OFFSET_ORDER_INVALID, "WIX entry $i offset $value is not after previous offset $previousNonZero")
                     }
+                    previousNonZero = value
                 }
                 entries[i] = value
             }
