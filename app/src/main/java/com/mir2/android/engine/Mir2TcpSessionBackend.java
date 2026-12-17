@@ -233,6 +233,25 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         return result;
     }
 
+    /** Sends CM_HIT/CM_HEAVYHIT and waits for the authoritative self-action event. */
+    @Override public synchronized Mir2SessionResponse attack(int messageId, int direction)
+            throws IOException {
+        if ((messageId != Mir2LocalProtocolServer.CM_HIT
+                && messageId != Mir2LocalProtocolServer.CM_HEAVY_HIT)
+                || direction < 0 || direction > 7) {
+            throw new IllegalArgumentException("unsupported attack message or direction");
+        }
+        int expectedResponse = messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT
+                ? Mir2LocalProtocolServer.SM_HEAVY_HIT : Mir2LocalProtocolServer.SM_HIT;
+        List<Mir2ProtocolPacket> packets = transport.exchangeRequestUntilAny(
+                messageId, 0, direction, 0, 0, new byte[0], responseTimeoutMs,
+                expectedResponse);
+        Mir2SessionResponse result = responseWithIdent(
+                packets, expectedResponse, -1, "CM_" + messageId);
+        trace.add("CM_" + messageId + " dir=" + direction + " -> SM_" + expectedResponse);
+        return result;
+    }
+
     @Override public boolean supportsRegistrationProfile() { return true; }
 
     @Override public synchronized Mir2SessionResponse registerAccountProfile(String[] fields) {
