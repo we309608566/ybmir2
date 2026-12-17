@@ -26,6 +26,7 @@ import com.mir2.engine.Canvas2D
 import com.mir2.engine.Loop
 import com.mir2.net.GateClient
 import com.mir2.net.LoginFlow
+import com.mir2.net.PlayerInfo
 import com.mir2.net.ServerConfig
 import com.mir2.scene.Scene
 import com.mir2.scene.SceneGame
@@ -46,6 +47,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var resourceLoadAttempted = false
     private var frameStore: WzlFrameStore? = null
     private var mapRenderer: MapSceneRenderer? = null
+    private var playerInfo: PlayerInfo? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,7 +80,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         flowRef = LoginFlow(
             gate,
             onState = { state -> runOnUiThread { onLoginState(state) } },
-            onMagicList = { slots -> runOnUiThread { gameScene?.skillBar?.setMagicList(slots) } }
+            onMagicList = { slots -> runOnUiThread { gameScene?.skillBar?.setMagicList(slots) } },
+            onPlayerInfo = { info -> runOnUiThread { playerInfo = info; gameScene?.updatePlayerInfo(info) } }
         )
         gateClient = gate
         loginFlow = flowRef
@@ -177,7 +180,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             LoginFlow.State.IN_GAME -> {
                 gameScene = SceneGame(
                     onMove = { direction, x, y, running -> loginFlow.walk(direction, x, y, running) },
-                    mapRenderer = mapRenderer
+                    mapRenderer = mapRenderer,
+                    playerInfo = playerInfo
                 )
                 scenes.switchTo(gameScene!!)
             }
