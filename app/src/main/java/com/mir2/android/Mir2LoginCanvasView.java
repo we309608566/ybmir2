@@ -330,7 +330,9 @@ public final class Mir2LoginCanvasView extends View {
                     worldScene.setRunMode(savedRunMode);
                 } else {
                     savedRunMode = false;
-                    worldScene.seedLocalMockScenario();
+                    if (!session.hasRemoteWorldEventStream()) {
+                        worldScene.seedLocalMockScenario();
+                    }
                 }
                 lastWorldFrameTime = SystemClock.uptimeMillis();
                 stopOriginalBgm();
@@ -735,7 +737,9 @@ public final class Mir2LoginCanvasView extends View {
                                                     session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                                                     session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
                                             startWorldEventPump();
-                                            worldScene.seedLocalMockScenario();
+                                            if (!session.hasRemoteWorldEventStream()) {
+                                                worldScene.seedLocalMockScenario();
+                                            }
                                             lastWorldFrameTime = SystemClock.uptimeMillis();
                                             stopOriginalBgm();
                                             onServerMapDescription(session.worldMapMusicId());
