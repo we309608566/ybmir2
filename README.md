@@ -9,7 +9,7 @@
 - LocalSocket 使用随机 abstract socket 名称、同 UID 检查和一次性票据认证。
 - 已认证连接进入有界队列；队列满时关闭连接。
 - 字节流层、内部 Packet 编解码/流解码、限流和 Packet 会话注册表已有实现及 JVM 单元测试。
-- SQLiteOpenHelper 已建立 app-private accounts/characters/character_items schema，并有账号、角色 CRUD/选角事务 repository；Mir2DatabaseWriter 将操作串行交给单写线程。该 schema 参考公开 Go 实现，不代表已验证兼容官方旧 DB，且尚未接入 app.json/ServerHostService。
+- SQLiteOpenHelper 已建立 app-private accounts/characters/character_items schema，并有账号、角色 CRUD/选角事务 repository；Mir2DatabaseWriter 已接入 ServerHostService 生命周期，所有公开操作串行交给有界单写线程。该 schema 参考公开 Go 实现，不代表已验证兼容官方旧 DB；业务 handler 尚未接入。
 - 320×200 热区几何已加入有限数值、正尺寸/非零多边形面积校验，热区表采用深拷贝快照；视口拒绝非有限触点。
 - 热区配置仓库已管理自有 reload executor 的关闭生命周期；服务销毁不再在主线程等待工作线程。
 - 经典 Mir2 legacy 协议已实现独立 6-bit 编解码、12 字节 TDefaultMessage、`#...!` 流式切帧、消息 body 组包、LegacyStreamSession，以及分段编码/解码 TUserEntry/TUserEntryAdd；raw body 保留以支持两个独立 6-bit 注册段。不能与内部 7 字节 PacketFrame 混用。
@@ -21,7 +21,7 @@
 
 ## 尚未完成
 
-- app.json 全局配置覆盖服务器、客户端、DB、资源、TCP 等所有模块；当前仅接入 packetSession 五项参数。
+- app.json 全局配置覆盖服务器、客户端、DB、资源、TCP 等所有模块；当前接入 packetSession 五项参数与 database.writerQueueCapacity。
 - TCP 局域网服务端、远端安全认证/TLS。
 - 原版 Mir2 协议已核实外层 `#...!` 帧、6-bit 编码和部分登录 opcode；各 Gate 的完整握手、所有 opcode/body schema、加密/压缩及目标十周年版本差异仍待核验。
 - LoginSrv 账号认证、角色管理、World Tick、地图/移动/战斗、DB 持久化等业务。

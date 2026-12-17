@@ -14,6 +14,7 @@ import android.util.Log
 import com.mir2.android.config.ServerRuntimeConfigLoader
 import com.mir2.android.server.transport.AuthenticatedLocalSocketTransport
 import com.mir2.android.server.transport.LocalSocketHost
+import com.mir2.android.server.storage.Mir2DatabaseWriter
 import com.mir2.core.config.PacketSessionConfig
 import com.mir2.core.protocol.PacketFrame
 import com.mir2.core.protocol.PacketSessionRegistry
@@ -36,6 +37,7 @@ class ServerHostService : Service() {
     private val authenticatedConnections = ArrayBlockingQueue<ByteStreamConnection>(AUTHENTICATED_CONNECTION_CAPACITY)
     private val localBinder = HostBinder()
     @Volatile private var packetSessionRegistry: PacketSessionRegistry? = null
+    @Volatile private var databaseWriter: Mir2DatabaseWriter? = null
     @Volatile private var packetDispatcher: Thread? = null
     private val packetDispatcherRunning = AtomicBoolean(false)
     @Volatile private var stopping = false
@@ -54,6 +56,11 @@ class ServerHostService : Service() {
         fun connectTransport() = AuthenticatedLocalSocketTransport(checkNotNull(localSocketHost) {
             "local transport is not ready"
         }).connect()
+
+        /** Trusted in-process business services submit all DB work through this single writer. */
+        fun databaseWriter(): Mir2DatabaseWriter = checkNotNull(this@ServerHostService.databaseWriter) {
+            "database writer is not ready"
+        }
 
         /**
          * Transfers one authenticated server-side stream to the protocol/session layer.
@@ -115,7 +122,8 @@ class ServerHostService : Service() {
                 if (!stopping) {
                     try {
                         val config = ServerRuntimeConfigLoader().load()
-                        startPacketSessionDispatch(config) { sessionId, packet ->
+                        databaseWriter = Mir2DatabaseWriter(this@ServerHostService, config.database.writerQueueCapacity)
+                        startPacketSessionDispatch(config.packetSession) { sessionId, packet ->
                             Log.w(TAG, "PACKET_RECEIVED_WITHOUT_BUSINESS_HANDLER session=$sessionId opcode=0x${packet.opcode.toString(16)}")
                         }
                         localSocketHost = LocalSocketHost(
@@ -132,6 +140,8 @@ class ServerHostService : Service() {
                         packetDispatcher = null
                         packetSessionRegistry?.close()
                         packetSessionRegistry = null
+                        databaseWriter?.closeAsync()
+                        databaseWriter = null
                         serviceRegistry.stopAll()
                         stopSelf()
                     }
@@ -199,6 +209,8 @@ class ServerHostService : Service() {
         packetDispatcher = null
         packetSessionRegistry?.close()
         packetSessionRegistry = null
+        databaseWriter?.closeAsync()
+        databaseWriter = null
 
         while (true) {
             val connection = authenticatedConnections.poll() ?: break

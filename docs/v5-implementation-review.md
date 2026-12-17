@@ -46,14 +46,14 @@ v5 规定 Compose 三页（客户端设置、M2 服务器设置、服务运行�
 | 配置热更 | 部分实现 | 热区 JSON 优先级 reload、last-good 保留、文件观察、自有 executor 生命周期已实现；统一 app.json、版本广播和资源缓存失效未闭环 |
 | Compose 三页 | 未实现 | 当前 MainActivity 仍为原生 View 设置页 |
 | Choreographer/IRenderer | 未实现 | 尚无游戏场景渲染后端 |
-| SQLite 单写线程 | 部分实现 | core 有界 FIFO SerialDatabaseExecutor；app 已有 SQLiteOpenHelper 的 accounts/characters/character_items schema、账号/角色 repository 和 Mir2DatabaseWriter 单写封装；尚未接入 app.json/ServerHostService，版本迁移与 guild/castle/NPC 等表未实现，schema 兼容性仍待官方 DB 样本验证。 |
+| SQLite 单写线程 | 部分实现 | core 有界 FIFO SerialDatabaseExecutor；app 已有 SQLiteOpenHelper 的 accounts/characters/character_items schema、账号/角色 repository 和 Mir2DatabaseWriter；database.writerQueueCapacity 已接入 app.json，ServerHostService 创建/关闭 writer；业务 handler、版本迁移与 guild/castle/NPC 等表未实现，schema 兼容性仍待官方 DB 样本验证。 |
 | JNI | 未实现 | 当前只有 Kotlin 资源解析；没有 CMake/so 导出实现 |
 
 ## 4. 下一步严格顺序
 1. 按用户最终确认口径冻结 WIX count 偏移，并用真实 WIX/WIL 样本建立解析回归夹具。
 2. 冻结内部 Packet checksum/length 语义；legacy codec 与内部 PacketFrame 必须保持双轨隔离。
 3. 实现 TCP listener、远端认证/TLS 和统一 TransportFactory；LocalSocket 已有认证会话分发。
-4. 将 app.json 扩展为服务器、客户端、DB、资源、TCP 的单一版本化配置快照。
+4. 将 app.json 扩展为服务器、客户端、DB、资源、TCP 的单一版本化配置快照；当前 packetSession 与 database.writerQueueCapacity 已接入。
 5. 在 SerialDatabaseExecutor 上接入 SQLite schema/迁移/repository 与事务恢复；实现 World Tick 和服务业务线程。
 6. ViewModel/SavedState 与 Compose 三页框架 UI。
 7. Choreographer/IRenderer、真实素材抽样、场景渲染与 320×200 热区。
