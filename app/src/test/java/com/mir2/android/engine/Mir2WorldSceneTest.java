@@ -90,13 +90,15 @@ public class Mir2WorldSceneTest {
             Mir2CombatWorld combat = world.combatWorld();
             combat.addNpc(7, "比奇城守卫", 1, 1, 1, "欢迎来到比奇城。",
                     java.util.Collections.singletonList("离开"));
+            combat.addNpc(8, "MA46特效NPC", 1, 2, 42, "欢迎。",
+                    java.util.Collections.singletonList("离开"));
             combat.dropItem("疗伤药", 1, 1, 2, 42);
             combat.advanceAnimation(200);
 
             CountingRenderTarget withEntities = new CountingRenderTarget();
             renderer.render(world.buildCommands(), world.camera(), withEntities);
-            assertEquals(baseline.frameDraws + 2, withEntities.frameDraws);
-            assertEquals("NPC appearance should use its original sprite, not a diagnostic circle",
+            assertEquals(baseline.frameDraws + 3, withEntities.frameDraws);
+            assertEquals("NPC appearances including MA46 and ground drops should use original sprites, not diagnostic circles",
                     baseline.circleDraws, withEntities.circleDraws);
         }
     }
