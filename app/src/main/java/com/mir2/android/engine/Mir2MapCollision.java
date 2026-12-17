@@ -37,9 +37,13 @@ public final class Mir2MapCollision {
         return ((long) x << 32) | (y & 0xffffffffL);
     }
 
-    public boolean canFlyAt(float worldX, float worldY) throws IOException {
+    public synchronized boolean canFlyAt(float worldX, float worldY) throws IOException {
         Mir2MapFile.MapCell cell = cellAt(worldX, worldY);
-        return cell != null && cell.canFlyOver();
+        if (cell == null) return false;
+        int tileX = (int) Math.floor(worldX / Mir2MapScene.CELL_WIDTH);
+        int tileY = (int) Math.floor(worldY / Mir2MapScene.CELL_HEIGHT);
+        Boolean doorOpen = doorOverrides.get(doorKey(tileX, tileY));
+        return doorOpen != null ? cell.canFlyOver(doorOpen) : cell.canFlyOver();
     }
 
     public Mir2MapFile.MapCell cellAt(float worldX, float worldY) throws IOException {
