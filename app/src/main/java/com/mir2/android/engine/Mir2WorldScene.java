@@ -718,6 +718,7 @@ public final class Mir2WorldScene implements Closeable {
         ensureOpen();
         combatWorld.clearServerActors();
         pendingServerMagicFire.clear();
+        magicEffects.clear();
     }
 
     public synchronized boolean updateServerHumanFeature(int id, int feature) throws IOException {
