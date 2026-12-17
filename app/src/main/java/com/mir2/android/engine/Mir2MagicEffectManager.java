@@ -147,10 +147,6 @@ public final class Mir2MagicEffectManager {
     }
 
     private static Effect create(int type, int number, float sx, float sy, float tx, float ty) {
-        // Delphi mt13 uses a dedicated WMon21 image archive. Keep it
-        // unsupported until that external archive's exact Android filename and
-        // frame table are confirmed rather than drawing a false generic explosion.
-        if (type == 15) return null;
         Effect effect = new Effect();
         effect.startX = sx;
         effect.startY = sy;
