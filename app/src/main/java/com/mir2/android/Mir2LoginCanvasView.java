@@ -125,9 +125,13 @@ public final class Mir2LoginCanvasView extends View {
         worldEventPump = new Mir2WorldEventPump(session, command -> post(command),
                 new Mir2WorldEventPump.Listener() {
                     @Override public void onEvents(List<com.mir2.android.engine.Mir2SessionResponse> events) {
-                        // Preserve protocol neutrality here: RunGate event payloads are
-                        // delivered on the UI thread, but are not mapped to scene/audio state
-                        // until their exact wire semantics and coordinate rules are verified.
+                        for (com.mir2.android.engine.Mir2SessionResponse event : events) {
+                            // ClientGetMapDescription stores Msg.Recog as the map music ID;
+                            // the body is description text, not a music filename.
+                            if (event.ident == com.mir2.android.engine.Mir2LocalProtocolServer.SM_MAP_DESCRIPTION) {
+                                onServerMapDescription(event.recog);
+                            }
+                        }
                         if (!events.isEmpty()) invalidate();
                     }
 
