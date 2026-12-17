@@ -955,6 +955,11 @@ public final class Mir2CombatWorld {
                 ? "物品 #" + itemIndex : item.name;
     }
 
+    /** Returns the authoritative server item definition for equipment/action routing. */
+    public synchronized Mir2StandardItemDecoder.ItemDef serverItemDefinition(int itemIndex) {
+        return serverStandardItems.get(itemIndex);
+    }
+
 
     /** Replaces the latest server-owned merchant goods menu. */
     public synchronized void updateServerMerchantGoods(int npcId,
