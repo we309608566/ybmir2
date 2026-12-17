@@ -283,7 +283,13 @@ public final class Mir2LoginCanvasView extends View {
                         : com.mir2.android.engine.Mir2PlayerController.Motion.WALK;
             } else if (update.action == com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.DIE
                     || update.action == com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.DEATH) {
-                worldScene.removeServerHuman(actorId);
+                com.mir2.android.engine.Mir2CombatWorld.RemoteHuman existing =
+                        worldScene.combatWorld().remoteHuman(actorId);
+                int facing = existing == null ? 4 : existing.controller().direction();
+                // Keep the actor at the authoritative death tile until SM_SKELETON/SM_HIDE.
+                worldScene.upsertServerHuman(actorId, update.tileX, update.tileY,
+                        facing, update.feature,
+                        com.mir2.android.engine.Mir2PlayerController.Motion.STAND);
                 return;
             } else {
                 motion = com.mir2.android.engine.Mir2PlayerController.Motion.STAND;
