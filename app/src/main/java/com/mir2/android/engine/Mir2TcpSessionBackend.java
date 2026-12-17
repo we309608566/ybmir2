@@ -272,12 +272,16 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         }
     }
 
-    private static Mir2SessionResponse firstResponse(List<Mir2ProtocolPacket> packets, String operation)
+    private Mir2SessionResponse firstResponse(List<Mir2ProtocolPacket> packets, String operation)
             throws IOException {
         if (packets == null || packets.isEmpty()) {
             throw new SocketTimeoutException(operation + " returned no complete response packet");
         }
-        return adapt(packets.get(0));
+        Mir2SessionResponse response = adapt(packets.get(0));
+        // A single TCP read may contain the request acknowledgement plus nearby-world updates.
+        // Preserve every extra SM packet instead of silently discarding it.
+        for (int i = 1; i < packets.size(); i++) queueServerEvent(adapt(packets.get(i)));
+        return response;
     }
 
     private static Mir2SessionResponse adapt(Mir2ProtocolPacket packet) {
