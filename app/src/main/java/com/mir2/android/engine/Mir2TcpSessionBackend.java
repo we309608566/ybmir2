@@ -178,7 +178,7 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         try {
             List<Mir2ProtocolPacket> packets = transport.exchangeRequestUntil(
                     Mir2LocalProtocolServer.CM_LOGIN_NOTICE_OK, 0, 0, 0, 0,
-                    new byte[0], responseTimeoutMs, Mir2LocalProtocolServer.SM_MAP_DESCRIPTION);
+                    new byte[0], responseTimeoutMs, Mir2LocalProtocolServer.SM_LOGON);
             Mir2SessionResponse logon = null;
             Mir2SessionResponse mapDescription = null;
             for (Mir2ProtocolPacket packet : packets) {
@@ -193,11 +193,18 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
                     queueServerEvent(message);
                 }
             }
-            if (pendingNewMap == null || logon == null || mapDescription == null
-                    || pendingNewMap.body.isEmpty() || mapDescription.recog < -1) {
-                throw new IOException("RunGate notice acknowledgement omitted map, logon or map description");
+            if (pendingNewMap == null || logon == null || pendingNewMap.body.isEmpty()) {
+                throw new IOException("RunGate notice acknowledgement omitted map or logon");
             }
-            Mir2SessionResponse[] result = new Mir2SessionResponse[]{pendingNewMap, logon, mapDescription};
+            // SM_LOGON completes entry into the world. SM_MAPDESCRIPTION may
+            // arrive in a later TCP packet; the background event pump owns that
+            // asynchronous update, so do not hold the login transition open for it.
+            Mir2SessionResponse[] result = mapDescription == null
+                    ? new Mir2SessionResponse[]{pendingNewMap, logon}
+                    : new Mir2SessionResponse[]{pendingNewMap, logon, mapDescription};
+            if (mapDescription != null && mapDescription.recog < -1) {
+                throw new IOException("RunGate map description contains an invalid music identifier");
+            }
             pendingNewMap = null;
             trace.add("CM_LOGIN_NOTICE_OK -> SM_NEWMAP + SM_LOGON + SM_MAPDESCRIPTION");
             return result;
