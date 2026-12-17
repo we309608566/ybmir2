@@ -22,19 +22,17 @@ public final class Mir2NpcSpriteResolver {
         int offset = appearanceOffset(appearance);
         if (offset < 0) return null;
 
-        // Delphi NPC body is absent for these effect-only appearances.
-        if (appearance >= 42 && appearance <= 47) return null;
-
         int start = 0;
-        int frames = 4;
-        int skip = 6;
+        int frames = animationFrameCount(appearance);
+        int directionStride = 10;
         switch (appearanceFamily(appearance)) {
             case MA37:
                 start = 30;
                 break;
             case MA46:
-                // MA46 NPCs are effect-only; handled above.
-                return null;
+                // Original MA46 stand band is a 20-frame, non-directional animation at 100 ms.
+                directionStride = 0;
+                break;
             case MA35:
             case MA36:
             case MA41:
@@ -42,8 +40,17 @@ public final class Mir2NpcSpriteResolver {
                 break;
         }
         if (animationFrame >= frames) return null;
-        int frame = offset + start + (direction % 3) * (frames + skip) + animationFrame;
+        int frame = offset + start + (directionStride == 0 ? 0 : (direction % 3) * directionStride)
+                + animationFrame;
         return new FrameRef(frame);
+    }
+
+    public static int animationFrameCount(int appearance) {
+        return appearance >= 42 && appearance <= 47 ? 20 : 4;
+    }
+
+    public static int animationFrameDurationMs(int appearance) {
+        return appearance >= 42 && appearance <= 47 ? 100 : 200;
     }
 
     private enum Family { MA35, MA36, MA37, MA41, MA46 }
