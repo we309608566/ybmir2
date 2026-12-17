@@ -35,8 +35,8 @@ object MapReader {
         require(width in 1..4096&&height in 1..4096) { "Invalid map dimensions $width x $height" }
         val count=width.toLong()*height.toLong()
         require(count<=1_000_000) { "Map too large" }
-        if(((bytes[4].toInt() and 255)==0x0f || (bytes[4].toInt() and 255)==0x03) &&
-            (bytes[18].toInt() and 255)==0x0d&&(bytes[19].toInt() and 255)==0x0a) {
+        if((bytes[4].toInt() and 255)==0x0f ||
+            ((bytes[4].toInt() and 255)==0x03 && (bytes[18].toInt() and 255)==0x0d && (bytes[19].toInt() and 255)==0x0a)) {
             val recordBytes=if(bytes.size>HEADER_SIZE+count*14L) 40 else 14
             return if(recordBytes==40) readType3(bytes,width,height) else readType2(bytes,width,height)
         }
