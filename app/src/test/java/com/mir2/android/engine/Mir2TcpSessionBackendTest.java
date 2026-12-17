@@ -395,8 +395,12 @@ public class Mir2TcpSessionBackendTest {
                         writeResponse(peer.getOutputStream(),
                                 Mir2LocalProtocolServer.SM_MAP_DESCRIPTION, 42, "Biqi");
                         byte[] move = readClientFrame(peer.getInputStream());
-                        assertEquals(Mir2LocalProtocolServer.CM_WALK, requestHeader(move)[1]);
-                        assertEquals(2, requestHeader(move)[2]);
+                        int[] walkHeader = requestHeader(move);
+                        assertEquals(Mir2LocalProtocolServer.CM_WALK, walkHeader[1]);
+                        assertEquals((128 * 65536) + 129, walkHeader[0]);
+                        assertEquals(0, walkHeader[2]);
+                        assertEquals(2, walkHeader[3]);
+                        assertEquals(0, walkHeader[4]);
                         java.io.ByteArrayOutputStream walkResponses = new java.io.ByteArrayOutputStream();
                         writeResponse(walkResponses, 203, 0, "nearby-object");
                         writeResponseWithPosition(walkResponses,
@@ -404,12 +408,21 @@ public class Mir2TcpSessionBackendTest {
                         peer.getOutputStream().write(walkResponses.toByteArray());
                         peer.getOutputStream().flush();
                         byte[] run = readClientFrame(peer.getInputStream());
-                        assertEquals(Mir2LocalProtocolServer.CM_RUN, requestHeader(run)[1]);
-                        assertEquals(2, requestHeader(run)[2]);
+                        int[] runHeader = requestHeader(run);
+                        assertEquals(Mir2LocalProtocolServer.CM_RUN, runHeader[1]);
+                        assertEquals((128 * 65536) + 131, runHeader[0]);
+                        assertEquals(0, runHeader[2]);
+                        assertEquals(2, runHeader[3]);
+                        assertEquals(0, runHeader[4]);
                         writeResponseWithPosition(peer.getOutputStream(),
-                                Mir2LocalProtocolServer.SM_RUN, 2, 130, 128, 2);
+                                Mir2LocalProtocolServer.SM_RUN, 2, 131, 128, 2);
                         byte[] blocked = readClientFrame(peer.getInputStream());
-                        assertEquals(Mir2LocalProtocolServer.CM_WALK, requestHeader(blocked)[1]);
+                        int[] blockedHeader = requestHeader(blocked);
+                        assertEquals(Mir2LocalProtocolServer.CM_WALK, blockedHeader[1]);
+                        assertEquals((128 * 65536) + 132, blockedHeader[0]);
+                        assertEquals(0, blockedHeader[2]);
+                        assertEquals(2, blockedHeader[3]);
+                        assertEquals(0, blockedHeader[4]);
                         writeResponse(peer.getOutputStream(),
                                 Mir2LocalProtocolServer.SM_MOVE_FAIL, 0, "blocked");
                     }
@@ -455,7 +468,7 @@ public class Mir2TcpSessionBackendTest {
                 boolean mapDescriptionInStart = start.length == 3;
                 java.nio.file.Path collisionPath = createCollisionMap();
                 try (Mir2MapFile map = Mir2MapFile.open(collisionPath.toFile())) {
-                    Mir2SessionResponse moved = backend.move(2, false, new Mir2MapCollision(map));
+                    Mir2SessionResponse moved = backend.move(2, false, 129, 128, new Mir2MapCollision(map));
                     assertEquals(Mir2LocalProtocolServer.SM_WALK, moved.ident);
                     assertEquals(129, moved.param);
                     assertEquals(128, moved.tag);
@@ -468,12 +481,12 @@ public class Mir2TcpSessionBackendTest {
                                     && event.recog == 42 && "Biqi".equals(event.body));
                     assertTrue("a late map description must remain an event, not consume the walk reply",
                             mapDescriptionInStart || lateMapDescription);
-                    Mir2SessionResponse ran = backend.move(2, true, new Mir2MapCollision(map));
+                    Mir2SessionResponse ran = backend.move(2, true, 131, 128, new Mir2MapCollision(map));
                     assertEquals(Mir2LocalProtocolServer.SM_RUN, ran.ident);
-                    assertEquals(130, ran.param);
+                    assertEquals(131, ran.param);
                     assertEquals(128, ran.tag);
                     assertEquals(2, ran.series);
-                    Mir2SessionResponse blocked = backend.move(2, false, new Mir2MapCollision(map));
+                    Mir2SessionResponse blocked = backend.move(2, false, 132, 128, new Mir2MapCollision(map));
                     assertEquals("blocked movement must be a normal server response, not a protocol timeout",
                             Mir2LocalProtocolServer.SM_MOVE_FAIL, blocked.ident);
                 } finally {
