@@ -1,5 +1,7 @@
 package com.mir2.core.protocol
 
+import com.mir2.core.config.PacketSessionConfig
+import com.mir2.core.security.TokenBucketRateLimiter
 import com.mir2.core.transport.ByteStreamConnection
 import com.mir2.core.transport.OutboundOfferResult
 import java.util.concurrent.atomic.AtomicLong
@@ -87,5 +89,33 @@ class PacketSessionRegistry(
         toClose.forEach { session ->
             try { session.close() } catch (_: Throwable) { }
         }
+    }
+
+    companion object {
+        /** Builds one independently rate-limited packet session per authenticated connection. */
+        fun configured(
+            config: PacketSessionConfig,
+            onPacket: (Long, PacketFrame) -> Unit,
+            onSessionClosed: (Long, Throwable?) -> Unit = { _, _ -> }
+        ): PacketSessionRegistry = PacketSessionRegistry(
+            maxSessions = config.maxSessions,
+            sessionFactory = { connection, packetHandler, closedHandler ->
+                val codec = PacketFrameCodec(config.maxPacketLength)
+                PacketStreamSession(
+                    connection = connection,
+                    codec = codec,
+                    maxPacketLength = config.maxPacketLength,
+                    outboundCapacity = config.outboundQueueCapacity,
+                    inboundRateLimiter = TokenBucketRateLimiter(
+                        config.inboundRateCapacity,
+                        config.inboundRateRefillPerSecond
+                    ),
+                    onPacket = packetHandler,
+                    onClosed = closedHandler
+                )
+            },
+            onPacket = onPacket,
+            onSessionClosed = onSessionClosed
+        )
     }
 }
