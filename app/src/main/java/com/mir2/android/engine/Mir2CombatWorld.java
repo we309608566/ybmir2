@@ -126,7 +126,6 @@ public final class Mir2CombatWorld {
     private int playerX;
     private int playerY;
     private int playerDirection = 4;
-    private int playerDirection = 4;
     private final int mapWidth;
     private final int mapHeight;
     private int hp;
