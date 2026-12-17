@@ -157,11 +157,14 @@ public class Mir2CombatWorldTest {
         assertTrue(world.updateServerHumanVitals(8100, 40, 100));
         assertEquals(40, human.hp());
         assertEquals(100, human.maxHp());
+        assertTrue(human.hasServerVitals());
         assertTrue(world.updateServerHumanFeature(8100, (5 << 24) | (2 << 16) | (3 << 8)));
         assertEquals(3, world.remoteHuman(8100).controller().tileY());
         assertEquals("远程玩家", world.remoteHuman(8100).name());
         assertEquals(40, world.remoteHuman(8100).hp());
         assertEquals(100, world.remoteHuman(8100).maxHp());
+        assertTrue("appearance replacement must preserve the known server-vitals state",
+                world.remoteHuman(8100).hasServerVitals());
         assertTrue(world.removeServerHuman(8100));
         assertNull(world.remoteHuman(8100));
     }
@@ -208,6 +211,8 @@ public class Mir2CombatWorldTest {
         assertTrue(world.renameServerNpc(8200, "比奇守卫"));
         assertEquals("比奇守卫", world.npc(8200).name);
         assertTrue(world.upsertServerNpc(8200, 5, 6, 2, 24));
+        assertTrue("NPC movement and appearance refresh must preserve known server vitals",
+                world.npc(8200).hasServerVitals());
         assertEquals(5, world.npc(8200).tileX);
         assertEquals(6, world.npc(8200).tileY);
         assertEquals(2, world.npc(8200).direction);
