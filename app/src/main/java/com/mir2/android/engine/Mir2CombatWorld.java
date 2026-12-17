@@ -309,6 +309,11 @@ public final class Mir2CombatWorld {
         return npc;
     }
 
+    /** True when a saved local world belongs to the same loaded MAP dimensions. */
+    public synchronized boolean matchesMap(int width, int height) {
+        return width > 0 && height > 0 && mapWidth == width && mapHeight == height;
+    }
+
     public synchronized void movePlayer(int tileX, int tileY) {
         requireValidTile(tileX, tileY);
         playerX=tileX; playerY=tileY;
