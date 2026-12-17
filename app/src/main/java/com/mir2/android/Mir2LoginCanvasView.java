@@ -207,7 +207,10 @@ public final class Mir2LoginCanvasView extends View {
         final int actorId = event.recog;
         if (actorId == session.worldActorId()) return;
         if (event.ident == Mir2ProtocolMessageIds.SM_HIDE
-                || event.ident == Mir2ProtocolMessageIds.SM_DISAPPEAR) {
+                || event.ident == Mir2ProtocolMessageIds.SM_DISAPPEAR
+                || event.ident == Mir2ProtocolMessageIds.SM_GHOST
+                || event.ident == Mir2ProtocolMessageIds.SM_SPACE_MOVE_HIDE
+                || event.ident == Mir2ProtocolMessageIds.SM_SPACE_MOVE_HIDE_2) {
             worldScene.removeServerMonster(actorId);
             worldScene.removeServerHuman(actorId);
             worldScene.removeServerNpc(actorId);
