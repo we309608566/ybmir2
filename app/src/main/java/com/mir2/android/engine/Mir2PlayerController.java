@@ -64,6 +64,25 @@ public final class Mir2PlayerController {
         return true;
     }
 
+    /** Restores a saved tile and facing only when the destination remains walkable. */
+    public synchronized void restorePosition(int x, int y, int newDirection,
+                                             Mir2MapCollision collision) throws IOException {
+        if (collision == null) throw new IllegalArgumentException("collision map is required");
+        if (x < 0 || y < 0 || newDirection < 0 || newDirection > 7) {
+            throw new IllegalArgumentException("invalid saved player position");
+        }
+        float worldX = x * (float) Mir2MapScene.CELL_WIDTH + Mir2MapScene.CELL_WIDTH / 2f;
+        float worldY = y * (float) Mir2MapScene.CELL_HEIGHT + Mir2MapScene.CELL_HEIGHT / 2f;
+        if (!collision.canWalkAt(worldX, worldY)) {
+            throw new IllegalArgumentException("saved player tile is no longer walkable");
+        }
+        tileX = x;
+        tileY = y;
+        direction = newDirection;
+        motion = Motion.STAND;
+        resetAnimation();
+    }
+
     /** Validates a gate movement acknowledgement against the exact requested tile path. */
     public synchronized boolean isValidServerPosition(int x, int y, int newDirection,
                                                        boolean run, Mir2MapCollision collision)
