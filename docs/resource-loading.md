@@ -23,8 +23,8 @@ Matching is case-insensitive. Missing indexes and orphan indexes are reported se
 
 `WzlWzxLibrary` currently supports the observed Shanda-style profile:
 
-- WZL header: 64 bytes; image count at byte offset 44; frame data begins no earlier than byte 64.
-- WZX index: 44-byte title area, little-endian 32-bit count at offset 44, then one little-endian 32-bit WZL offset per frame from offset 48.
+- WZL header: minimum 64 bytes; frame data begins no earlier than byte 64. Header metadata at byte offset 44 is not used as a mandatory frame-count gate because this field is not yet confirmed across the target client's archive variants.
+- WZX index: current supported profile is a 44-byte title area, little-endian 32-bit count at offset 44, then one little-endian 32-bit WZL offset per frame from offset 48. The validated WZX table is authoritative for frame count; each offset and decoded frame payload is still checked against WZL file bounds.
 - Frame header: 16 bytes: bit depth, compression flag, reserved bytes, width, height, signed X/Y origin offsets, and payload size.
 - Pixel depths implemented: 5 (RGB565), 6 (BGR888), and 7 (BGRA8888).
 - Compression flag 1 uses zlib; flag 0 reads raw pixel bytes.
