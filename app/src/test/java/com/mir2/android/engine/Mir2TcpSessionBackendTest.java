@@ -489,6 +489,8 @@ public class Mir2TcpSessionBackendTest {
                     String receivedEvents = later.stream().map(event -> event.ident + ":"
                             + event.recog + "," + event.param + "," + event.tag + "," + event.series)
                             .collect(java.util.stream.Collectors.joining(";"));
+                    System.out.println("RunGate move events=" + receivedEvents
+                            + " fixtureAlive=" + server.isAlive());
                     assertTrue("expected authoritative SM_MOVEFAIL (28,131,128,2); received="
                                     + receivedEvents + "; fixtureAlive=" + server.isAlive(),
                             later.stream().anyMatch(event ->
