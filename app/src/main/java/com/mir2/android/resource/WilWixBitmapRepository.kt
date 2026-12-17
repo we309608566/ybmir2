@@ -64,7 +64,7 @@ class WilWixBitmapRepository(
                     Log.e(TAG, "WIX_INDEX_ERROR code=${error.error.code} file=$baseName image=$imageNumber", error)
                     placeholder(key)
                 } catch (error: WilDecodeException) {
-                    Log.e(TAG, "WIL_DECODE_ERROR code=\${error.error.code} file=$baseName image=$imageNumber", error)
+                    Log.e(TAG, "WIL_DECODE_ERROR code=${error.error.code} file=$baseName image=$imageNumber", error)
                     placeholder(key)
                 } catch (error: Exception) {
                     Log.e(TAG, "WIL_RESOURCE_LOAD_FAILED file=$baseName image=$imageNumber", error)
