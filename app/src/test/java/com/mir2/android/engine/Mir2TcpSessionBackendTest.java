@@ -29,6 +29,7 @@ public class Mir2TcpSessionBackendTest {
                 decoded.body);
         assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_SPACE_MOVE_SHOW));
         assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_SPACE_MOVE_SHOW_2));
+        assertFalse(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_SPELL));
         assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_STRUCK));
         assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_MAGIC_FIRE));
         assertTrue(Mir2ProtocolMessageIds.hasBinaryBody(Mir2ProtocolMessageIds.SM_ABILITY));
