@@ -18,7 +18,7 @@ public final class Mir2BagItemsDecoder {
         public final int maxDurability;
         public final int makeIndex;
 
-        private Item(int slot, int itemIndex, int durability, int maxDurability, int makeIndex) {
+        Item(int slot, int itemIndex, int durability, int maxDurability, int makeIndex) {
             this.slot = slot;
             this.itemIndex = itemIndex;
             this.durability = durability;
