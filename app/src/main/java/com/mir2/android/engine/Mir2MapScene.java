@@ -78,15 +78,15 @@ public final class Mir2MapScene {
         WzlWzxLibrary.Frame frame = frames.readFrame(reference.libraryPath, reference.frameIndex);
         if (frame == null) return;
 
-        final float anchorX = mapX * (float) CELL_WIDTH;
+        final float cellLeft = mapX * (float) CELL_WIDTH;
         final float cellTop = mapY * (float) CELL_HEIGHT;
-        // Foreground objects are bottom-aligned to the cell baseline; WZL ox/oy
-        // are still applied later by DrawSurface.drawFrame without being recomputed.
-        final float anchorY = layer == Layer.FRONT_OBJECT
-                ? cellTop - frame.height + CELL_HEIGHT : cellTop;
-        final float sortY = cellTop + CELL_HEIGHT;
-        // MAP btAniFrame bit 7 selects the original additive/alpha blend mode.
+        // MAP btAniFrame bit 7 uses Delphi's dedicated light/effect anchor,
+        // while ordinary foreground objects align their bottom to the cell baseline.
         final boolean additive = layer == Layer.FRONT_OBJECT && (cell.animationFrame & 0x80) != 0;
+        final float anchorX = additive ? cellLeft - 2f : cellLeft;
+        final float anchorY = additive ? cellTop - 68f
+                : layer == Layer.FRONT_OBJECT ? cellTop - frame.height + CELL_HEIGHT : cellTop;
+        final float sortY = cellTop + CELL_HEIGHT;
         commands.add(new SceneRenderer.DrawCommand() {
             @Override public SceneRenderer.Pass pass() { return pass; }
             @Override public float worldY() { return sortY; }
