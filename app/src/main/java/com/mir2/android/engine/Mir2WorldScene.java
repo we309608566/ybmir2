@@ -504,7 +504,7 @@ public final class Mir2WorldScene implements Closeable {
             ensureOpen();
             if (backend == null) throw new IllegalArgumentException("session backend is required");
             if (player.motion() != Mir2PlayerController.Motion.STAND) return false;
-            applyMockDamage = backend instanceof Mir2LocalProtocolServer;
+            applyMockDamage = backend instanceof Mir2LocalSessionBackend;
         }
         Mir2SessionResponse response = backend.attack(messageId, direction);
         synchronized (this) {
