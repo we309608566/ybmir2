@@ -125,6 +125,24 @@ public class Mir2CombatWorldTest {
         assertNull(world.remoteHuman(8100));
     }
 
+    @Test public void remoteHumanDeathAndSitActionsUseServerCoordinates() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        assertTrue(world.upsertServerHuman(8110, 2, 2, 4, 0,
+                Mir2PlayerController.Motion.STAND));
+        assertTrue(world.upsertServerHuman(8110, 6, 5, 3, 0,
+                Mir2PlayerController.Motion.DIE));
+        Mir2PlayerController controller = world.remoteHuman(8110).controller();
+        assertEquals(6, controller.tileX());
+        assertEquals(5, controller.tileY());
+        assertEquals(3, controller.direction());
+        assertEquals(Mir2PlayerController.Motion.DIE, controller.motion());
+        assertTrue(world.upsertServerHuman(8110, 7, 5, 2, 0,
+                Mir2PlayerController.Motion.SIT_DOWN));
+        assertEquals(7, controller.tileX());
+        assertEquals(2, controller.direction());
+        assertEquals(Mir2PlayerController.Motion.SIT_DOWN, controller.motion());
+    }
+
     @Test public void nonHumanActorFeatureDoesNotRemainInRemoteHumanCollection() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         assertTrue(world.upsertServerHuman(8101, 3, 3, 4, 0,
