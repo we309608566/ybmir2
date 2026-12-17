@@ -1910,34 +1910,13 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         try {
-                if (worldScene.combatWorld().nearestItemId(1) >= 0) {
-                    session.pickup();
-                    Toast.makeText(getContext(), "拾取请求已发送，等待服务器确认",
-                            Toast.LENGTH_SHORT).show();
-                } else {
-                    int npcId = worldScene.combatWorld().nearestNpcId(2);
-                    if (npcId >= 0) {
-                        session.clickNpc(npcId);
-                        Toast.makeText(getContext(), "商人交互请求已发送，等待服务器对话",
-                                Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(getContext(), "附近没有可交互目标", Toast.LENGTH_SHORT).show();
-                    }
-                }
-            } catch (IOException | RuntimeException error) {
-                loadError = "拾取请求失败：" + error.getMessage();
-            }
-            invalidate();
-            return;
-        }
-        try {
-            int item = worldScene.combatWorld().nearestItemId(1);
-            if (item >= 0 && worldScene.pickupGroundItem(item)) {
+            int item = scene.combatWorld().nearestItemId(1);
+            if (item >= 0 && scene.pickupGroundItem(item)) {
                 Toast.makeText(getContext(), "已拾取物品", Toast.LENGTH_SHORT).show();
             } else {
-                int npcId = worldScene.combatWorld().nearestNpcId(2);
+                int npcId = scene.combatWorld().nearestNpcId(2);
                 com.mir2.android.engine.Mir2CombatWorld.Npc npc =
-                        npcId < 0 ? null : worldScene.talkToNpc(npcId);
+                        npcId < 0 ? null : scene.talkToNpc(npcId);
                 Toast.makeText(getContext(), npc == null ? "附近没有可交互目标" : npc.greeting,
                         Toast.LENGTH_SHORT).show();
             }
