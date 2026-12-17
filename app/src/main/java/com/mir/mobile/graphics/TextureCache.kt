@@ -9,12 +9,13 @@ import java.util.LinkedHashMap
  */
 class TextureCache(private val cleanDelayMs:Long=30_000L,private val capacity:Int=512) {
     data class Key(val library:String,val index:Int)
-    data class Entry(val image:DecodedImage,var cleanTime:Long)
+    data class Entry(var image:DecodedImage,var cleanTime:Long)
     private val entries=LinkedHashMap<Key,Entry>(16,0.75f,true)
 
     @Synchronized fun touch(key:Key,image:DecodedImage,now:Long=System.currentTimeMillis()) {
         val old=entries[key]
         if(old!=null) {
+            old.image=image
             old.cleanTime=now+cleanDelayMs
         } else entries[key]=Entry(image,now+cleanDelayMs)
         trimCapacity()
