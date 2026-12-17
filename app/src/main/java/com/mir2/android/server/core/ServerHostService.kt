@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.util.Log
+import com.mir2.android.config.ServerRuntimeConfigLoader
 import com.mir2.android.server.transport.AuthenticatedLocalSocketTransport
 import com.mir2.android.server.transport.LocalSocketHost
 import com.mir2.core.config.PacketSessionConfig
@@ -66,7 +67,7 @@ class ServerHostService : Service() {
 
         /** Installs the configured packet-session owner and starts its dedicated IO dispatcher. */
         @Synchronized
-        fun startPacketSessionDispatch(
+        private fun startPacketSessionDispatch(
             config: PacketSessionConfig,
             onPacket: (Long, PacketFrame) -> Unit
         ) {
@@ -96,11 +97,21 @@ class ServerHostService : Service() {
         checkNotNull(handler).post {
             serviceRegistry.startAll()
             try {
+                val config = ServerRuntimeConfigLoader().load()
+                startPacketSessionDispatch(config) { sessionId, packet ->
+                    Log.w(TAG, "PACKET_RECEIVED_WITHOUT_BUSINESS_HANDLER session=$sessionId opcode=0x${packet.opcode.toString(16)}")
+                }
                 localSocketHost = LocalSocketHost(
                     onAuthenticatedConnection = ::enqueueAuthenticatedConnection
                 ).also { it.start() }
+                Log.i(TAG, "SERVER_RUNTIME_CONFIG_LOADED")
             } catch (error: Exception) {
-                Log.e(TAG, "LOCAL_TRANSPORT_START_FAILED", error)
+                Log.e(TAG, "SERVER_RUNTIME_NOT_READY; verify /sdcard/mir2/app.json", error)
+                packetDispatcherRunning.set(false)
+                packetDispatcher?.interrupt()
+                packetDispatcher = null
+                packetSessionRegistry?.close()
+                packetSessionRegistry = null
             }
         }
     }
