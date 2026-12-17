@@ -333,21 +333,16 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_STRUCK) {
-            com.mir2.android.engine.Mir2CombatWorld.Actor struck =
-                    worldScene.combatWorld().monster(actorId);
-            if (struck != null) {
-                worldScene.updateServerMonsterAction(actorId, struck.direction,
-                        com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.STRUCK);
-                if (event.tag > 0 && event.param <= event.tag) {
-                    worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
-                }
-            }
+            com.mir2.android.engine.Mir2StruckEventDecoder.Update struck =
+                    com.mir2.android.engine.Mir2StruckEventDecoder.decode(event);
+            worldScene.applyServerMonsterStruck(struck);
             com.mir2.android.engine.Mir2CombatWorld.RemoteHuman human =
                     worldScene.combatWorld().remoteHuman(actorId);
             if (human != null) {
                 com.mir2.android.engine.Mir2PlayerController controller = human.controller();
+                worldScene.updateServerHumanFeature(actorId, struck.feature);
                 worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
-                        controller.direction(), human.feature(),
+                        controller.direction(), struck.feature,
                         com.mir2.android.engine.Mir2PlayerController.Motion.STRUCK);
             }
             return;
