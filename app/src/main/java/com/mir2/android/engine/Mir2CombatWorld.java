@@ -273,8 +273,11 @@ public final class Mir2CombatWorld {
         requireValidTile(tileX, tileY);
         int race = feature & 0xff;
         int appearance = (feature >>> 16) & 0xffff;
-        if (race == 0) return false;
         Monster monster = monsters.get(id);
+        if (race == 0) {
+            if (monster != null) monsters.remove(id);
+            return false;
+        }
         if (monster == null) {
             if (monsters.size() >= MAX_MONSTERS) throw new IllegalStateException("server monster capacity reached");
             monster = new Monster(id, "怪物#" + id, 1, tileX, tileY, 0, race, appearance);
@@ -309,7 +312,10 @@ public final class Mir2CombatWorld {
         Monster monster = monsters.get(id);
         if (monster == null) return false;
         int race = feature & 0xff;
-        if (race == 0) return false;
+        if (race == 0) {
+            monsters.remove(id);
+            return true;
+        }
         monster.race = race;
         monster.appearance = (feature >>> 16) & 0xffff;
         return true;
