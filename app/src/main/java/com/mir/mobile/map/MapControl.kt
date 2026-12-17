@@ -23,9 +23,10 @@ class MapControl(val width:Int,val height:Int) {
         val p=player?:return
         val actual=canWalk(dir)?:return
         val (dx,dy)=actual.delta()
-        val steps=if(run)2 else 1
-        if(run&&!p.canRun(actual,::cell,false,false))return
-        p.direction=actual;p.running=run;p.mapX+=dx*steps;p.mapY+=dy*steps
+        // If the second tile is blocked, downgrade the requested run to a one-cell walk.
+        val doRun=run && p.canRun(actual,::cell,false,false)
+        val steps=if(doRun)2 else 1
+        p.direction=actual;p.running=doRun;p.mapX+=dx*steps;p.mapY+=dy*steps
     }
     fun drawFloor(){ if(floorValid)return
         // Floor cache invalidation and layer order: Back (even/even), Middle, Front.
