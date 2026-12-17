@@ -8,6 +8,21 @@ import java.util.Collections;
 import static org.junit.Assert.*;
 
 public class Mir2CombatWorldTest {
+    @Test public void decodesPackedServerSubAbilityBytesWithoutSignExtension() {
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        assertFalse(world.player().subAbilityKnown);
+        world.applyServerSubAbility(0x1fe, 0xABCD, 0x8765, 0xFEDC);
+        Mir2CombatWorld.PlayerState state = world.player();
+        assertTrue(state.subAbilityKnown);
+        assertEquals(0xfe, state.antiMagic);
+        assertEquals(0xcd, state.hitPoint);
+        assertEquals(0xab, state.speedPoint);
+        assertEquals(0x65, state.antiPoison);
+        assertEquals(0x87, state.poisonRecover);
+        assertEquals(0xdc, state.healthRecover);
+        assertEquals(0xfe, state.spellRecover);
+    }
+
     @Test public void tracksAuthoritativeServerCarryWeights() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         assertEquals(0, world.player().weight);
