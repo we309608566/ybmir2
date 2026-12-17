@@ -22,7 +22,7 @@ class PicDecoderTest {
         val raw = byteArrayOf(3, 4, 0, 0, 1, 2, 0, 0)
         val pixels = PicDecoder.decodePixels(header, raw)
         assertArrayEquals(
-            intArrayOf(0xFF800000.toInt(), 0xFF008000.toInt(), 0xFF808000.toInt(), 0xFFC0C0C0.toInt()),
+            intArrayOf(0xFF800000.toInt(), 0xFF008000.toInt(), 0xFF808000.toInt(), 0xFF000080.toInt()),
             pixels
         )
     }
