@@ -22,6 +22,7 @@ public final class Mir2MockLoginSession {
     private int nextCharacterId = 1;
     private String worldMapName;
     private int worldSpawnX = -1, worldSpawnY = -1, worldDirection = 4;
+    private int worldMapMusicId = -1;
     private int worldDress, worldHair, worldWeapon, worldJob, worldGender;
     private final Mir2SessionBackend protocolServer;
 
@@ -53,6 +54,7 @@ public final class Mir2MockLoginSession {
     public synchronized String selectedServer() { return selectedServer; }
     public synchronized String selectedCharacterId() { return selectedCharacterId; }
     public synchronized String worldMapName() { return worldMapName; }
+    public synchronized int worldMapMusicId() { return worldMapMusicId; }
     public synchronized int worldSpawnX() { return worldSpawnX; }
     public synchronized int worldSpawnY() { return worldSpawnY; }
     public synchronized int worldDirection() { return worldDirection; }
@@ -256,13 +258,15 @@ public final class Mir2MockLoginSession {
                 "**" + account + "/" + character.name + "/" + protocolServer.certification() + "/120040918/9");
         if (world.ident != Mir2LocalProtocolServer.SM_SEND_NOTICE) return false;
         Mir2SessionResponse[] startMessages = protocolServer.acknowledgeLoginNotice();
-        if (startMessages == null || startMessages.length != 2
-                || startMessages[0] == null || startMessages[1] == null
+        if (startMessages == null || startMessages.length != 3
+                || startMessages[0] == null || startMessages[1] == null || startMessages[2] == null
                 || startMessages[0].ident != Mir2LocalProtocolServer.SM_NEW_MAP
                 || !"Biqi".equalsIgnoreCase(startMessages[0].body)
                 || startMessages[1].ident != Mir2LocalProtocolServer.SM_LOGON
                 || startMessages[1].param < 0 || startMessages[1].tag < 0
-                || (startMessages[1].series & 0xff) > 7) return false;
+                || (startMessages[1].series & 0xff) > 7
+                || startMessages[2].ident != Mir2LocalProtocolServer.SM_MAP_DESCRIPTION
+                || startMessages[2].recog < -1) return false;
         byte[] logonBody = startMessages[1].body.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
         if (logonBody.length < 12) return false;
         java.nio.ByteBuffer appearance = java.nio.ByteBuffer.wrap(logonBody)
@@ -278,6 +282,7 @@ public final class Mir2MockLoginSession {
         // Commit world state only after the complete map/logon pair and its
         // packed appearance block have passed validation.
         worldMapName = startMessages[0].body;
+        worldMapMusicId = startMessages[2].recog;
         worldSpawnX = startMessages[1].param;
         worldSpawnY = startMessages[1].tag;
         worldDirection = startMessages[1].series & 0xff;
