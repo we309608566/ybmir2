@@ -2,7 +2,7 @@
 
 Native Android client project for the Mir2 10th-anniversary resource and protocol profile.
 
-Current Android app version: **0.0.1** (versionCode 25). The release build is gated on the full unit-test suite and APK assembly.
+Current Android app version: **0.0.1** (versionCode 25). The downloadable APK is debug-signed for sideload testing and is published only after the full unit-test suite and APK assembly pass.
 
 ## Runtime contract
 
