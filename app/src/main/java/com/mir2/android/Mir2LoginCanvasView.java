@@ -243,6 +243,14 @@ public final class Mir2LoginCanvasView extends View {
                     worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
                 }
             }
+            com.mir2.android.engine.Mir2CombatWorld.RemoteHuman human =
+                    worldScene.combatWorld().remoteHuman(actorId);
+            if (human != null) {
+                com.mir2.android.engine.Mir2PlayerController controller = human.controller();
+                worldScene.upsertServerHuman(actorId, controller.tileX(), controller.tileY(),
+                        controller.direction(), human.feature(),
+                        com.mir2.android.engine.Mir2PlayerController.Motion.STRUCK);
+            }
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_HIT
@@ -311,8 +319,10 @@ public final class Mir2LoginCanvasView extends View {
                 // Keep the actor at the authoritative death tile until SM_SKELETON/SM_HIDE.
                 worldScene.upsertServerHuman(actorId, update.tileX, update.tileY,
                         facing, update.feature,
-                        com.mir2.android.engine.Mir2PlayerController.Motion.STAND);
+                        com.mir2.android.engine.Mir2PlayerController.Motion.DIE);
                 return;
+            } else if (event.ident == Mir2ProtocolMessageIds.SM_SIT_DOWN) {
+                motion = com.mir2.android.engine.Mir2PlayerController.Motion.SIT_DOWN;
             } else {
                 motion = com.mir2.android.engine.Mir2PlayerController.Motion.STAND;
             }
