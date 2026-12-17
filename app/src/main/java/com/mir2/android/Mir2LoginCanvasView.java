@@ -1714,6 +1714,13 @@ public final class Mir2LoginCanvasView extends View {
 
     private void performWorldSkill() {
         if (worldScene == null) return;
+        // Do not apply local-only MP, cooldown, damage or animation as if a
+        // live RunGate had accepted a spell. Remote spell request encoding is
+        // kept separate until the full Delphi CM_SPELL payload is wired.
+        if (session.hasRemoteWorldEventStream()) {
+            Toast.makeText(getContext(), "当前远程连接尚未接通施法请求", Toast.LENGTH_SHORT).show();
+            return;
+        }
         try {
             int target = worldScene.combatWorld().selectedMonsterId();
             if (target <= 0) target = worldScene.combatWorld().nearestMonsterId(5);
