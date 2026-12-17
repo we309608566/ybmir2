@@ -233,22 +233,28 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         return result;
     }
 
-    /** Sends CM_HIT/CM_HEAVYHIT and waits for the authoritative self-action event. */
-    @Override public synchronized Mir2SessionResponse attack(int messageId, int direction)
-            throws IOException {
+    /** Compatibility entry point; new world calls must supply the current tile. */
+    @Override public Mir2SessionResponse attack(int messageId, int direction) throws IOException {
+        return attack(messageId, 0, 0, direction);
+    }
+
+    /** Sends the original Delphi CM_HIT/CM_HEAVYHIT fields (x, y, direction). */
+    @Override public synchronized Mir2SessionResponse attack(
+            int messageId, int tileX, int tileY, int direction) throws IOException {
         if ((messageId != Mir2LocalProtocolServer.CM_HIT
                 && messageId != Mir2LocalProtocolServer.CM_HEAVY_HIT)
-                || direction < 0 || direction > 7) {
-            throw new IllegalArgumentException("unsupported attack message or direction");
+                || tileX < 0 || tileY < 0 || direction < 0 || direction > 7) {
+            throw new IllegalArgumentException("unsupported attack message, tile, or direction");
         }
         int expectedResponse = messageId == Mir2LocalProtocolServer.CM_HEAVY_HIT
                 ? Mir2LocalProtocolServer.SM_HEAVY_HIT : Mir2LocalProtocolServer.SM_HIT;
         List<Mir2ProtocolPacket> packets = transport.exchangeRequestUntilAny(
-                messageId, 0, direction, 0, 0, new byte[0], responseTimeoutMs,
+                messageId, 0, tileX, tileY, direction, new byte[0], responseTimeoutMs,
                 expectedResponse);
         Mir2SessionResponse result = responseWithIdent(
                 packets, expectedResponse, -1, "CM_" + messageId);
-        trace.add("CM_" + messageId + " dir=" + direction + " -> SM_" + expectedResponse);
+        trace.add("CM_" + messageId + " x=" + tileX + " y=" + tileY
+                + " dir=" + direction + " -> SM_" + expectedResponse);
         return result;
     }
 
