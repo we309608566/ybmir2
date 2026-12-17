@@ -121,7 +121,7 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
         String firstFive = new String(prefix, 0, Math.min(5, prefix.length),
                 java.nio.charset.StandardCharsets.US_ASCII);
         if ("#ILIB".equals(firstFive) || "WMAGC".equals(firstFive)) return true;
-        if (isWemaDEPascalTitle(prefix)) return true;
+        if (isDelphiPascalTitle(prefix)) return true;
 
         // The original Delphi client also accepts a plain 5+36 byte title.
         // Its metadata starts at byte 41 (count, colors, palette size, version),
@@ -174,13 +174,19 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
         }
     }
 
-    private static boolean isWemaDEPascalTitle(byte[] prefix) {
-        if (prefix.length < 2) return false;
+    private static boolean isDelphiPascalTitle(byte[] prefix) {
+        if (prefix.length < 44) return false;
         int length = prefix[0] & 0xff;
         if (length <= 0 || length > 40 || length + 1 > prefix.length) return false;
-        String title = new String(prefix, 1, length, java.nio.charset.StandardCharsets.US_ASCII)
-                .toUpperCase(java.util.Locale.ROOT);
-        return title.startsWith("WEMADE");
+        // Delphi ShortString title plus zero padding/alignment occupies 44 bytes.
+        for (int i = 1 + length; i < 44; i++) {
+            if (prefix[i] != 0) return false;
+        }
+        for (int i = 1; i <= length; i++) {
+            int value = prefix[i] & 0xff;
+            if (value < 0x20 || value > 0x7e) return false;
+        }
+        return true;
     }
 
     /** Returns null for a zero-offset (empty) frame. */
