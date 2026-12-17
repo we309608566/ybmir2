@@ -40,9 +40,31 @@ public class Mir2MonsterSpriteResolverTest {
         assertEquals(0, Mir2MonsterSpriteResolver.frameDurationMs(0, Mir2MonsterSpriteResolver.Action.STAND));
     }
 
+    @Test public void resolvesAdditionalMa19AndMa20RaceFamilies() {
+        Mir2MonsterSpriteResolver.FrameRef deerStand = Mir2MonsterSpriteResolver.resolve(
+                52, 0, 0, Mir2MonsterSpriteResolver.Action.STAND, 0);
+        assertNotNull(deerStand);
+        assertEquals("Mon1.wzl", deerStand.libraryPath);
+        assertEquals(0, deerStand.frameIndex);
+
+        Mir2MonsterSpriteResolver.FrameRef deerDeath = Mir2MonsterSpriteResolver.resolve(
+                52, 0, 7, Mir2MonsterSpriteResolver.Action.DEATH, 0);
+        assertNotNull(deerDeath);
+        assertEquals(347, deerDeath.frameIndex); // MA19 death has one frame per direction.
+
+        Mir2MonsterSpriteResolver.FrameRef race41Death = Mir2MonsterSpriteResolver.resolve(
+                41, 0, 7, Mir2MonsterSpriteResolver.Action.DEATH, 0);
+        assertNotNull(race41Death);
+        assertEquals(410, race41Death.frameIndex); // MA20 death has ten frames per direction.
+        assertEquals(140, Mir2MonsterSpriteResolver.frameDurationMs(
+                52, Mir2MonsterSpriteResolver.Action.DEATH));
+        assertEquals(120, Mir2MonsterSpriteResolver.frameDurationMs(
+                41, Mir2MonsterSpriteResolver.Action.ATTACK));
+    }
+
     @Test public void unsupportedRacesAndInvalidFramesDoNotGuessResourceIndexes() {
         assertNull(Mir2MonsterSpriteResolver.resolve(
-                19, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0));
+                11, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 0));
         assertNull(Mir2MonsterSpriteResolver.resolve(
                 18, 27, 0, Mir2MonsterSpriteResolver.Action.STAND, 4));
         assertNull(Mir2MonsterSpriteResolver.resolve(
