@@ -133,6 +133,13 @@ public class Mir2TcpSessionBackendTest {
                     writeResponse(out, Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, 0, "Biqi");
                     writeResponseWithPosition(out, Mir2LocalProtocolServer.SM_HIT,
                             0, 0, 0, 3);
+
+                    byte[] heavyAttack = readClientFrame(in);
+                    int[] heavyHeader = requestHeader(heavyAttack);
+                    assertEquals(Mir2LocalProtocolServer.CM_HEAVY_HIT, heavyHeader[1]);
+                    assertEquals(5, heavyHeader[2]);
+                    writeResponseWithPosition(out, Mir2LocalProtocolServer.SM_HEAVY_HIT,
+                            0, 0, 0, 5);
                     while (in.read() != -1) { }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
@@ -151,6 +158,10 @@ public class Mir2TcpSessionBackendTest {
                 assertEquals(1, queued.size());
                 assertEquals(Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, queued.get(0).ident);
                 assertEquals("Biqi", queued.get(0).body);
+                Mir2SessionResponse heavy = backend.attack(
+                        Mir2LocalProtocolServer.CM_HEAVY_HIT, 5);
+                assertEquals(Mir2LocalProtocolServer.SM_HEAVY_HIT, heavy.ident);
+                assertEquals(5, heavy.series);
             } finally {
                 backend.close();
                 server.join(2000);
