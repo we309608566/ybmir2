@@ -128,17 +128,19 @@ public class Mir2TcpSessionBackendTest {
                     byte[] attack = readClientFrame(in);
                     int[] header = requestHeader(attack);
                     assertEquals(Mir2LocalProtocolServer.CM_HIT, header[1]);
-                    assertEquals(120, header[2]);
-                    assertEquals(121, header[3]);
-                    assertEquals(3, header[4]);
+                    assertEquals((121 * 65536) + 120, header[0]);
+                    assertEquals(0, header[2]);
+                    assertEquals(3, header[3]);
+                    assertEquals(0, header[4]);
 
                     writeResponse(out, Mir2ProtocolMessageIds.SM_MAP_DESCRIPTION, 0, "Biqi");
                     byte[] heavyAttack = readClientFrame(in);
                     int[] heavyHeader = requestHeader(heavyAttack);
                     assertEquals(Mir2LocalProtocolServer.CM_HEAVY_HIT, heavyHeader[1]);
-                    assertEquals(122, heavyHeader[2]);
-                    assertEquals(123, heavyHeader[3]);
-                    assertEquals(5, heavyHeader[4]);
+                    assertEquals((123 * 65536) + 122, heavyHeader[0]);
+                    assertEquals(0, heavyHeader[2]);
+                    assertEquals(5, heavyHeader[3]);
+                    assertEquals(0, heavyHeader[4]);
                     while (in.read() != -1) { }
                 } catch (Throwable failure) {
                     serverFailure.set(failure);
