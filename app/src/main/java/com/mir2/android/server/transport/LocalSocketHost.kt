@@ -1,0 +1,166 @@
+package com.mir2.android.server.transport
+
+import android.net.LocalServerSocket
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
+import android.os.Process
+import android.util.Log
+import com.mir2.core.security.OneTimeTicketAuthority
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Same-process local transport endpoint with per-start abstract socket naming.
+ * Each peer must match this app's UID and consume a live one-time ticket.
+ * This bootstrap deliberately does not define Mir2 game packet framing.
+ */
+class LocalSocketHost(
+    private val tickets: OneTimeTicketAuthority = OneTimeTicketAuthority()
+) : AutoCloseable {
+    private val running = AtomicBoolean(false)
+    private val clients = ConcurrentHashMap.newKeySet<LocalSocket>()
+    @Volatile private var server: LocalServerSocket? = null
+    @Volatile private var acceptThread: Thread? = null
+    @Volatile private var socketName: String? = null
+
+    @Synchronized
+    fun start() {
+        check(running.compareAndSet(false, true)) { "local socket host already started" }
+        try {
+            val name = newSocketName()
+            val listener = LocalServerSocket(name)
+            socketName = name
+            server = listener
+            acceptThread = Thread({ acceptLoop(listener) }, "Mir2LocalSocketAccept").apply {
+                isDaemon = true
+                start()
+            }
+            Log.i(TAG, "LOCAL_SOCKET_LISTENING")
+        } catch (error: Throwable) {
+            running.set(false)
+            server = null
+            socketName = null
+            throw error
+        }
+    }
+
+    /** Creates a persistent authenticated local client connection. */
+    fun connectClient(): LocalSocket {
+        check(running.get()) { "local socket host is not running" }
+        val name = checkNotNull(socketName)
+        val ticket = tickets.issue()
+        val socket = LocalSocket()
+        try {
+            socket.connect(LocalSocketAddress(name, LocalSocketAddress.Namespace.ABSTRACT))
+            socket.setSoTimeout(HANDSHAKE_TIMEOUT_MILLIS)
+            DataOutputStream(socket.outputStream).apply {
+                writeInt(ticket.length)
+                write(ticket.toByteArray(Charsets.US_ASCII))
+                flush()
+            }
+            val accepted = DataInputStream(socket.inputStream).readUnsignedByte() == ACCEPTED
+            check(accepted) { "local socket authentication rejected" }
+            socket.setSoTimeout(0)
+            return socket
+        } catch (error: Throwable) {
+            try { socket.close() } catch (_: IOException) { }
+            throw error
+        }
+    }
+
+    private fun acceptLoop(listener: LocalServerSocket) {
+        while (running.get()) {
+            val peer = try {
+                listener.accept()
+            } catch (error: IOException) {
+                if (running.get()) Log.e(TAG, "LOCAL_SOCKET_ACCEPT_FAILED", error)
+                break
+            }
+            Thread({ authenticate(peer) }, "Mir2LocalSocketHandshake").apply {
+                isDaemon = true
+                start()
+            }
+        }
+    }
+
+    private fun authenticate(socket: LocalSocket) {
+        try {
+            socket.setSoTimeout(HANDSHAKE_TIMEOUT_MILLIS)
+            val credentials = socket.peerCredentials
+            if (credentials.uid != Process.myUid()) {
+                Log.w(TAG, "LOCAL_SOCKET_PEER_REJECTED uid=${credentials.uid}")
+                rejectAndClose(socket)
+                return
+            }
+
+            val input = DataInputStream(socket.inputStream)
+            val length = input.readInt()
+            if (length !in MIN_TICKET_LENGTH..MAX_TICKET_LENGTH) {
+                rejectAndClose(socket)
+                return
+            }
+            val bytes = ByteArray(length)
+            input.readFully(bytes)
+            val ticket = String(bytes, Charsets.US_ASCII)
+            bytes.fill(0)
+
+            if (!tickets.consume(ticket)) {
+                Log.w(TAG, "LOCAL_SOCKET_TICKET_REJECTED")
+                rejectAndClose(socket)
+                return
+            }
+
+            DataOutputStream(socket.outputStream).apply {
+                writeByte(ACCEPTED)
+                flush()
+            }
+            socket.setSoTimeout(0)
+            clients.add(socket)
+            Log.i(TAG, "LOCAL_SOCKET_CLIENT_AUTHENTICATED uid=${credentials.uid}")
+            // Authenticated socket remains open for the session/message dispatcher.
+        } catch (error: Exception) {
+            Log.w(TAG, "LOCAL_SOCKET_HANDSHAKE_FAILED", error)
+            try { socket.close() } catch (_: IOException) { }
+        }
+    }
+
+    private fun rejectAndClose(socket: LocalSocket) {
+        try { DataOutputStream(socket.outputStream).writeByte(REJECTED) } catch (_: IOException) { }
+        try { socket.close() } catch (_: IOException) { }
+    }
+
+    @Synchronized
+    override fun close() {
+        if (!running.getAndSet(false)) return
+        tickets.clear()
+        clients.forEach { try { it.close() } catch (_: IOException) { } }
+        clients.clear()
+        try { server?.close() } catch (_: IOException) { }
+        server = null
+        socketName = null
+        acceptThread?.interrupt()
+        acceptThread = null
+        Log.i(TAG, "LOCAL_SOCKET_STOPPED")
+    }
+
+    private fun newSocketName(): String {
+        val bytes = ByteArray(16)
+        SecureRandom().nextBytes(bytes)
+        val suffix = bytes.joinToString("") { "%02x".format(it) }
+        bytes.fill(0)
+        return "mir2_${suffix}"
+    }
+
+    companion object {
+        private const val TAG = "Mir2LocalSocket"
+        private const val ACCEPTED = 1
+        private const val REJECTED = 0
+        private const val MIN_TICKET_LENGTH = 40
+        private const val MAX_TICKET_LENGTH = 64
+        private const val HANDSHAKE_TIMEOUT_MILLIS = 3_000
+    }
+}

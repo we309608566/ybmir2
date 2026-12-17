@@ -5,24 +5,35 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.os.Binder
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.util.Log
+import com.mir2.android.server.transport.LocalSocketHost
 import com.mir2.core.server.LogicalServiceRegistry
 import com.mir2.core.server.LogicalServiceState
 
 /**
- * M0 host lifecycle only. The six entries are logical service registrations;
- * real gate, login, world and database implementations are added in later milestones.
+ * M0 host lifecycle plus the authenticated local transport bootstrap.
+ * The six entries remain logical registrations, not game business services.
  */
 class ServerHostService : Service() {
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
+    private var localSocketHost: LocalSocketHost? = null
+    private val localBinder = HostBinder()
     private val serviceRegistry = LogicalServiceRegistry { event ->
         val state = if (event.state == LogicalServiceState.READY) "SKELETON_READY" else "SKELETON_STOPPED"
         Log.i(TAG, "$state service=${event.service.displayName} ordinal=${event.ordinal}")
+    }
+
+    inner class HostBinder : Binder() {
+        /** Returns an authenticated socket for an in-process client component. */
+        fun connectLocalClient() = checkNotNull(localSocketHost) {
+            "local transport is not ready"
+        }.connectClient()
     }
 
     override fun onCreate() {
@@ -32,7 +43,14 @@ class ServerHostService : Service() {
         worker = HandlerThread("Mir2ServerHost").also { it.start() }
         handler = Handler(worker!!.looper)
         Log.i(TAG, "HOST_STARTED")
-        handler?.post { serviceRegistry.startAll() }
+        handler?.post {
+            serviceRegistry.startAll()
+            try {
+                localSocketHost = LocalSocketHost().also { it.start() }
+            } catch (error: Exception) {
+                Log.e(TAG, "LOCAL_TRANSPORT_START_FAILED", error)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -42,7 +60,11 @@ class ServerHostService : Service() {
 
     override fun onDestroy() {
         Log.i(TAG, "HOST_STOPPING")
-        handler?.post { serviceRegistry.stopAll() }
+        handler?.post {
+            localSocketHost?.close()
+            localSocketHost = null
+            serviceRegistry.stopAll()
+        }
         worker?.quitSafely()
         worker = null
         handler = null
@@ -50,7 +72,7 @@ class ServerHostService : Service() {
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onBind(intent: Intent?): IBinder = localBinder
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -72,7 +94,7 @@ class ServerHostService : Service() {
         }
         return builder
             .setContentTitle("Mir2 local server")
-            .setContentText("M0 service skeleton is running")
+            .setContentText("Local host transport is active")
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setOngoing(true)
             .build()
