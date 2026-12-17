@@ -163,6 +163,13 @@ public class Mir2WorldSceneTest {
             renderer.render(world.buildCommands(), world.camera(), withRemoteHuman);
             assertEquals("remote player HP bar should draw background and current HP fill",
                     baseline.fillRectDraws + 2, withRemoteHuman.fillRectDraws);
+
+            assertTrue("a legitimate 1/1 server HP value must not be mistaken for unknown vitals",
+                    world.updateServerHumanVitals(8100, 1, 1));
+            CountingRenderTarget oneHitPoint = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), oneHitPoint);
+            assertEquals("1/1 remote player HP bar should remain visible",
+                    baseline.fillRectDraws + 2, oneHitPoint.fillRectDraws);
         }
     }
 
@@ -182,6 +189,13 @@ public class Mir2WorldSceneTest {
             renderer.render(world.buildCommands(), world.camera(), withVitals);
             assertEquals("NPC HP background and current-health fill should be drawn",
                     baseline.fillRectDraws + 2, withVitals.fillRectDraws);
+
+            assertTrue("a legitimate 1/1 server HP value must not be mistaken for unknown vitals",
+                    world.updateServerNpcVitals(7, 1, 1));
+            CountingRenderTarget oneHitPoint = new CountingRenderTarget();
+            renderer.render(world.buildCommands(), world.camera(), oneHitPoint);
+            assertEquals("1/1 NPC HP bar should remain visible",
+                    baseline.fillRectDraws + 2, oneHitPoint.fillRectDraws);
         }
     }
 
