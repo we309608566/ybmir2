@@ -99,8 +99,16 @@ class Libraries(private val root:File) {
         }
     }
 
-    /** Called by the host Activity from lifecycle/memory callbacks; no GL calls occur here. */
-    fun onPauseAssets() { frameCache.onPause(recycleOwned=true) }
+    /**
+     * Called from the host Activity pause callback. Drop CPU copies and provider-decoded
+     * pixels while retaining cheap WIL/WIX indexes; next frame requests lazily decode again.
+     * No GL calls occur here, so the host must separately clear GL names on its GL thread.
+     */
+    fun onPauseAssets() {
+        frameCache.onPause(recycleOwned=true)
+        resolvedAssets.clear()
+        providerChain.clearDecoded(recycle=true)
+    }
 
     fun onTrimMemoryAssets(level:Int) {
         frameCache.onTrimMemory(level)
