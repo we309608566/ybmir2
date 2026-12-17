@@ -61,12 +61,12 @@ public final class WzlWzxLibrary implements Mir2ImageLibrary {
 
         RandomAccessFile image = new RandomAccessFile(wzlFile, "r");
         try {
+            // The WZX table is the authoritative frame directory. WZL header
+            // metadata differs between client builds; treating the DWORD at
+            // byte 44 as a mandatory frame count rejects otherwise valid pairs.
+            // The index parser and every frame read still enforce file bounds.
             byte[] header = new byte[WZL_HEADER_BYTES];
             image.readFully(header);
-            int imageCount = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getInt(44);
-            if (imageCount < 0 || imageCount != parsedIndex.size()) {
-                throw new IOException("WZL image count does not match WZX index count");
-            }
             return new WzlWzxLibrary(image, parsedIndex, length);
         } catch (Throwable error) {
             try { image.close(); } catch (IOException ignored) { }
