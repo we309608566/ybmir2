@@ -32,6 +32,10 @@ public interface Mir2SessionBackend {
             throws IOException {
         return attack(messageId, direction);
     }
+    /** Sends Delphi CM_PICKUP; the server selects the eligible nearby ground drop. */
+    default void pickup() throws IOException {
+        throw new UnsupportedOperationException("ground-item pickup is not supported by this backend");
+    }
     /** True when the backend can submit the original fixed-layout registration payload. */
     default boolean supportsRegistrationProfile() { return false; }
     /** Sends CM_ADDNEWUSER with the original TUserEntry + TUserEntryAdd buffers. */
