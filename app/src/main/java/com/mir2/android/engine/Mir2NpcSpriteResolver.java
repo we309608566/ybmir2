@@ -9,9 +9,15 @@ public final class Mir2NpcSpriteResolver {
     public static final class FrameRef {
         public final String libraryPath;
         public final int frameIndex;
-        private FrameRef(int frameIndex) {
+        public final boolean additive;
+        public final float anchorOffsetX;
+        public final float anchorOffsetY;
+        private FrameRef(int frameIndex, boolean additive, float anchorOffsetX, float anchorOffsetY) {
             this.libraryPath = "Npc.wzl";
             this.frameIndex = frameIndex;
+            this.additive = additive;
+            this.anchorOffsetX = anchorOffsetX;
+            this.anchorOffsetY = anchorOffsetY;
         }
     }
 
@@ -25,13 +31,27 @@ public final class Mir2NpcSpriteResolver {
         int start = 0;
         int frames = animationFrameCount(appearance);
         int directionStride = 10;
+        boolean additive = false;
+        float anchorOffsetX = 0f;
+        float anchorOffsetY = 0f;
         switch (appearanceFamily(appearance)) {
             case MA37:
                 start = 30;
                 break;
             case MA46:
-                // Original MA46 stand band is a 20-frame, non-directional animation at 100 ms.
+                // Delphi DrawNpcEffect uses the Npc library with additive blending and
+                // appearance-specific anchor offsets; these are not ordinary body sprites.
                 directionStride = 0;
+                additive = true;
+                switch (appearance) {
+                    case 42: anchorOffsetX = 71f; anchorOffsetY = 5f; break;
+                    case 43: anchorOffsetX = 71f; anchorOffsetY = 37f; break;
+                    case 44: anchorOffsetX = 7f; anchorOffsetY = 12f; break;
+                    case 45: anchorOffsetX = 6f; anchorOffsetY = 12f; break;
+                    case 46: anchorOffsetX = 7f; anchorOffsetY = 12f; break;
+                    case 47: anchorOffsetX = 8f; anchorOffsetY = 12f; break;
+                    default: break;
+                }
                 break;
             case MA35:
             case MA36:
@@ -42,7 +62,7 @@ public final class Mir2NpcSpriteResolver {
         if (animationFrame >= frames) return null;
         int frame = offset + start + (directionStride == 0 ? 0 : (direction % 3) * directionStride)
                 + animationFrame;
-        return new FrameRef(frame);
+        return new FrameRef(frame, additive, anchorOffsetX, anchorOffsetY);
     }
 
     public static int animationFrameCount(int appearance) {
