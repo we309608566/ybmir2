@@ -39,6 +39,7 @@ class ServerHostService : Service() {
     @Volatile private var packetSessionRegistry: PacketSessionRegistry? = null
     @Volatile private var packetDispatcher: Thread? = null
     private val packetDispatcherRunning = AtomicBoolean(false)
+    @Volatile private var stopping = false
     private val serviceRegistry = LogicalServiceRegistry { event ->
         val state = if (event.state == LogicalServiceState.READY) "SKELETON_READY" else "SKELETON_STOPPED"
         Log.i(TAG, "$state service=${event.service.displayName} ordinal=${event.ordinal}")
@@ -111,27 +112,33 @@ class ServerHostService : Service() {
         handler = Handler(checkNotNull(worker).looper)
         Log.i(TAG, "HOST_STARTED")
         checkNotNull(handler).post {
-            try {
-                val config = ServerRuntimeConfigLoader().load()
-                startPacketSessionDispatch(config) { sessionId, packet ->
-                    Log.w(TAG, "PACKET_RECEIVED_WITHOUT_BUSINESS_HANDLER session=$sessionId opcode=0x${packet.opcode.toString(16)}")
+            synchronized(this@ServerHostService) {
+                if (!stopping) {
+                    try {
+                        val config = ServerRuntimeConfigLoader().load()
+                        startPacketSessionDispatch(config) { sessionId, packet ->
+                            Log.w(TAG, "PACKET_RECEIVED_WITHOUT_BUSINESS_HANDLER session=$sessionId opcode=0x${packet.opcode.toString(16)}")
+                        }
+                        localSocketHost = LocalSocketHost(
+                            onAuthenticatedConnection = ::enqueueAuthenticatedConnection
+                        ).also { it.start() }
+                        serviceRegistry.startAll()
+                        Log.i(TAG, "SERVER_RUNTIME_CONFIG_LOADED")
+                    } catch (error: Exception) {
+                        Log.e(TAG, "SERVER_RUNTIME_NOT_READY; verify /sdcard/mir2/app.json", error)
+                        localSocketHost?.close()
+                        localSocketHost = null
+                        packetDispatcherRunning.set(false)
+                        packetDispatcher?.interrupt()
+                        packetDispatcher = null
+                        packetSessionRegistry?.close()
+                        packetSessionRegistry = null
+                        serviceRegistry.stopAll()
+                        stopSelf()
+                    }
+                } else {
+                    Log.i(TAG, "HOST_START_SKIPPED_SERVICE_STOPPING")
                 }
-                localSocketHost = LocalSocketHost(
-                    onAuthenticatedConnection = ::enqueueAuthenticatedConnection
-                ).also { it.start() }
-                serviceRegistry.startAll()
-                Log.i(TAG, "SERVER_RUNTIME_CONFIG_LOADED")
-            } catch (error: Exception) {
-                Log.e(TAG, "SERVER_RUNTIME_NOT_READY; verify /sdcard/mir2/app.json", error)
-                localSocketHost?.close()
-                localSocketHost = null
-                packetDispatcherRunning.set(false)
-                packetDispatcher?.interrupt()
-                packetDispatcher = null
-                packetSessionRegistry?.close()
-                packetSessionRegistry = null
-                serviceRegistry.stopAll()
-                stopSelf()
             }
         }
     }
@@ -182,6 +189,7 @@ class ServerHostService : Service() {
     }
 
     override fun onDestroy() {
+        synchronized(this) { stopping = true }
         Log.i(TAG, "HOST_STOPPING")
         localSocketHost?.close()
         localSocketHost = null

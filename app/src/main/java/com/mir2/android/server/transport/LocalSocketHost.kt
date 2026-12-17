@@ -101,26 +101,34 @@ class LocalSocketHost(
     }
 
     private fun acceptLoop(listener: LocalServerSocket) {
-        while (running.get()) {
-            val peer = try {
-                listener.accept()
-            } catch (error: IOException) {
-                if (running.get()) Log.e(TAG, "LOCAL_SOCKET_ACCEPT_FAILED", error)
-                break
-            }
-            synchronized(this) {
-                if (!running.get()) {
-                    try { peer.close() } catch (_: IOException) { }
-                    return
+        try {
+            while (running.get()) {
+                val peer = try {
+                    listener.accept()
+                } catch (error: IOException) {
+                    if (running.get()) Log.e(TAG, "LOCAL_SOCKET_ACCEPT_FAILED", error)
+                    break
                 }
-                pendingSockets.add(peer)
+                synchronized(this) {
+                    if (!running.get()) {
+                        try { peer.close() } catch (_: IOException) { }
+                        return
+                    }
+                    pendingSockets.add(peer)
+                }
+                try {
+                    handshakeWorkers.execute { authenticate(peer) }
+                } catch (_: RejectedExecutionException) {
+                    pendingSockets.remove(peer)
+                    Log.w(TAG, "LOCAL_SOCKET_HANDSHAKE_QUEUE_FULL")
+                    try { peer.close() } catch (_: IOException) { }
+                }
             }
-            try {
-                handshakeWorkers.execute { authenticate(peer) }
-            } catch (_: RejectedExecutionException) {
-                pendingSockets.remove(peer)
-                Log.w(TAG, "LOCAL_SOCKET_HANDSHAKE_QUEUE_FULL")
-                try { peer.close() } catch (_: IOException) { }
+        } finally {
+            // An unexpected listener failure must not leave isRunning() true with no accept loop.
+            if (running.get()) {
+                Log.e(TAG, "LOCAL_SOCKET_ACCEPT_LOOP_TERMINATED_UNEXPECTEDLY")
+                close()
             }
         }
     }
