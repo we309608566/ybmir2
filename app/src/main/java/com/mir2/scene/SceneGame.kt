@@ -35,6 +35,7 @@ class SceneGame(
     @Volatile var playerY = 100f
         private set
     private var movementSendAccumulator = 0L
+    @Volatile private var runTogglePointerId: Int? = null
     @Volatile private var playerName = playerInfo?.name ?: "测试勇者"
     @Volatile private var playerHp = playerInfo?.hp ?: 100
     @Volatile private var playerMaxHp = playerInfo?.maxHp ?: 100
@@ -54,13 +55,27 @@ class SceneGame(
         playerMaxMp = info.maxMp
     }
 
-    fun pointerDown(x: Float, y: Float): Boolean {
-        if (walkRun.hit(x, y)) return true
-        return joystick.pointerDown(x, y)
+    fun pointerDown(pointerId: Int, x: Float, y: Float): Boolean {
+        if (walkRun.hit(x, y)) {
+            runTogglePointerId = pointerId
+            return true
+        }
+        return joystick.pointerDown(pointerId, x, y)
     }
 
-    fun pointerMove(x: Float, y: Float) { joystick.pointerMove(x, y) }
-    fun pointerUp() { joystick.pointerUp() }
+    fun pointerMove(pointerId: Int, x: Float, y: Float) {
+        joystick.pointerMove(pointerId, x, y)
+    }
+
+    fun pointerUp(pointerId: Int) {
+        if (runTogglePointerId == pointerId) runTogglePointerId = null
+        joystick.pointerUp(pointerId)
+    }
+
+    fun pointerUp() {
+        runTogglePointerId = null
+        joystick.pointerUp()
+    }
 
     override fun update(deltaNanos: Long) {
         val v = joystick.vector
