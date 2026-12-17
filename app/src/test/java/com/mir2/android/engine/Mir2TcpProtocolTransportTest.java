@@ -176,7 +176,8 @@ public class Mir2TcpProtocolTransportTest {
             Mir2TcpProtocolTransport transport = new Mir2TcpProtocolTransport();
             AtomicReference<List<Mir2ProtocolPacket>> reply = new AtomicReference<>();
             AtomicReference<Throwable> requestFailure = new AtomicReference<>();
-            AtomicReference<Throwable> pollResult = new AtomicReference<>();
+            AtomicReference<List<Mir2ProtocolPacket>> pollPackets = new AtomicReference<>();
+            AtomicReference<Throwable> pollFailure = new AtomicReference<>();
             try {
                 transport.connect("127.0.0.1", listener.getLocalPort(), 2000, 1000);
                 Thread request = new Thread(() -> {
@@ -191,9 +192,9 @@ public class Mir2TcpProtocolTransportTest {
                 assertTrue("server should receive request", requestReceived.await(2, TimeUnit.SECONDS));
                 Thread poll = new Thread(() -> {
                     try {
-                        pollResult.set(transport.readPackets(40));
+                        pollPackets.set(transport.readPackets(40));
                     } catch (Throwable failure) {
-                        pollResult.set(failure);
+                        pollFailure.set(failure);
                     }
                 });
                 poll.start();
@@ -205,7 +206,8 @@ public class Mir2TcpProtocolTransportTest {
                 assertEquals(1, reply.get().size());
                 assertEquals(3005, reply.get().get(0).ident);
                 assertTrue("idle poll should time out after the request releases the stream",
-                        pollResult.get() instanceof java.net.SocketTimeoutException);
+                        pollFailure.get() instanceof java.net.SocketTimeoutException);
+                assertEquals(null, pollPackets.get());
                 assertEquals(1000, transport.getReadTimeoutMs());
                 assertTrue(transport.isConnected());
             } finally {
