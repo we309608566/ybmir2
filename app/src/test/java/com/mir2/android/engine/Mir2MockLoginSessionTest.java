@@ -277,7 +277,7 @@ public class Mir2MockLoginSessionTest {
         assertEquals("Hero", session.characters().get(0).name);
     }
 
-    @Test public void defaultCredentialsReachBiqiWithThePrecreatedHero() {
+    @Test public void defaultCredentialsReachBiqiWithThePrecreatedHero() throws Exception {
         Mir2MockLoginSession session = new Mir2MockLoginSession();
         assertTrue(session.submitLogin("111111", "111111"));
         assertTrue(session.selectServer(0));
