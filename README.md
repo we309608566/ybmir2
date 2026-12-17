@@ -2,9 +2,9 @@
 
 Native Android client project for the Mir2 10th-anniversary resource and protocol profile.
 
-Current Android app version: **0.0.13** (versionCode 29). Release APK: [download ybmir2-android-0.0.13.apk](https://github.com/we309608566/ybmir2/releases/download/v0.0.13/ybmir2-android-0.0.13.apk). The APK is debug-signed for sideload testing and is published after unit tests and APK assembly pass.
+Current Android app version: **0.0.14** (versionCode 30). Release APK: [download ybmir2-android-0.0.14.apk](https://github.com/we309608566/ybmir2/releases/download/v0.0.14/ybmir2-android-0.0.14.apk). The APK is debug-signed for sideload testing and is published after unit tests and APK assembly pass.
 
-Version 0.0.13 adds a world-HUD bag and gold balance panel, gold drop, Delphi standard-item and 13-slot equipment snapshots, consumable use/drop/equip/unequip requests, merchant main/detail lists and buy/sell/repair RunGate requests, server-bag-backed transaction selection, and authoritative bag refresh after results. It retains source-layout remote spell selection, tagged NPC dialogue, server-authoritative struck reactions, one-way ground pickup, door-state collision updates, and native login-to-BiQi movement.
+Version 0.0.14 adds source-layout CM_OPENDOOR requests, nearest-door interaction, and authoritative door-ID/locked-state tracking tied to MAP collision. It retains the world-HUD bag and gold balance panel, gold drop, Delphi standard-item and 13-slot equipment snapshots, consumable use/drop/equip/unequip requests, merchant buy/sell/repair operations, remote spell selection, tagged NPC dialogue, struck reactions, and native login-to-BiQi movement.
 
 ## Runtime contract
 
