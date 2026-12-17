@@ -658,6 +658,28 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.updateServerHumanFeature(id, feature);
     }
 
+    /** Applies a server-discovered NPC actor to the original Npc.wzl renderer. */
+    public synchronized boolean upsertServerNpc(int id, int tileX, int tileY,
+                                                 int direction, int appearance) throws IOException {
+        ensureOpen();
+        return combatWorld.upsertServerNpc(id, tileX, tileY, direction, appearance);
+    }
+
+    public synchronized boolean updateServerNpcAppearance(int id, int feature) throws IOException {
+        ensureOpen();
+        return combatWorld.updateServerNpcAppearance(id, feature);
+    }
+
+    public synchronized boolean renameServerNpc(int id, String name) throws IOException {
+        ensureOpen();
+        return combatWorld.renameServerNpc(id, name);
+    }
+
+    public synchronized boolean removeServerNpc(int id) throws IOException {
+        ensureOpen();
+        return combatWorld.removeServerNpc(id);
+    }
+
     /** Applies a decoded non-human TCharDesc actor update from the live RunGate stream. */
     public synchronized boolean upsertServerMonster(int id, int tileX, int tileY,
                                                     int direction, int feature,
