@@ -18,6 +18,7 @@ import com.mir2.android.engine.CanvasViewport;
 import com.mir2.android.engine.Mir2AccountDialogScene;
 import com.mir2.android.engine.Mir2AssetStore;
 import com.mir2.android.engine.Mir2CharacterSelectScene;
+import com.mir2.android.engine.Mir2CombatWorld;
 import com.mir2.android.engine.Mir2LoginScene;
 import com.mir2.android.engine.Mir2MockLoginSession;
 import com.mir2.android.engine.Mir2OriginalUiManifest;
@@ -55,6 +56,7 @@ public final class Mir2LoginCanvasView extends View {
     private String selectedServerName;
     private Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2WorldScene worldScene;
+    private Mir2CombatWorld savedCombatWorld;
     private boolean joystickActive;
     private int activeJoystickPointerId = MotionEvent.INVALID_POINTER_ID;
     private int joystickDirection = -1;
@@ -191,7 +193,10 @@ public final class Mir2LoginCanvasView extends View {
                 worldScene = Mir2WorldScene.openMap(paths, session.worldMapName(), selected, 4, 192,
                         session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
                         session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
-                worldScene.seedLocalMockScenario();
+                Mir2CombatWorld saved = savedCombatWorld;
+                savedCombatWorld = null;
+                if (saved != null) worldScene.restoreCombatWorld(saved);
+                else worldScene.seedLocalMockScenario();
                 lastWorldFrameTime = SystemClock.uptimeMillis();
                 stopOriginalBgm();
                 onServerMapDescription(session.worldMapMusicId());
@@ -218,6 +223,7 @@ public final class Mir2LoginCanvasView extends View {
             frameCache = new AndroidFrameCache(48L * 1024L * 1024L);
         }
         closeAssets();
+        savedCombatWorld = null;
         closeWorldScene();
         resetJoystickState();
         session = new Mir2MockLoginSession();
@@ -1281,6 +1287,10 @@ public final class Mir2LoginCanvasView extends View {
     }
 
     @Override protected void onDetachedFromWindow() {
+        if (worldScene != null) {
+            try { savedCombatWorld = worldScene.combatWorld(); }
+            catch (IOException ignored) { savedCombatWorld = null; }
+        }
         closeWorldScene();
         closeAssets();
         if (frameCache != null) frameCache.close();
