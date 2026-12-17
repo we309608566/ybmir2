@@ -456,8 +456,6 @@ public final class Mir2LoginCanvasView extends View {
                     worldScene.combatWorld().remoteHuman(actorId);
             if (human != null) {
                 worldScene.updateServerHumanVitals(actorId, struck.hp, struck.maxHp);
-                com.mir2.android.engine.Mir2PlayerController controller = human.controller();
-                worldScene.updateServerHumanFeature(actorId, struck.feature);
             } else {
                 worldScene.updateServerNpcVitals(actorId, struck.hp, struck.maxHp);
             }
