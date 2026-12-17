@@ -228,18 +228,14 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
             throw new IllegalArgumentException("valid direction, destination tile, and collision map are required");
         }
         int message = run ? Mir2LocalProtocolServer.CM_RUN : Mir2LocalProtocolServer.CM_WALK;
-        int expectedResponse = run ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
+        int localAction = run ? Mir2LocalProtocolServer.SM_RUN : Mir2LocalProtocolServer.SM_WALK;
         int packedTile = (targetY << 16) | (targetX & 0xffff);
-        // Nearby-world updates may be interleaved ahead of the movement ACK.
-        // Keep receiving until the authoritative movement response is found.
-        List<Mir2ProtocolPacket> packets = transport.exchangeRequestUntilAny(
-                message, packedTile, 0, direction, 0, new byte[0], responseTimeoutMs,
-                expectedResponse, Mir2LocalProtocolServer.SM_MOVE_FAIL);
-        Mir2SessionResponse result = responseWithIdent(
-                packets, expectedResponse, Mir2LocalProtocolServer.SM_MOVE_FAIL, "CM_" + message);
+        // Delphi starts the local player's walk/run action immediately. SM_WALK/SM_RUN
+        // are broadcast for other actors only; a failed local step arrives separately as SM_MOVEFAIL.
+        transport.sendRequest(message, packedTile, 0, direction, 0, new byte[0]);
         trace.add("CM_" + message + " x=" + targetX + " y=" + targetY
-                + " dir=" + direction + " -> SM_" + result.ident);
-        return result;
+                + " dir=" + direction + " -> local movement started");
+        return new Mir2SessionResponse(localAction, 0, targetX, targetY, direction, "");
     }
 
     /** Compatibility entry point; new world calls must supply the current tile. */
