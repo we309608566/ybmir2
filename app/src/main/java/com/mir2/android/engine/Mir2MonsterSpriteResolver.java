@@ -66,7 +66,7 @@ public final class Mir2MonsterSpriteResolver {
             case STRUCK: info = MA14_STRUCK; break;
             case DIE: info = MA14_DIE; break;
             case DEATH:
-                info = ma19 ? new ActionInfo(340, 1, 0) : MA14_DEATH;
+                info = ma19 ? new ActionInfo(340, 1, 0, 140) : MA14_DEATH;
                 break;
             default: return null;
         }
