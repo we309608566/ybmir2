@@ -13,6 +13,26 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
 public class Mir2TcpSessionBackendTest {
+    @Test public void decodesOptionalDelphiActorNameAfterPackedCharDesc() {
+        byte[] descriptor = new byte[] { 18, 0, 27, 0, 9, 0, 0, 0 };
+        byte[] encodedDescriptor = Mir2ProtocolCodec.encode6Bit(descriptor);
+        byte[] encodedName = Mir2ProtocolCodec.encodeString("249/Guard\\description");
+        byte[] header = Mir2ProtocolCodec.encodeMessage(
+                8100, Mir2ProtocolMessageIds.SM_TURN, 12, 34, 5);
+        byte[] payload = new byte[header.length + encodedDescriptor.length + encodedName.length];
+        System.arraycopy(header, 0, payload, 0, header.length);
+        System.arraycopy(encodedDescriptor, 0, payload, header.length, encodedDescriptor.length);
+        System.arraycopy(encodedName, 0, payload, header.length + encodedDescriptor.length,
+                encodedName.length);
+
+        Mir2SessionResponse decoded = Mir2TcpSessionBackend.adapt(
+                Mir2ProtocolPacket.decode(payload));
+        assertEquals(8 + "249/Guard\\description".length(), decoded.body.length());
+        assertEquals(new String(descriptor, java.nio.charset.StandardCharsets.ISO_8859_1),
+                decoded.body.substring(0, 8));
+        assertEquals("249/Guard\\description", decoded.body.substring(8));
+    }
+
     @Test public void preservesPackedDelphiMovementBodyBytesWithoutUtf8Replacement() {
         byte[] rawBody = new byte[] { 0x01, (byte) 0x80, 0x00, 0x7f,
                 (byte) 0xfe, 0x11, 0x22, 0x33 };
