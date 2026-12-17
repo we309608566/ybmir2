@@ -129,9 +129,10 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
     private static boolean isDelphiTitle(byte[] prefix) {
         int length = prefix[0] & 0xff;
         if (length <= 0 || length > 40 || 1 + length > prefix.length) return false;
-        String title = new String(prefix, 1, length, java.nio.charset.StandardCharsets.US_ASCII)
-                .toUpperCase(java.util.Locale.ROOT);
-        return title.startsWith("WEMADE");
+        // Compact WMAGC/WIMAG headers are handled before this method.
+        // A Delphi ShortString title is identified by its bounded length byte,
+        // not by a vendor-specific title value (custom clients commonly rename it).
+        return true;
     }
 
     private static long[] loadWix(File wixFile, int expectedCount, int bitVersion) throws IOException {
