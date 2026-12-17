@@ -209,9 +209,11 @@ public final class Mir2WorldScene implements Closeable {
         }
         for (Mir2CombatWorld.GroundItem item : combatWorld.groundItems()) {
             WzlWzxLibrary.Frame itemFrame = null;
-            if (item.lookIndex >= 0) {
+            Mir2GroundItemSpriteResolver.FrameRef itemSprite =
+                    Mir2GroundItemSpriteResolver.resolve(item.lookIndex);
+            if (itemSprite != null) {
                 try {
-                    itemFrame = mapRuntime.readFrame("Items.wzl", item.lookIndex);
+                    itemFrame = mapRuntime.readFrame(itemSprite.libraryPath, itemSprite.frameIndex);
                 } catch (IOException | IndexOutOfBoundsException missingOriginalItemFrame) {
                     // Keep the local marker when this resource set lacks the requested item look.
                 }
