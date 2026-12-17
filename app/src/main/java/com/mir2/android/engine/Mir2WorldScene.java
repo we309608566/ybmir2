@@ -572,6 +572,19 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.setNpcDirection(npcId, direction);
     }
 
+    /** Applies the confirmed SM_ITEM_SHOW ground-drop record to the active map scene. */
+    public synchronized void upsertServerGroundItem(int id, String name, int tileX, int tileY,
+                                                    int lookIndex) throws IOException {
+        ensureOpen();
+        combatWorld.upsertServerGroundItem(id, name, tileX, tileY, lookIndex);
+    }
+
+    /** Applies the confirmed SM_ITEM_HIDE record; false means the ID was not present. */
+    public synchronized boolean removeServerGroundItem(int id) throws IOException {
+        ensureOpen();
+        return combatWorld.removeGroundItem(id);
+    }
+
     /** Local mock world state for monsters, skills, inventory, pickups, and NPC dialogue. */
     public synchronized Mir2CombatWorld combatWorld() throws IOException {
         ensureOpen();
