@@ -45,7 +45,7 @@ class WzlFrameStore(
         handles.bitmap(handle)?.let { return it }
         val bitmap = fallback.resolve(canonical, frameIndex) { library, index ->
             val entry = library.entries.getOrNull(index) ?: return@resolve null
-            PicDecoder.decode(library.file, entry.dataOffset.toLong(), bitmapPool)?.bitmap
+            PicDecoder.decode(library.file, entry.header, bitmapPool)?.bitmap
         }
         if (bitmap != null) handles.putBitmap(handle, bitmap)
         return bitmap
