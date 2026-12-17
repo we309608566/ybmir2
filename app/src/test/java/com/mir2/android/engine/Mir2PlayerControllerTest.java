@@ -80,6 +80,29 @@ public class Mir2PlayerControllerTest {
         assertEquals(32, player.bodyFrameIndex());
     }
 
+    @Test public void humanStruckDeathAndSitUseOriginalDelphiFrameBands() {
+        Mir2PlayerController player = new Mir2PlayerController(5, 5, 4, 0, 0, 0, 0);
+        player.beginStruck();
+        assertEquals(Mir2PlayerController.Motion.STRUCK, player.motion());
+        assertEquals(504, player.bodyFrameIndex());
+        player.advanceAnimation(140);
+        assertEquals(506, player.bodyFrameIndex());
+        player.advanceAnimation(70);
+        assertEquals(Mir2PlayerController.Motion.STAND, player.motion());
+
+        player.beginDeath();
+        assertEquals(568, player.bodyFrameIndex());
+        player.advanceAnimation(480);
+        assertEquals(Mir2PlayerController.Motion.DIE, player.motion());
+        assertEquals(571, player.bodyFrameIndex());
+
+        player.beginSitDown();
+        assertEquals(488, player.bodyFrameIndex());
+        player.advanceAnimation(600);
+        assertEquals(Mir2PlayerController.Motion.SIT_DOWN, player.motion());
+        assertEquals(489, player.bodyFrameIndex());
+    }
+
     @Test public void humanSpriteIndicesUseServerDressHairWeaponGenderAndDirection() {
         Mir2PlayerController player = new Mir2PlayerController(5, 5, 2, 3, 4, 5, 1);
         assertEquals(1816, player.bodyFrameIndex());
