@@ -98,6 +98,18 @@ public final class Mir2PlayerController {
         return true;
     }
 
+    /** Turns in place without attempting a movement step (used while opening a blocked door). */
+    public synchronized void turn(int newDirection) {
+        if (newDirection < 0 || newDirection > 7) {
+            throw new IllegalArgumentException("direction must be 0..7");
+        }
+        if (direction != newDirection) {
+            direction = newDirection;
+            motion = Motion.STAND;
+            resetAnimation();
+        }
+    }
+
     /** Restores a saved tile and facing only when the destination remains walkable. */
     public synchronized void restorePosition(int x, int y, int newDirection,
                                              Mir2MapCollision collision) throws IOException {
