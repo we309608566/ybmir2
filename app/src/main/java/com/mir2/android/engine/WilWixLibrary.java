@@ -22,18 +22,21 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
     private final long[] offsets;
     private final int colorCount;
     private final int bitVersion;
+    private final boolean delphiPaletted;
     private final long imageLength;
     private final long frameDataStart;
     private final long[] occupiedOffsets;
     private boolean closed;
 
     private WilWixLibrary(RandomAccessFile imageFile, int[] palette, long[] offsets,
-                          int colorCount, int bitVersion, long imageLength, long frameDataStart) {
+                          int colorCount, int bitVersion, boolean delphiPaletted,
+                          long imageLength, long frameDataStart) {
         this.imageFile = imageFile;
         this.palette = palette;
         this.offsets = offsets;
         this.colorCount = colorCount;
         this.bitVersion = bitVersion;
+        this.delphiPaletted = delphiPaletted;
         this.imageLength = imageLength;
         this.frameDataStart = frameDataStart;
         int occupied = 0;
@@ -48,28 +51,35 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         if (wilFile == null || wixFile == null) throw new IllegalArgumentException("WIL and WIX files are required");
         if (!wilFile.isFile() || !wixFile.isFile()) throw new IOException("WIL/WIX file pair is missing");
         long imageLength = wilFile.length();
-        if (imageLength < 5L + 36L + 3L * 4L + 1024L || wixFile.length() < 45L
-                || wixFile.length() > MAX_INDEX_BYTES) {
+        if (imageLength < 44L || wixFile.length() < 45L || wixFile.length() > MAX_INDEX_BYTES) {
             throw new IOException("WIL/WIX file size is outside supported bounds");
         }
 
         RandomAccessFile image = new RandomAccessFile(wilFile, "r");
         try {
-            byte[] magic = new byte[5];
-            image.readFully(magic);
-            boolean iLib = "#ILIB".equals(new String(magic, java.nio.charset.StandardCharsets.US_ASCII));
+            byte[] prefix = new byte[44];
+            image.readFully(prefix);
+            String magic = new String(prefix, 0, 5, java.nio.charset.StandardCharsets.US_ASCII);
+            boolean iLib = "#ILIB".equals(magic);
+            boolean compactHeader = "WMAGC".equals(magic);
+            boolean delphiHeader = !iLib && !compactHeader && isDelphiTitle(prefix);
+            if (!iLib && !compactHeader && !delphiHeader) {
+                throw new IOException("Unsupported WIL header/title");
+            }
+
             int bitVersion;
             int imageCount;
             int colorCount;
+            boolean delphiPaletted = delphiHeader;
             if (iLib) {
                 image.seek(40L);
                 int versionFlag = readInt(image);
                 imageCount = readInt(image);
                 colorCount = readInt(image);
-                readInt(image); // paletteSize is informational in the original client.
+                readInt(image); // paletteSize is informational in this variant.
                 bitVersion = versionFlag == 0 ? 0 : 1;
             } else {
-                image.seek(5L + 36L);
+                image.seek(delphiHeader ? 44L : 5L + 36L);
                 imageCount = readInt(image);
                 colorCount = readInt(image);
                 readInt(image); // paletteSize
@@ -98,13 +108,14 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
             }
             long frameDataStart = image.getFilePointer();
             long[] offsets = loadWix(wixFile, imageCount, bitVersion);
+            long frameHeaderBytes = bitVersion == 0 ? 12L : 8L;
             for (long offset : offsets) {
-                if (offset != 0 && (offset < frameDataStart || offset > imageLength - 8L)) {
+                if (offset != 0 && (offset < frameDataStart || offset > imageLength - frameHeaderBytes)) {
                     throw new IOException("WIX contains a frame offset outside the WIL data region");
                 }
             }
             return new WilWixLibrary(image, palette, offsets, colorCount, bitVersion,
-                    imageLength, frameDataStart);
+                    delphiPaletted, imageLength, frameDataStart);
         } catch (Throwable error) {
             try { image.close(); } catch (IOException ignored) { }
             if (error instanceof IOException) throw (IOException) error;
@@ -114,19 +125,35 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
         }
     }
 
+    private static boolean isDelphiTitle(byte[] prefix) {
+        int length = prefix[0] & 0xff;
+        if (length <= 0 || length > 40 || 1 + length > prefix.length) return false;
+        String title = new String(prefix, 1, length, java.nio.charset.StandardCharsets.US_ASCII)
+                .toUpperCase(java.util.Locale.ROOT);
+        return title.startsWith("WEMADE");
+    }
+
     private static long[] loadWix(File wixFile, int expectedCount, int bitVersion) throws IOException {
         try (RandomAccessFile index = new RandomAccessFile(wixFile, "r")) {
-            byte[] magic = new byte[5];
-            index.readFully(magic);
-            boolean iIndx = "#INDX".equals(new String(magic, java.nio.charset.StandardCharsets.US_ASCII));
+            if (wixFile.length() < 44L) throw new IOException("WIX header is truncated");
+            byte[] prefix = new byte[44];
+            index.readFully(prefix);
+            String magic = new String(prefix, 0, 5, java.nio.charset.StandardCharsets.US_ASCII);
+            boolean iIndx = "#INDX".equals(magic);
+            boolean compactHeader = "WIMAG".equals(magic);
+            boolean delphiHeader = !iIndx && !compactHeader && isDelphiTitle(prefix);
+            if (!iIndx && !compactHeader && !delphiHeader) {
+                throw new IOException("Unsupported WIX header/title");
+            }
+
             if (iIndx) {
                 index.seek(44L);
             } else {
-                index.seek(5L + 36L);
+                index.seek(delphiHeader ? 44L : 5L + 36L);
             }
             int count = readInt(index);
             if (!iIndx) {
-                readInt(index); // Version slot is also the first offset for bitVersion 1.
+                readInt(index); // Version slot is absent in the newer WIL/WIX profile.
                 if (bitVersion == 1) index.seek(index.getFilePointer() - 4L);
             }
             if (count != expectedCount || count <= 0 || count > MAX_FRAMES
@@ -182,7 +209,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
             throw new IOException("Invalid WIL frame dimensions at index " + frameIndex);
         }
 
-        int bitsPerPixel = colorCount > 256 ? 16 : 8;
+        int bitsPerPixel = delphiPaletted ? 8 : colorCount > 256 ? 16 : 8;
         long rowBytesLong = ((((long) width * bitsPerPixel) + 31L) / 32L) * 4L;
         long payloadBytesLong = rowBytesLong * height;
         long payloadOffset = imageFile.getFilePointer();
@@ -221,7 +248,7 @@ public final class WilWixLibrary implements Mir2ImageLibrary {
     }
 
     private long nextFrameOffset(long offset) {
-        int position = Arrays.binarySearch(occupiedOffsets, (int) offset);
+        int position = Arrays.binarySearch(occupiedOffsets, offset);
         int next = position + 1;
         while (next < occupiedOffsets.length && occupiedOffsets[next] <= offset) next++;
         return next < occupiedOffsets.length ? occupiedOffsets[next] : imageLength;
