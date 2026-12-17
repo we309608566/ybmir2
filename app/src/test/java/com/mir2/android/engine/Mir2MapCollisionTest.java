@@ -60,11 +60,14 @@ public class Mir2MapCollisionTest {
         try (Mir2MapFile map = Mir2MapFile.open(file.toFile())) {
             Mir2MapCollision collision = new Mir2MapCollision(map);
             assertFalse(collision.canWalkAt(1, 1));
+            assertFalse("closed door must block both walking and flying", collision.canFlyAt(1, 1));
             collision.setDoorOpen(0, 0, true);
             assertTrue(collision.canWalkAt(1, 1));
+            assertTrue("authoritative open-door state must also unblock flying", collision.canFlyAt(1, 1));
             assertTrue(collision.hasDoorOverride(0, 0));
             collision.setDoorOpen(0, 0, false);
             assertFalse(collision.canWalkAt(1, 1));
+            assertFalse("authoritative close-door state must re-block flying", collision.canFlyAt(1, 1));
         }
     }
 
