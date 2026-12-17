@@ -213,23 +213,21 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_SEND_USE_ITEMS) {
-            worldScene.updateServerEquipmentItems(
-                    com.mir2.android.engine.Mir2UseItemsDecoder.decode(event));
+            java.util.List<com.mir2.android.engine.Mir2BagItemsDecoder.Item> equipment =
+                    com.mir2.android.engine.Mir2UseItemsDecoder.decode(event);
+            // Keep both public snapshots in sync: the newer equipment panel and
+            // the compatibility accessor must observe the same server response.
+            worldScene.updateServerEquipmentItems(equipment);
+            worldScene.updateServerEquippedItems(equipment);
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_STD_ITEMS) {
-            worldScene.updateServerItemDefs(
-                    com.mir2.android.engine.Mir2StandardItemDecoder.decode(event));
-            return;
-        }
-        if (event.ident == Mir2ProtocolMessageIds.SM_STD_ITEMS) {
-            worldScene.updateServerStandardItems(
-                    com.mir2.android.engine.Mir2StandardItemDecoder.decode(event));
-            return;
-        }
-        if (event.ident == Mir2ProtocolMessageIds.SM_SEND_USE_ITEMS) {
-            worldScene.updateServerEquippedItems(
-                    com.mir2.android.engine.Mir2UseItemsDecoder.decode(event));
+            java.util.Map<Integer, com.mir2.android.engine.Mir2StandardItemDecoder.ItemDef> definitions =
+                    com.mir2.android.engine.Mir2StandardItemDecoder.decode(event);
+            // Item actions use serverItemDefs while legacy name rendering reads
+            // serverStandardItems. Both are views of this same authoritative table.
+            worldScene.updateServerItemDefs(definitions);
+            worldScene.updateServerStandardItems(definitions);
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_BAG_ITEMS) {
