@@ -653,19 +653,23 @@ public final class Mir2LoginCanvasView extends View {
                         }
                         Mir2MockLoginSession.Job requestedJob = characterScene.createJob();
                         Mir2MockLoginSession.Gender requestedGender = characterScene.createGender();
-                        try {
+                        executeSessionCommand(() -> {
                             session.createCharacter(requestedName, requestedJob, requestedGender);
-                        } catch (IllegalStateException rejectedByServer) {
-                            Toast.makeText(getContext(), "角色名已存在或服务器拒绝创建",
-                                    Toast.LENGTH_SHORT).show();
-                            break;
-                        }
-                        hideLoginKeyboard();
-                        characterScene.cancelCreate();
-                        characterScene = new Mir2CharacterSelectScene(assets::readFrame,
-                                session.selectedServer(), session.characters());
-                        characterScene.select(session.characters().size() - 1);
-                        loginCommands = characterScene.buildCommands();
+                            return true;
+                        }, (created, failure) -> {
+                            if (failure != null || !Boolean.TRUE.equals(created)) {
+                                Toast.makeText(getContext(), "角色名已存在或服务器拒绝创建"
+                                                + (failure == null ? "" : "：" + failure.getMessage()),
+                                        Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            hideLoginKeyboard();
+                            characterScene.cancelCreate();
+                            characterScene = new Mir2CharacterSelectScene(assets::readFrame,
+                                    session.selectedServer(), session.characters());
+                            characterScene.select(session.characters().size() - 1);
+                            loginCommands = characterScene.buildCommands();
+                        });
                         break;
                     case CREATE_CLOSE:
                         hideLoginKeyboard();
@@ -696,19 +700,32 @@ public final class Mir2LoginCanvasView extends View {
                         int startIndex = characterScene.selectedIndex();
                         if (startIndex >= 0 && startIndex < session.characters().size()) {
                             Mir2MockLoginSession.CharacterInfo selectedCharacter = session.characters().get(startIndex);
-                            if (session.selectCharacter(selectedCharacter.id) && session.enterWorld(Mir2ResourcePaths.defaultLocation())) {
-                                // The local server's SM_NEWMAP + SM_LOGON response is authoritative.
-                                worldScene = Mir2WorldScene.openMap(Mir2ResourcePaths.defaultLocation(),
-                                        session.worldMapName(), selectedCharacter, 4, 192,
-                                        session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
-                                        session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
-                                startWorldEventPump();
-                                worldScene.seedLocalMockScenario();
-                                lastWorldFrameTime = SystemClock.uptimeMillis();
-                                stopOriginalBgm();
-                                onServerMapDescription(session.worldMapMusicId());
-                                characterScene = null;
-                            }
+                            executeSessionCommand(() -> session.selectCharacter(selectedCharacter.id)
+                                            && session.enterWorld(Mir2ResourcePaths.defaultLocation()),
+                                    (entered, failure) -> {
+                                        if (failure != null || !Boolean.TRUE.equals(entered)) {
+                                            Toast.makeText(getContext(), "进入游戏失败"
+                                                            + (failure == null ? "" : "：" + failure.getMessage()),
+                                                    Toast.LENGTH_LONG).show();
+                                            return;
+                                        }
+                                        // The gate's SM_NEWMAP + SM_LOGON response is authoritative.
+                                        try {
+                                            worldScene = Mir2WorldScene.openMap(Mir2ResourcePaths.defaultLocation(),
+                                                    session.worldMapName(), selectedCharacter, 4, 192,
+                                                    session.worldSpawnX(), session.worldSpawnY(), session.worldDirection(),
+                                                    session.worldDress(), session.worldHair(), session.worldWeapon(), session.worldGender());
+                                            startWorldEventPump();
+                                            worldScene.seedLocalMockScenario();
+                                            lastWorldFrameTime = SystemClock.uptimeMillis();
+                                            stopOriginalBgm();
+                                            onServerMapDescription(session.worldMapMusicId());
+                                            characterScene = null;
+                                        } catch (IOException | RuntimeException openFailure) {
+                                            Toast.makeText(getContext(), "地图加载失败：" + openFailure.getMessage(),
+                                                    Toast.LENGTH_LONG).show();
+                                        }
+                                    });
                         }
                         break;
                     case DELETE:
@@ -718,16 +735,23 @@ public final class Mir2LoginCanvasView extends View {
                         int selectedIndex = characterScene.selectedIndex();
                         if (selectedIndex >= 0 && selectedIndex < session.characters().size()) {
                             String characterId = session.characters().get(selectedIndex).id;
-                            // Keep the confirmation dialog intact unless the mock gate confirms deletion
-                            // and its subsequent CM_QUERYCHR refresh succeeds.
-                            if (session.deleteCharacter(characterId)) {
-                                characterScene.confirmDelete();
-                                characterScene = new Mir2CharacterSelectScene(assets::readFrame,
-                                        session.selectedServer(), session.characters());
-                                loginCommands = characterScene.buildCommands();
-                            } else {
-                                loginCommands = characterScene.buildCommands();
-                            }
+                            // Keep the confirmation dialog intact unless the gate confirms deletion
+                            // and its subsequent character-list refresh succeeds.
+                            executeSessionCommand(() -> session.deleteCharacter(characterId),
+                                    (deleted, failure) -> {
+                                        if (failure != null) {
+                                            Toast.makeText(getContext(), "删除角色通信失败：" + failure.getMessage(),
+                                                    Toast.LENGTH_LONG).show();
+                                            loginCommands = characterScene.buildCommands();
+                                        } else if (Boolean.TRUE.equals(deleted)) {
+                                            characterScene.confirmDelete();
+                                            characterScene = new Mir2CharacterSelectScene(assets::readFrame,
+                                                    session.selectedServer(), session.characters());
+                                            loginCommands = characterScene.buildCommands();
+                                        } else {
+                                            loginCommands = characterScene.buildCommands();
+                                        }
+                                    });
                         }
                         break;
                     case DELETE_NO:
@@ -757,16 +781,24 @@ public final class Mir2LoginCanvasView extends View {
                     closeLoginClient();
                     return true;
                 }
-                if (selected >= 0 && session.selectServer(selected)) {
-                    playOriginalSound(SOUND_ROCK_BUTTON);
-                    selectedServerName = session.selectedServer();
-                    characterScene = new Mir2CharacterSelectScene(assets::readFrame,
-                            selectedServerName, session.characters());
-                    loginCommands = characterScene.buildCommands();
-                    showingServerSelect = false;
-                    showingCharacterSelect = true;
-                    playOriginalBgm("sellect-loop2.wav");
-                    invalidate();
+                if (selected >= 0) {
+                    executeSessionCommand(() -> session.selectServer(selected), (selectedOk, failure) -> {
+                        if (failure != null) {
+                            Toast.makeText(getContext(), "选择区服通信失败：" + failure.getMessage(),
+                                    Toast.LENGTH_LONG).show();
+                        } else if (Boolean.TRUE.equals(selectedOk)) {
+                            playOriginalSound(SOUND_ROCK_BUTTON);
+                            selectedServerName = session.selectedServer();
+                            characterScene = new Mir2CharacterSelectScene(assets::readFrame,
+                                    selectedServerName, session.characters());
+                            loginCommands = characterScene.buildCommands();
+                            showingServerSelect = false;
+                            showingCharacterSelect = true;
+                            playOriginalBgm("sellect-loop2.wav");
+                        } else {
+                            Toast.makeText(getContext(), "区服选择失败", Toast.LENGTH_SHORT).show();
+                        }
+                    });
                 } else if (hadPressedServer) {
                     // Restore the normal button frame when a press is released
                     // outside a server row, rather than leaving it visually stuck.
