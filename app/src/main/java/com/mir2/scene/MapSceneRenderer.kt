@@ -8,7 +8,7 @@ import com.mir2.res.MapData
 import com.mir2.res.SmTile
 
 class MapSceneRenderer(
-    private val map: MapData,
+    val map: MapData,
     private val tileWidth: Float = 48f,
     private val tileHeight: Float = 32f,
     private val backdrop: Bitmap? = null,
