@@ -209,10 +209,14 @@ public final class Mir2LoginCanvasView extends View {
             return;
         }
         if (event.ident == Mir2ProtocolMessageIds.SM_STRUCK) {
-            worldScene.updateServerMonsterAction(actorId, event.series & 0xff,
-                    com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.STRUCK);
-            if (event.tag > 0 && event.param <= event.tag) {
-                worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
+            com.mir2.android.engine.Mir2CombatWorld.Actor struck =
+                    worldScene.combatWorld().monster(actorId);
+            if (struck != null) {
+                worldScene.updateServerMonsterAction(actorId, struck.direction,
+                        com.mir2.android.engine.Mir2MonsterSpriteResolver.Action.STRUCK);
+                if (event.tag > 0 && event.param <= event.tag) {
+                    worldScene.updateServerMonsterVitals(actorId, event.param, event.tag);
+                }
             }
             return;
         }
