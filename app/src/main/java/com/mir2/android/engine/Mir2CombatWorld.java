@@ -30,6 +30,7 @@ public final class Mir2CombatWorld {
         public final String name;
         public final int tileX;
         public final int tileY;
+        public final int direction;
         public final int hp;
         public final int maxHp;
         public final boolean alive;
@@ -87,8 +88,8 @@ public final class Mir2CombatWorld {
         public final int maxMp;
         public final int level;
         public final int experience;
-        private PlayerState(int x, int y, int hp, int maxHp, int mp, int maxMp, int level, int exp) {
-            tileX=x; tileY=y; this.hp=hp; this.maxHp=maxHp; this.mp=mp; this.maxMp=maxMp;
+        private PlayerState(int x, int y, int direction, int hp, int maxHp, int mp, int maxMp, int level, int exp) {
+            tileX=x; tileY=y; this.direction=direction; this.hp=hp; this.maxHp=maxHp; this.mp=mp; this.maxMp=maxMp;
             this.level=level; experience=exp;
         }
     }
@@ -315,8 +316,13 @@ public final class Mir2CombatWorld {
     }
 
     public synchronized void movePlayer(int tileX, int tileY) {
+        movePlayer(tileX, tileY, playerDirection);
+    }
+
+    public synchronized void movePlayer(int tileX, int tileY, int direction) {
         requireValidTile(tileX, tileY);
-        playerX=tileX; playerY=tileY;
+        if (direction < 0 || direction > 7) throw new IllegalArgumentException("invalid player direction");
+        playerX=tileX; playerY=tileY; playerDirection=direction;
     }
 
     /** Applies server-authoritative player vitals; values are clamped to the configured maxima. */
@@ -460,7 +466,7 @@ public final class Mir2CombatWorld {
     }
 
     public synchronized PlayerState player() {
-        return new PlayerState(playerX, playerY, hp, maxHp, mp, maxMp, level, experience);
+        return new PlayerState(playerX, playerY, playerDirection, hp, maxHp, mp, maxMp, level, experience);
     }
 
     public synchronized Actor monster(int id) {
