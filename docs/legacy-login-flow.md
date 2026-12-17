@@ -23,7 +23,7 @@
 
 - `TUserEntry` 固定 148 字节，编码段 198 字符；字段宽度依次为 11/11/21/15/15/21/13/41 字节（含每个 Delphi 短字符串的长度字节）。
 - `TUserEntryAdd` 固定 143 字节，编码段 191 字符；字段宽度依次为 21/13/11/16/41/41 字节。
-- Kotlin `LegacyUserEntryCodec` 已按两个编码段分别解码，并验证每个短字符串长度不超过字段容量；默认使用 GBK，可显式传入其他字符集。
+- Kotlin `LegacyUserEntryCodec` 已按两个编码段分别编码/解码，并验证每个短字符串长度不超过字段容量；默认使用 GBK，可显式传入其他字符集。
 - `LegacyPacket.rawBody` 保留消息头之后的原始编码 body；`encodeClientRawBody`/`encodeServerRawBody` 用于已经分段编码的结构。业务 handler 尚未接入。
 
 ## 版本差异与禁止猜测项

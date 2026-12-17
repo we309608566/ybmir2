@@ -28,6 +28,7 @@ data class LegacyRegistrationData(
 )
 
 class LegacyUserEntryDecodeException(message: String) : IllegalArgumentException(message)
+class LegacyUserEntryEncodeException(message: String) : IllegalArgumentException(message)
 
 /**
  * Delphi TUserEntry (148 bytes) and TUserEntryAdd (143 bytes) codec.
@@ -85,6 +86,70 @@ object LegacyUserEntryCodec {
         entry.requireFullyConsumed(USER_ENTRY_SIZE)
         additional.requireFullyConsumed(USER_ENTRY_ADD_SIZE)
         return LegacyRegistrationData(decodedEntry, decodedAdditional)
+    }
+
+    /** Encodes each fixed record independently, preserving the Delphi wire segmentation. */
+    fun encodeRegistrationBody(
+        data: LegacyRegistrationData,
+        charset: Charset = DEFAULT_CHARSET
+    ): ByteArray {
+        val entryBytes = ByteArray(USER_ENTRY_SIZE)
+        val entryWriter = FieldWriter(entryBytes, charset)
+        entryWriter.write(data.entry.account, 11)
+        entryWriter.write(data.entry.password, 11)
+        entryWriter.write(data.entry.userName, 21)
+        entryWriter.write(data.entry.ssNo, 15)
+        entryWriter.write(data.entry.phone, 15)
+        entryWriter.write(data.entry.quiz, 21)
+        entryWriter.write(data.entry.answer, 13)
+        entryWriter.write(data.entry.email, 41)
+        entryWriter.requireFullyWritten(USER_ENTRY_SIZE)
+
+        val additionalBytes = ByteArray(USER_ENTRY_ADD_SIZE)
+        val additionalWriter = FieldWriter(additionalBytes, charset)
+        additionalWriter.write(data.additional.quiz2, 21)
+        additionalWriter.write(data.additional.answer2, 13)
+        additionalWriter.write(data.additional.birthday, 11)
+        additionalWriter.write(data.additional.mobilePhone, 16)
+        additionalWriter.write(data.additional.memo, 41)
+        additionalWriter.write(data.additional.memo2, 41)
+        additionalWriter.requireFullyWritten(USER_ENTRY_ADD_SIZE)
+
+        val encodedEntry = LegacySixBitCodec.encode(entryBytes)
+        val encodedAdditional = LegacySixBitCodec.encode(additionalBytes)
+        check(encodedEntry.size == USER_ENTRY_ENCODED_SIZE)
+        check(encodedAdditional.size == USER_ENTRY_ADD_ENCODED_SIZE)
+        return encodedEntry + encodedAdditional
+    }
+
+    private class FieldWriter(
+        private val bytes: ByteArray,
+        private val charset: Charset
+    ) {
+        private var offset = 0
+
+        fun write(value: String, width: Int) {
+            if (width <= 1 || offset + width > bytes.size) {
+                throw LegacyUserEntryEncodeException("invalid short-string field width $width")
+            }
+            val encoded = value.toByteArray(charset)
+            if (encoded.size > width - 1) {
+                throw LegacyUserEntryEncodeException(
+                    "short-string requires ${encoded.size} bytes; capacity is ${width - 1}"
+                )
+            }
+            bytes[offset] = encoded.size.toByte()
+            encoded.copyInto(bytes, offset + 1)
+            offset += width
+        }
+
+        fun requireFullyWritten(expected: Int) {
+            if (offset != expected || bytes.size != expected) {
+                throw LegacyUserEntryEncodeException(
+                    "record wrote $offset bytes; expected $expected"
+                )
+            }
+        }
     }
 
     private fun decodeSegment(encoded: ByteArray, expectedSize: Int, name: String): ByteArray {

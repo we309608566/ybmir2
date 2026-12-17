@@ -104,6 +104,53 @@ class LegacyUserEntryCodecTest {
         }
     }
 
+    @Test
+    fun encoderRoundTripsBothFixedRecordsWithoutMergingSegments() {
+        val data = LegacyRegistrationData(
+            entry = LegacyUserEntry(
+                account = "account",
+                password = "secret",
+                userName = "传奇玩家",
+                ssNo = "ID123",
+                phone = "123456",
+                quiz = "question",
+                answer = "answer",
+                email = "a@example.com"
+            ),
+            additional = LegacyUserEntryAdd(
+                quiz2 = "second",
+                answer2 = "answer2",
+                birthday = "1990/01/01",
+                mobilePhone = "13800000000",
+                memo = "memo",
+                memo2 = "memo2"
+            )
+        )
+        val encoded = LegacyUserEntryCodec.encodeRegistrationBody(data)
+        assertEquals(LegacyUserEntryCodec.REGISTRATION_BODY_MIN_SIZE, encoded.size)
+        assertEquals(data, LegacyUserEntryCodec.decodeRegistrationBody(encoded))
+    }
+
+    @Test
+    fun encoderRejectsFieldsThatExceedTheFixedByteCapacity() {
+        val data = LegacyRegistrationData(
+            entry = LegacyUserEntry(
+                account = "account",
+                password = "secret",
+                userName = "this-name-is-too-long",
+                ssNo = "",
+                phone = "",
+                quiz = "",
+                answer = "",
+                email = ""
+            ),
+            additional = LegacyUserEntryAdd("", "", "", "", "", "")
+        )
+        assertThrows(LegacyUserEntryEncodeException::class.java) {
+            LegacyUserEntryCodec.encodeRegistrationBody(data)
+        }
+    }
+
     private fun field(value: String, width: Int, charset: Charset = Charsets.UTF_8): ByteArray {
         val bytes = value.toByteArray(charset)
         require(bytes.size <= width - 1)
