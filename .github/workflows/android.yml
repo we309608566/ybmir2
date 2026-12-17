@@ -27,4 +27,4 @@ jobs:
         with:
           packages: platform-tools
       - name: Build and unit tests
-        run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+        run: ./gradlew --no-daemon :core:test :app:assembleDebug :app:testDebugUnitTest
