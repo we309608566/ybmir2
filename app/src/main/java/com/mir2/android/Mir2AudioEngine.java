@@ -50,6 +50,8 @@ public final class Mir2AudioEngine implements Closeable {
     private List<String> soundList = Collections.emptyList();
     private MediaPlayer bgmPlayer;
     private boolean bgmPrepared;
+    private MediaPlayer mapMusicPlayer;
+    private boolean mapMusicPrepared;
     private boolean activityPaused;
     private boolean closed;
 
@@ -271,6 +273,109 @@ public final class Mir2AudioEngine implements Closeable {
         }
     }
 
+    /**
+     * Plays the original non-looping map MP3: <mir2-root>/Music/<mapMusicId>.mp3.
+     * The ID is supplied by SM_MAPDESCRIPTION.Recog; negative IDs stop the map channel.
+     * This channel is intentionally independent from WAV effects and looping WAV BGM.
+     */
+    public synchronized void playMapMusic(int mapMusicId) throws IOException {
+        ensureOpen();
+        if (mapMusicId < 0) {
+            stopMapMusicLocked();
+            return;
+        }
+        File file = resolveMapMusicFile(wavRoot, mapMusicId);
+        if (!file.isFile()) throw new IOException("map music MP3 not found: " + file);
+        stopMapMusicLocked();
+        MediaPlayer player = new MediaPlayer();
+        mapMusicPlayer = player;
+        try {
+            AudioAttributes attributes = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build();
+            player.setAudioAttributes(attributes);
+            player.setDataSource(file.getAbsolutePath());
+            player.setLooping(false);
+            player.setOnPreparedListener(prepared -> {
+                synchronized (Mir2AudioEngine.this) {
+                    if (closed || mapMusicPlayer != prepared) {
+                        safeRelease(prepared);
+                        return;
+                    }
+                    mapMusicPrepared = true;
+                    if (!activityPaused) startMapMusicLocked(prepared);
+                }
+            });
+            player.setOnCompletionListener(completed -> {
+                synchronized (Mir2AudioEngine.this) {
+                    if (mapMusicPlayer == completed) {
+                        mapMusicPlayer = null;
+                        mapMusicPrepared = false;
+                    }
+                    safeRelease(completed);
+                }
+            });
+            player.setOnErrorListener((failed, what, extra) -> {
+                synchronized (Mir2AudioEngine.this) {
+                    if (mapMusicPlayer == failed) {
+                        mapMusicPlayer = null;
+                        mapMusicPrepared = false;
+                    }
+                    safeRelease(failed);
+                }
+                return true;
+            });
+            player.prepareAsync();
+        } catch (IOException error) {
+            stopMapMusicLocked();
+            throw error;
+        } catch (RuntimeException error) {
+            stopMapMusicLocked();
+            throw new IOException("Unable to prepare map music MP3 " + mapMusicId, error);
+        }
+    }
+
+    /** Stops only the MP3 map-music channel. */
+    public synchronized void stopMapMusic() {
+        stopMapMusicLocked();
+    }
+
+    static File resolveMapMusicFile(File wavDirectory, int mapMusicId) throws IOException {
+        if (wavDirectory == null || mapMusicId < 0) {
+            throw new IllegalArgumentException("WAV directory and non-negative map music ID are required");
+        }
+        File canonicalWav = wavDirectory.getCanonicalFile();
+        File mir2Root = canonicalWav.getParentFile();
+        if (mir2Root == null) throw new IOException("WAV directory has no MIR2 root");
+        File musicFile = new File(new File(mir2Root, "Music"), mapMusicId + ".mp3").getCanonicalFile();
+        String root = mir2Root.getCanonicalPath();
+        if (!musicFile.getPath().startsWith(root + File.separator)
+                || !musicFile.getName().endsWith(".mp3")) {
+            throw new IOException("map music path escapes the MIR2 resource root");
+        }
+        return musicFile;
+    }
+
+    private void startMapMusicLocked(MediaPlayer player) {
+        try {
+            if (mapMusicPlayer == player && mapMusicPrepared && !player.isPlaying()) player.start();
+        } catch (IllegalStateException error) {
+            if (mapMusicPlayer == player) {
+                mapMusicPlayer = null;
+                mapMusicPrepared = false;
+            }
+            safeRelease(player);
+        }
+    }
+
+    private void stopMapMusicLocked() {
+        MediaPlayer previous = mapMusicPlayer;
+        mapMusicPlayer = null;
+        mapMusicPrepared = false;
+        if (previous != null) safeRelease(previous);
+    }
+
     /** Stops only the looping BGM channel; one-shot SoundPool effects remain independent. */
     public synchronized void stopBgm() {
         stopBgmLocked();
@@ -308,6 +413,10 @@ public final class Mir2AudioEngine implements Closeable {
             try { if (bgmPlayer.isPlaying()) bgmPlayer.pause(); }
             catch (IllegalStateException ignored) { }
         }
+        if (mapMusicPlayer != null && mapMusicPrepared) {
+            try { if (mapMusicPlayer.isPlaying()) mapMusicPlayer.pause(); }
+            catch (IllegalStateException ignored) { }
+        }
     }
 
     /** Resume effects after the Activity returns to the foreground. */
@@ -316,6 +425,7 @@ public final class Mir2AudioEngine implements Closeable {
         activityPaused = false;
         soundPool.autoResume();
         if (bgmPlayer != null && bgmPrepared) startBgmLocked(bgmPlayer);
+        if (mapMusicPlayer != null && mapMusicPrepared) startMapMusicLocked(mapMusicPlayer);
     }
 
     public synchronized int cachedSampleCount() {
@@ -379,6 +489,7 @@ public final class Mir2AudioEngine implements Closeable {
         closed = true;
         samples.clear();
         stopBgmLocked();
+        stopMapMusicLocked();
         soundPool.release();
     }
 }
