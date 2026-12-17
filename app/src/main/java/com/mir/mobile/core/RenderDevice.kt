@@ -18,6 +18,9 @@ class RenderDevice(private val onFrame:(SpriteBatch)->Unit={}): GLSurfaceView.Re
     var height=1; private set
 
     override fun onSurfaceCreated(gl:GL10?,config:EGLConfig?) {
+        // A newly-created EGL context invalidates every previous texture/FBO/program name.
+        surfaces.clear()
+        batch.onContextLost()
         GLES20.glClearColor(0f,0f,0f,1f)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         batch.create()
