@@ -11,11 +11,14 @@ class MapSceneRenderer(
     private val map: MapData,
     private val tileWidth: Float = 48f,
     private val tileHeight: Float = 32f,
-    private val frameFor: (layer: Int, frameId: Int) -> Bitmap?
+    private val frameFor: (layer: Int, frameId: Int) -> Bitmap?,
+    private val backdrop: Bitmap? = null
 ) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     fun draw(canvas: Canvas, cameraX: Float, cameraY: Float) {
+        canvas.drawColor(android.graphics.Color.BLACK)
+        backdrop?.let { canvas.drawBitmap(it, null, RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()), paint) }
         val centerX = canvas.width / 2f
         val centerY = canvas.height / 2f
         val columns = (canvas.width / tileWidth).toInt() + 4
@@ -35,8 +38,7 @@ class MapSceneRenderer(
                     val bitmap = frameFor(layer, id) ?: continue
                     val screenX = centerX + (x - cameraX) * tileWidth
                     val screenY = centerY + (y - cameraY) * tileHeight
-                    val dst = RectF(screenX, screenY, screenX + tileWidth, screenY + tileHeight)
-                    canvas.drawBitmap(bitmap, null, dst, paint)
+                    canvas.drawBitmap(bitmap, screenX, screenY, paint)
                 }
             }
         }
