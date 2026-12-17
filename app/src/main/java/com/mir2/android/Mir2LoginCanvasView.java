@@ -58,6 +58,7 @@ public final class Mir2LoginCanvasView extends View {
     private Mir2MockLoginSession session = new Mir2MockLoginSession();
     private Mir2WorldScene worldScene;
     private Mir2CombatWorld savedCombatWorld;
+    private boolean savedRunMode;
     private boolean joystickActive;
     private int activeJoystickPointerId = MotionEvent.INVALID_POINTER_ID;
     private int joystickDirection = -1;
@@ -223,7 +224,9 @@ public final class Mir2LoginCanvasView extends View {
                 savedCombatWorld = null;
                 if (saved != null && worldScene.canRestoreCombatWorld(saved)) {
                     worldScene.restoreCombatWorld(saved);
+                    worldScene.setRunMode(savedRunMode);
                 } else {
+                    savedRunMode = false;
                     worldScene.seedLocalMockScenario();
                 }
                 lastWorldFrameTime = SystemClock.uptimeMillis();
@@ -1322,8 +1325,13 @@ public final class Mir2LoginCanvasView extends View {
 
     @Override protected void onDetachedFromWindow() {
         if (worldScene != null) {
-            try { savedCombatWorld = worldScene.combatWorld(); }
-            catch (IOException ignored) { savedCombatWorld = null; }
+            try {
+                savedCombatWorld = worldScene.combatWorld();
+                savedRunMode = worldScene.isRunMode();
+            } catch (IOException ignored) {
+                savedCombatWorld = null;
+                savedRunMode = false;
+            }
         }
         closeWorldScene();
         closeAssets();
