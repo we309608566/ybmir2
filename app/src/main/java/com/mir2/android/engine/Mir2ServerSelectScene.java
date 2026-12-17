@@ -49,9 +49,11 @@ public final class Mir2ServerSelectScene {
             final WzlWzxLibrary.Frame button = required(
                     index == pressedServerIndex ? BUTTON_PRESSED_FRAME : BUTTON_NORMAL_FRAME,
                     index == pressedServerIndex ? "pressed server button" : "server button");
-            float buttonX = panelLeft + (panel.width - button.width) * scale / 2f
-                    - button.offsetX * scale;
-            float buttonY = panelTop + buttonTop(i, servers.size()) * scale
+            // Match the known-good mir2-debug baseline exactly: server buttons
+            // are children of the panel at local (65,100) and (65,145).
+            // Do not center them independently; draw and hit-test share this origin.
+            float buttonX = panelLeft + 65f * scale - button.offsetX * scale;
+            float buttonY = panelTop + (100f + i * 45f) * scale
                     - button.offsetY * scale;
             final float visibleButtonX = buttonX + button.offsetX * scale;
             final float visibleButtonY = buttonY + button.offsetY * scale;
@@ -76,12 +78,11 @@ public final class Mir2ServerSelectScene {
         float panelLeft = (CanvasViewport.LOGICAL_WIDTH - panel.width * scale) / 2f;
         float panelTop = (CanvasViewport.LOGICAL_HEIGHT - panel.height * scale) / 2f;
         WzlWzxLibrary.Frame button = required(BUTTON_NORMAL_FRAME, "server button");
-        float buttonAnchorX = panelLeft + (panel.width - button.width) * scale / 2f
-                - button.offsetX * scale;
+        float buttonAnchorX = panelLeft + 65f * scale - button.offsetX * scale;
         float buttonWidth = button.width * scale;
         float buttonHeight = button.height * scale;
         for (int i = 0; i < servers.size(); i++) {
-            float buttonAnchorY = panelTop + buttonTop(i, servers.size()) * scale
+            float buttonAnchorY = panelTop + (100f + i * 45f) * scale
                     - button.offsetY * scale;
             // drawFrameScaled adds the frame offset; test the resulting visible rectangle.
             float visibleLeft = buttonAnchorX + button.offsetX * scale;
@@ -108,12 +109,6 @@ public final class Mir2ServerSelectScene {
         WzlWzxLibrary.Frame frame = frames.readFrame(Mir2OriginalUiManifest.SERVER_UI_LIBRARY, index);
         if (frame == null) throw new IOException("original " + label + " frame is missing: " + index);
         return frame;
-    }
-
-    private static float buttonTop(int index, int count) {
-        if (count == 1) return 204f;
-        if (count == 2) return index == 0 ? 190f : 235f;
-        return 100f + index * 45f;
     }
 
     private static int statusColor(int status) {
