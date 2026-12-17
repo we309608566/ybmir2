@@ -75,7 +75,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             host = endpoint.host,
             port = endpoint.port,
             onFrame = { frame -> flowRef.onFrame(frame) },
-            onError = { error -> runOnUiThread { Log.e("Mir2", "服务器连接失败", error) } }
+            onError = { error -> runOnUiThread { flowRef.connectionFailed(error) } }
         )
         flowRef = LoginFlow(
             gate,
@@ -185,7 +185,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 )
                 scenes.switchTo(gameScene!!)
             }
-            LoginFlow.State.ERROR -> Log.e("Mir2", "Login flow failed")
+            LoginFlow.State.ERROR -> {
+                val loginScene = scenes.activeScene() as? SceneLogin ?: createLoginScene().also { scenes.switchTo(it) }
+                loginScene.showStatus("连接服务器失败，请检查服务器地址")
+            }
             else -> Unit
         }
     }
