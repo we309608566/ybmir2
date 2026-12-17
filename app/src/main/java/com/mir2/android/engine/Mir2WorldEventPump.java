@@ -27,6 +27,7 @@ public final class Mir2WorldEventPump implements AutoCloseable {
     private final AtomicBoolean running = new AtomicBoolean();
     private Thread worker;
     private boolean stopping;
+    private long generation;
 
     public Mir2WorldEventPump(Mir2MockLoginSession session, Executor callbackExecutor,
                               Listener listener, int pollTimeoutMs) {
@@ -44,8 +45,11 @@ public final class Mir2WorldEventPump implements AutoCloseable {
 
     /** Starts one daemon receiver; repeated starts while active are harmless. */
     public synchronized void start() {
-        if (stopping || !running.compareAndSet(false, true)) return;
-        worker = new Thread(this::runLoop, "mir2-rungate-events");
+        if (stopping || running.get() || (worker != null && worker.isAlive())) return;
+        if (worker != null) worker = null;
+        final long runGeneration = ++generation;
+        running.set(true);
+        worker = new Thread(() -> runLoop(runGeneration), "mir2-rungate-events");
         worker.setDaemon(true);
         worker.start();
     }
@@ -54,7 +58,11 @@ public final class Mir2WorldEventPump implements AutoCloseable {
         return running.get();
     }
 
-    private void runLoop() {
+    private synchronized boolean isGenerationCurrent(long expectedGeneration) {
+        return generation == expectedGeneration && !stopping;
+    }
+
+    private void runLoop(final long runGeneration) {
         try {
             while (running.get()) {
                 List<Mir2SessionResponse> received = session.pollServerEvents(pollTimeoutMs);
@@ -65,7 +73,9 @@ public final class Mir2WorldEventPump implements AutoCloseable {
                     List<Mir2SessionResponse> immutable =
                             Collections.unmodifiableList(new ArrayList<>(received));
                     callbackExecutor.execute(() -> {
-                        if (running.get()) listener.onEvents(immutable);
+                        if (isGenerationCurrent(runGeneration) && running.get()) {
+                            listener.onEvents(immutable);
+                        }
                     });
                 } else {
                     // Avoid a hot loop for backends that complete empty polls immediately.
@@ -80,18 +90,24 @@ public final class Mir2WorldEventPump implements AutoCloseable {
             }
         } catch (IOException failure) {
             if (running.compareAndSet(true, false)) {
-                callbackExecutor.execute(() -> listener.onFailure(failure));
+                callbackExecutor.execute(() -> {
+                    if (isGenerationCurrent(runGeneration)) listener.onFailure(failure);
+                });
             }
         } catch (RuntimeException failure) {
             if (running.compareAndSet(true, false)) {
                 IOException wrapped = new IOException("RunGate event receiver failed", failure);
-                callbackExecutor.execute(() -> listener.onFailure(wrapped));
+                callbackExecutor.execute(() -> {
+                    if (isGenerationCurrent(runGeneration)) listener.onFailure(wrapped);
+                });
             }
         } finally {
             running.set(false);
             synchronized (this) {
-                if (worker == Thread.currentThread()) worker = null;
-                stopping = false;
+                if (worker == Thread.currentThread()) {
+                    worker = null;
+                    stopping = false;
+                }
             }
         }
     }
@@ -104,6 +120,7 @@ public final class Mir2WorldEventPump implements AutoCloseable {
         Thread current;
         synchronized (this) {
             running.set(false);
+            generation++; // Invalidate callbacks already queued for the old receiver.
             current = worker;
             if (current == null) {
                 stopping = false;
