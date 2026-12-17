@@ -42,6 +42,71 @@ public final class Mir2MonsterSpriteResolver {
     private static final ActionInfo MA14_DIE = new ActionInfo(260, 10, 0, 120);
     private static final ActionInfo MA14_DEATH = new ActionInfo(340, 10, 0, 100);
 
+    private static final class Family {
+        final ActionInfo stand, walk, attack, struck, die, death;
+        Family(ActionInfo stand, ActionInfo walk, ActionInfo attack,
+               ActionInfo struck, ActionInfo die, ActionInfo death) {
+            this.stand = stand; this.walk = walk; this.attack = attack;
+            this.struck = struck; this.die = die; this.death = death;
+        }
+        ActionInfo action(Action action) {
+            switch (action) {
+                case STAND: return stand;
+                case WALK: return walk;
+                case ATTACK: return attack;
+                case STRUCK: return struck;
+                case DIE: return die;
+                case DEATH: return death;
+                default: return null;
+            }
+        }
+    }
+
+    private static final Family MA9 = new Family(
+            new ActionInfo(0, 1, 7, 200), new ActionInfo(64, 6, 2, 120),
+            new ActionInfo(64, 6, 2, 150), new ActionInfo(64, 6, 2, 100),
+            new ActionInfo(0, 1, 7, 140), new ActionInfo(0, 1, 7, 0));
+    private static final Family MA10 = new Family(
+            new ActionInfo(0, 4, 4, 200), new ActionInfo(64, 6, 2, 120),
+            new ActionInfo(128, 4, 4, 150), new ActionInfo(192, 2, 0, 100),
+            new ActionInfo(208, 4, 4, 140), new ActionInfo(272, 1, 0, 0));
+    private static final Family MA11 = new Family(
+            new ActionInfo(0, 4, 6, 200), new ActionInfo(80, 6, 4, 120),
+            new ActionInfo(160, 6, 4, 100), new ActionInfo(240, 2, 0, 100),
+            new ActionInfo(260, 10, 0, 140), new ActionInfo(340, 1, 0, 0));
+    private static final Family MA12 = new Family(
+            new ActionInfo(0, 4, 4, 200), new ActionInfo(64, 6, 2, 120),
+            new ActionInfo(128, 6, 2, 150), new ActionInfo(192, 2, 0, 150),
+            new ActionInfo(208, 4, 4, 160), new ActionInfo(272, 1, 0, 0));
+    private static final Family MA14 = new Family(MA14_STAND, MA14_WALK, MA14_ATTACK,
+            MA14_STRUCK, MA14_DIE, MA14_DEATH);
+    private static final Family MA15 = new Family(
+            MA14_STAND, MA14_WALK, MA14_ATTACK, MA14_STRUCK, MA14_DIE,
+            new ActionInfo(1, 1, 0, 100));
+    private static final Family MA16 = new Family(
+            MA14_STAND, MA14_WALK, new ActionInfo(160, 6, 4, 160), MA14_STRUCK,
+            new ActionInfo(260, 4, 6, 160), new ActionInfo(0, 1, 0, 160));
+    private static final Family MA17 = new Family(
+            new ActionInfo(0, 4, 6, 60), MA14_WALK, MA14_ATTACK, MA14_STRUCK,
+            new ActionInfo(260, 10, 0, 100), new ActionInfo(340, 1, 0, 140));
+    private static final Family MA19 = new Family(
+            MA14_STAND, MA14_WALK, MA14_ATTACK, MA14_STRUCK,
+            new ActionInfo(260, 10, 0, 140), new ActionInfo(340, 1, 0, 140));
+    private static final Family MA20 = new Family(
+            MA14_STAND, MA14_WALK, new ActionInfo(160, 6, 4, 120), MA14_STRUCK,
+            new ActionInfo(260, 10, 0, 100), new ActionInfo(340, 10, 0, 170));
+    private static final Family MA23 = new Family(
+            new ActionInfo(20, 4, 6, 200), new ActionInfo(100, 6, 4, 160),
+            new ActionInfo(180, 6, 4, 100), new ActionInfo(260, 2, 0, 100),
+            new ActionInfo(280, 10, 0, 160), new ActionInfo(0, 20, 0, 100));
+    private static final Family MA24 = new Family(
+            MA14_STAND, MA14_WALK, MA14_ATTACK, new ActionInfo(320, 2, 0, 100),
+            new ActionInfo(340, 10, 0, 140), new ActionInfo(420, 1, 0, 140));
+    private static final Family MA25 = new Family(
+            MA14_STAND, new ActionInfo(70, 10, 0, 200), new ActionInfo(20, 6, 4, 120),
+            new ActionInfo(50, 2, 0, 100), new ActionInfo(60, 10, 0, 200),
+            new ActionInfo(80, 10, 0, 200));
+
     private Mir2MonsterSpriteResolver() { }
 
     /** Returns a WZL/WZX library/frame for a supported race and appearance. */
@@ -49,28 +114,8 @@ public final class Mir2MonsterSpriteResolver {
         if (race < 0 || appearance < 0 || direction < 0 || direction > 7
                 || action == null || animationFrame < 0) return null;
 
-        // Ported from pyq0109/mirgo GetRaceByPM and actor.go.
-        // MA14: 13/14/17/18/23; MA19: 19/20/21/37/40/45/52/53/64-69/73/74/79;
-        // MA20: 41/42. Unsupported race families deliberately retain the marker.
-        boolean ma14 = race == 13 || race == 14 || race == 17 || race == 18 || race == 23;
-        boolean ma19 = race == 19 || race == 20 || race == 21 || race == 37 || race == 40
-                || race == 45 || race == 52 || race == 53 || (race >= 64 && race <= 69)
-                || race == 73 || race == 74 || race == 79;
-        boolean ma20 = race == 41 || race == 42;
-        if (!ma14 && !ma19 && !ma20) return null;
-        ActionInfo info;
-        switch (action) {
-            case STAND: info = MA14_STAND; break;
-            case WALK: info = MA14_WALK; break;
-            case ATTACK: info = MA14_ATTACK; break;
-            case STRUCK: info = MA14_STRUCK; break;
-            case DIE: info = MA14_DIE; break;
-            case DEATH:
-                info = ma19 ? new ActionInfo(340, 1, 0, 140) : MA14_DEATH;
-                break;
-            default: return null;
-        }
-        if (animationFrame >= info.frames) return null;
+        ActionInfo info = actionInfo(race, action);
+        if (info == null || info.frames <= 0 || animationFrame >= info.frames) return null;
 
         int libraryNumber = appearance / 10;
         int offset = appearanceOffset(appearance);
@@ -86,42 +131,37 @@ public final class Mir2MonsterSpriteResolver {
         return info == null ? 0 : info.frames;
     }
 
-    private static ActionInfo actionInfo(int race, Action action) {
-        boolean ma14 = race == 13 || race == 14 || race == 17 || race == 18 || race == 23;
-        boolean ma19 = race == 19 || race == 20 || race == 21 || race == 37 || race == 40
-                || race == 45 || race == 52 || race == 53 || (race >= 64 && race <= 69)
-                || race == 73 || race == 74 || race == 79;
-        boolean ma20 = race == 41 || race == 42;
-        if (!ma14 && !ma19 && !ma20) return null;
-        switch (action) {
-            case STAND: return MA14_STAND;
-            case WALK: return MA14_WALK;
-            case ATTACK: return MA14_ATTACK;
-            case STRUCK: return MA14_STRUCK;
-            case DIE: return MA14_DIE;
-            case DEATH: return ma19 ? new ActionInfo(340, 1, 0, 140) : MA14_DEATH;
+    private static Family familyForRace(int race) {
+        switch (race) {
+            case 9: return MA9;
+            case 10: return MA10;
+            case 11: return MA11;
+            case 12: case 24: return MA12;
+            case 13: case 14: case 17: case 18: case 23: return MA14;
+            case 15: case 22: return MA15;
+            case 16: return MA16;
+            case 30: case 31: return MA17;
+            case 19: case 20: case 21: case 37: case 40: case 45:
+            case 52: case 53: case 64: case 65: case 66: case 67: case 68: case 69:
+            case 73: case 74: case 79: return MA19;
+            case 41: case 42: return MA20;
+            case 48: case 49: return MA23;
+            case 32: return MA24;
+            case 33: return MA25;
             default: return null;
         }
     }
 
+    private static ActionInfo actionInfo(int race, Action action) {
+        if (action == null) return null;
+        Family family = familyForRace(race);
+        return family == null ? null : family.action(action);
+    }
+
     /** Original Delphi action tick interval in milliseconds for supported race families. */
     public static int frameDurationMs(int race, Action action) {
-        if (action == null) return 0;
-        boolean ma14 = race == 13 || race == 14 || race == 17 || race == 18 || race == 23;
-        boolean ma19 = race == 19 || race == 20 || race == 21 || race == 37 || race == 40
-                || race == 45 || race == 52 || race == 53 || (race >= 64 && race <= 69)
-                || race == 73 || race == 74 || race == 79;
-        boolean ma20 = race == 41 || race == 42;
-        if (!ma14 && !ma19 && !ma20) return 0;
-        switch (action) {
-            case STAND: return 200;
-            case WALK: return 160;
-            case ATTACK: return ma20 ? 120 : 100;
-            case STRUCK: return 100;
-            case DIE: return ma19 ? 140 : ma20 ? 100 : 120;
-            case DEATH: return ma19 ? 140 : ma20 ? 170 : 100;
-            default: return 0;
-        }
+        ActionInfo info = actionInfo(race, action);
+        return info == null ? 0 : info.durationMs;
     }
 
     /** Legacy actor appearance offsets; appearance 27 is the original straw-man set. */
