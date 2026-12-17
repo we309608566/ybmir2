@@ -572,6 +572,18 @@ public final class Mir2WorldScene implements Closeable {
         return combatWorld.setNpcDirection(npcId, direction);
     }
 
+    /** Applies the 60-byte server SM_ABILITY player-stat record. */
+    public synchronized void applyServerAbility(byte[] body) throws IOException {
+        ensureOpen();
+        combatWorld.applyServerAbility(body);
+    }
+
+    /** Applies SM_HEALTHSPELLCHANGED to the current player HUD state. */
+    public synchronized void applyServerVitals(int hp, int mp, int maxHp) throws IOException {
+        ensureOpen();
+        combatWorld.applyServerVitals(hp, mp, maxHp);
+    }
+
     /** Applies the confirmed SM_ITEM_SHOW ground-drop record to the active map scene. */
     public synchronized void upsertServerGroundItem(int id, String name, int tileX, int tileY,
                                                     int lookIndex) throws IOException {
