@@ -179,14 +179,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                             mapData,
                             backdrop = backdrop,
                             frameOffset = { layer, frameId ->
-                                val preferred = if (layer == 0) "SmTiles" else "Tiles"
+                                val preferred = when (layer) { 0 -> "Tiles"; 1 -> "SmTiles"; else -> "Objects" }
                                 loadedFrames.frameOffset(preferred, frameId)
-                                    ?: loadedFrames.frameOffset(if (preferred == "Tiles") "SmTiles" else "Tiles", frameId)
+                                    ?: loadedFrames.frameOffset(when (layer) { 0 -> "SmTiles"; 1 -> "Tiles"; else -> "Objects2" }, frameId)
                             }
                         ) { layer, frameId ->
                             val preferred = if (layer == 0) "SmTiles" else "Tiles"
                             loadedFrames.frame(preferred, frameId)
-                                ?: loadedFrames.frame(if (preferred == "Tiles") "SmTiles" else "Tiles", frameId)
+                                ?: loadedFrames.frame(when (layer) { 0 -> "SmTiles"; 1 -> "Tiles"; else -> "Objects2" }, frameId)
                         }.also {
                             Log.i("Mir2", "Loaded map id=0 name=${bichMap.name} dimensions=${mapData.width}x${mapData.height}")
                         }
