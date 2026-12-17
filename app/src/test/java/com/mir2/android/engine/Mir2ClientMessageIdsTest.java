@@ -18,5 +18,10 @@ public class Mir2ClientMessageIdsTest {
         assertEquals(1023, Mir2ProtocolMessageIds.CM_USER_REPAIR_ITEM);
         assertEquals(1024, Mir2ProtocolMessageIds.CM_MERCHANT_QUERY_REPAIR_COST);
         assertEquals(3017, Mir2LocalProtocolServer.CM_SPELL);
+        assertEquals(200, Mir2ProtocolMessageIds.SM_ADD_ITEM);
+        assertEquals(201, Mir2ProtocolMessageIds.SM_BAG_ITEMS);
+        assertEquals(202, Mir2ProtocolMessageIds.SM_DEL_ITEM);
+        assertEquals(203, Mir2ProtocolMessageIds.SM_UPDATE_ITEM);
+        assertEquals(715, Mir2ProtocolMessageIds.SM_STD_ITEMS);
     }
 }
