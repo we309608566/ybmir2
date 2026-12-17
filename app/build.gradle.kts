@@ -2,6 +2,13 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val releaseKeystore = rootProject.file("mir2-release.jks")
+val releaseStorePassword = providers.environmentVariable("MIR2_RELEASE_STORE_PASSWORD").orNull
+val releaseKeyPassword = providers.environmentVariable("MIR2_RELEASE_KEY_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("MIR2_RELEASE_KEY_ALIAS").orNull ?: "mir2-release"
+val hasReleaseSigning = releaseKeystore.isFile && releaseStorePassword != null && releaseKeyPassword != null
+
 android {
     namespace = "com.mir2"
     compileSdk = 35
@@ -17,7 +24,25 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+        }
+    }
 }
+
 dependencies {
     implementation(project(":shared"))
     testImplementation("junit:junit:4.13.2")
