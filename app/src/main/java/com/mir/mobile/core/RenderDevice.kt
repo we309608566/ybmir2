@@ -48,6 +48,9 @@ class RenderDevice(private val onFrame:()->Unit={}): GLSurfaceView.Renderer {
         val fbo=IntArray(1); GLES20.glGenFramebuffers(1,fbo,0); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER,fbo[0])
         GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER,GLES20.GL_COLOR_ATTACHMENT0,GLES20.GL_TEXTURE_2D,tex[0],0)
         check(GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)==GLES20.GL_FRAMEBUFFER_COMPLETE) { "FBO incomplete" }
+        GLES20.glViewport(0,0,w,h)
+        GLES20.glClearColor(0f,0f,0f,0f)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         return Surface(tex[0],fbo[0],w,h).also { surfaces[id]=it; GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER,0) }
     }
     fun bindLayer(id:Int) { val s=checkNotNull(surfaces[id]); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER,s.framebuffer); GLES20.glViewport(0,0,s.width,s.height) }
