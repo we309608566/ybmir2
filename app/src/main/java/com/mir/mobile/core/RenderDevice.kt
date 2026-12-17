@@ -5,6 +5,7 @@ import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import com.mir.mobile.graphics.GpuTextureCache
+import com.mir.mobile.graphics.Libraries
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -124,6 +125,26 @@ class RenderDevice(private val onFrame:(SpriteBatch)->Unit={}): GLSurfaceView.Re
     /** Deletes cached texture names. Invoke only while this EGL context is current. */
     fun clearAssetTextures() {
         gpuTextures.clear { texture -> GLES20.glDeleteTextures(1,intArrayOf(texture),0) }
+    }
+
+    /**
+     * Resolve/decode asynchronously, then upload and draw only on the GL frame thread.
+     * WIL frame x/y values are origin offsets; each decoded bitmap is already one frame.
+     * Returns false while the asset is pending or if its metadata/pixels are inconsistent.
+     */
+    fun drawAsset(
+        libraries:Libraries, libId:String, action:Int, frameIndex:Int,
+        x:Float, y:Float, alpha:Float=1f
+    ):Boolean {
+        val resolved = libraries.resolveSprite(libId, action, frameIndex) ?: return false
+        val bitmap = libraries.bitmap(libId, action, frameIndex) ?: return false
+        val frame = resolved.frame
+        if (bitmap.isRecycled || frame.w <= 0 || frame.h <= 0 ||
+            bitmap.width != frame.w || bitmap.height != frame.h) return false
+        val texture = textureForBitmap(frame.textureKey, bitmap)
+        batch.draw(texture, x + frame.x, y + frame.y, frame.w.toFloat(), frame.h.toFloat(),
+            CanvasSpec.DESIGN_WIDTH, CanvasSpec.DESIGN_HEIGHT, alpha)
+        return true
     }
 
     fun cachedAssetTextureCount():Int = gpuTextures.size()
