@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.util.LruCache
 import com.mir2.core.resource.WilDecodeException
+import com.mir2.core.resource.WixIndexException
 import com.mir2.core.resource.WilFrameDecoder
 import com.mir2.core.resource.WixIndex
 import java.io.File
@@ -49,6 +50,9 @@ class WilWixBitmapRepository(
                     val bitmap = Bitmap.createBitmap(frame.argb, frame.width, frame.height, Bitmap.Config.ARGB_8888)
                     synchronized(cache) { cache.put(key, bitmap) }
                     bitmap
+                } catch (error: WixIndexException) {
+                    Log.e(TAG, "WIX_INDEX_ERROR code=${error.error.code} file=$baseName image=$imageNumber", error)
+                    null
                 } catch (error: WilDecodeException) {
                     Log.e(TAG, "WIL_DECODE_ERROR code=${error.error.code} file=$baseName image=$imageNumber", error)
                     null
