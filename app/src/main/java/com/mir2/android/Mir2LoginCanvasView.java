@@ -193,6 +193,17 @@ public final class Mir2LoginCanvasView extends View {
             worldScene.clearServerActors();
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_SAY) {
+            String message = event.body == null ? "" : event.body.trim();
+            if (!message.isEmpty()) {
+                Toast.makeText(getContext(), message, Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        if (event.ident == Mir2ProtocolMessageIds.SM_MERCHANT_DIALOG_CLOSE) {
+            Toast.makeText(getContext(), "商人对话已关闭", Toast.LENGTH_SHORT).show();
+            return;
+        }
         final int actorId = event.recog;
         if (actorId == session.worldActorId()) return;
         if (event.ident == Mir2ProtocolMessageIds.SM_HIDE
