@@ -4,6 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
 import com.mir2.shared.Protocol
+import com.mir2.shared.MovementCodec
 
 class World(private val db: Db, private val collisionMap: CollisionMap? = null) {
     data class Session(var account: String? = null, var character: Db.Character? = null)
@@ -30,7 +31,7 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     }
 
     fun broadcastMove(sequence: Int, x: Int, y: Int) {
-        val bytes = Protocol.encode(Protocol.Frame(Protocol.Command.MOVE, sequence, ByteBuffer.allocate(8).putInt(x).putInt(y).array()))
+        val bytes = Protocol.encode(Protocol.Frame(Protocol.Command.MOVE, sequence, MovementCodec.encodePosition(MovementCodec.Position(x, y))))
         connections.values.forEach { channel ->
             try {
                 synchronized(channel) {
