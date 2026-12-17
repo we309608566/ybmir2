@@ -297,6 +297,13 @@ public final class Mir2TcpSessionBackend implements Mir2SessionBackend, AutoClos
         trace.add("CMEAT makeIndex=" + makeIndex);
     }
 
+    /** Sends Delphi CMDropGold: Recog=amount. */
+    @Override public synchronized void dropGold(int amount) throws IOException {
+        if (amount <= 0) throw new IllegalArgumentException("gold drop amount must be positive");
+        transport.sendRequest(Mir2LocalProtocolServer.CM_DROP_GOLD, amount, 0, 0, 0, new byte[0]);
+        trace.add("CMDROPGOLD amount=" + amount);
+    }
+
     /** Sends Delphi CMDropItem: Recog=MakeIndex, Param=quantity. */
     @Override public synchronized void dropItem(int makeIndex, int quantity) throws IOException {
         if (makeIndex <= 0 || quantity <= 0 || quantity > 0xffff) {
