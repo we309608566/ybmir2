@@ -40,7 +40,8 @@ class Gate(private val dbWorld: World) {
                     input.get() // direction
                     val x = input.short.toInt()
                     val y = input.short.toInt()
-                    val moved = dbWorld.move(session, x, y)
+                    val running = frame.payload.size > 5 && frame.payload[5].toInt() != 0
+                    val moved = dbWorld.move(session, x, y, running)
                     if (moved == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("角色未进入地图"))
                     else dbWorld.broadcastMove(frame.sequence, moved.x, moved.y)
                 }
