@@ -69,7 +69,9 @@ class Gate(private val dbWorld: World) {
     }
 
     private fun send(channel: SocketChannel, command: Protocol.Command, sequence: Int, payload: ByteArray) {
-        val buffer = ByteBuffer.wrap(Protocol.encode(Protocol.Frame(command, sequence, payload)))
-        while (buffer.hasRemaining()) channel.write(buffer)
+        synchronized(channel) {
+            val buffer = ByteBuffer.wrap(Protocol.encode(Protocol.Frame(command, sequence, payload)))
+            while (buffer.hasRemaining()) channel.write(buffer)
+        }
     }
 }
