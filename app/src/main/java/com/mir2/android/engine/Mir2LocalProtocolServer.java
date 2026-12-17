@@ -17,6 +17,7 @@ public final class Mir2LocalProtocolServer {
             CM_SEL_CHR = 103, CM_SELECT_SERVER = 104;
     public static final int CM_PROTOCOL = 2000, CM_ID_PASSWORD = 2001, CM_REGISTER_ACCOUNT = 2002, CM_CHANGE_PASSWORD = 2003;
     public static final int CM_PICKUP = 1001, CM_OPEN_DOOR = 1002;
+    public static final int CM_CLICK_NPC = 1010, CM_MERCHANT_DIALOG_SELECT = 1011;
     public static final int CM_WALK = 3011, CM_RUN = 3013;
     public static final int CM_HIT = 3014, CM_HEAVY_HIT = 3015;
     public static final int SM_HIT = 14, SM_HEAVY_HIT = 15;
