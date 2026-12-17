@@ -114,7 +114,20 @@ public final class Mir2LoginCanvasView extends View {
 
     private void stopOriginalBgm() {
         Mir2AudioEngine engine = audioEngine;
-        if (engine != null) engine.stopBgm();
+        if (engine != null) {
+            engine.stopBgm();
+            engine.stopMapMusic();
+        }
+    }
+
+    /** Called when the session receives SM_MAPDESCRIPTION; Recog is the original MP3 music ID. */
+    public synchronized void onServerMapDescription(int mapMusicId) {
+        Mir2AudioEngine engine = audioEngine;
+        if (engine == null) return;
+        try { engine.playMapMusic(mapMusicId); }
+        catch (IOException | RuntimeException ignored) {
+            // Missing map music is optional and must not block map entry or movement.
+        }
     }
 
     @Override protected void onAttachedToWindow() {
