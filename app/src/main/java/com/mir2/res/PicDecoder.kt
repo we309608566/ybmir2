@@ -1,7 +1,6 @@
 package com.mir2.res
 
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.util.Log
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -29,38 +28,14 @@ object PicDecoder {
                 raf.seek(header.payloadOffset)
                 ByteArray(header.compressedSize).also { raf.readFully(it) }
             }
-            val bpp = if (header.is16Bit) 2 else 1
-            val rowBytes = header.width * bpp
+            val bytesPerPixel = if (header.is16Bit) 2 else 1
+            val rowBytes = header.width * bytesPerPixel
             val stride = ((rowBytes + 3) / 4) * 4
-            val expected = stride.toLong() * header.height
-            require(expected in 1..(64L * 1024L * 1024L)) { "WZL decoded frame too large ${header.width}x${header.height}" }
-            val pixelsRaw = InflaterInputStream(ByteArrayInputStream(compressed)).use { input ->
-                val output = ByteArrayOutputStream(expected.toInt())
-                val buffer = ByteArray(8192)
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    output.write(buffer, 0, n)
-                    require(output.size().toLong() <= expected + 4096L) { "WZL decompression exceeded frame bounds" }
-                }
-                output.toByteArray()
-            }
-            require(pixelsRaw.size >= expected) {
-                "WZL decompressed bytes truncated expected=$expected actual=${pixelsRaw.size} file=${file.name}"
-            }
-            val pixels = IntArray(header.width * header.height)
-            for (row in 0 until header.height) {
-                val y = header.height - 1 - row
-                val rowStart = row * stride
-                for (x in 0 until header.width) {
-                    val color = if (header.is16Bit) {
-                        val at = rowStart + x * 2
-                        val value = (pixelsRaw[at].toInt() and 0xff) or ((pixelsRaw[at + 1].toInt() and 0xff) shl 8)
-                        Color.rgb((value and 0xF800) ushr 8, (value and 0x07E0) ushr 3, (value and 0x001F) shl 3)
-                    } else palette[pixelsRaw[rowStart + x].toInt() and 0xff]
-                    pixels[y * header.width + x] = color
-                }
-            }
+            val expected = (stride.toLong() * header.height).also {
+                require(it in 1..(64L * 1024L * 1024L)) { "WZL decoded frame too large ${header.width}x${header.height}" }
+            }.toInt()
+            val raw = decompressPayload(compressed, expected)
+            val pixels = decodePixels(header, raw)
             val bitmap = bitmapPool?.acquire(header.width, header.height, Bitmap.Config.ARGB_8888)
                 ?: Bitmap.createBitmap(header.width, header.height, Bitmap.Config.ARGB_8888)
             bitmap.setPixels(pixels, 0, header.width, 0, 0, header.width, header.height)
@@ -69,6 +44,52 @@ object PicDecoder {
             Log.e(TAG, "WZL decode failed file=${file.name} offset=${header.recordOffset}", t)
             return null
         }
+    }
+
+    internal fun decompressPayload(compressed: ByteArray, expectedSize: Int): ByteArray {
+        require(expectedSize > 0)
+        val decoded = InflaterInputStream(ByteArrayInputStream(compressed)).use { input ->
+            val output = ByteArrayOutputStream(expectedSize)
+            val buffer = ByteArray(8192)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                output.write(buffer, 0, n)
+                require(output.size() <= expectedSize + 4096) { "WZL decompression exceeded frame bounds" }
+            }
+            output.toByteArray()
+        }
+        require(decoded.size >= expectedSize) {
+            "WZL decompressed payload truncated expected=$expectedSize actual=${decoded.size}"
+        }
+        return decoded
+    }
+
+    internal fun decodePixels(header: WzlFrameHeader, raw: ByteArray): IntArray {
+        val bpp = if (header.is16Bit) 2 else 1
+        val rowBytes = header.width * bpp
+        val stride = ((rowBytes + 3) / 4) * 4
+        val expected = stride.toLong() * header.height
+        require(header.width > 0 && header.height > 0 && expected <= raw.size.toLong()) {
+            "Invalid WZL raw pixel buffer size=${raw.size} frame=${header.width}x${header.height}"
+        }
+        val pixels = IntArray(header.width * header.height)
+        for (row in 0 until header.height) {
+            val targetY = header.height - 1 - row
+            val rowStart = row * stride
+            for (x in 0 until header.width) {
+                val color = if (header.is16Bit) {
+                    val at = rowStart + x * 2
+                    val value = (raw[at].toInt() and 0xff) or ((raw[at + 1].toInt() and 0xff) shl 8)
+                    val red = (value and 0xF800) ushr 8
+                    val green = (value and 0x07E0) ushr 3
+                    val blue = (value and 0x001F) shl 3
+                    android.graphics.Color.rgb(red, green, blue)
+                } else palette[raw[rowStart + x].toInt() and 0xff]
+                pixels[targetY * header.width + x] = color
+            }
+        }
+        return pixels
     }
 
     private const val TAG = "Mir2PicDecoder"
