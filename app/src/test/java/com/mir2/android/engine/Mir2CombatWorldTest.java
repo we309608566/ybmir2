@@ -8,6 +8,32 @@ import java.util.Collections;
 import static org.junit.Assert.*;
 
 public class Mir2CombatWorldTest {
+    @Test public void exposesAuthoritativeStandardItemDefinitionsToBagActions() {
+        byte[] raw = new byte[2 + 38 + 5];
+        java.nio.ByteBuffer data = java.nio.ByteBuffer.wrap(raw)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        data.putShort(0, (short) 1);
+        data.putShort(2, (short) 77);
+        data.putShort(4, (short) 456);
+        raw[6] = 2; // StdMode
+        raw[39] = 5; // Name length at record offset 37
+        byte[] name = "药水A".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        raw = java.util.Arrays.copyOf(raw, 2 + 38 + name.length);
+        System.arraycopy(name, 0, raw, 40, name.length);
+        raw[39] = (byte) name.length;
+
+        Mir2SessionResponse event = new Mir2SessionResponse(
+                Mir2ProtocolMessageIds.SM_STD_ITEMS, 0, 0, 0, 0,
+                new String(raw, java.nio.charset.StandardCharsets.ISO_8859_1));
+        java.util.Map<Integer, Mir2StandardItemDecoder.ItemDef> definitions =
+                Mir2StandardItemDecoder.decode(event);
+        Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
+        world.updateServerStandardItems(definitions);
+
+        assertSame(definitions.get(77), world.serverItemDefinition(77));
+        assertNull(world.serverItemDefinition(999));
+        assertEquals("药水A", world.serverItemName(77));
+    }
     @Test public void appliesPackedServerAbilityAndSubsequentHealthSpellUpdates() {
         Mir2CombatWorld world = new Mir2CombatWorld(2, 2, 100, 50, 8, 8);
         java.nio.ByteBuffer ability = java.nio.ByteBuffer.allocate(60)
