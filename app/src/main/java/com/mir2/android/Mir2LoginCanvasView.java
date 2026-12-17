@@ -212,6 +212,11 @@ public final class Mir2LoginCanvasView extends View {
             worldScene.hideServerMapEvent(event.recog);
             return;
         }
+        if (event.ident == Mir2ProtocolMessageIds.SM_SEND_USE_ITEMS) {
+            worldScene.updateServerEquipmentItems(
+                    com.mir2.android.engine.Mir2UseItemsDecoder.decode(event));
+            return;
+        }
         if (event.ident == Mir2ProtocolMessageIds.SM_STD_ITEMS) {
             worldScene.updateServerItemDefs(
                     com.mir2.android.engine.Mir2StandardItemDecoder.decode(event));
