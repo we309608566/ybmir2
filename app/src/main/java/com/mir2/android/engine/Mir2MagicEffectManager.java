@@ -236,10 +236,10 @@ public final class Mir2MagicEffectManager {
                 effect.direction16 = flyDirection16(sx, sy, tx, ty);
                 break;
             case 15: // Delphi mt13: WMon21/WMon22 special animation
-                if (number == 32) {
+                if (number == 31) {
                     effect.library = "Mon21.wzl";
                     effect.baseIndex = 3580;
-                } else if (number == 37) {
+                } else if (number == 36) {
                     effect.library = "Mon22.wzl";
                     effect.baseIndex = 3520;
                 } else {
