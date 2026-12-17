@@ -82,18 +82,11 @@ class WilWixProvider(private val root: AssetRoot) : AssetProvider, AssetBitmapPr
     }
 
     private fun findFile(name: String, extension: String): File? {
-        val candidates = listOf(
-            File(root.directory, "Data"),
-            File(root.directory, "data"),
-            root.directory
-        )
-        for (directory in candidates) {
-            if (!directory.isDirectory) continue
-            val match = directory.listFiles()?.firstOrNull {
-                it.isFile && it.name.equals("$name.$extension", ignoreCase = true)
-            }
-            if (match != null) return match
+        // Qualified IDs such as Map/WemadeMir2/Tiles resolve within the same asset root.
+        if (name.contains('/') || name.contains('\\\\')) {
+            return root.find("$name.$extension")
         }
-        return null
+        return root.find("Data/$name.$extension")
+            ?: root.find("$name.$extension")
     }
 }
