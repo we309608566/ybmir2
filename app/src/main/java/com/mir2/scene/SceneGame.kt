@@ -108,8 +108,9 @@ class SceneGame(
             playerY = nextY
         }
         movementSendAccumulator += deltaNanos
-        if (movementSendAccumulator >= 200_000_000L) {
-            movementSendAccumulator %= 200_000_000L
+        val sendInterval = if (walkRun.isRunning) 175_000_000L else 350_000_000L
+        if (movementSendAccumulator >= sendInterval) {
+            movementSendAccumulator %= sendInterval
             onMove(v.direction8, playerX.toInt(), playerY.toInt(), walkRun.isRunning)
         }
     }
