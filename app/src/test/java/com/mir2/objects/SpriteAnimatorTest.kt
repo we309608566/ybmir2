@@ -70,7 +70,7 @@ class SpriteAnimatorTest {
             directionStride = Int.MAX_VALUE
         )
         assertEquals(Long.MAX_VALUE, clip.durationMs)
-        assertEquals(720L, HumanAnimation.DIE.durationMs)
+        assertEquals(480L, HumanAnimation.DIE.durationMs)
     }
 
     @Test
