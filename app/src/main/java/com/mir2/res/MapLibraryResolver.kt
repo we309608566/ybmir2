@@ -13,7 +13,7 @@ object MapLibraryResolver {
     }
 
     fun objects(area: Int): String {
-        require(area in 0..254) { "Invalid map object area: $area" }
+        require(area in 0..255) { "Invalid map object area: $area" }
         return if (area == 0) "Objects" else "Objects${area + 1}"
     }
 }
