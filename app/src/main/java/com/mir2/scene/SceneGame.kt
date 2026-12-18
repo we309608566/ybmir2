@@ -137,18 +137,6 @@ class SceneGame(
         objectLayer.draw(canvas) { target, payload -> (payload as? Drawable)?.draw(target) }
         doorLayer.draw(canvas) { _, _ -> }
         bodyLayer.draw(canvas)
-        val playerSprite = frameForLibrary("Hum", 0)
-        if (playerSprite != null) {
-            paint.color = Color.WHITE
-            paint.alpha = 255
-            val offset = frameOffsetForLibrary("Hum", 0) ?: (0 to 0)
-            val left = 480f - playerSprite.width / 2f + offset.first
-            val top = 270f + 16f - playerSprite.height + offset.second
-            canvas.drawBitmap(playerSprite, left, top, paint)
-        } else {
-            paint.color = Color.rgb(220, 195, 150)
-            canvas.drawCircle(480f, 270f, 13f, paint)
-        }
         effectLayer.draw(canvas)
         weatherLayer.draw(canvas, System.nanoTime())
         paint.textSize = 15f
