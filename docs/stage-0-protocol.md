@@ -869,3 +869,23 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 - `StartService` 同时启动上游 ClientSocket 和面向客户端的 ServerSocket；配置包含 ServerAddr/ServerPort 与 GateAddr/GatePort。SelGate 是转发网关，不负责账号数据库认证或角色数据裁决。
 
 **边界：** LoginGate 服务登录/选服前的账号连接转发；SelGate 是选服后角色连接转发。两者都复用 `%`、`$` 控制帧和 `*` 流控标记，但会话数组、Socket 连接和服务生命周期相互独立。
+
+
+## 客户端角色操作请求格式（ClMain 发送端已核实）
+
+来源：[Client/ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas)，固定提交 `98711dad31567d9a7e272956f6c5a2487000848b`；消息 ID 定义见 `Common/Grobal2.pas:114-118,263-274)。
+
+| 操作 | 消息 ID | 附加体（EncodeString 前的原始 Delphi 字符串） |
+|---|---:|---|
+| 查询角色 | `CM_QUERYCHR=100` | `LoginId/Certification` |
+| 创建角色 | `CM_NEWCHR=101` | `uid/uname/shair/sjob/ssex` |
+| 删除角色 | `CM_DELCHR=102` | `chrname` |
+| 选择角色 | `CM_SELCHR=103` | `LoginId/chrname` |
+
+- 四类请求均以 `MakeDefaultMsg(ID,0,0,0,0)` 创建消息头；发送内容为 `EncodeMessage(msg) + EncodeString(body)`，再由 `SendSocket` 加入客户端帧。
+- 角色选择前客户端保存 `CharName`；查询角色在选服连接建立并等待开门动画后触发。重新连接选角时，客户端重置游戏变量、回到 `stSelectChr`，重连到保存的 SelChr 地址/端口，再查询角色。
+- 共享消息定义同时列出响应 ID：`SM_QUERYCHR=520`、`SM_NEWCHR_SUCCESS/FAIL=521/522`、`SM_DELCHR_SUCCESS/FAIL=523/524`、`SM_STARTPLAY=525`、`SM_STARTFAIL=526`、`SM_QUERYCHR_FAIL=527`、`SM_OUTOFCONNECTION=528`。这些是 ID 常量证据；每个响应的参数字段、附加体布局和处理状态还需从客户端接收分发与 M2/DB 调用链逐个确认。
+- `TQueryChr` 是 packed record：`btClass`、`btHair`、`btGender`、`btLevel` 四个 Byte，后接 `String[19]`（Delphi ShortString，占 20 bytes），记录总长度为 24 bytes。它是角色查询记录的候选结构定义；仍需找到具体发送/接收代码确认每条消息实际如何打包该记录。
+- DBServer 的 `IDSocCli.pas` 不是角色列表业务处理器，而是 GameCenter/服务端全局会话管理连接：处理 `SS_OPENSESSION=100`、`SS_CLOSESESSION=101`、`SS_KEEPALIVE=104`，其内部帧为 `(<ident>/<body>)`。会话打开体拆为账号、SessionID、计费/状态字段、IP，并登记全局会话状态；不能把该内部会话协议误当作 CM_QUERYCHR/CM_NEWCHR 的角色业务协议。
+
+**本轮边界：** 已冻结四种角色操作的客户端发送字段与消息 ID，以及响应 ID 常量；角色响应数据结构和服务端实际业务处理入口仍待继续追踪。特别是创建角色的 `uid/uname/shair/sjob/ssex` 各字段语义和取值编码尚未从服务端验证，不得自行赋予新含义。
