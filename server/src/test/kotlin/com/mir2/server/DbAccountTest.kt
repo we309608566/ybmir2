@@ -1,0 +1,26 @@
+package com.mir2.server
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class DbAccountTest {
+    @Test
+    fun registersUniqueAccountsAndChangesPasswordOnlyWithCorrectOldPassword() {
+        val file = File.createTempFile("mir2-account", ".db")
+        try {
+            Db(file).use { db ->
+                assertTrue(db.registerAccount("tester", "first-pass"))
+                assertFalse(db.registerAccount("tester", "another-pass"))
+                assertTrue(db.authenticate("tester", "first-pass"))
+                assertFalse(db.changePassword("tester", "wrong-pass", "new-pass"))
+                assertTrue(db.changePassword("tester", "first-pass", "new-pass"))
+                assertFalse(db.authenticate("tester", "first-pass"))
+                assertTrue(db.authenticate("tester", "new-pass"))
+            }
+        } finally {
+            file.delete()
+        }
+    }
+}
