@@ -23,7 +23,8 @@ class SceneGame(
     frameForHandle: (Int) -> android.graphics.Bitmap? = { null },
     private val frameForLibrary: (String, Int) -> android.graphics.Bitmap? = { _, _ -> null },
     private val frameOffsetForLibrary: (String, Int) -> Pair<Int, Int>? = { _, _ -> null },
-    private val onMapPreloadRegion: (centerX: Int, centerY: Int) -> Unit = { _, _ -> }
+    private val onMapPreloadRegion: (centerX: Int, centerY: Int) -> Unit = { _, _ -> },
+    private val onMapPreloadCancel: () -> Unit = {}
 ) : Scene {
     @Volatile private var mapRenderer: MapSceneRenderer? = mapRenderer
     @Volatile private var miniMap: MiniMap? = mapRenderer?.map?.let { MiniMap(it) }
@@ -72,6 +73,15 @@ class SceneGame(
 
     init {
         requestMapPreload()
+    }
+
+    override fun onEnter() {
+        requestMapPreload()
+    }
+
+    override fun onExit() {
+        cancelInput()
+        onMapPreloadCancel()
     }
     private var movementSendAccumulator = 0L
     private enum class PlayerAnimation { STAND, WALK, RUN }
