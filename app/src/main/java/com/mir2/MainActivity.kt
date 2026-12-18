@@ -329,7 +329,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     preloadUiFrames(loadedFrames)
                     val mapEntries = MapInfoReader.read(store.mapDirectory())
                     val bichMap = mapEntries.firstOrNull { it.id == 0 }
-                    val loadedMapRenderer = if (bichMap != null && bichMap.mapFile.isFile) {
+                        ?: throw IllegalStateException("MapInfo.txt does not contain required map ID 0 (比奇省)")
+                    require(bichMap.mapFile.isFile) {
+                        "Required BiQi map file is missing: ${bichMap.mapFile.absolutePath}"
+                    }
+                    val loadedMapRenderer = if (bichMap.mapFile.isFile) {
                         val mapData = MapReader.readMap(bichMap.mapFile)
                         preloadMapFrames(loadedFrames, mapData, 100, 100)
                         val backdrop = bichMap.backdropName?.let { loadBackdrop(store, it) }
@@ -355,8 +359,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                             Log.i("Mir2", "Loaded map id=0 name=${bichMap.name} dimensions=${mapData.width}x${mapData.height}")
                         }
                     } else {
-                        Log.e("Mir2", "Bich map id=0 not found in ${store.mapDirectory().absolutePath}")
-                        null
+                        throw IllegalStateException("Required BiQi map ID 0 is unavailable")
                     }
                     ResourceBundle(store, loadedFrames, loadedMapRenderer)
                 }
@@ -365,7 +368,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 mapRenderer = bundle.mapRenderer
                 gameScene?.updateMapRenderer(bundle.mapRenderer)
             } catch (t: Throwable) {
-                Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/data", t)
+                resourceLoadAttempted = false
+                Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/data and /sdcard/mir2/map", t)
             }
         }
     }
