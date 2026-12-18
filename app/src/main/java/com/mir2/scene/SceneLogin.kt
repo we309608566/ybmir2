@@ -4,8 +4,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Bitmap
 
-class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> Unit = {}, private val onCredentials: () -> Unit = {}) : Scene {
+class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> Unit = {}, private val onCredentials: () -> Unit = {}, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }) : Scene {
     private val button = RectF(405f, 350f, 555f, 405f)
     private val settings = RectF(680f, 450f, 920f, 510f)
     private val accountField = RectF(400f, 215f, 625f, 260f)
@@ -19,6 +20,14 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
 
     override fun draw(canvas: Canvas) {
         canvas.drawColor(Color.rgb(18, 14, 10))
+        val background = frameFor("ChrSel", 22) ?: frameFor("ChrSel", 0)
+        if (background != null) {
+            val scale = minOf(960f / background.width, 540f / background.height)
+            val width = background.width * scale
+            val height = background.height * scale
+            canvas.drawBitmap(background, null, RectF((960f - width) / 2f, (540f - height) / 2f,
+                (960f + width) / 2f, (540f + height) / 2f), paint)
+        }
         paint.color = Color.rgb(196, 172, 122)
         paint.textSize = 34f
         paint.textAlign = Paint.Align.CENTER
