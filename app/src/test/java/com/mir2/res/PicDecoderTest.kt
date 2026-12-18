@@ -28,6 +28,23 @@ class PicDecoderTest {
     }
 
     @Test
+    fun rejectsAnEmptyIndexedRawFrameRegion() {
+        val file = File.createTempFile("mir2-empty-frame", ".wzl")
+        try {
+            file.writeBytes(ByteArray(64))
+            val header = WzlFrameHeader(
+                false, 2, 1, 0, 0, 0, 0, 16,
+                payloadCapacity = 0
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                PicDecoder.readFramePayload(file, header, minimumSize = 2, maximumSize = 4)
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun rejectsCompressedFramePayloadThatWouldOverlapTheNextIndexedFrame() {
         val file = File.createTempFile("mir2-compressed-boundary", ".wzl")
         try {
