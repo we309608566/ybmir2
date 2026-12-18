@@ -86,6 +86,18 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
     }
 
     @Synchronized
+    fun character(account: String, name: String): Character? {
+        connection.prepareStatement("SELECT name,job,level,map_id,x,y FROM characters WHERE account=? AND name=? LIMIT 1").use { ps ->
+            ps.setString(1, account)
+            ps.setString(2, name)
+            ps.executeQuery().use { rs ->
+                if (!rs.next()) return null
+                return Character(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6))
+            }
+        }
+    }
+
+    @Synchronized
     fun updatePosition(name: String, x: Int, y: Int) {
         connection.prepareStatement("UPDATE characters SET x=?,y=? WHERE name=?").use { ps ->
             ps.setInt(1, x); ps.setInt(2, y); ps.setString(3, name); ps.executeUpdate()
