@@ -81,7 +81,7 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
         session.character = selected
         return selected
     }
-    fun move(session: Session, x: Int, y: Int, running: Boolean, direction: Int? = null): Db.Character? {
+    fun move(session: Session, direction: Int, x: Int, y: Int, running: Boolean): Db.Character? {
         val character = session.character ?: return null
         val maxX = (collisionMap?.width?.minus(1) ?: 255).coerceAtLeast(0)
         val maxY = (collisionMap?.height?.minus(1) ?: 255).coerceAtLeast(0)
@@ -93,14 +93,14 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
         val maxStep = if (running) 2 else 1
         if (kotlin.math.abs(dx) > maxStep || kotlin.math.abs(dy) > maxStep) return null
         if (dx != 0 || dy != 0) {
-            if (direction != null) {
+            run {
                 if (direction !in 0..7) return null
                 val directionSigns = arrayOf(
                     0 to -1, 1 to -1, 1 to 0, 1 to 1,
                     0 to 1, -1 to 1, -1 to 0, -1 to -1
                 )[direction]
-                if ((dx.compareTo(0) != 0 && dx.sign() != directionSigns.first) ||
-                    (dy.compareTo(0) != 0 && dy.sign() != directionSigns.second) ||
+                if ((dx.compareTo(0) != 0 && dx.compareTo(0) != directionSigns.first) ||
+                    (dy.compareTo(0) != 0 && dy.compareTo(0) != directionSigns.second) ||
                     (directionSigns.first == 0 && dx != 0) ||
                     (directionSigns.second == 0 && dy != 0)) return null
             }
