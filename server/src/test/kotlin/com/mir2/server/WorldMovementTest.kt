@@ -44,6 +44,7 @@ class WorldMovementTest {
                 assertTrue(world.login(session, "123456", "123456"))
                 val character = world.selectCharacter(session)!!
                 assertEquals(100, character.x)
+                assertNull(world.move(session, 2, 101, 100, running = false))
                 assertNotNull(world.enterMap(session))
 
                 assertNotNull(world.move(session, 2, 101, 100, running = false))
