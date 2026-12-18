@@ -79,3 +79,16 @@
 | Client `MapUnit.pas` / `LoadMapArr` | `client/assets/map` | MAP 头后按 X 列读取，每列长度为 TMapInfo 大小乘地图高度；围绕玩家坐标加载局部窗口 | [MapUnit.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MapUnit.pas): 31-47、139-187、约 278 起（LoadMap/CanMove，需按完整源码行号复核） | 源码已核实；真实 MAP 样本验证待完成 |
 
 **参考仓库纪律修正：**此前文件中曾残留 `pyq0109/mirgo` 的辅助索引说明。该仓库不属于当前允许的两个参考仓库，已从本文件的参考依据中移除；后续研究不再使用。
+
+## WIL/WIX 原版读取器职责映射（新增）
+
+| Delphi 单元/函数 | 新模块目标 | 已核实职责 | 证据（固定 commit 行号） | 状态 |
+|---|---|---|---|---|
+| Client `wmUtil.pas` / `TWMImageHeader`、`TWMImageInfo`、`TWMIndexHeader` | `client-assets-wil` | 定义 WIL 主头、帧头和 WIX 索引头；普通 Delphi record，含 ShortString 与 Win32 指针字段 | [wmUtil.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/wmUtil.pas): 8-43 | 源码已核实；结构尺寸按 Win32 Delphi 对齐推导，样本待验 |
+| Client `WIL.pas` / `TWMImages.Initialize` | `client-assets-wil` | 打开 WIL，读图像头；VerFlag=0 回退 4 bytes 进入旧版头长分支；派生同名 WIX 路径，加载调色板和索引/全量数据 | [WIL.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/WIL.pas): 137-201 | 源码已核实 |
+| Client `WIL.pas` / `LoadPalette`、`LoadIndex` | `client-assets-wil` | 按版本读取 256×TRgbQuad 调色板；WIX 头后按 IndexCount 读取 4-byte 文件偏移表，运行时代码未使用声明的 Size 字段 | [WIL.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/WIL.pas): 281-350 | 源码已核实 |
+| Client `WIL.pas` / `LoadDxImage`、`LoadBmpImage` | `client-assets-wil` | 按 WIX 偏移 Seek WIL；读取帧宽高/绘制偏移；解码 8-bit 调色板像素；缓存 Surface/Bitmap；透明色键 0 | [WIL.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/WIL.pas): 380-449、约 565-690 | 源码已核实；两条像素 stride 分支待样本验证 |
+| Client `ClMain.pas` / `LoadWMImagesLib`、`InitWMImagesLib` | `client-assets-catalog` | 先注册/配置图像库，再在 DXDraw 初始化阶段赋 DDraw 并调用各库 Initialize；图像库实例生命周期由客户端主窗体管理 | [ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas): 484-488、850-980 | 源码已核实 |
+
+**资源格式口径更新：**指定 Delphi commit 的实际 WIL.pas 读取器明确打开 `.WIL` 并派生同名 `.WIX`。因此当前 ybmir2 资源格式实现口径固定为 WIL/WIX；不得引入 WZL/WZX 或格式 auto 探测。十周年本地样本是否完全符合该读取器的版本分支、索引数量与像素步长，仍须实际扫描验证。
+
