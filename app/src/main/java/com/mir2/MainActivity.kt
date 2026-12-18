@@ -204,7 +204,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val passwordInput = EditText(this).apply {
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            hint = "新密码"
+            hint = "新密码（至少6位）"
         }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -228,7 +228,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun showChangePasswordDialog() {
-        val accountInput = EditText(this).apply { setSingleLine(true); hint = "账号"; setText("123456") }
+        val accountInput = EditText(this).apply {
+            setSingleLine(true)
+            hint = "账号"
+            setText((scenes.activeScene() as? SceneLogin)?.credentials()?.first ?: "123456")
+        }
         val oldInput = EditText(this).apply {
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
