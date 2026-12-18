@@ -24,4 +24,17 @@ class MapWalkabilityTest {
         assertTrue(map.isPassable(3, 0))
         assertFalse(map.isWalkable(-1, 0))
     }
+    @Test
+    fun traversalRejectsClosedDoorsAndBlockedIntermediateTiles() {
+        val map = MapData(
+            3, 1, arrayOf(
+                SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0),
+                SmTile(0, 0, 0, 0x80, 0, 0, 0, 0, 0),
+                SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
+            )
+        )
+        assertFalse(map.canTraverse(0, 0, 2, 0))
+        assertTrue(map.canTraverse(0, 0, 0, 0))
+    }
+
 }
