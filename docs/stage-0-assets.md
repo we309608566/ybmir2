@@ -622,3 +622,39 @@
 - 地图世界逻辑坐标单位为 40（`LOGICALMAPUNIT`）；地图格渲染步进为 48×32（`UNITX/UNITY`）。它们不是同一套坐标单位。
 - `wBkImg`、`wMidImg`、`wFrImg` 的图像索引以 1 为起始，0 表示不绘制；Android 取帧时需要减 1，并保留最高位的通行标志语义。
 - 上述通行与渲染逻辑来自固定 Delphi 源码；具体资源分区、帧内容、动画效果和透明混合仍需本地十周年素材实测。
+
+
+## 地图缓存读取边界、视口范围与场景消息时序（追加）
+
+来源：固定 Delphi commit `98711dad31567d9a7e272956f6c5a2487000848b`，`GameOfMir/Client/MapUnit.pas`、`PlayScn.pas`、`ClMain.pas`。
+
+### MAP 缓存读取细节
+- `LoadMapArr` 每次先将整个 `m_MArr` 清零，再打开 `<mapBase><mapName>.map` 并读取 `TMapHeader`。
+- 缓存窗口的起始 X/Y 为 `(center-1)*40`，结束边界为 `(center+2)*40`（结束值不包含）；负起点裁为 0，Y 结束值裁到地图高度。
+- 每个 X 列的字节跨度为 `SizeOf(TMapInfo)*Header.wHeight`；每列从 `headerSize + columnStride*X + recordSize*topY` seek，再连续读取该列的 Y 记录。
+- 源码将 X 结束值设为 `nRx=(nCurrX+2)*40`，但只检查每次列读取的 X 是否小于 Header.wWidth；未将 nRx 显式裁剪到地图宽度。Y 起点只裁负值，Y 结束裁高度。
+- 每次 `FileRead` 的返回字节数没有在此函数中核验；短文件、错误头、异常宽高或文件中途截断时，剩余数组因预先清零而呈现空记录，但不能据此认为源码做了完整损坏文件检测。
+- Android 端应在读取前校验文件至少包含头部、宽高合理、计算偏移使用 64 位防溢出、每列读取长度不超过缓存容量及文件剩余长度；读取不足应明确记录素材损坏，不能静默当作有效空地图。
+- 原版对边缘数据的窗口行为需与合法样本对照：尤其 X 末端未裁剪、Y 边界截断、MAP header 真实大小和实际地图维度。
+
+### 视口与地图 Surface
+- 800 模式视口以主角逻辑格坐标为中心：Left/Top = 主角坐标 - 9，Right = +9，Bottom = +8；1024 模式范围为 -12 至 +12/+15。
+- 每帧先调用 `Map.UpdateMapPos(g_MySelf.m_nRx, g_MySelf.m_nRy)`，再清空对象 Surface、绘制地图缓存 Surface，最后按主角 ShiftX/ShiftY 和固定偏移把地图 Surface 合成到对象 Surface。
+- 地图缓存 Surface 与对象 Surface 分离；视口滚动时由 `DrawTileMap` 检查 ClientRect 是否变化，变化后才重绘 tile map。
+- 地图缓存中背景层从 `wBkImg` 读取偶数格位置，中景层从 `wMidImg` 读取并透明绘制；前景对象不是放入静态地图 Surface，而是在对象 Surface 的逐行绘制阶段处理。
+- 视口坐标、缓存数组局部坐标、世界地图格坐标及屏幕像素坐标需分层保存；不能用同一个 x/y 值在不同坐标系间直接运算。
+
+### 地图切换与新地图出生位置
+- 收到 `SM_NEWMAP` 时，网络处理层清空地图标题，解码 map name，并将 `Param/Tag/Series` 作为 X/Y/黑暗等级交给 PlayScene 消息队列。
+- `TPlayScene.SendMsg(SM_NEWMAP)` 调用 `Map.LoadMap(mapName,x,y)`，设置黑暗等级；若小地图开启则重置小地图索引并请求小地图数据。
+- 对 `SM_NEWMAP`，若主角对象已存在，会将 CurrX/CurrY 和 Rx/Ry 都重设为服务器提供的 X/Y，然后从旧 actor 列表移除，等待后续登录消息重新建立/关联主角。
+- 收到 `SM_LOGON` 时，网络处理层解码 `TMessageBodyWL`，将角色 ID、X/Y、方向、外观/状态交给 PlayScene；随后切换 `stPlayGame` 并请求背包物品列表。
+- 因此新地图位置由 `SM_NEWMAP` 的坐标更新，正式主角对象由 `SM_LOGON` 创建/关联；不能仅凭地图消息就判定游戏场景初始化完成。
+- 若收到 `SM_CHANGEMAP` 时角色仍在移动，客户端暂存消息及解码后的地图名，启动 `WaitMsgTimer`，待移动状态允许后再处理切图。网络层也会在服务器切换期间阻止部分地图对象绘制。
+
+### 移植实现要求
+- 采用有边界的 MAP 列读取器：明确处理文件头、维度、X/Y 裁剪、短读、整型溢出和缓存容量；为正常地图、四边边缘地图、截断文件分别建立测试。
+- 保留两个独立 Surface/渲染阶段：静态 tile map cache（背景/中景）和逐行对象合成（前景、事件、掉落物、角色、飞行效果、光照/特效）。
+- 保留 800/1024 视口分支的原版范围；Android 逻辑画布尺寸变化不能偷偷改变地图格单位。
+- 场景状态机必须等到 `SM_LOGON` 才将正式游戏场景标记为已登录；`SM_NEWMAP` 只更新地图和出生坐标上下文。
+- 本节是源码路径核验和移植风险记录，尚未对用户本地 `mir2/map` 样本进行扫描或二进制验证。
