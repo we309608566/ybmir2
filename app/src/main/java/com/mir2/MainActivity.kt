@@ -537,6 +537,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun startRenderLoop(holder: SurfaceHolder) {
         if (loop != null || !holder.surface.isValid) return
+        mapRenderer?.let { gameScene?.updateMapRenderer(it) }
         loop = Loop(holder, update = { delta -> scenes.update(delta) }) { canvas ->
             canvas2D.begin(canvas) { logical, _ -> scenes.draw(logical) }
         }.also { it.start() }
@@ -546,6 +547,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         gameScene?.cancelInput()
+        cancelMapFramePreload()
         loop?.stop()
         loop = null
     }
@@ -594,6 +596,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onPause() {
         gameScene?.cancelInput()
+        cancelMapFramePreload()
         loop?.stop()
         loop = null
         // Keep the authenticated socket alive across short app backgrounding;
