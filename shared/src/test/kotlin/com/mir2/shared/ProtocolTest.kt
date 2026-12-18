@@ -38,4 +38,17 @@ class MovementCodecTest {
         val position = MovementCodec.Position(100, 101)
         assertEquals(position, MovementCodec.decodePosition(MovementCodec.encodePosition(position)))
     }
+
+    @Test
+    fun joystickMapsAllEightDirectionsClockwiseFromNorth() {
+        assertEquals(0, MovementCodec.direction8(0f, -1f))
+        assertEquals(1, MovementCodec.direction8(1f, -1f))
+        assertEquals(2, MovementCodec.direction8(1f, 0f))
+        assertEquals(3, MovementCodec.direction8(1f, 1f))
+        assertEquals(4, MovementCodec.direction8(0f, 1f))
+        assertEquals(5, MovementCodec.direction8(-1f, 1f))
+        assertEquals(6, MovementCodec.direction8(-1f, 0f))
+        assertEquals(7, MovementCodec.direction8(-1f, -1f))
+        assertEquals(-1, MovementCodec.direction8(0f, 0f))
+    }
 }
