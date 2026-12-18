@@ -129,11 +129,13 @@ class LoginFlow(
                     input.readFully(bytes)
                     bytes.toString(Charsets.UTF_8)
                 } catch (_: Throwable) { "服务器返回错误" }
-                if (state == State.IN_GAME) {
-                    onMovementError(lastErrorMessage ?: "移动请求被拒绝")
-                } else {
-                    state = State.ERROR
-                    onState(state)
+                when (state) {
+                    State.IN_GAME -> onMovementError(lastErrorMessage ?: "移动请求被拒绝")
+                    State.CHARACTER_SELECT -> onNotice(lastErrorMessage ?: "角色操作失败")
+                    else -> {
+                        state = State.ERROR
+                        onState(state)
+                    }
                 }
             }
             else -> Unit
