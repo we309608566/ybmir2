@@ -7,14 +7,15 @@ class CharacterListCodecTest {
     @Test
     fun roundTripsSelectedCharacterAndThreeSlots() {
         val list = listOf(
-            CharacterSummary("战士甲", "战士", 1),
-            CharacterSummary("法师乙", "法师", 8),
-            CharacterSummary("道士丙", "道士", 12)
+            CharacterSummary("战士甲", "战士", 1, "男"),
+            CharacterSummary("法师乙", "法师", 8, "女"),
+            CharacterSummary("道士丙", "道士", 12, "男")
         )
         val decoded = CharacterListCodec.decode(CharacterListCodec.encode(list, 1))
         assertEquals(list, decoded.characters)
         assertEquals(1, decoded.selectedIndex)
         assertEquals("法师乙", decoded.selected?.name)
+        assertEquals("女", decoded.selected?.gender)
     }
 
     @Test
