@@ -511,3 +511,35 @@
 - 状态文字是 DirectPaint 动态绘制层，颜色、状态后缀、按下偏移都要独立复刻。
 - 服务器项数量为 0 时源码进入默认显示六按钮分支，但点击处理仍需确保索引有效；Android 应避免对空列表开放可点按钮。
 - 本节为固定源码核验，具体帧图尺寸、文字字体度量和颜色映射在本地十周年素材上仍需实测。
+
+
+## 选服成功后的选人网关连接与断线行为（追加）
+
+来源：固定 Delphi commit `98711dad31567d9a7e272956f6c5a2487000848b`，`GameOfMir/Client/ClMain.pas`、`IntroScn.pas`。
+
+### 选服成功响应
+- `ClientGetPasswdSuccess` 对 `SM_SELECTSERVER_OK` body 执行 `DecodeString`，依次解析网关地址、端口、Certification（以 `/` 分隔）；Certification 转整数保存。
+- 普通模式先关闭当前登录服务器 socket，清空 Host/Port，调用 `WaitAndPass(500)`，再设置 `g_ConnectionStep=cnsSelChr`，用返回的地址/端口重新连接选人服务器。
+- 一键模式不重建 socket：若当前 socket 已连接，发送 `$S<address>/<port>%` 切换目标；等待 500ms 后设置 `cnsSelChr`，直接打开登录门动画并启用选人等待计时器。
+- 普通模式连接成功后由 `CSocketConnect` 的 `cnsSelChr` 分支打开登录门动画并启用 `SelChrWaitTimer`。
+- 登录门动画结束后才切换 `stSelectChr`。因此选人 UI 出现有“网关连接成功→开门动画→淡出/场景切换”顺序，不是收到选服成功包就立即显示角色界面。
+
+### 游戏网关连接
+- 收到 `SM_STARTPLAY` 后 `ClientGetStartPlay` 解码地址/端口。
+- 普通模式关闭选人服务器 socket、清空 Host/Port、等待 500ms，设置 `g_ConnectionStep=cnsPlay`，再连接 RunGate。
+- 一键模式复用当前连接并发送 `$R<address>/<port>%`，清理聊天板/背包显示状态，切到 `stLoginNotice`，等待后发送 RunLogin。
+- RunGate socket 连接成功时，普通模式清理背包和聊天板、切换登录公告场景（服务器切换时走另一套清理逻辑），然后发送 `SendRunLogin`。
+- `SM_STARTFAIL` 显示服务器满员提示并回到选服窗口；`SM_QUERYCHR_FAIL` 关闭客户端；`SM_VERSION_FAIL` 显示版本不一致提示并退出当前响应处理。
+
+### 连接错误与断开
+- `CSocketError` 将 ErrorCode 置零并关闭 socket。
+- `CSocketDisconnect` 清除 `g_boServerConnected`。若当前仍处于登录连接阶段且尚未发送登录请求，则显示网络异常并关闭客户端。
+- 若标记为软关闭，则清除软关闭标志并启动 `tcReSelConnect` 重连命令。
+- 源码中这里没有统一的“所有阶段断线都回登录表单”行为；各阶段恢复由连接步骤、软关闭标志和命令计时器分别处理。Android 不能擅自把断线一律回退到登录页。
+- `CSocketRead` 收到数据若含 `*`，会剔除一个流控字符并立即回送 `*`，其余数据追加到 `SocStr`；消息拆包在后续处理链完成。
+
+### 复刻约束
+- 将 `cnsLogin`、`cnsSelChr`、`cnsReSelChr`、`cnsPlay` 作为独立连接阶段；socket 生命周期与场景生命周期分开管理。
+- 普通模式的 500ms 间隔是源码明确行为；一键模式的 `$S` / `$R` 控制帧属于特定复用连接分支，不能当成普通客户端必发协议。
+- 开门动画和场景切换要由连接成功事件触发；不能在收到 `SM_SELECTSERVER_OK` 时提前直接切换角色选择。
+- 本节是源码路径核验，不代表 Android 网络层已实现，也不代表已在真实服务器上联机测试。
