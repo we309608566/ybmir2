@@ -60,6 +60,9 @@ object Wzl {
                     require(payloadCapacity <= MAX_COMPRESSED_BYTES) {
                         "WZL frame region too large index=$frameIndex bytes=$payloadCapacity file=${file.name}"
                     }
+                    require(size == 0 || size.toLong() <= payloadCapacity) {
+                        "WZL compressed frame overlaps next index entry index=$frameIndex size=$size capacity=$payloadCapacity file=${file.name}"
+                    }
                     WzlEntry(frameIndex, rawOffset, WzlFrameHeader(
                         pixelFormat == 5, width, height, x, y, size, offset,
                         offset + FRAME_HEADER_BYTES, pixelFormat, payloadCapacity.toInt()
