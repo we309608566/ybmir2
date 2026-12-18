@@ -23,16 +23,19 @@ class GateClient(
     private val sequence = AtomicInteger(1)
     private val outbound = ConcurrentLinkedQueue<ByteBuffer>()
     private val connectCallbacks = ConcurrentLinkedQueue<() -> Unit>()
+    private val lifecycleLock = Any()
     @Volatile private var channel: SocketChannel? = null
     @Volatile private var connected: Boolean = false
     @Volatile private var selector: Selector? = null
     @Volatile private var selectionKey: SelectionKey? = null
 
     fun connect(onConnected: () -> Unit = {}) {
-        connectCallbacks.add(onConnected)
-        if (!open.compareAndSet(false, true)) {
-            if (connected) dispatchConnectCallbacks()
-            return
+        synchronized(lifecycleLock) {
+            connectCallbacks.add(onConnected)
+            if (!open.compareAndSet(false, true)) {
+                if (connected) dispatchConnectCallbacks()
+                return
+            }
         }
         Thread({
             try {
@@ -104,9 +107,11 @@ class GateClient(
                     onError(t)
                 }
             } finally {
-                connected = false
-                connectCallbacks.clear()
-                open.set(false)
+                synchronized(lifecycleLock) {
+                    connected = false
+                    connectCallbacks.clear()
+                    open.set(false)
+                }
                 try { channel?.close() } catch (_: Throwable) { }
                 try { selector?.close() } catch (_: Throwable) { }
                 channel = null
@@ -132,9 +137,11 @@ class GateClient(
     }
 
     override fun close() {
-        open.set(false)
-        connected = false
-        connectCallbacks.clear()
+        synchronized(lifecycleLock) {
+            open.set(false)
+            connected = false
+            connectCallbacks.clear()
+        }
         selector?.wakeup()
         try { channel?.close() } catch (t: Throwable) { Log.w(TAG, "Close gate failed", t) }
         try { selector?.close() } catch (_: Throwable) { }
@@ -142,9 +149,11 @@ class GateClient(
     }
 
     private fun dispatchConnectCallbacks() {
-        while (true) {
-            val callback = connectCallbacks.poll() ?: break
-            callback()
+        synchronized(lifecycleLock) {
+            while (true) {
+                val callback = connectCallbacks.poll() ?: break
+                callback()
+            }
         }
     }
 
