@@ -137,7 +137,14 @@ class WilFrameStore(
         var loaded = 0
         for (index in frameIndices.distinct()) {
             if (closed.get() || !shouldContinue()) break
-            if (frame(libraryName, index) != null) loaded++
+            if (frame(libraryName, index) != null) {
+                loaded++
+                // Rendering asks for the WIL hotspot immediately after obtaining
+                // a bitmap. Warm that small header read here as well, so the first
+                // visible draw does not open the same WIL file on the render thread.
+                if (closed.get() || !shouldContinue()) break
+                frameOffset(libraryName, index)
+            }
         }
         Log.i(TAG, "Preloaded WIL frames library=$libraryName loaded=$loaded")
         return loaded
