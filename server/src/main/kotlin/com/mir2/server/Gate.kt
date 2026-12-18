@@ -14,7 +14,8 @@ class Gate(private val dbWorld: World) {
             Protocol.Command.LOGIN -> {
                 val input = DataInputStream(frame.payload.inputStream())
                 val account = readString(input)
-                val password = readString(input)                readString(input) // client version
+                val password = readString(input)
+                readString(input) // client version
                 if (dbWorld.login(session, account, password)) {
                     send(channel, Protocol.Command.LOGIN_OK, frame.sequence, stringPayload("1", "比奇"))
                 } else send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("账号或密码错误"))
