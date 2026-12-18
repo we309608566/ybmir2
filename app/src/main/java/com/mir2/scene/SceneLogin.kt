@@ -44,11 +44,16 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
         paint.textSize = 18f
         canvas.drawText("123456", accountField.left + 12f, accountField.centerY() + 6f, paint)
         canvas.drawText("••••••", passwordField.left + 12f, passwordField.centerY() + 6f, paint)
-        paint.color = Color.rgb(88, 62, 36)
-        canvas.drawRoundRect(button, 8f, 8f, paint)
-        paint.color = Color.WHITE
-        paint.textAlign = Paint.Align.CENTER
-        canvas.drawText("登录", button.centerX(), button.centerY() + 7f, paint)
+        val loginButton = frameFor("Prguse", 60)
+        if (loginButton != null) {
+            canvas.drawBitmap(loginButton, null, button, paint)
+        } else {
+            paint.color = Color.rgb(88, 62, 36)
+            canvas.drawRoundRect(button, 8f, 8f, paint)
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText("登录", button.centerX(), button.centerY() + 7f, paint)
+        }
         paint.textAlign = Paint.Align.LEFT
         paint.color = Color.rgb(170, 150, 112)
         paint.textAlign = Paint.Align.CENTER
