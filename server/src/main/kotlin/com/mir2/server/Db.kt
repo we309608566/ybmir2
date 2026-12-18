@@ -73,8 +73,8 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
         val spec = PBEKeySpec(password.toCharArray(), salt, PBKDF2_ITERATIONS, HASH_BITS)
         val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         spec.clearPassword()
-        return "pbkdf2\$" + PBKDF2_ITERATIONS + "\\$" +
-            Base64.getEncoder().withoutPadding().encodeToString(salt) + "\\$" +
+        return "pbkdf2\$" + PBKDF2_ITERATIONS + "\$" +
+            Base64.getEncoder().withoutPadding().encodeToString(salt) + "\$" +
             Base64.getEncoder().withoutPadding().encodeToString(hash)
     }
 
