@@ -74,6 +74,14 @@ class MapCollisionTest {
     }
 
     @Test
+    fun nonFiniteMovementCoordinatesCannotPoisonWorldPosition() {
+        val map = MapData(3, 3, Array(9) { SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0) })
+        assertEquals(MapPosition(1f, 2f), map.resolveMovement(1f, 2f, Float.NaN, 1f))
+        assertEquals(MapPosition(1f, 2f), map.resolveMovement(1f, 2f, 1f, Float.POSITIVE_INFINITY))
+        assertEquals(MapPosition(0f, 2f), map.resolveMovement(Float.NaN, 2f, 1f, 1f))
+    }
+
+    @Test
     fun resolvedMovementRemainsInsideMapBounds() {
         val map = MapData(2, 2, Array(4) { SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0) })
         val result = map.resolveMovement(0.5f, 0.5f, 5f, -2f)
