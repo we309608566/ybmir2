@@ -53,7 +53,7 @@ object PicDecoder {
         require(minimumSize > 0 && maximumSize >= minimumSize)
         return RandomAccessFile(file, "r").use { raf ->
             if (header.compressedSize == 0) {
-                val available = header.payloadCapacity.takeIf { it > 0 } ?: maximumSize
+                val available = if (header.payloadCapacity >= 0) header.payloadCapacity else maximumSize
                 val rawSize = when {
                     available == minimumSize || available == maximumSize -> available
                     available >= maximumSize -> maximumSize
