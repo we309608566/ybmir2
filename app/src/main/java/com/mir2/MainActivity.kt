@@ -432,10 +432,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         val cx = centerX.coerceIn(0, map.width - 1)
         val cy = centerY.coerceIn(0, map.height - 1)
-        val startX = (cx - 12).coerceAtLeast(0)
-        val endX = (cx + 12).coerceAtMost(map.width - 1)
-        val startY = (cy - 10).coerceAtLeast(0)
-        val endY = (cy + 10).coerceAtMost(map.height - 1)
+        // Match MapSceneRenderer's foreground-object scan, not only the
+        // ground/middle viewport. Tall objects can be anchored up to 10 rows
+        // above the visible area and 4 columns outside either horizontal edge.
+        val startX = (cx - 16).coerceAtLeast(0)
+        val endX = (cx + 16).coerceAtMost(map.width - 1)
+        val startY = (cy - 21).coerceAtLeast(0)
+        val endY = (cy + 11).coerceAtMost(map.height - 1)
         for (x in startX..endX) for (y in startY..endY) {
             val tile = map.tile(x, y) ?: continue
             if (x % 2 == 0 && y % 2 == 0) add("Tiles", (tile.background and 0x7fff) - 1)
