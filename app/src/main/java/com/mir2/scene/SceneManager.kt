@@ -1,6 +1,6 @@
 package com.mir2.scene
 
-sealed interface Scene {
+interface Scene {
     fun update(deltaNanos: Long)
     fun draw(canvas: android.graphics.Canvas)
     fun onTap(x: Float, y: Float): Boolean = false
