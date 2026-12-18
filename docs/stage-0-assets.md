@@ -112,3 +112,52 @@
 
 **实施约束：**新项目只从本地 `mir2/` 白名单读取。可借鉴 Egret 的 manifest→group→texture/atlas 分层，但要由 Delphi 原版资源读取代码确定真实二进制格式、帧偏移、透明规则与动画语义。任何远程 URL、在线 RES 下载或示例图均不得进入正式资源管线。
 
+## WIL/WIX 二进制读取：逐字段源码核验（Delphi 固定 commit）
+
+来源：
+- [Client/wmUtil.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/wmUtil.pas)（类型声明 8-43 行）
+- [Client/WIL.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/WIL.pas)（Initialize 137-201、LoadAllData 247-279、LoadPalette 281-301、LoadIndex 321-350、LoadDxImage 380-449、GetCachedSurface/GetCachedImage 约 565-650 行）
+
+### 结构声明与版本分支
+
+- `TWMImageHeader` 是普通 Delphi record（不是 packed）：`Title: String[40]`、`ImageCount`、`ColorCount`、`PaletteSize`、`VerFlag`。32-bit Delphi 默认 record 对齐下，ShortString 占 41 bytes，后续 LongInt 对齐到 4 字节边界；新头部布局按 60 bytes 推导，旧格式通过省略最后 4-byte VerFlag 形成 56-byte 头部。该尺寸推导需最终由 Delphi 编译器或样本文件长度交叉验证。
+- `TWMIndexHeader` 同样为普通 record：`Title: String[40]`、`IndexCount`、`VerFlag`；32-bit 默认对齐下新布局推导 52 bytes，旧布局 48 bytes。
+- `TWMImageInfo`：四个 SmallInt 字段 `nWidth/nHeight/px/py`，随后一个 32-bit 指针字段 `bits`。在原版 32-bit 进程中结构大小推导为 12 bytes；旧格式读取时只读 `SizeOf(TWMImageInfo)-4=8` bytes，新格式读完整 12 bytes。这里的 `bits` 是原 Delphi 记录字段，不可直接当作文件内有效进程指针使用。
+- `Initialize` 读取 WIL 头部；若 `VerFlag=0`，设置旧版本标记并把流位置回退 4 bytes。之后按版本选择 WIL 图像头长度、WIX 索引头长度和帧头长度。不能把 VerFlag=0 的旧文件按新头部偏移继续解析。
+
+### WIL 主文件
+
+- WIL 文件由图像头、256 项调色板、随后连续帧记录组成。调色板按 `TRgbQuad * 256` 读取，共 1024 bytes。
+- `TWMImageHeader.ImageCount` 用于设置图像数量；`ColorCount` 和 `PaletteSize` 虽在头结构中声明，但本读取流程固定读取 256 项调色板。
+- 每个帧记录先读 `TWMImageInfo`（新格式 12 bytes，旧格式 8 bytes），字段给出宽、高和绘制偏移 `px/py`；之后读取 8-bit 调色板像素。
+- `LoadDxImage` 的普通 Surface 分支用 `WidthBytes(width)=(((width*8)+31) div 32)*4` 计算每行 4-byte 对齐步长，读取 `stride*height` 字节，并逐行倒序拷贝到 DirectDraw Surface；DIB 分支按 `width*height` 读像素后交给 TDIB。两种源码分支的读取长度不同，Kotlin 解码器必须先确认目标十周年文件实际对应哪条分支/存储约定，不能把两者混成一个猜测格式。
+- `LoadAllData` 的批量内存分支按 `width*height` 读取像素；因此与 `LoadDxImage` 非 DIB 缓存分支的对齐步长存在实现差异。此差异必须保留为待样本验证点。
+- 解码后 Surface 的 `TransparentColor=0`，即调色板索引 0 作为透明色键；帧的 `px/py` 被保留供调用方绘制定位。
+- `LoadBmpImage` 读取 `SizeOf(TWMImageInfo)-4` 的帧头并按 `width*height` 读取数据，构建 8-bit TDIB/Bitmap。
+
+### WIX 配套索引
+
+- WIX 文件名由 WIL 路径同目录、同 basename 加扩展名 `.WIX` 生成。
+- `LoadIndex` 先按版本读取 `TWMIndexHeader`（新 52 bytes / 旧 48 bytes，基于 32-bit 默认 record 对齐推导），再读取 `IndexCount * 4` 字节的整数偏移表。
+- 虽然 `TWMIndexInfo` 声明 `Position` 和 `Size` 两个整数，当前 `LoadIndex` 实际只按每项 4 bytes 读取 `Position`，并未读取或使用 Size 字段。因此不能把 WIX 索引项实现为未经验证的 8-byte position+size 数组。
+- `GetCachedSurface/GetCachedImage` 用索引值作为 WIL 文件绝对 Seek 位置，再调用 `LoadDxImage` 读取帧头和像素。索引项是文件偏移，不是图集 x/y 坐标。
+
+### 缓存与资源生命周期
+
+- `TLibType` 有 `ltLoadBmp`、`ltLoadMemory`、`ltLoadMunual`、`ltUseCache` 四种模式。
+- `Initialize` 在 `ltLoadMemory` 下走 `LoadAllData`，其他模式走 WIX 索引读取；按需缓存模式由 `GetCachedSurface/GetCachedImage` 首次访问时加载帧。
+- 缓存清理检查周期为 10 秒；`FreeOldMemorys` 会释放超过 5 分钟未访问的 Surface。Bitmap 缓存的旧对象阈值为 5 秒。最终 Kotlin 缓存策略可优化实现，但帧加载时机、偏移元数据、透明色和可观察生命周期必须保持等价。
+- `ClMain.pas` 的初始化流程调用 `LoadWMImagesLib`，DXDraw 初始化时调用 `InitWMImagesLib`，随后设置各资源库的 DDraw 并逐个 Initialize；这表明资源库注册/文件名配置与图像库实例化分开。
+
+### 仍需真实十周年文件验证
+
+以下不能只靠源码声明定案：
+1. 用户本地每个 WIL/WIX 的实际头部版本、ImageCount/IndexCount 是否一致。
+2. WIX 每个偏移是否落在 WIL 有效范围、偏移处帧头是否可解析。
+3. 新/旧格式 8/12-byte 帧头在十周年客户端素材中的实际分布。
+4. 非 DIB 对齐 stride 与批量/DIB width*height 分支分别适用于哪些资源库。
+5. 256 色调色板透明索引 0 的视觉结果，以及帧偏移正负方向如何映射到原版绘制基点。
+6. 读取失败、短读、越界索引时原版调用链的容错表现。
+
+**冻结结论：**在指定 Delphi 源码版本中，资源读取契约是 WIL + WIX，不是 WZL/WZX；不启用其他格式自动探测分支。此结论是源码实现结论，不等于已完成用户本地十周年素材的样本验收。
+
