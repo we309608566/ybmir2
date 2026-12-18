@@ -102,7 +102,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private fun createLoginScene() = SceneLogin(
         onLogin = { loginFlow.connectAndLogin() },
         onSettings = { showServerSettings() },
-        onCredentials = { showCredentialsDialog() }
+        onCredentials = { showCredentialsDialog() },
+        frameFor = { library, index -> frameStore?.frame(library, index) }
     )
 
     private fun showCredentialsDialog() {
@@ -281,8 +282,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         when (state) {
             LoginFlow.State.CONNECTING -> (scenes.activeScene() as? SceneLogin)?.showStatus("正在连接服务器…")
             LoginFlow.State.LOGIN -> (scenes.activeScene() as? SceneLogin)?.showStatus("正在验证账号…")
-            LoginFlow.State.SERVER_SELECT -> scenes.switchTo(SceneSelect { loginFlow.selectServer(1) })
-            LoginFlow.State.CHARACTER_SELECT -> scenes.switchTo(SceneSelectChar { loginFlow.enterMap() })
+            LoginFlow.State.SERVER_SELECT -> scenes.switchTo(SceneSelect(
+                onEnter = { loginFlow.selectServer(1) },
+                frameFor = { library, index -> frameStore?.frame(library, index) }
+            ))
+            LoginFlow.State.CHARACTER_SELECT -> scenes.switchTo(SceneSelectChar(
+                onStart = { loginFlow.enterMap() },
+                frameFor = { library, index -> frameStore?.frame(library, index) }
+            ))
             LoginFlow.State.IN_GAME -> {
                 val spawn = loginFlow.mapPosition
                 gameScene = SceneGame(
