@@ -100,6 +100,22 @@ object Protocol {
     }
 }
 
+/** Strict decoder for the authoritative map-entry response. */
+object MapInfoCodec {
+    data class MapInfo(val mapId: Int, val x: Int, val y: Int)
+
+    fun decode(payload: ByteArray): MapInfo {
+        require(payload.size == 12) { "MAP_INFO must be exactly 12 bytes, got ${payload.size}" }
+        val input = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN)
+        val mapId = input.int
+        val x = input.int
+        val y = input.int
+        require(mapId >= 0) { "Invalid MAP_INFO map id=$mapId" }
+        require(x >= 0 && y >= 0) { "Invalid MAP_INFO position=($x,$y)" }
+        return MapInfo(mapId, x, y)
+    }
+}
+
 /** Shared movement payload layout used identically by Android client and JVM server. */
 object MovementCodec {
     data class Request(val direction: Int, val x: Int, val y: Int, val running: Boolean)
