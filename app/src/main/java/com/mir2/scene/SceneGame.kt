@@ -210,9 +210,10 @@ class SceneGame(
     }
 
     override fun update(deltaNanos: Long) {
-        val safeDeltaNanos = deltaNanos.coerceAtLeast(0L)
-        // A delayed frame must not turn into a huge movement burst on resume.
-        val movementDeltaNanos = safeDeltaNanos.coerceAtMost(100_000_000L)
+        // Keep movement and animation clocks on the same bounded simulation
+        // timeline. Otherwise a resumed app could move only 100ms but instantly
+        // expire an attack/death animation using the full suspended duration.
+        val movementDeltaNanos = boundedSimulationDeltaNanos(deltaNanos)
         mapRenderer?.advanceAnimation()
         pendingServerPosition.getAndSet(null)?.let { server ->
             val map = mapRenderer?.map
@@ -251,7 +252,7 @@ class SceneGame(
             lastSentY = playerY.toInt()
             requestMapPreload()
         }
-        val elapsedMs = safeDeltaNanos / 1_000_000L
+        val elapsedMs = movementDeltaNanos / 1_000_000L
         animationClockMs = if (Long.MAX_VALUE - animationClockMs < elapsedMs) Long.MAX_VALUE
             else animationClockMs + elapsedMs
         val currentAction = actionState.get()
