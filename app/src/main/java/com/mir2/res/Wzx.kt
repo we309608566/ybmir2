@@ -8,7 +8,7 @@ data class WzxIndex(val title: String, val versionFlag: Int, val offsets: IntArr
     operator fun get(index: Int): Int = offsets[index]
 }
 
-/** Shanda WZL companion WZX index: 40-byte title, count, version flag, then int32 LE offsets. */
+/** Shanda WZL companion WZX index: 40-byte title, format/version flag, count, then int32 LE offsets. */
 object Wzx {
     const val HEADER_BYTES = 48
     private const val TITLE_BYTES = 40
@@ -21,8 +21,8 @@ object Wzx {
             val titleBytes = ByteArray(TITLE_BYTES)
             raf.readFully(titleBytes)
             val title = titleBytes.takeWhile { it.toInt() != 0 }.toByteArray().toString(Charsets.ISO_8859_1)
-            val count = readIntLE(raf)
             val version = readIntLE(raf)
+            val count = readIntLE(raf)
             require(count in 0..MAX_ENTRIES) { "WZX invalid index count=$count file=${file.name}" }
             require(HEADER_BYTES.toLong() + count.toLong() * 4L <= raf.length()) {
                 "WZX offset table truncated file=${file.name} count=$count"
