@@ -427,10 +427,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 add(library, foreground - 1)
             }
         }
+        val coroutineContext = currentCoroutineContext()
         for ((library, indices) in requests) {
-            for (index in indices) {
-                currentCoroutineContext().ensureActive()
-                frames.preload(library, listOf(index))
+            coroutineContext.ensureActive()
+            frames.preload(library, indices) {
+                coroutineContext.ensureActive()
+                true
             }
         }
     }
