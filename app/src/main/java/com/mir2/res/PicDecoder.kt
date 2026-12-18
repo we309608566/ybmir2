@@ -18,23 +18,18 @@ data class DecodedPic(
 
 /** Decodes Shanda WZL frames: a 16-byte frame header followed by zlib-compressed pixels. */
 object PicDecoder {
-    private val palette = intArrayOf(-16777216, -8388608, -16744448, -8355840, -16777088, -8388480, -16744320, -4144960, -11173737, -6440504, -8686733, -13817559, -10857902, -10266022, -12437191, -14870504, -15200240, -14084072, -15726584, -886415, -2005153, -42406, -52943, -2729390, -7073792, -7067368, -13039616, -9236480, -4909056, -4365486, -12445680, -21863, -10874880, -9225943, -5944783, -7046285, -4369871, -11394800, -8703720, -13821936, -7583183, -7067392, -4378368, -3771566, -9752296, -3773630, -3257856, -5938375, -10866408, -14020608, -15398912, -12969984, -16252928, -14090240, -11927552, -6488064, -2359296, -2228224, -327680, -6524078, -7050422, -9221591, -11390696, -7583208, -7846895, -11919104, -14608368, -2714534, -3773663, -1086720, -35072, -5925756, -12439263, -15200248, -14084088, -14610432, -13031144, -7576775, -12441328, -9747944, -8697320, -7058944, -7568261, -9739430, -11910599, -14081768, -12175063, -4872812, -8688806, -3231340, -5927821, -7572646, -4877197, -2710157, -1071798, -1063284, -8690878, -9742791, -4352934, -10274560, -2701651, -11386327, -7052520, -1059155, -5927837, -10266038, -4348549, -10862056, -4355023, -13291223, -7043997, -8688822, -5927846, -10859991, -6522055, -12439280, -1069791, -15200256, -14081792, -6526208, -7044006, -11386344, -9741783, -8690911, -6522079, -2185984, -10857927, -13555440, -3228293, -10266055, -7044022, -3758807, -15688680, -12415926, -13530046, -15690711, -16246768, -16246760, -16242416, -15187415, -5917267, -9735309, -15193815, -15187382, -13548982, -10238242, -12263937, -7547153, -9213127, -532935, -528500, -530688, -9737382, -10842971, -12995089, -11887410, -13531979, -13544853, -2171178, -4342347, -7566204, -526370, -16775144, -16246727, -16248791, -16246784, -16242432, -16756059, -16745506, -15718070, -15713941, -15707508, -14591323, -15716006, -15711612, -13544828, -15195855, -11904389, -11375707, -14075549, -15709474, -14079711, -11908551, -14079720, -11908567, -8684734, -6513590, -10855895, -12434924, -13027072, -10921728, -3525332, -9735391, -14077696, -13551344, -13551336, -12432896, -11377896, -10849495, -13546984, -15195904, -15191808, -15189744, -10255286, -9716406, -10242742, -10240694, -10838966, -11891655, -10238390, -10234294, -11369398, -13536471, -10238374, -11354806, -15663360, -15193832, -11892662, -11868342, -16754176, -16742400, -16739328, -16720384, -16716288, -16712960, -11904364, -10259531, -8680234, -9733162, -8943361, -3750194, -7039844, -6515514, -13553351, -14083964, -15204220, -11910574, -11386245, -10265997, -3230217, -7570532, -8969524, -2249985, -1002454, -2162529, -1894477, -1040, -6250332, -8355712, -65536, -16711936, -256, -16776961, -65281, -16711681, -1)
+    private val palette = intArrayOf(0, -8388608, -16744448, -8355840, -16777088, -8388480, -16744320, -4144960, -11173737, -6440504, -8686733, -13817559, -10857902, -10266022, -12437191, -14870504, -15200240, -14084072, -15726584, -886415, -2005153, -42406, -52943, -2729390, -7073792, -7067368, -13039616, -9236480, -4909056, -4365486, -12445680, -21863, -10874880, -9225943, -5944783, -7046285, -4369871, -11394800, -8703720, -13821936, -7583183, -7067392, -4378368, -3771566, -9752296, -3773630, -3257856, -5938375, -10866408, -14020608, -15398912, -12969984, -16252928, -14090240, -11927552, -6488064, -2359296, -2228224, -327680, -6524078, -7050422, -9221591, -11390696, -7583208, -7846895, -11919104, -14608368, -2714534, -3773663, -1086720, -35072, -5925756, -12439263, -15200248, -14084088, -14610432, -13031144, -7576775, -12441328, -9747944, -8697320, -7058944, -7568261, -9739430, -11910599, -14081768, -12175063, -4872812, -8688806, -3231340, -5927821, -7572646, -4877197, -2710157, -1071798, -1063284, -8690878, -9742791, -4352934, -10274560, -2701651, -11386327, -7052520, -1059155, -5927837, -10266038, -4348549, -10862056, -4355023, -13291223, -7043997, -8688822, -5927846, -10859991, -6522055, -12439280, -1069791, -15200256, -14081792, -6526208, -7044006, -11386344, -9741783, -8690911, -6522079, -2185984, -10857927, -13555440, -3228293, -10266055, -7044022, -3758807, -15688680, -12415926, -13530046, -15690711, -16246768, -16246760, -16242416, -15187415, -5917267, -9735309, -15193815, -15187382, -13548982, -10238242, -12263937, -7547153, -9213127, -532935, -528500, -530688, -9737382, -10842971, -12995089, -11887410, -13531979, -13544853, -2171178, -4342347, -7566204, -526370, -16775144, -16246727, -16248791, -16246784, -16242432, -16756059, -16745506, -15718070, -15713941, -15707508, -14591323, -15716006, -15711612, -13544828, -15195855, -11904389, -11375707, -14075549, -15709474, -14079711, -11908551, -14079720, -11908567, -8684734, -6513590, -10855895, -12434924, -13027072, -10921728, -3525332, -9735391, -14077696, -13551344, -13551336, -12432896, -11377896, -10849495, -13546984, -15195904, -15191808, -15189744, -10255286, -9716406, -10242742, -10240694, -10838966, -11891655, -10238390, -10234294, -11369398, -13536471, -10238374, -11354806, -15663360, -15193832, -11892662, -11868342, -16754176, -16742400, -16739328, -16720384, -16716288, -16712960, -11904364, -10259531, -8680234, -9733162, -8943361, -3750194, -7039844, -6515514, -13553351, -14083964, -15204220, -11910574, -11386245, -10265997, -3230217, -7570532, -8969524, -2249985, -1002454, -2162529, -1894477, -1040, -6250332, -8355712, -65536, -16711936, -256, -16776961, -65281, -16711681, -1)
 
     fun decode(file: File, header: WzlFrameHeader?, bitmapPool: BitmapPool? = null): DecodedPic? {
-        if (header == null || header.width == 0 || header.height == 0 || header.compressedSize == 0) return null
+        if (header == null || header.width == 0 || header.height == 0) return null
         try {
-            val compressed = RandomAccessFile(file, "r").use { raf ->
-                require(header.payloadOffset + header.compressedSize <= raf.length()) { "WZL payload outside file ${file.name}" }
-                raf.seek(header.payloadOffset)
-                ByteArray(header.compressedSize).also { raf.readFully(it) }
-            }
-            val bytesPerPixel = if (header.is16Bit) 2 else 1
+            val bytesPerPixel = bytesPerPixel(header.pixelFormat)
             val rowBytes = header.width * bytesPerPixel
-            val stride = ((rowBytes + 3) / 4) * 4
+            val stride = if (header.pixelFormat == 4 || header.pixelFormat == 5) ((rowBytes + 3) / 4) * 4 else rowBytes
             val expected = (stride.toLong() * header.height).also {
                 require(it in 1..(64L * 1024L * 1024L)) { "WZL decoded frame too large ${header.width}x${header.height}" }
             }.toInt()
-            val raw = decompressPayload(compressed, expected)
+            val raw = readFramePayload(file, header, expected)
             val pixels = decodePixels(header, raw)
             val bitmap = bitmapPool?.acquire(header.width, header.height, Bitmap.Config.ARGB_8888)
                 ?: Bitmap.createBitmap(header.width, header.height, Bitmap.Config.ARGB_8888)
@@ -44,6 +39,26 @@ object PicDecoder {
             Log.e(TAG, "WZL decode failed file=${file.name} offset=${header.recordOffset}", t)
             return null
         }
+    }
+
+    internal fun readFramePayload(file: File, header: WzlFrameHeader, expectedSize: Int): ByteArray {
+        return RandomAccessFile(file, "r").use { raf ->
+            val rawSize = if (header.compressedSize == 0) expectedSize else header.compressedSize
+            require(rawSize >= 0 && header.payloadOffset + rawSize <= raf.length()) {
+                "WZL payload outside file ${file.name}"
+            }
+            raf.seek(header.payloadOffset)
+            val payload = ByteArray(rawSize).also { raf.readFully(it) }
+            if (header.compressedSize == 0) payload else decompressPayload(payload, expectedSize)
+        }
+    }
+
+    private fun bytesPerPixel(pixelFormat: Int): Int = when (pixelFormat) {
+        4 -> 1 // 8-bit indexed palette
+        5 -> 2 // 16-bit RGB565
+        6 -> 3 // 24-bit BGR
+        7 -> 4 // 32-bit BGRA
+        else -> throw IllegalArgumentException("Unsupported WZL pixel format=$pixelFormat")
     }
 
     internal fun decompressPayload(compressed: ByteArray, expectedSize: Int): ByteArray {
@@ -66,9 +81,9 @@ object PicDecoder {
     }
 
     internal fun decodePixels(header: WzlFrameHeader, raw: ByteArray): IntArray {
-        val bpp = if (header.is16Bit) 2 else 1
+        val bpp = bytesPerPixel(header.pixelFormat)
         val rowBytes = header.width * bpp
-        val stride = ((rowBytes + 3) / 4) * 4
+        val stride = if (header.pixelFormat == 4 || header.pixelFormat == 5) ((rowBytes + 3) / 4) * 4 else rowBytes
         val expected = stride.toLong() * header.height
         require(header.width > 0 && header.height > 0 && expected <= raw.size.toLong()) {
             "Invalid WZL raw pixel buffer size=${raw.size} frame=${header.width}x${header.height}"
@@ -78,14 +93,33 @@ object PicDecoder {
             val targetY = header.height - 1 - row
             val rowStart = row * stride
             for (x in 0 until header.width) {
-                val color = if (header.is16Bit) {
-                    val at = rowStart + x * 2
-                    val value = (raw[at].toInt() and 0xff) or ((raw[at + 1].toInt() and 0xff) shl 8)
-                    val red = (value and 0xF800) ushr 8
-                    val green = (value and 0x07E0) ushr 3
-                    val blue = (value and 0x001F) shl 3
-                    (0xFF000000.toInt() or (red shl 16) or (green shl 8) or blue)
-                } else palette[raw[rowStart + x].toInt() and 0xff]
+                val color = when (header.pixelFormat) {
+                    4 -> palette[raw[rowStart + x].toInt() and 0xff]
+                    5 -> {
+                        val at = rowStart + x * 2
+                        val value = (raw[at].toInt() and 0xff) or ((raw[at + 1].toInt() and 0xff) shl 8)
+                        val red = (value and 0xF800) ushr 8
+                        val green = (value and 0x07E0) ushr 3
+                        val blue = (value and 0x001F) shl 3
+                        (0xFF000000.toInt() or (red shl 16) or (green shl 8) or blue)
+                    }
+                    6 -> {
+                        val at = rowStart + x * 3
+                        val blue = raw[at].toInt() and 0xff
+                        val green = raw[at + 1].toInt() and 0xff
+                        val red = raw[at + 2].toInt() and 0xff
+                        (0xFF000000.toInt() or (red shl 16) or (green shl 8) or blue)
+                    }
+                    7 -> {
+                        val at = rowStart + x * 4
+                        val blue = raw[at].toInt() and 0xff
+                        val green = raw[at + 1].toInt() and 0xff
+                        val red = raw[at + 2].toInt() and 0xff
+                        val alpha = raw[at + 3].toInt() and 0xff
+                        (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+                    }
+                    else -> error("Unsupported WZL pixel format=${header.pixelFormat}")
+                }
                 pixels[targetY * header.width + x] = color
             }
         }
