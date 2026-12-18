@@ -232,8 +232,14 @@ class SceneGame(
                 playerX = targetX
                 playerY = targetY
             } else {
-                playerX += dx * 0.25f
-                playerY += dy * 0.25f
+                val blendedX = playerX + dx * 0.25f
+                val blendedY = playerY + dy * 0.25f
+                // Reconcile small server corrections through the same collision
+                // resolver as joystick movement; never interpolate through walls.
+                val corrected = map?.resolveMovement(playerX, playerY, blendedX, blendedY)
+                    ?: com.mir2.res.MapPosition(blendedX, blendedY)
+                playerX = corrected.x
+                playerY = corrected.y
             }
             lastSentX = targetX.toInt()
             lastSentY = targetY.toInt()
