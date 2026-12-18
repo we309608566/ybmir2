@@ -18,6 +18,31 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
     }
 
     @Synchronized
+    fun registerAccount(account: String, password: String): Boolean {
+        if (account.isBlank() || password.isBlank() || account.length > 32 || password.length > 64) return false
+        return try {
+            connection.prepareStatement("INSERT INTO accounts(name,password) VALUES(?,?)").use { ps ->
+                ps.setString(1, account)
+                ps.setString(2, password)
+                ps.executeUpdate() == 1
+            }
+        } catch (_: java.sql.SQLException) {
+            false
+        }
+    }
+
+    @Synchronized
+    fun changePassword(account: String, oldPassword: String, newPassword: String): Boolean {
+        if (newPassword.isBlank() || newPassword.length > 64) return false
+        connection.prepareStatement("UPDATE accounts SET password=? WHERE name=? AND password=?").use { ps ->
+            ps.setString(1, newPassword)
+            ps.setString(2, account)
+            ps.setString(3, oldPassword)
+            ps.executeUpdate() == 1
+        }
+    }
+
+    @Synchronized
     fun authenticate(account: String, password: String): Boolean {
         connection.prepareStatement("SELECT 1 FROM accounts WHERE name=? AND password=?").use { ps ->
             ps.setString(1, account)
