@@ -154,6 +154,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             .show()
     }
 
+    private fun showDeleteCharacterDialog(name: String) {
+        AlertDialog.Builder(this)
+            .setTitle("删除角色")
+            .setMessage("确定删除角色“$name”吗？此操作不可撤销。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除") { _, _ -> loginFlow.deleteCharacter(name) }
+            .show()
+    }
+
     private fun showCreateCharacterDialog() {
         val nameInput = EditText(this).apply {
             setSingleLine(true)
@@ -362,7 +371,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun preloadUiFrames(frames: WzlFrameStore) {
         frames.preload("ChrSel", listOf(22, 0, 60, 100, 140))
-        frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69))
+        frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69, 70))
         frames.preload("Prguse2", listOf(256, 286))
         frames.preload("ui3", listOf(0))
         frames.preload("Hum", listOf(0))
@@ -442,7 +451,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     jobName = preview?.job ?: "战士",
                     level = preview?.level ?: 1,
                     hasCharacter = preview != null,
-                    onCreate = { showCreateCharacterDialog() }
+                    onCreate = { showCreateCharacterDialog() },
+                    onDelete = { name -> showDeleteCharacterDialog(name) }
                 ))
             }
             LoginFlow.State.IN_GAME -> {
