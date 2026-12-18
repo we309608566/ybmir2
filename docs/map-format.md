@@ -51,4 +51,4 @@ The reference client's `TMap.CanMove` checks the decoded map cell as follows:
 2. The high bit of `wBkImg` and the high bit of `wFrImg` must both be clear.
 3. If `btDoorIndex & 0x80` indicates a door, `btDoorOffset & 0x80` must indicate that the door is open; otherwise the cell is blocked.
 
-The play-scene `CanWalk` and `CanWalkEx` methods additionally reject cells occupied by visible, alive, position-holding actors (with configuration-dependent exceptions). The Kotlin client/server currently implement the terrain and closed-door checks; dynamic actor occupancy remains a separate world-object task.
+The play-scene `CanWalk` and `CanWalkEx` methods additionally reject cells occupied by visible, alive, position-holding actors (with configuration-dependent exceptions). The reference server's `ArroundDoorOpened` check treats a closed door as blocking its surrounding 3×3 area; the Kotlin server mirrors that rule, while the client keeps the narrower `TMap.CanMove` single-cell rule. The Kotlin world currently enforces active-player occupancy; NPC/monster occupancy remains a separate world-object task.
