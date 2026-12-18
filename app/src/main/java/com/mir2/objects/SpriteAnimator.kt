@@ -1,34 +1,34 @@
 package com.mir2.objects
 
+/** Frame layout copied from the original human-action table. */
 data class AnimationClip(
     val startFrame: Int,
     val frameCount: Int,
-    val frameDurationMs: Long
+    val frameDurationMs: Long,
+    val directionStride: Int = frameCount
 ) {
     init {
         require(startFrame >= 0)
         require(frameCount > 0)
         require(frameDurationMs > 0)
+        require(directionStride >= frameCount)
     }
 }
 
-class SpriteAnimator(
-    directionStarts: IntArray,
-    private val framesPerDirection: Int,
-    private val frameDurationMs: Long
-) {
-    private val directionStarts = directionStarts.copyOf()
+/** Original 10th-anniversary human WIL action ranges (600 frames per appearance). */
+object HumanAnimation {
+    val STAND = AnimationClip(startFrame = 0, frameCount = 4, frameDurationMs = 200, directionStride = 8)
+    val WALK = AnimationClip(startFrame = 64, frameCount = 6, frameDurationMs = 90, directionStride = 8)
+    val RUN = AnimationClip(startFrame = 128, frameCount = 6, frameDurationMs = 120, directionStride = 8)
+}
 
-    init {
-        require(this.directionStarts.size == 8) { "Mir2 actors require eight direction starts" }
-        require(this.directionStarts.all { it >= 0 }) { "Direction frame starts must be non-negative" }
-        require(framesPerDirection > 0 && frameDurationMs > 0)
-    }
-
-    fun frame(direction: Int, actionStartFrame: Int, actionStartTimeMs: Long, nowMs: Long): Int {
-        require(actionStartFrame >= 0) { "Action start frame must be non-negative" }
+class SpriteAnimator {
+    fun frame(direction: Int, clip: AnimationClip, actionStartTimeMs: Long, nowMs: Long): Int {
         val dir = direction.coerceIn(0, 7)
-        val elapsedFrames = ((nowMs - actionStartTimeMs).coerceAtLeast(0L) / frameDurationMs) % framesPerDirection
-        return Math.addExact(Math.addExact(actionStartFrame, directionStarts[dir]), elapsedFrames.toInt())
+        val elapsedFrames = ((nowMs - actionStartTimeMs).coerceAtLeast(0L) / clip.frameDurationMs) % clip.frameCount
+        return Math.addExact(
+            Math.addExact(clip.startFrame, dir * clip.directionStride),
+            elapsedFrames.toInt()
+        )
     }
 }
