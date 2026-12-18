@@ -4,9 +4,9 @@
 
 - Android/JVM 新实现仓库：`we309608566/ybmir2`，本次以已清空的 `main` 文件树为起点。
 - Delphi 只读参考：`lzxsz/MIR2`，固定核验提交 `98711dad31567d9a7e272956f6c5a2487000848b`。
-- 辅助索引/交叉阅读：`pyq0109/mirgo`，提交 `8443cfb14520d1a66b22393644a290c6ef7a3a7e`。该仓库是 Go 重实现及其研究笔记，不作为 Delphi 原始行为的最终证据。
+- HTML5 辅助参考仅限 `we309608566/mir2-client-js`，只用于核对本地服务端集成方式及十周年素材组织/加载方式；不得用其替代 Delphi 协议、业务行为或地图逻辑。
 - 本文件中的行号对应上述固定 Delphi 提交；后续若更换提交，必须重新核验行号。
-- 本阶段只建立证据映射，不写游戏玩法代码，不复制 Delphi 源文件或游戏素材到新仓库。
+- 本阶段只建立证据映射，不写游戏玩法代码，不复制 Delphi 源文件或游戏素材到新仓库。参考仓库严格限定为上述 Delphi 原版仓库与指定 HTML5 仓库，不引用其他实现仓库。
 
 ## 入口工程与模块映射
 
@@ -65,3 +65,17 @@
 - 该 GitHub 树中已检索到 278 个常见图片/JSON/MAP 等资源文件路径；该统计只针对当前公开树中的匹配扩展名，不等同于十周年原始客户端完整资源清单，也不等同于用户本地 `mir2/` 文件清单。
 
 **严格边界：** HTML5 仓库只供“本地服务端集成思路”和“十周年素材组织/加载”两项参考。最终资源格式仍需由 Delphi 源码与用户指定的十周年客户端实际文件交叉验证；本阶段没有扫描用户设备上的 `mir2/` 目录。
+
+
+## 游戏服认证与地图初始化补充映射
+
+| Delphi 原版单元/函数 | 新模块目标 | 已核实职责 | 证据（固定提交路径:行） | 状态 |
+|---|---|---|---|---|
+| Client `ClMain.pas` / `SendRunLogin` | `shared-protocol` + `client/net` | 选角成功连接运行服后，发送编码文本 `**账号/角色名/Certification/客户端版本/RUNLOGINCODE`；这是独立认证文本，不是普通 `TDefaultMessage` 业务包 | [ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas): 2907-2924 | 源码已核实 |
+| M2Server `RunSock.pas` / `DoClientCertification` | `server/session` + `server/gate-run` | 解码认证文本、校验账号/角色/SessionID/客户端版本/标志，通过 DB 会话准入检查后将角色交给 FrontEngine 加载 | [RunSock.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/M2Server/RunSock.pas): 396-480 | 源码已核实 |
+| M2Server `RunSock.pas` / `ExecGateMsg` | `server/gate-run` → `server/game` | GM_OPEN/GM_CLOSE/GM_DATA/流控控制分派；认证前 GM_DATA 走认证，认证后将 DefaultMessage 与附加体交给 UserEngine | [RunSock.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/M2Server/RunSock.pas): 788-882 | 源码已核实 |
+| Client `ClMain.pas` / `DecodeMessagePacket` | `client/net` + `client/state` | SM_NEWMAP 解码地图名并转发地图坐标/暗度；SM_LOGON 解码 TMessageBodyWL、通知场景建立自身角色并切入游戏场景、请求背包 | [ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas): 3835-3870 | 源码已核实 |
+| Client `PlayScn.pas` / `TPlayScene.SendMsg` | `client/scene` + `client/world` | SM_NEWMAP/SM_CHANGEMAP 调用 Map.LoadMap；SM_LOGON 创建/定位自身 Actor | [PlayScn.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/PlayScn.pas): 2260-2310 | 源码已核实 |
+| Client `MapUnit.pas` / `LoadMapArr` | `client/assets/map` | MAP 头后按 X 列读取，每列长度为 TMapInfo 大小乘地图高度；围绕玩家坐标加载局部窗口 | [MapUnit.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MapUnit.pas): 31-47、139-187、248-245 | 源码已核实；真实 MAP 样本验证待完成 |
+
+**参考仓库纪律修正：**此前文件中曾残留 `pyq0109/mirgo` 的辅助索引说明。该仓库不属于当前允许的两个参考仓库，已从本文件的参考依据中移除；后续研究不再使用。
