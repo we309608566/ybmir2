@@ -83,7 +83,7 @@ class Gate(private val dbWorld: World) {
                 }
             }
             Protocol.Command.ENTER_MAP -> {
-                val c = session.character
+                val c = dbWorld.enterMap(session)
                 if (c == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("尚未选择角色"))
                 else {
                     send(channel, Protocol.Command.MAP_INFO, frame.sequence, ByteBuffer.allocate(12).putInt(c.mapId).putInt(c.x).putInt(c.y).array())
