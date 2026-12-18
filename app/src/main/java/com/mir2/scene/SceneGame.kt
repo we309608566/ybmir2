@@ -25,7 +25,7 @@ class SceneGame(
 ) : Scene {
     @Volatile private var mapRenderer: MapSceneRenderer? = mapRenderer
     @Volatile private var miniMap: MiniMap? = mapRenderer?.map?.let { MiniMap(it) }
-    private var lastPreloadRegion: Pair<Int, Int>? = null
+    @Volatile private var lastPreloadRegion: Pair<Int, Int>? = null
 
     private fun requestMapPreload() {
         val map = mapRenderer?.map ?: return
@@ -160,6 +160,7 @@ class SceneGame(
             }
             lastSentX = targetX.toInt()
             lastSentY = targetY.toInt()
+            requestMapPreload()
         }
         val v = joystick.vector
         if (!v.active) { movementSendAccumulator = 0L; return }
