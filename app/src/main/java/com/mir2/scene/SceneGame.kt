@@ -158,6 +158,13 @@ class SceneGame(
         if (wasPressed && !joystick.isPressed) flushPendingMovement(releaseDirection)
     }
 
+    /** Clears held controls when the surface or Activity loses input focus. */
+    fun cancelInput() {
+        runTogglePointerId = null
+        joystick.pointerUp()
+        movementSendAccumulator = 0L
+    }
+
     fun pointerUp() {
         runTogglePointerId = null
         val wasPressed = joystick.isPressed
