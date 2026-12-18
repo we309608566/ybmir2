@@ -537,6 +537,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
+        gameScene?.cancelInput()
         loop?.stop()
         loop = null
     }
@@ -584,6 +585,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun onPause() {
+        gameScene?.cancelInput()
         loop?.stop()
         loop = null
         // Keep the authenticated socket alive across short app backgrounding;
