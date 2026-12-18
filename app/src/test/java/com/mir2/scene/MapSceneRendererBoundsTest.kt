@@ -38,4 +38,18 @@ class MapSceneRendererBoundsTest {
         assertEquals(0, bounds.startY)
         assertEquals(7, bounds.endY)
     }
+    @Test
+    fun cameraClampUsesRendererTileDimensions() {
+        val (cameraX, cameraY) = MapRenderGeometry.cameraCenter(
+            mapWidth = 80,
+            mapHeight = 60,
+            playerX = 0f,
+            playerY = 0f,
+            tileWidth = 60f,
+            tileHeight = 40f
+        )
+        assertEquals(8f, cameraX, 0.001f)
+        assertEquals(6.75f, cameraY, 0.001f)
+    }
+
 }
