@@ -94,7 +94,7 @@ class Gate(private val dbWorld: World) {
             Protocol.Command.MOVE -> {
                 try {
                     val request = MovementCodec.decodeRequest(frame.payload)
-                    val moved = dbWorld.move(session, request.x, request.y, request.running, request.direction)
+                    val moved = dbWorld.move(session, request.direction, request.x, request.y, request.running)
                     if (moved == null) {
                         session.character?.let { current ->
                             dbWorld.sendMove(channel, frame.sequence, current.x, current.y)
