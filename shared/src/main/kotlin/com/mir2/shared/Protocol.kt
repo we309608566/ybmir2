@@ -14,7 +14,9 @@ object Protocol {
     enum class Command(val id: Int) {
         LOGIN(1), SELECT_SERVER(2), SELECT_CHAR(3), ENTER_MAP(4),
         MAP_INFO(5), LOGIN_OK(6), PLAYER_LIST(7), MAGIC_LIST(8),
-        MOVE(9), CHAT(10), PING(11), ERROR(255);
+        MOVE(9), CHAT(10), PING(11),
+        REGISTER(12), CHANGE_PASSWORD(13), REGISTER_OK(14), CHANGE_PASSWORD_OK(15),
+        ERROR(255);
 
         companion object {
             fun fromId(id: Int): Command? = entries.firstOrNull { it.id == id }
