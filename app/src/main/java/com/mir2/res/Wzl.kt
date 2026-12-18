@@ -28,6 +28,10 @@ object Wzl {
     fun open(file: File, index: WzxIndex): WzlLibrary {
         require(file.isFile) { "WZL missing: ${file.absolutePath}" }
         RandomAccessFile(file, "r").use { raf ->
+            val sortedOffsets = index.offsets.asSequence().filter { it > 0 }.distinct().sorted().toList()
+            val nextOffsetByFrame = sortedOffsets.mapIndexed { i, value ->
+                value to (sortedOffsets.getOrNull(i + 1)?.toLong() ?: raf.length())
+            }.toMap()
             val entries = index.offsets.mapIndexed { frameIndex, rawOffset ->
                 if (rawOffset == 0) {
                     WzlEntry(frameIndex, 0, null)
@@ -51,7 +55,7 @@ object Wzl {
                     require(size in 0..MAX_COMPRESSED_BYTES && offset + FRAME_HEADER_BYTES + size <= raf.length()) {
                         "WZL compressed payload outside file index=$frameIndex size=$size file=${file.name}"
                     }
-                    val nextOffset = index.offsets.asSequence().filter { it > rawOffset }.minOrNull()?.toLong() ?: raf.length()
+                    val nextOffset = nextOffsetByFrame[rawOffset] ?: raf.length()
                     val payloadCapacity = (nextOffset - offset - FRAME_HEADER_BYTES).coerceAtLeast(0L)
                     require(payloadCapacity <= MAX_COMPRESSED_BYTES) {
                         "WZL frame region too large index=$frameIndex bytes=$payloadCapacity file=${file.name}"
