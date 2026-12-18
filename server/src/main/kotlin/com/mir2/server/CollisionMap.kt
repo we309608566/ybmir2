@@ -31,14 +31,21 @@ class CollisionMap private constructor(
                     "Collision map tile data truncated: ${file.name}"
                 }
                 val pass = ByteArray(width * height)
+                // TMapInfo has doorIndex at byte 6 and doorOffset at byte 7.
+                // The high bit marks a door; the high bit in doorOffset means it is open.
                 // Source map records are column-major; runtime collision queries are row-major.
                 for (x in 0 until width) {
                     for (y in 0 until height) {
                         val fileIndex = x * height + y
-                        raf.seek(HEADER_BYTES + fileIndex.toLong() * TILE_BYTES + 7L)
-                        pass[y * width + x] = raf.read().also {
-                            require(it >= 0) { "Collision map EOF at cell=($x,$y) file=${file.name}" }
-                        }.toByte()
+                        val recordOffset = HEADER_BYTES + fileIndex.toLong() * TILE_BYTES
+                        raf.seek(recordOffset + 6L)
+                        val doorIndex = raf.read()
+                        val doorOffset = raf.read()
+                        require(doorIndex >= 0 && doorOffset >= 0) {
+                            "Collision map EOF at cell=($x,$y) file=${file.name}"
+                        }
+                        val blocked = (doorIndex and 0x80) != 0 && (doorOffset and 0x80) == 0
+                        pass[y * width + x] = if (blocked) 0 else 1
                     }
                 }
                 println("Loaded collision map ${file.name} dimensions=${width}x$height")
