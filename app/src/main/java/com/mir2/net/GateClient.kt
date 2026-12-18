@@ -192,7 +192,13 @@ class GateClient(
             if (!open.get() || generation.get() != expectedGeneration || !connected) return
             while (true) {
                 val callback = connectCallbacks.poll() ?: break
-                callback()
+                try {
+                    callback()
+                } catch (t: Throwable) {
+                    // A consumer callback must not tear down the established socket
+                    // or prevent later queued connection callbacks from running.
+                    Log.e(TAG, "Gate connect callback failed", t)
+                }
             }
         }
     }
