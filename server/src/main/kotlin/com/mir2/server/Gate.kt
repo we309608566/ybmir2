@@ -47,8 +47,19 @@ class Gate(private val dbWorld: World) {
                     return
                 }
                 val character = dbWorld.selectCharacter(session)
-                if (character == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("角色不存在"))
+                if (character == null) send(channel, Protocol.Command.CHARACTER_LIST, frame.sequence, byteArrayOf(0, 0))
                 else send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString()))
+            }
+            Protocol.Command.CREATE_CHAR -> {
+                val input = DataInputStream(frame.payload.inputStream())
+                val name = readString(input)
+                val job = readString(input)
+                val character = dbWorld.createCharacter(session, name, job)
+                if (character == null) {
+                    send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("创建角色失败：名称无效、已存在或角色数量已达上限"))
+                } else {
+                    send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString()))
+                }
             }
             Protocol.Command.ENTER_MAP -> {
                 val c = session.character
