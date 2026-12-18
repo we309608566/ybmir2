@@ -161,3 +161,53 @@
 
 **冻结结论：**在指定 Delphi 源码版本中，资源读取契约是 WIL + WIX，不是 WZL/WZX；不启用其他格式自动探测分支。此结论是源码实现结论，不等于已完成用户本地十周年素材的样本验收。
 
+## 原版图像库注册表与按需加载路径（新增）
+
+来源（Delphi 固定 commit `98711dad31567d9a7e272956f6c5a2487000848b`）：
+- [Client/Share.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/Share.pas) 资源文件名常量。
+- [Client/MShare.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MShare.pas) 图像库对象注册、初始化、对象/怪物库按需创建。
+- [Client/ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas) NPC/装备/人物外观等动态库加载。
+
+### 固定资源库文件映射
+
+在 `CUSTOMLIBFILE=1` 时，主 UI 三库指向 `Graphics\\FrmMain\\Main.wil`、`Main2.wil`、`Main3.wil`，效果库目录为 `Graphics\\Effect\\`；否则源码分支指向 `Data\\Prguse.wil`、`Prguse2.wil`、`Prguse3.wil`，效果目录为 `Data\\`。其他固定库名如下：
+
+| 资源库用途 | Delphi 常量 | 默认文件路径（相对客户端根） |
+|---|---|---|
+| 角色选择 | `CHRSELIMAGEFILE` | `Data/ChrSel.wil` |
+| 小地图 | `MINMAPIMAGEFILE` | `Data/mmap.wil` |
+| 地图大块 | `TITLESIMAGEFILE` | `Data/Tiles.wil` |
+| 小块地图 | `SMLTITLESIMAGEFILE` | `Data/SmTiles.wil` |
+| 人物翅膀/效果 | `HUMWINGIMAGESFILE` | `Data/HumEffect.wil` |
+| 技能图标 | `MAGICONIMAGESFILE` | `Data/MagIcon.wil` |
+| 人物身体 | `HUMIMGIMAGESFILE` | `Data/Hum.wil` |
+| 人物头发 | `HAIRIMGIMAGESFILE` | `Data/Hair.wil` |
+| 武器 | `WEAPONIMAGESFILE` | `Data/Weapon.wil` |
+| NPC | `NPCIMAGESFILE` | `Data/Npc.wil` |
+| 魔法效果 | `MAGICIMAGESFILE` / `MAGIC2IMAGESFILE` | `Data/Magic.wil` / `Data/Magic2.wil` |
+| 事件效果 | `EVENTEFFECTIMAGESFILE` | 默认 `Data/Event.wil`；自定义库分支使用 `Graphics/Effect/Event.wil` |
+| 物品 | `BAGITEMIMAGESFILE` | `Data/Items.wil` |
+| 状态物品 | `STATEITEMIMAGESFILE` | `Data/StateItem.wil` |
+| 特殊物品 | `DNITEMIMAGESFILE` | `Data/DnItems.wil` |
+| 地图对象 | `OBJECTIMAGEFILE` | `Data/Objects.wil` |
+| 怪物 | `MONIMAGEFILE` | `Data/Mon%d.wil`，按单元编号格式化 |
+| 龙 | `DRAGONIMAGEFILE` | `Data/Dragon.wil` |
+| 特效 | `EFFECTIMAGEFILE` | `Data/Effect.wil` |
+
+### 初始化与懒加载规则
+
+- `LoadWMImagesLib` 先创建主 UI、角色选择、地图、人物、物品、武器、NPC、魔法等 `TWMImages` 对象；此阶段主要创建对象，不立即读取所有文件。
+- `InitWMImagesLib` 在 DirectDraw 可用后逐个设置 `DxDraw/DDraw/FileName/LibType` 并调用 `Initialize`；静态库使用 `ltUseCache`。因此资源读取初始化依赖渲染设备已建立，但文件路径注册本身更早。
+- 地图对象库 `g_WObjectArr[0..14]` 在首次取用时按 `Data/Objects.wil` 或 `Data/Objects{n}.wil` 创建，`FileExists` 成功才初始化；索引越界回退单元 0。
+- 怪物库 `g_WMonImagesArr[0..9999]` 按外观编号派生文件：小于 1000 时单元为 `nAppr div 10`；单元 80 使用 `Dragon.wil`，90 使用 `Effect.wil`，大于等于 1000 时使用 `Graphics/Monster/{nUnit}.wil`。这说明怪物资源是按需分库，而不是单一 Mon.wil。
+- NPC 库按 `NpcImageDir + appr + '.wil'` 动态创建；状态物品、武器、人物外观也分别使用 `ItemImageDir`、`WeaponImageDir`、`HumImageDir` 下的分库文件，并用 `Appr` 作为缓存键。
+- 所有动态库在首次访问时设置 `ltUseCache` 并 `Initialize`；调用方用帧索引请求图像，帧 `px/py` 通过 `GetCachedImage` 返回。
+
+### 对 Android 清单/白名单设计的约束
+
+1. manifest 应区分固定库与动态模板，不要只列出一个 `Data/` 全目录通配符。
+2. 只在扫描到文件确实存在且路径在 `mir2/` 根内时登记动态实例；禁止路径穿越、绝对路径和外部 URL。
+3. 固定库缺失要报告具体文件，不应静默换成别的 WIL。
+4. 自定义资源目录是源码条件编译分支，当前不能假定用户十周年素材采用该分支；扫描时应以默认分支为候选，并将实际文件布局记录为事实。
+5. 本节是源码映射，不代表用户设备中的上述所有文件均存在；仍需用户本地目录扫描。
+
