@@ -5,25 +5,19 @@ import com.mir2.shared.MovementCodec
 import com.mir2.shared.CharacterSummary
 import com.mir2.shared.CharacterListCodec
 import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
 class Gate(private val dbWorld: World) {
     fun handle(channel: SocketChannel, session: World.Session, frame: Protocol.Frame) {
         when (frame.command) {
             Protocol.Command.LOGIN -> {
-                val input = DataInputStream(frame.payload.inputStream())
-                val account = readString(input)
-                val password = readString(input)
-                readString(input) // client version
+                val (account, password, _) = Protocol.decodeStrings(frame.payload, 3)
                 if (dbWorld.login(session, account, password)) {
                     send(channel, Protocol.Command.LOGIN_OK, frame.sequence, stringPayload("1", "比奇"))
                 } else send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("账号或密码错误"))
             }
             Protocol.Command.REGISTER -> {
-                val input = DataInputStream(frame.payload.inputStream())
-                val account = readString(input)
-                val password = readString(input)
+                val (account, password) = Protocol.decodeStrings(frame.payload, 2)
                 if (dbWorld.registerAccount(account, password)) {
                     send(channel, Protocol.Command.REGISTER_OK, frame.sequence, stringPayload("注册成功，请登录"))
                 } else {
@@ -31,10 +25,7 @@ class Gate(private val dbWorld: World) {
                 }
             }
             Protocol.Command.CHANGE_PASSWORD -> {
-                val input = DataInputStream(frame.payload.inputStream())
-                val account = readString(input)
-                val oldPassword = readString(input)
-                val newPassword = readString(input)
+                val (account, oldPassword, newPassword) = Protocol.decodeStrings(frame.payload, 3)
                 if (dbWorld.changePassword(account, oldPassword, newPassword)) {
                     send(channel, Protocol.Command.CHANGE_PASSWORD_OK, frame.sequence, stringPayload("密码修改成功"))
                 } else {
@@ -42,7 +33,7 @@ class Gate(private val dbWorld: World) {
                 }
             }
             Protocol.Command.SELECT_SERVER -> {
-                val serverId = if (frame.payload.size >= 4) ByteBuffer.wrap(frame.payload).int else -1
+                val serverId = if (frame.payload.size == 4) ByteBuffer.wrap(frame.payload).int else -1
                 if (serverId != 1) {
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("服务器编号无效"))
                     return
@@ -52,10 +43,7 @@ class Gate(private val dbWorld: World) {
                 send(channel, Protocol.Command.CHARACTER_LIST, frame.sequence, characterListPayload(characters, selected?.name))
             }
             Protocol.Command.CREATE_CHAR -> {
-                val input = DataInputStream(frame.payload.inputStream())
-                val name = readString(input)
-                val job = readString(input)
-                val gender = readString(input)
+                val (name, job, gender) = Protocol.decodeStrings(frame.payload, 3)
                 val character = dbWorld.createCharacter(session, name, job, gender)
                 if (character == null) {
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("创建角色失败：名称无效、已存在或角色数量已达上限"))
@@ -65,15 +53,13 @@ class Gate(private val dbWorld: World) {
                 }
             }
             Protocol.Command.SELECT_CHAR -> {
-                val input = DataInputStream(frame.payload.inputStream())
-                val name = readString(input)
+                val name = Protocol.decodeStrings(frame.payload, 1).single()
                 val character = dbWorld.selectCharacter(session, name)
                 if (character == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("角色不存在"))
                 else send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString(), character.gender))
             }
             Protocol.Command.DELETE_CHAR -> {
-                val input = DataInputStream(frame.payload.inputStream())
-                val name = readString(input)
+                val name = Protocol.decodeStrings(frame.payload, 1).single()
                 if (session.character?.name != name) {
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("删除失败：当前角色不匹配"))
                 } else {
@@ -112,13 +98,6 @@ class Gate(private val dbWorld: World) {
             Protocol.Command.PING -> send(channel, Protocol.Command.PING, frame.sequence, frame.payload)
             else -> send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("Unsupported command ${frame.command}"))
         }
-    }
-
-    private fun readString(input: DataInputStream): String {
-        val length = input.readUnsignedShort()
-        val bytes = ByteArray(length)
-        input.readFully(bytes)
-        return bytes.toString(Charsets.UTF_8)
     }
 
     private fun characterListPayload(characters: List<Db.Character>, selectedName: String?): ByteArray {
