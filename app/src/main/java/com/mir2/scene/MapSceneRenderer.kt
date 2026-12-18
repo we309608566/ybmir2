@@ -59,7 +59,7 @@ class MapSceneRenderer(
     }
 
     private fun layerId(tile: SmTile, layer: Int): Int = when (layer) {
-        0 -> (tile.background and 0x1ffff) - 1
+        0 -> (tile.background and 0x7fff) - 1
         1 -> tile.middle - 1
         else -> (tile.foreground and 0x7fff) - 1
     }
