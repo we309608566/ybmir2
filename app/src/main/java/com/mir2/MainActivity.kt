@@ -65,8 +65,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var resourceLoadAttempted = false
     @Volatile private var frameStore: WilFrameStore? = null
     @Volatile private var mapRenderer: MapSceneRenderer? = null
-    @Volatile private var lastMapPreloadKey: Long = Long.MIN_VALUE
-    private var mapPreloadJob: Job? = null
+    @Volatile private var lastMapPreloadKey: String? = null
+    @Volatile private var mapPreloadJob: Job? = null
     private var playerInfo: PlayerInfo? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -387,7 +387,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private fun scheduleMapFramePreload(centerX: Int, centerY: Int) {
         val frames = frameStore ?: return
         val map = mapRenderer?.map ?: return
-        val key = (centerX.toLong() shl 32) xor (centerY.toLong() and 0xffffffffL)
+        val key = "${System.identityHashCode(map)}:$centerX:$centerY"
         if (lastMapPreloadKey == key) return
         lastMapPreloadKey = key
         mapPreloadJob?.cancel()
