@@ -216,7 +216,7 @@
 来源（Delphi 固定 commit `98711dad31567d9a7e272956f6c5a2487000848b`）：
 - [IntroScn.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/IntroScn.pas) 登录场景和角色选择场景绘制。
 - [FState.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/FState.pas) 登录框、按钮、服务器选择窗口控件初始化。
-- [ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848ba/GameOfMir/Client/ClMain.pas) 主调色板应用。
+- [ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas) 主调色板应用。
 
 ### 登录场景
 
