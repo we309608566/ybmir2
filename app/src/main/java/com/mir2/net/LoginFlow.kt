@@ -32,6 +32,8 @@ class LoginFlow(
         private set
     @Volatile var characterPreview: CharacterPreview? = null
         private set
+    @Volatile var characterList: List<CharacterPreview> = emptyList()
+        private set
 
     fun connectionFailed(error: Throwable) {
         lastErrorMessage = error.message ?: "无法连接服务器"
@@ -82,7 +84,28 @@ class LoginFlow(
                 onNotice(notice)
             }
             Protocol.Command.CHARACTER_LIST -> {
-                characterPreview = null
+                try {
+                    val input = java.io.DataInputStream(frame.payload.inputStream())
+                    val count = input.readUnsignedShort()
+                    val selectedIndex = input.readUnsignedShort()
+                    require(count <= 3) { "Character list exceeds account limit" }
+                    val parsed = ArrayList<CharacterPreview>(count)
+                    repeat(count) {
+                        fun readText(): String {
+                            val length = input.readUnsignedShort()
+                            val bytes = ByteArray(length)
+                            input.readFully(bytes)
+                            return bytes.toString(Charsets.UTF_8)
+                        }
+                        parsed += CharacterPreview(readText(), readText(), readText().toInt())
+                    }
+                    characterList = parsed
+                    characterPreview = parsed.getOrNull(selectedIndex)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Invalid CHARACTER_LIST payload bytes=${frame.payload.size}", t)
+                    characterList = emptyList()
+                    characterPreview = null
+                }
                 state = State.CHARACTER_SELECT
                 onState(state)
             }
@@ -99,6 +122,9 @@ class LoginFlow(
                 } catch (t: Throwable) {
                     Log.e(TAG, "Invalid SELECT_CHAR payload bytes=${frame.payload.size}", t)
                     null
+                }
+                characterPreview?.let { preview ->
+                    characterList = (characterList.filterNot { it.name == preview.name } + preview)
                 }
                 state = State.CHARACTER_SELECT
                 onState(state)
@@ -140,6 +166,11 @@ class LoginFlow(
             }
             else -> Unit
         }
+    }
+
+    fun selectCharacter(name: String) {
+        require(name.isNotBlank()) { "角色名称不能为空" }
+        gate.send(Protocol.Command.SELECT_CHAR, encodeStrings(name))
     }
 
     fun createCharacter(name: String, job: String) {
