@@ -38,13 +38,19 @@ class CollisionMap private constructor(
                     for (y in 0 until height) {
                         val fileIndex = x * height + y
                         val recordOffset = HEADER_BYTES + fileIndex.toLong() * TILE_BYTES
+                        raf.seek(recordOffset)
+                        val background = readU16LE(raf)
+                        raf.seek(recordOffset + 4L)
+                        val foreground = readU16LE(raf)
                         raf.seek(recordOffset + 6L)
                         val doorIndex = raf.read()
                         val doorOffset = raf.read()
                         require(doorIndex >= 0 && doorOffset >= 0) {
                             "Collision map EOF at cell=($x,$y) file=${file.name}"
                         }
-                        val blocked = (doorIndex and 0x80) != 0 && (doorOffset and 0x80) == 0
+                        val blockedByImage = (background and 0x8000) != 0 || (foreground and 0x8000) != 0
+                        val blockedByClosedDoor = (doorIndex and 0x80) != 0 && (doorOffset and 0x80) == 0
+                        val blocked = blockedByImage || blockedByClosedDoor
                         pass[y * width + x] = if (blocked) 0 else 1
                     }
                 }
