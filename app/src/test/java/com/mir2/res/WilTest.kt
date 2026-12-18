@@ -88,9 +88,8 @@ class WilTest {
             }
             RandomAccessFile(wix, "rw").use { raf ->
                 raf.write("WIMAG".toByteArray(Charsets.ISO_8859_1))
-                raf.write(ByteArray(36))
+                raf.write(ByteArray(39)) // complete 44-byte fixed header
                 writeIntLE(raf, 1)
-                if (btVersion == 0) writeIntLE(raf, 1)
                 writeIntLE(raf, frameOffset)
             }
             val library = Wil.open(wil, wix)
