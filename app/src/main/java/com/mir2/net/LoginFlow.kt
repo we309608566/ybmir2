@@ -23,6 +23,10 @@ class LoginFlow(
         private set
     @Volatile var lastErrorMessage: String? = null
         private set
+    @Volatile var mapPosition: MovementCodec.Position? = null
+        private set
+    @Volatile var mapId: Int = 0
+        private set
 
     fun connectionFailed(error: Throwable) {
         lastErrorMessage = error.message ?: "无法连接服务器"
@@ -61,7 +65,18 @@ class LoginFlow(
         when (frame.command) {
             Protocol.Command.LOGIN_OK -> { state = State.SERVER_SELECT; onState(state) }
             Protocol.Command.SELECT_CHAR -> { state = State.CHARACTER_SELECT; onState(state) }
-            Protocol.Command.MAP_INFO -> { state = State.ENTERING; onState(state) }
+            Protocol.Command.MAP_INFO -> {
+                if (frame.payload.size != 12) {
+                    lastErrorMessage = "地图信息长度错误"
+                    state = State.ERROR
+                } else {
+                    val buffer = ByteBuffer.wrap(frame.payload).order(ByteOrder.BIG_ENDIAN)
+                    mapId = buffer.int
+                    mapPosition = MovementCodec.Position(buffer.int, buffer.int)
+                    state = State.ENTERING
+                }
+                onState(state)
+            }
             Protocol.Command.PLAYER_LIST -> { parsePlayerInfo(frame.payload)?.let(onPlayerInfo); state = State.IN_GAME; onState(state) }
             Protocol.Command.MAGIC_LIST -> onMagicList(parseMagicList(frame.payload))
             Protocol.Command.MOVE -> if (frame.payload.size >= 8) {
