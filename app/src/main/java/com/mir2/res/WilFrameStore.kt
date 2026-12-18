@@ -83,7 +83,9 @@ class WilFrameStore(
             Thread.currentThread().interrupt()
             return null
         } catch (t: ExecutionException) {
-            reportMissing(libraryName, frameIndex, "frame decode failed: ${t.cause?.message ?: t.message}")
+            val cause = t.cause
+            if (cause is Error) throw cause
+            reportMissing(libraryName, frameIndex, "frame decode failed: ${cause?.message ?: t.message}")
             return null
         } finally {
             if (existing == null) inFlightDecodes.remove(key, task)
