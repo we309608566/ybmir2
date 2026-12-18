@@ -77,8 +77,8 @@ class SceneGame(
     private enum class PlayerAnimation { STAND, WALK, RUN }
     private val playerAnimator = SpriteAnimator()
     @Volatile private var animationClockMs = 0L
-    private var animationStartTimeMs = 0L
-    private var playerAnimation = PlayerAnimation.STAND
+    @Volatile private var animationStartTimeMs = 0L
+    @Volatile private var playerAnimation = PlayerAnimation.STAND
     private data class ActionState(
         val dead: Boolean = false,
         val clip: com.mir2.objects.AnimationClip? = null,
@@ -120,6 +120,8 @@ class SceneGame(
 
     fun playAlive() {
         actionState.set(ActionState())
+        playerAnimation = PlayerAnimation.STAND
+        animationStartTimeMs = animationClockMs
     }
 
     /** Network callbacks enqueue authoritative coordinates; the logic loop applies them. */
