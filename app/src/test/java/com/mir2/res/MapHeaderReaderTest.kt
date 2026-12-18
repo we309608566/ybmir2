@@ -11,12 +11,12 @@ class MapHeaderReaderTest {
         val file = File.createTempFile("mir2-header", ".map")
         try {
             RandomAccessFile(file, "rw").use { raf ->
-                raf.write(byteArrayOf(0x34, 0x12, 0x78, 0x56))
+                raf.write(byteArrayOf(0x34, 0x02, 0x78, 0x01))
                 raf.write(ByteArray(48))
             }
             val header = MapHeaderReader.read(file)
-            assertEquals(0x1234, header.width)
-            assertEquals(0x5678, header.height)
+            assertEquals(0x0234, header.width)
+            assertEquals(0x0178, header.height)
             assertEquals(52, header.raw.size)
         } finally {
             file.delete()
