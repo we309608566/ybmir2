@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.util.LruCache
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 
 /** Exact-library WIL/WIX frame access with a bounded decoded bitmap cache. */
 class WilFrameStore(
@@ -13,6 +15,8 @@ class WilFrameStore(
     private val names = libraries.keys.sortedBy { it.lowercase() }
     private val byName = libraries.entries.associate { it.key.lowercase() to it.value }
     private val reportedMissing = ConcurrentHashMap.newKeySet<String>()
+    // Share an in-flight decode between the render thread and background preloader.
+    private val inFlightDecodes = ConcurrentHashMap<String, FutureTask<Bitmap?>>()
     // Frame anchors are immutable WIL header data; cache them to avoid opening the WIL
     // file again on every render for the player and each visible foreground object.
     private val frameMetaCache = ConcurrentHashMap<String, WilFrameMeta>()
@@ -49,12 +53,27 @@ class WilFrameStore(
         }
         val key = "${library.file.absolutePath.lowercase()}:$frameIndex"
         cache.get(key)?.let { return it }
-        val bitmap = Wil.decode(library, frameIndex) ?: run {
-            reportMissing(libraryName, frameIndex, "frame decode returned no bitmap")
+
+        val created = FutureTask<Bitmap?> { Wil.decode(library, frameIndex) }
+        val existing = inFlightDecodes.putIfAbsent(key, created)
+        val task = existing ?: created
+        if (existing == null) task.run()
+        try {
+            val bitmap = task.get() ?: run {
+                reportMissing(libraryName, frameIndex, "frame decode returned no bitmap")
+                return null
+            }
+            cache.put(key, bitmap)
+            return bitmap
+        } catch (t: InterruptedException) {
+            Thread.currentThread().interrupt()
             return null
+        } catch (t: ExecutionException) {
+            reportMissing(libraryName, frameIndex, "frame decode failed: ${t.cause?.message ?: t.message}")
+            return null
+        } finally {
+            if (existing == null) inFlightDecodes.remove(key, task)
         }
-        cache.put(key, bitmap)
-        return bitmap
     }
 
     /** Use at required UI/map checkpoints where a missing frame must fail loudly. */
