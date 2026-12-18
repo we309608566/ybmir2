@@ -13,7 +13,7 @@ class SceneSelectChar(
     private val jobName: String = "战士",
     private val level: Int = 1,
     private val hasCharacter: Boolean = true,
-    private val onCreate: (String, String) -> Unit = {},
+    private val onCreate: (String, String) -> Unit = { _, _ -> },
     private val onCreateCancel: () -> Unit = {},
     private val onDelete: (String) -> Unit = {},
     private val characters: List<com.mir2.net.CharacterPreview> = emptyList(),
