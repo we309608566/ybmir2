@@ -46,9 +46,9 @@ class Gate(private val dbWorld: World) {
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("服务器编号无效"))
                     return
                 }
-                val character = dbWorld.selectCharacter(session)
-                if (character == null) send(channel, Protocol.Command.CHARACTER_LIST, frame.sequence, byteArrayOf(0, 0))
-                else send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString()))
+                val characters = dbWorld.characters(session)
+                val selected = characters.firstOrNull()?.let { dbWorld.selectCharacter(session, it.name) }
+                send(channel, Protocol.Command.CHARACTER_LIST, frame.sequence, characterListPayload(characters, selected?.name))
             }
             Protocol.Command.CREATE_CHAR -> {
                 val input = DataInputStream(frame.payload.inputStream())
@@ -58,8 +58,16 @@ class Gate(private val dbWorld: World) {
                 if (character == null) {
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("创建角色失败：名称无效、已存在或角色数量已达上限"))
                 } else {
-                    send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString()))
+                    val characters = dbWorld.characters(session)
+                    send(channel, Protocol.Command.CHARACTER_LIST, frame.sequence, characterListPayload(characters, character.name))
                 }
+            }
+            Protocol.Command.SELECT_CHAR -> {
+                val input = DataInputStream(frame.payload.inputStream())
+                val name = readString(input)
+                val character = dbWorld.selectCharacter(session, name)
+                if (character == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("角色不存在"))
+                else send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString()))
             }
             Protocol.Command.DELETE_CHAR -> {
                 val input = DataInputStream(frame.payload.inputStream())
@@ -68,11 +76,8 @@ class Gate(private val dbWorld: World) {
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("删除失败：当前角色不匹配"))
                 } else {
                     val next = dbWorld.deleteCharacter(session, name)
-                    if (next == null) {
-                        send(channel, Protocol.Command.CHARACTER_LIST, frame.sequence, byteArrayOf(0, 0))
-                    } else {
-                        send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(next.name, next.job, next.level.toString()))
-                    }
+                    val characters = dbWorld.characters(session)
+                    send(channel, Protocol.Command.CHARACTER_LIST, frame.sequence, characterListPayload(characters, next?.name))
                 }
             }
             Protocol.Command.ENTER_MAP -> {
@@ -112,6 +117,27 @@ class Gate(private val dbWorld: World) {
         val bytes = ByteArray(length)
         input.readFully(bytes)
         return bytes.toString(Charsets.UTF_8)
+    }
+
+    private fun characterListPayload(characters: List<Db.Character>, selectedName: String?): ByteArray {
+        val selectedIndex = characters.indexOfFirst { it.name == selectedName }
+        val out = ByteArrayOutputStream()
+        val data = java.io.DataOutputStream(out)
+        data.writeShort(characters.size)
+        data.writeShort(if (selectedIndex < 0) 0xffff else selectedIndex)
+        characters.forEach { character ->
+            writeString(data, character.name)
+            writeString(data, character.job)
+            writeString(data, character.level.toString())
+        }
+        return out.toByteArray()
+    }
+
+    private fun writeString(out: java.io.DataOutputStream, value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= 0xffff)
+        out.writeShort(bytes.size)
+        out.write(bytes)
     }
 
     private fun stringPayload(vararg values: String): ByteArray {
