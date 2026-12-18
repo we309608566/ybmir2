@@ -43,7 +43,8 @@ class Gate(private val dbWorld: World) {
                 }
             }
             Protocol.Command.SELECT_SERVER -> {
-                val serverId = if (frame.payload.size == 4) ByteBuffer.wrap(frame.payload).int else -1
+                require(frame.payload.size == 4) { "SELECT_SERVER payload must be exactly 4 bytes" }
+                val serverId = ByteBuffer.wrap(frame.payload).int
                 if (serverId != 1) {
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("服务器编号无效"))
                     return
