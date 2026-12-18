@@ -45,7 +45,7 @@ class MapLibraryResolverTest {
     fun ignoresDoorOffsetWhenDoorIsNotActive() {
         val tile = SmTile(
             background = 0, middle = 0, foreground = 100,
-            doorIndex = 1, doorOffset = 0x82,
+            doorIndex = 0x80, doorOffset = 0x82,
             animationFrame = 0, animationTick = 1, area = 0, light = 0
         )
         assertEquals(listOf(99), MapLibraryResolver.foregroundFrameIds(tile).toList())
