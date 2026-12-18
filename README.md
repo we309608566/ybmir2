@@ -8,7 +8,8 @@ This repository contains the pure-Kotlin Android client, shared protocol module,
 - The client resolves `data/`, `map/`, and `wav/` directories case-insensitively; `music/` is optional.
 - The client scans `data/` and `map/` recursively for matching `.wzl` + `.wzx` pairs; `.wix` files are detected as legacy indexes but are not used for the primary WZL path.
 - The app does not download, repack, or bundle game assets.
-- The server reads its collision map from the project-relative `mir2/Map/0.map` or `../mir2/Map/0.map`.
+- The server resolves map ID 0 from `mir2/map/0.map`, `../mir2/map/0.map`, or `/storage/emulated/0/mir2/map/0.map` (case-insensitive folder/file lookup).
+- MAP files use a 52-byte header and column-major 12-byte `TMapInfo` records. Current collision checks cover closed doors; full terrain/object blocking still needs the original server's separate collision rules.
 
 ## Server
 
@@ -25,6 +26,8 @@ The server listens on TCP port 7100 and initializes the test account `123456 / 1
 - Emulator default endpoint: `10.0.2.2:7100`.
 - A physical device can use the login screen's server settings to enter the PC's LAN IP and port.
 - The app requests access to `/sdcard/mir2/` before loading local resources.
+- The login screen supports account registration, password changes, and editable credentials (default test login `123456 / 123456`).
+- Character selection supports creating/deleting characters and entering map ID 0; new accounts start with an empty character slot.
 - The in-game HUD includes an eight-direction virtual joystick and a WALK/RUN toggle; touch pointers are tracked independently for multi-touch.
 
 ## Build
