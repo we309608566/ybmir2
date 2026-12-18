@@ -17,6 +17,9 @@ class Loop(
 
     @Synchronized
     fun start() {
+        check(logicThread?.isAlive != true && renderThread?.isAlive != true) {
+            "Previous game loop threads have not terminated"
+        }
         if (!running.compareAndSet(false, true)) return
         val runGeneration = generation.incrementAndGet()
         logicThread = Thread({ runLogic(runGeneration) }, "mir2-logic-loop").also { it.start() }
@@ -31,8 +34,8 @@ class Loop(
         renderThread?.interrupt()
         join(logicThread)
         join(renderThread)
-        logicThread = null
-        renderThread = null
+        if (logicThread?.isAlive != true) logicThread = null
+        if (renderThread?.isAlive != true) renderThread = null
     }
 
     private fun runLogic(runGeneration: Long) {
