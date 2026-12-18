@@ -31,7 +31,7 @@ class WilTest {
                 writeIntLE(raf, 1) // image count
                 writeIntLE(raf, 256) // palette colors
                 writeIntLE(raf, 1024) // palette bytes
-                writeIntLE(raf, if (btVersion == 0) 1 else 0)
+                if (btVersion == 0) writeIntLE(raf, 1) // explicit version field; version 1 rewinds into this slot
                 val palette = ByteArray(1024)
                 palette[6] = 0x33
                 palette[5] = 0x22
