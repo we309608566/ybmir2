@@ -95,7 +95,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             onMagicList = { slots -> runOnUiThread { gameScene?.skillBar?.setMagicList(slots) } },
             onPlayerInfo = { info -> runOnUiThread { playerInfo = info; gameScene?.updatePlayerInfo(info) } },
             onMovement = { x, y -> runOnUiThread { gameScene?.applyServerPosition(x, y) } },
-            onMovementError = { message -> runOnUiThread { gameScene?.showStatus(message) } }
+            onMovementError = { message -> runOnUiThread { gameScene?.showStatus(message) } },
+            onNotice = { message -> runOnUiThread { (scenes.activeScene() as? SceneLogin)?.showStatus(message) } }
         )
         gateClient = gate
         loginFlow = flowRef
@@ -105,6 +106,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         onLogin = { loginFlow.connectAndLogin() },
         onSettings = { showServerSettings() },
         onCredentials = { showCredentialsDialog() },
+        onRegister = { showRegisterDialog() },
+        onChangePassword = { showChangePasswordDialog() },
         frameFor = { library, index -> frameStore?.frame(library, index) }
     )
 
@@ -138,6 +141,72 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     loginFlow.connectAndLogin(account, password)
                 } catch (t: Throwable) {
                     (scenes.activeScene() as? SceneLogin)?.showStatus(t.message ?: "账号密码无效")
+                }
+            }
+            .show()
+    }
+
+    private fun showRegisterDialog() {
+        val accountInput = EditText(this).apply { setSingleLine(true); hint = "新账号" }
+        val passwordInput = EditText(this).apply {
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "新密码"
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (18 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            addView(accountInput)
+            addView(passwordInput)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("注册账号")
+            .setView(layout)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("注册") { _, _ ->
+                try {
+                    loginFlow.register(accountInput.text.toString().trim(), passwordInput.text.toString())
+                } catch (t: Throwable) {
+                    (scenes.activeScene() as? SceneLogin)?.showStatus(t.message ?: "注册信息无效")
+                }
+            }
+            .show()
+    }
+
+    private fun showChangePasswordDialog() {
+        val accountInput = EditText(this).apply { setSingleLine(true); hint = "账号"; setText("123456") }
+        val oldInput = EditText(this).apply {
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "原密码"
+        }
+        val newInput = EditText(this).apply {
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "新密码"
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (18 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            addView(accountInput)
+            addView(oldInput)
+            addView(newInput)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("修改密码")
+            .setView(layout)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("修改") { _, _ ->
+                try {
+                    loginFlow.changePassword(
+                        accountInput.text.toString().trim(),
+                        oldInput.text.toString(),
+                        newInput.text.toString()
+                    )
+                } catch (t: Throwable) {
+                    (scenes.activeScene() as? SceneLogin)?.showStatus(t.message ?: "密码信息无效")
                 }
             }
             .show()
