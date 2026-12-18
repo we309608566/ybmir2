@@ -91,22 +91,24 @@ class SceneGame(
     fun pointerUp(pointerId: Int) {
         if (runTogglePointerId == pointerId) runTogglePointerId = null
         val wasPressed = joystick.isPressed
+        val releaseDirection = joystick.vector.direction8
         joystick.pointerUp(pointerId)
-        if (wasPressed && !joystick.isPressed) flushPendingMovement()
+        if (wasPressed && !joystick.isPressed) flushPendingMovement(releaseDirection)
     }
 
     fun pointerUp() {
         runTogglePointerId = null
         val wasPressed = joystick.isPressed
+        val releaseDirection = joystick.vector.direction8
         joystick.pointerUp()
-        if (wasPressed) flushPendingMovement()
+        if (wasPressed) flushPendingMovement(releaseDirection)
     }
 
-    private fun flushPendingMovement() {
+    private fun flushPendingMovement(direction: Int) {
         val targetX = playerX.toInt()
         val targetY = playerY.toInt()
         if (targetX != lastSentX || targetY != lastSentY) {
-            onMove(facingDirection, targetX, targetY, walkRun.isRunning)
+            onMove(direction.takeIf { it in 0..7 } ?: facingDirection, targetX, targetY, walkRun.isRunning)
             lastSentX = targetX
             lastSentY = targetY
         }
