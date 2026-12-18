@@ -122,6 +122,7 @@ class SceneGame(
     }
 
     override fun update(deltaNanos: Long) {
+        mapRenderer?.advanceAnimation()
         val v = joystick.vector
         if (!v.active) { movementSendAccumulator = 0L; return }
         facingDirection = v.direction8
