@@ -285,6 +285,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             LoginFlow.State.LOGIN -> (scenes.activeScene() as? SceneLogin)?.showStatus("正在验证账号…")
             LoginFlow.State.SERVER_SELECT -> scenes.switchTo(SceneSelect(
                 onEnter = { loginFlow.selectServer(1) },
+                onBack = { scenes.switchTo(createLoginScene()) },
                 frameFor = { library, index -> frameStore?.frame(library, index) }
             ))
             LoginFlow.State.CHARACTER_SELECT -> scenes.switchTo(SceneSelectChar(
