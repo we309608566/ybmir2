@@ -13,7 +13,7 @@ data class WzlFrameHeader(
     val recordOffset: Long,
     val payloadOffset: Long,
     val pixelFormat: Int = if (is16Bit) 5 else 4,
-    val payloadCapacity: Int = 0
+    val payloadCapacity: Int = -1
 )
 
 data class WzlEntry(val index: Int, val dataOffset: Int, val header: WzlFrameHeader?)
