@@ -44,6 +44,11 @@ class MapSceneRenderer(
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var animationCounter = 0
 
+    /** Advance map animation once per game-loop update, never once per render pass. */
+    fun advanceAnimation() {
+        animationCounter++
+    }
+
     fun draw(canvas: Canvas, cameraX: Float, cameraY: Float, player: PlayerSprite? = null) {
         canvas.drawColor(android.graphics.Color.BLACK)
         backdrop?.let { canvas.drawBitmap(it, null, RectF(0f, 0f, LOGICAL_WIDTH, LOGICAL_HEIGHT), paint) }
@@ -62,7 +67,7 @@ class MapSceneRenderer(
         val endY = (camY.toInt() + radiusY).coerceAtMost(map.height - 1)
         val centerX = LOGICAL_WIDTH / 2f
         val centerY = LOGICAL_HEIGHT / 2f
-        val animationFrame = animationCounter++
+        val animationFrame = animationCounter
 
         // Background tiles are anchored on even/even cells; align the cull bounds
         // outward so an odd camera edge never drops the first visible 2x2 tile.
