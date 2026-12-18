@@ -1011,3 +1011,37 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 3. 地图加载与角色上线分离处理；先按 `SM_NEWMAP` 加载 MAP，再按 `SM_LOGON` 建立玩家 Actor，最终执行顺序以服务端实际发包顺序核验。
 4. MAP 解析必须按 Delphi packed record 和列优先偏移复刻；当前尚无用户本地十周年 MAP 样本用于字节级黄金验证，因此该项属于“源码布局已核实、真实素材验证待完成”。
 
+## EDcode 编码模式与确定性测试向量（新增核验）
+
+来源：[Client/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/EDcode.pas)，固定 commit `98711dad31567d9a7e272956f6c5a2487000848b`。
+
+### 编译时编码模式
+
+- 源文件常量明确设置 `ENDECODEMODE = OLDMODE`（`OLDMODE=0`、`NEWMODE=1`）；因此此提交的默认编解码路径不执行 `EncodeBitMasks/DecodeBitMasks` 与混淆常量变换分支。
+- `USECODE=USEREMOTECODE` 条件分支仅在启用远程编码配置时改用函数指针；当前客户端工程 `.dproj` 的 RELEASE/DEBUG 定义没有显示该宏定义。Kotlin 复刻默认应按源码可见的本地 OLD 模式实现；若未来构建配置启用远程编码，必须另行核对，不能静默套用。
+- OLD 模式编码每个源字节按 6-bit 分组，输出字符值为 6-bit 值加 `0x3C`；三字节编码为四字符。解码字符先减 `0x3C`，按 2-bit 递增的位窗口拼回原字节。遇到小于 `0x3C` 的字符时，解码输出位置归零并停止当前解码。
+- `EncodeString` 传入 `PChar(Str)` 与 `Length(Str)`；`DecodeString` 先写入固定 `BUFFERSIZE` 缓冲，再用 NUL 终止语义 `StrPas` 生成字符串。ASCII 输入可构成无代码页歧义的首批向量；非 ASCII 字符仍需核实 Delphi 编译器字符串编码与 Kotlin 字符集转换。
+- `EncodeMessage` 直接复制 `SizeOf(TDefaultMessage)` 原始内存后编码，不是按字段序列化；`DecodeMessage` 解码后直接 Move 固定记录字节数。
+
+### OLD 模式源代码推导向量
+
+以下向量由 `Encode6BitBuf/Decode6BitBuf` 的 OLD 分支逐步复算，算法往返一致；目前属于源码推导测试向量，尚未在 Delphi 可执行程序中实测，不能标记为 Delphi runtime 黄金向量。
+
+| 原始输入字节（hex） | 编码输出字符 | 解码期望（hex） |
+|---|---|---|
+| `00` | `<<` | `00` |
+| `00 01` | `<<@` | `00 01` |
+| `00 01 02` | `<<@>` | `00 01 02` |
+| `00 00 00` | `<<<<` | `00 00 00` |
+| `FF FF FF` | `{{{{` | `FF FF FF` |
+| ASCII `41 42 43` (`ABC`) | `LPE?` | `41 42 43` (`ABC`) |
+
+### Kotlin 测试必须覆盖
+
+1. 输入长度 0、1、2、3、4、5、6，验证尾部 6-bit 组与字符数。
+2. 所有 256 个单字节值以及随机多字节数据往返。
+3. 输入含 `0x3B` 以下字符时的解码停止行为；注意当前 Delphi 函数会把输出位置归零，不应自行改成“忽略非法字符继续”。
+4. 目标缓冲区达到上限、编码输出缓冲区达到上限时的边界行为。
+5. `EncodeMessage/DecodeMessage` 必须以原始记录内存布局作为测试输入；需先从 `Common/Grobal2.pas` 核实 `TDefaultMessage` 字段顺序、大小和 Delphi 对齐。
+6. `EncodeString/DecodeString` 的 ASCII 向量可先落地；非 ASCII 字符集黄金向量需等待 Delphi 运行环境或明确编译配置。
+
