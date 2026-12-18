@@ -1,6 +1,8 @@
 package com.mir2.server
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -18,6 +20,10 @@ class DbAccountTest {
                 assertTrue(db.changePassword("tester", "first-pass", "new-pass"))
                 assertFalse(db.authenticate("tester", "first-pass"))
                 assertTrue(db.authenticate("tester", "new-pass"))
+                assertTrue(db.createCharacter("tester", "NewHero", "战士"))
+                assertEquals("NewHero", db.character("tester", "NewHero")?.name)
+                assertTrue(db.deleteCharacter("tester", "NewHero"))
+                assertNull(db.character("tester", "NewHero"))
             }
         } finally {
             file.delete()
