@@ -137,20 +137,31 @@ class LoginFlow(
 
     fun register(account: String, password: String) {
         require(account.isNotBlank() && password.isNotBlank()) { "账号和密码不能为空" }
-        gate.send(Protocol.Command.REGISTER, encodeStrings(account, password))
+        sendAccountCommand(Protocol.Command.REGISTER, encodeStrings(account, password))
     }
 
     fun changePassword(account: String, oldPassword: String, newPassword: String) {
         require(account.isNotBlank() && oldPassword.isNotBlank() && newPassword.isNotBlank()) {
             "账号和新旧密码不能为空"
         }
-        gate.send(Protocol.Command.CHANGE_PASSWORD, encodeStrings(account, oldPassword, newPassword))
+        sendAccountCommand(Protocol.Command.CHANGE_PASSWORD, encodeStrings(account, oldPassword, newPassword))
     }
 
     private fun encodeStrings(vararg values: String): ByteArray =
         ByteArrayOutputStream().also { bytes ->
             DataOutputStream(bytes).use { out -> values.forEach { writeString(out, it) } }
         }.toByteArray()
+
+    private fun sendAccountCommand(command: Protocol.Command, payload: ByteArray) {
+        onNotice(if (command == Protocol.Command.REGISTER) "正在注册账号…" else "正在修改密码…")
+        gate.connect {
+            try {
+                gate.send(command, payload)
+            } catch (t: Throwable) {
+                connectionFailed(t)
+            }
+        }
+    }
 
     fun selectServer(serverId: Int = 1) {
         gate.send(Protocol.Command.SELECT_SERVER, ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(serverId).array())
