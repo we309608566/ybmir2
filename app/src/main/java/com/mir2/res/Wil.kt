@@ -1,7 +1,6 @@
 package com.mir2.res
 
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.util.Log
 import java.io.File
 import java.io.RandomAccessFile
@@ -68,7 +67,7 @@ object Wil {
             raf.readFully(rawPalette)
             val palette = IntArray(256) { i ->
                 val p = i * 4
-                Color.argb(if (i == 0) 0 else 255,
+                argb(if (i == 0) 0 else 255,
                     rawPalette[p + 2].toInt() and 0xff,
                     rawPalette[p + 1].toInt() and 0xff,
                     rawPalette[p].toInt() and 0xff)
@@ -143,11 +142,11 @@ object Wil {
                         } else {
                             val at = srcRow + x * 2
                             val value = (raw[at].toInt() and 0xff) or ((raw[at + 1].toInt() and 0xff) shl 8)
-                            if (value == 0) Color.TRANSPARENT else {
+                            if (value == 0) 0x00000000 else {
                                 val red = ((value ushr 11) and 0x1f) * 255 / 31
                                 val green = ((value ushr 5) and 0x3f) * 255 / 63
                                 val blue = (value and 0x1f) * 255 / 31
-                                Color.rgb(red, green, blue)
+                                argb(255, red, green, blue)
                             }
                         }
                     }
@@ -177,6 +176,10 @@ object Wil {
             }
         } catch (_: Throwable) { null }
     }
+
+    private fun argb(alpha: Int, red: Int, green: Int, blue: Int): Int =
+        ((alpha and 0xff) shl 24) or ((red and 0xff) shl 16) or
+            ((green and 0xff) shl 8) or (blue and 0xff)
 
     private fun readShortLE(raf: RandomAccessFile): Int {
         val a = raf.read(); val b = raf.read()
