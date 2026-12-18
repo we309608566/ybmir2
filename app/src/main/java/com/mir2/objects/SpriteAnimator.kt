@@ -27,7 +27,7 @@ class SpriteAnimator {
         val dir = direction.coerceIn(0, 7)
         val elapsedFrames = ((nowMs - actionStartTimeMs).coerceAtLeast(0L) / clip.frameDurationMs) % clip.frameCount
         return Math.addExact(
-            Math.addExact(clip.startFrame, dir * clip.directionStride),
+            Math.addExact(clip.startFrame, Math.multiplyExact(dir, clip.directionStride)),
             elapsedFrames.toInt()
         )
     }
