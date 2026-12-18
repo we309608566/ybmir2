@@ -125,7 +125,7 @@ class Gate(private val dbWorld: World) {
     private fun characterListPayload(characters: List<Db.Character>, selectedName: String?): ByteArray {
         val selectedIndex = characters.indexOfFirst { it.name == selectedName }
         return CharacterListCodec.encode(
-            characters.map { CharacterSummary(it.name, it.job, it.level) },
+            characters.map { CharacterSummary(it.name, it.job, it.level, it.gender) },
             selectedIndex
         )
     }
