@@ -48,6 +48,26 @@ object Protocol {
         return Triple(length, u16(2), u16(4))
     }
 
+    /** Decode an exact sequence of unsigned-16-bit-length-prefixed UTF-8 strings. */
+    fun decodeStrings(payload: ByteArray, expectedCount: Int): List<String> {
+        require(expectedCount >= 0) { "Expected string count must not be negative" }
+        val input = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN)
+        val values = ArrayList<String>(expectedCount)
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+        repeat(expectedCount) { index ->
+            require(input.remaining() >= 2) { "Missing string length at index=" + index }
+            val length = input.short.toInt() and 0xffff
+            require(input.remaining() >= length) { "Truncated string at index=" + index + " length=" + length }
+            val bytes = ByteArray(length)
+            input.get(bytes)
+            values += decoder.reset().decode(ByteBuffer.wrap(bytes)).toString()
+        }
+        require(!input.hasRemaining()) { "Unexpected trailing payload bytes=" + input.remaining() }
+        return values
+    }
+
     /**
      * Decode every complete frame from a write-mode receive buffer.
      * Incomplete headers/payloads remain compacted for the next socket read.
