@@ -6,11 +6,11 @@ import java.io.RandomAccessFile
 class CollisionMap private constructor(
     val width: Int,
     val height: Int,
-    private val passability: ByteArray
+    private val walkableCells: ByteArray
 ) {
     fun isWalkable(x: Int, y: Int): Boolean {
         if (x !in 0 until width || y !in 0 until height) return false
-        return (passability[y * width + x].toInt() and 0xff) != 0
+        return (walkableCells[y * width + x].toInt() and 0xff) != 0
     }
 
     companion object {
