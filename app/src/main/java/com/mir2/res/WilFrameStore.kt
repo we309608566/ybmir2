@@ -13,11 +13,14 @@ class WilFrameStore(
     private val names = libraries.keys.sortedBy { it.lowercase() }
     private val byName = libraries.entries.associate { it.key.lowercase() to it.value }
     private val reportedMissing = ConcurrentHashMap.newKeySet<String>()
+    // Frame anchors are immutable WIL header data; cache them to avoid opening the WIL
+    // file again on every render for the player and each visible foreground object.
+    private val frameMetaCache = ConcurrentHashMap<String, WilFrameMeta>()
     private val cache = object : LruCache<String, Bitmap>((cacheBytes / 1024).coerceAtLeast(1)) {
         override fun sizeOf(key: String, value: Bitmap): Int = ((value.allocationByteCount + 1023) / 1024).coerceAtLeast(1)
-        override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
-            if (evicted && oldValue !== newValue && !oldValue.isRecycled) oldValue.recycle()
-        }
+        // Do not recycle on eviction: the render thread may still hold a bitmap
+        // reference after the cache lock is released. Once no caller references it,
+        // normal GC can reclaim the bitmap safely.
     }
 
     fun frameByHandle(handle: Int): Bitmap? {
@@ -67,8 +70,21 @@ class WilFrameStore(
     }
 
     fun frameOffset(libraryName: String, frameIndex: Int): Pair<Int, Int>? {
-        val library = byName[libraryName.lowercase()] ?: return null
-        val meta = Wil.frameMeta(library, frameIndex) ?: return null
+        val library = byName[libraryName.lowercase()] ?: run {
+            reportMissing(libraryName, frameIndex, "WIL library not opened for frame metadata")
+            return null
+        }
+        if (frameIndex !in library.offsets.indices || library.offsets[frameIndex] == 0) {
+            reportMissing(libraryName, frameIndex, "frame metadata unavailable in WIX table")
+            return null
+        }
+        val key = "${library.file.absolutePath.lowercase()}:$frameIndex"
+        val meta = frameMetaCache[key] ?: Wil.frameMeta(library, frameIndex)?.also {
+            frameMetaCache.putIfAbsent(key, it)
+        } ?: run {
+            reportMissing(libraryName, frameIndex, "frame metadata decode failed")
+            return null
+        }
         return meta.hotX to meta.hotY
     }
 
