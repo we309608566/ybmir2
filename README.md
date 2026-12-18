@@ -9,7 +9,7 @@ This repository contains the pure-Kotlin Android client, shared protocol module,
 - The client scans `data/` and `map/` recursively for matching `.wzl` + `.wzx` pairs; `.wix` files are detected as legacy indexes but are not used for the primary WZL path.
 - The app does not download, repack, or bundle game assets.
 - The server resolves map ID 0 from `mir2/map/0.map`, `../mir2/map/0.map`, or `/storage/emulated/0/mir2/map/0.map` (case-insensitive folder/file lookup).
-- MAP files use a 52-byte header and column-major 12-byte `TMapInfo` records. Collision checks match the original `TMap.CanMove`: the background or foreground high bit blocks movement, and a present-but-closed door also blocks movement. Active-player occupancy is enforced by the world session layer; NPC/monster occupancy still needs the world object layer.
+- MAP files use a 52-byte header and column-major 12-byte `TMapInfo` records. Client collision follows `TMap.CanMove`: background/foreground high bits block movement and a closed door blocks its own tile. Server collision follows `TEnvirnoment.CanWalk` plus `ArroundDoorOpened`: terrain flags are checked separately and a closed door excludes its surrounding 3×3 area. Active-player occupancy is enforced by the world session layer; NPC/monster occupancy still needs the world object layer.
 
 ## Server
 
