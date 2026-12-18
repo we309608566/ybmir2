@@ -68,12 +68,7 @@ class HudJoystick(
     }
 
     private fun update(x: Float, y: Float) {
-        val dx = x - centerX
-        val dy = y - centerY
-        val distance = hypot(dx, dy).coerceAtMost(radius)
-        val nx = if (distance == 0f) 0f else dx / hypot(dx, dy)
-        val ny = if (distance == 0f) 0f else dy / hypot(dx, dy)
-        vector = Vector(nx * (distance / radius), ny * (distance / radius))
+        vector = normalizedJoystickVector(x - centerX, y - centerY, radius)
     }
 
     fun draw(canvas: Canvas) {
