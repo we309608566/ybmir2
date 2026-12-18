@@ -211,6 +211,8 @@ class SceneGame(
 
     override fun update(deltaNanos: Long) {
         val safeDeltaNanos = deltaNanos.coerceAtLeast(0L)
+        // A delayed frame must not turn into a huge movement burst on resume.
+        val movementDeltaNanos = safeDeltaNanos.coerceAtMost(100_000_000L)
         mapRenderer?.advanceAnimation()
         pendingServerPosition.getAndSet(null)?.let { server ->
             val map = mapRenderer?.map
@@ -265,7 +267,7 @@ class SceneGame(
         }
         if (!v.active) { movementSendAccumulator = 0L; return }
         val speed = if (walkRun.isRunning) 0.005f else 0.0025f
-        val dtMs = safeDeltaNanos / 1_000_000f
+        val dtMs = movementDeltaNanos / 1_000_000f
         val map = mapRenderer?.map
         val maxX = (map?.width?.minus(1) ?: 255).coerceAtLeast(0).toFloat()
         val maxY = (map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat()
@@ -280,8 +282,8 @@ class SceneGame(
             playerY = resolved.y
             requestMapPreload()
         }
-        movementSendAccumulator = if (Long.MAX_VALUE - movementSendAccumulator < safeDeltaNanos) Long.MAX_VALUE
-            else movementSendAccumulator + safeDeltaNanos
+        movementSendAccumulator = if (Long.MAX_VALUE - movementSendAccumulator < movementDeltaNanos) Long.MAX_VALUE
+            else movementSendAccumulator + movementDeltaNanos
         val sendInterval = if (walkRun.isRunning) 175_000_000L else 350_000_000L
         if (movementSendAccumulator >= sendInterval) {
             movementSendAccumulator %= sendInterval
