@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import com.mir2.res.MapData
 import com.mir2.res.SmTile
 import kotlin.math.ceil
@@ -35,7 +37,8 @@ class MapSceneRenderer(
         val bitmap: Bitmap?,
         val drawX: Float,
         val drawY: Float,
-        val alpha: Int
+        val alpha: Int,
+        val additiveBlend: Boolean = false
     )
 
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -61,9 +64,13 @@ class MapSceneRenderer(
         val centerY = LOGICAL_HEIGHT / 2f
         val animationFrame = animationCounter++
 
-        // Original background pass: large tiles occupy even X/Y anchors only.
-        for (y in startY..endY) for (x in startX..endX) {
-            if (x % 2 != 0 || y % 2 != 0) continue
+        // Background tiles are anchored on even/even cells; align the cull bounds
+        // outward so an odd camera edge never drops the first visible 2x2 tile.
+        val backStartX = if (startX % 2 == 1) (startX - 1).coerceAtLeast(0) else startX
+        val backStartY = if (startY % 2 == 1) (startY - 1).coerceAtLeast(0) else startY
+        val backEndX = if (endX % 2 == 1) (endX + 1).coerceAtMost(map.width - 1) else endX
+        val backEndY = if (endY % 2 == 1) (endY + 1).coerceAtMost(map.height - 1) else endY
+        for (y in backStartY..backEndY step 2) for (x in backStartX..backEndX step 2) {
             val tile = map.tile(x, y) ?: continue
             val id = layerId(tile, 0, animationFrame)
             if (id < 0) continue
@@ -106,8 +113,10 @@ class MapSceneRenderer(
             val screenY = centerY + (y - camY) * tileHeight
             val bitmap = frameFor(2, id, tile.area) ?: continue
             val offset = frameOffset(2, id, tile.area) ?: (0 to 0)
-            val drawX = screenX + offset.first
-            val drawY = screenY + tileHeight - bitmap.height + offset.second
+            val isBlend = (tile.animationFrame and 0x80) != 0
+            val drawX = if (isBlend) screenX + offset.first - 2f else screenX
+            val drawY = if (isBlend) screenY + offset.second - 68f
+                else screenY + tileHeight - bitmap.height
             if (drawX + bitmap.width < 0f || drawX > LOGICAL_WIDTH ||
                 drawY + bitmap.height < 0f || drawY > LOGICAL_HEIGHT) continue
             commands += DrawCommand(
@@ -117,7 +126,8 @@ class MapSceneRenderer(
                 bitmap = bitmap,
                 drawX = drawX,
                 drawY = drawY,
-                alpha = if ((tile.animationFrame and 0x80) != 0) 160 else 255
+                alpha = 255,
+                additiveBlend = (tile.animationFrame and 0x80) != 0
             )
         }
         if (player != null) {
@@ -133,7 +143,8 @@ class MapSceneRenderer(
                     else screenX + tileWidth / 2f,
                 drawY = if (bitmap != null) screenY + tileHeight - bitmap.height + player.offsetY
                     else screenY + tileHeight / 2f,
-                alpha = 255
+                alpha = 255,
+                additiveBlend = false
             )
         }
 
@@ -142,6 +153,7 @@ class MapSceneRenderer(
             .thenBy { it.stableOrder })
         commands.forEach { command ->
             paint.alpha = command.alpha
+            paint.xfermode = if (command.additiveBlend) ADDITIVE_BLEND else null
             val bitmap = command.bitmap
             if (bitmap != null) {
                 paint.color = android.graphics.Color.WHITE
@@ -151,6 +163,7 @@ class MapSceneRenderer(
                 canvas.drawCircle(command.drawX, command.drawY, 13f, paint)
             }
         }
+        paint.xfermode = null
         paint.alpha = 255
     }
 
@@ -179,6 +192,7 @@ class MapSceneRenderer(
     }
 
     companion object {
+        private val ADDITIVE_BLEND = PorterDuffXfermode(PorterDuff.Mode.ADD)
         private const val LOGICAL_WIDTH = 960f
         private const val LOGICAL_HEIGHT = 540f
     }
