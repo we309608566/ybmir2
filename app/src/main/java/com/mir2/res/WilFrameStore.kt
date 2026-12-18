@@ -9,12 +9,20 @@ class WilFrameStore(
     libraries: Map<String, WilLibrary>,
     cacheBytes: Int = (Runtime.getRuntime().maxMemory() / 8L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 ) {
+    private val names = libraries.keys.sortedBy { it.lowercase() }
     private val byName = libraries.entries.associate { it.key.lowercase() to it.value }
-    private val cache = object : LruCache<String, Bitmap>(cacheBytes.coerceAtLeast(1024)) {
+    private val cache = object : LruCache<String, Bitmap>((cacheBytes / 1024).coerceAtLeast(1)) {
         override fun sizeOf(key: String, value: Bitmap): Int = ((value.allocationByteCount + 1023) / 1024).coerceAtLeast(1)
         override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
             if (evicted && oldValue !== newValue && !oldValue.isRecycled) oldValue.recycle()
         }
+    }
+
+    fun frameByHandle(handle: Int): Bitmap? {
+        val libraryIndex = (handle ushr 24) and 0xff
+        val frameIndex = handle and 0x00ffffff
+        val libraryName = names.getOrNull(libraryIndex) ?: return null
+        return frame(libraryName, frameIndex)
     }
 
     fun frame(libraryName: String, frameIndex: Int): Bitmap? {
