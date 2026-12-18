@@ -17,7 +17,8 @@ class LoginFlow(
     private val onMagicList: (List<com.mir2.ui.MagicSlot>) -> Unit = {},
     private val onPlayerInfo: (PlayerInfo) -> Unit = {},
     private val onMovement: (x: Int, y: Int) -> Unit = { _, _ -> },
-    private val onMovementError: (String) -> Unit = {}
+    private val onMovementError: (String) -> Unit = {},
+    private val onNotice: (String) -> Unit = {}
 ) {
     enum class State { DISCONNECTED, CONNECTING, LOGIN, SERVER_SELECT, CHARACTER_SELECT, ENTERING, IN_GAME, ERROR }
 
@@ -68,6 +69,18 @@ class LoginFlow(
     fun onFrame(frame: Protocol.Frame) {
         when (frame.command) {
             Protocol.Command.LOGIN_OK -> { state = State.SERVER_SELECT; onState(state) }
+            Protocol.Command.REGISTER_OK, Protocol.Command.CHANGE_PASSWORD_OK -> {
+                val notice = try {
+                    val input = java.io.DataInputStream(frame.payload.inputStream())
+                    val length = input.readUnsignedShort()
+                    val bytes = ByteArray(length)
+                    input.readFully(bytes)
+                    bytes.toString(Charsets.UTF_8)
+                } catch (_: Throwable) {
+                    if (frame.command == Protocol.Command.REGISTER_OK) "注册成功" else "密码修改成功"
+                }
+                onNotice(notice)
+            }
             Protocol.Command.SELECT_CHAR -> {
                 characterPreview = try {
                     val input = java.io.DataInputStream(frame.payload.inputStream())
@@ -121,6 +134,23 @@ class LoginFlow(
             else -> Unit
         }
     }
+
+    fun register(account: String, password: String) {
+        require(account.isNotBlank() && password.isNotBlank()) { "账号和密码不能为空" }
+        gate.send(Protocol.Command.REGISTER, encodeStrings(account, password))
+    }
+
+    fun changePassword(account: String, oldPassword: String, newPassword: String) {
+        require(account.isNotBlank() && oldPassword.isNotBlank() && newPassword.isNotBlank()) {
+            "账号和新旧密码不能为空"
+        }
+        gate.send(Protocol.Command.CHANGE_PASSWORD, encodeStrings(account, oldPassword, newPassword))
+    }
+
+    private fun encodeStrings(vararg values: String): ByteArray =
+        ByteArrayOutputStream().also { bytes ->
+            DataOutputStream(bytes).use { out -> values.forEach { writeString(out, it) } }
+        }.toByteArray()
 
     fun selectServer(serverId: Int = 1) {
         gate.send(Protocol.Command.SELECT_SERVER, ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(serverId).array())
