@@ -28,7 +28,6 @@ import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ArrayAdapter
-import android.widget.Spinner
 import android.widget.Toast
 import com.mir2.engine.Canvas2D
 import com.mir2.engine.Loop
@@ -170,32 +169,27 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             .show()
     }
 
-    private fun showCreateCharacterDialog() {
+    private fun showCreateCharacterDialog(job: String, gender: String) {
         val nameInput = EditText(this).apply {
             setSingleLine(true)
             hint = "角色名称（2-12 字）"
         }
-        val jobs = arrayOf("战士", "法师", "道士")
-        val jobInput = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, jobs)
-        }
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (18 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad, pad, pad)
-            addView(nameInput)
-            addView(jobInput)
-        }
         AlertDialog.Builder(this)
-            .setTitle("创建角色")
-            .setView(layout)
-            .setNegativeButton("取消", null)
+            .setTitle("创建角色 · $job · $gender")
+            .setView(nameInput)
+            .setNegativeButton("取消") { _, _ ->
+                (scenes.activeScene() as? SceneSelectChar)?.cancelCreation()
+            }
             .setPositiveButton("创建") { _, _ ->
                 try {
-                    loginFlow.createCharacter(nameInput.text.toString().trim(), jobInput.selectedItem.toString())
+                    loginFlow.createCharacter(nameInput.text.toString().trim(), job, gender)
                 } catch (t: Throwable) {
                     Toast.makeText(this, t.message ?: "角色信息无效", Toast.LENGTH_SHORT).show()
+                    (scenes.activeScene() as? SceneSelectChar)?.cancelCreation()
                 }
+            }
+            .setOnCancelListener {
+                (scenes.activeScene() as? SceneSelectChar)?.cancelCreation()
             }
             .show()
     }
@@ -466,7 +460,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     jobName = preview?.job ?: "战士",
                     level = preview?.level ?: 1,
                     hasCharacter = preview != null,
-                    onCreate = { showCreateCharacterDialog() },
+                    onCreate = { job, gender -> showCreateCharacterDialog(job, gender) },
                     onDelete = { name -> showDeleteCharacterDialog(name) },
                     characters = loginFlow.characterList,
                     onSelect = { name -> loginFlow.selectCharacter(name) }
