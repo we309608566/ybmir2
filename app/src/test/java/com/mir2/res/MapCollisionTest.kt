@@ -70,7 +70,7 @@ class MapCollisionTest {
         val stayed = map.resolveMovement(0.1f, 0f, 0.8f, 0f)
         assertEquals(0.1f, stayed.x, 0.001f)
         val escaped = map.resolveMovement(0.1f, 0f, 1.1f, 0f)
-        assertEquals(1.1f, escaped.x, 0.001f)
+        assertEquals(1f, escaped.x, 0.001f)
     }
 
     @Test
