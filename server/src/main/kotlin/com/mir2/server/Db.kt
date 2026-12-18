@@ -98,6 +98,15 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
     }
 
     @Synchronized
+    fun deleteCharacter(account: String, name: String): Boolean {
+        connection.prepareStatement("DELETE FROM characters WHERE account=? AND name=?").use { ps ->
+            ps.setString(1, account)
+            ps.setString(2, name)
+            return ps.executeUpdate() == 1
+        }
+    }
+
+    @Synchronized
     fun updatePosition(name: String, x: Int, y: Int) {
         connection.prepareStatement("UPDATE characters SET x=?,y=? WHERE name=?").use { ps ->
             ps.setInt(1, x); ps.setInt(2, y); ps.setString(3, name); ps.executeUpdate()
