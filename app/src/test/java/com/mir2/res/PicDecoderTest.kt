@@ -22,6 +22,9 @@ class PicDecoderTest {
             assertThrows(IllegalArgumentException::class.java) {
                 PicDecoder.readFramePayload(file, header, minimumSize = 4, maximumSize = 8)
             }
+            assertThrows(IllegalArgumentException::class.java) {
+                PicDecoder.readFramePayload(file, header.copy(payloadCapacity = 0), minimumSize = 4, maximumSize = 8)
+            }
         } finally {
             file.delete()
         }
