@@ -4,21 +4,17 @@ import com.mir2.shared.Protocol
 import com.mir2.shared.MovementCodec
 import com.mir2.shared.CharacterSummary
 import com.mir2.shared.CharacterListCodec
-import com.mir2.shared.CharacterListCodec
-import com.mir2.shared.CharacterSummary
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
-
 class Gate(private val dbWorld: World) {
     fun handle(channel: SocketChannel, session: World.Session, frame: Protocol.Frame) {
         when (frame.command) {
             Protocol.Command.LOGIN -> {
                 val input = DataInputStream(frame.payload.inputStream())
                 val account = readString(input)
-                val password = readString(input)
-                readString(input) // client version
+                val password = readString(input)                readString(input) // client version
                 if (dbWorld.login(session, account, password)) {
                     send(channel, Protocol.Command.LOGIN_OK, frame.sequence, stringPayload("1", "比奇"))
                 } else send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("账号或密码错误"))
