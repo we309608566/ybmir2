@@ -29,6 +29,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ArrayAdapter
 import android.widget.Spinner
+import android.widget.Toast
 import com.mir2.engine.Canvas2D
 import com.mir2.engine.Loop
 import com.mir2.net.GateClient
@@ -172,7 +173,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 try {
                     loginFlow.createCharacter(nameInput.text.toString().trim(), jobInput.selectedItem.toString())
                 } catch (t: Throwable) {
-                    (scenes.activeScene() as? SceneSelectChar)?.showStatus(t.message ?: "角色信息无效")
+                    Toast.makeText(this, t.message ?: "角色信息无效", Toast.LENGTH_SHORT).show()
                 }
             }
             .show()
