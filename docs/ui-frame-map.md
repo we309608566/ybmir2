@@ -6,10 +6,14 @@ The Android scene layer now asks the local WZL frame store for the original UI f
 |---|---|---:|---|
 | Login gate background | `ChrSel` | 22 | Falls back to frame 0 if frame 22 is absent |
 | Login button | `Prguse` | 60 | Text button fallback if missing |
+| Registration button | `Prguse` | 61 | Opens account-registration dialog |
+| Change-password button | `Prguse` | 50 | Opens old/new password dialog |
 | Server-select slab | `Prguse2` | 256 | Falls back to `ui3` frame 0 |
 | Server-select button | `Prguse2` | 286 | Text button fallback if missing |
 | Character-select background | `Prguse` | 65 | Text fallback if missing |
 | Character-select start button | `Prguse` | 68 | Text button fallback if missing |
+| Character-create button | `Prguse` | 69 | Opens class/name dialog |
+| Character-delete button | `Prguse` | 70 | Opens deletion confirmation |
 | Default character preview | `ChrSel` | 60 | Preview only; selected character appearance still needs server appearance fields |
 | In-game controlled actor | `Hum` | 0 | Initial static frame probe; full action/direction animation requires appearance and action-table data |
 
