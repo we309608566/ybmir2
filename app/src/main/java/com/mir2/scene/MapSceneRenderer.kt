@@ -9,9 +9,8 @@ import com.mir2.res.SmTile
 import kotlin.math.ceil
 
 /**
- * Renders the original Mir2 48x32 map-cell grid in logical screen coordinates.
- * The artwork is diamond/isometric, but map cells are addressed on the original
- * orthogonal X/Y grid; applying an extra isometric transform would skew the map.
+ * Renders the original 48x32 MAP cell grid. Ground and middle passes are drawn first;
+ * foreground objects and the player are then merged into one Y-sorted painter pass.
  */
 class MapSceneRenderer(
     val map: MapData,
@@ -21,10 +20,28 @@ class MapSceneRenderer(
     private val frameOffset: (layer: Int, frameId: Int, area: Int) -> Pair<Int, Int>? = { _, _, _ -> null },
     private val frameFor: (layer: Int, frameId: Int, area: Int) -> Bitmap?
 ) {
+    data class PlayerSprite(
+        val x: Float,
+        val y: Float,
+        val bitmap: Bitmap?,
+        val offsetX: Int = 0,
+        val offsetY: Int = 0
+    )
+
+    private data class DrawCommand(
+        val sortY: Float,
+        val sortX: Float,
+        val stableOrder: Int,
+        val bitmap: Bitmap?,
+        val drawX: Float,
+        val drawY: Float,
+        val alpha: Int
+    )
+
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var animationCounter = 0
 
-    fun draw(canvas: Canvas, cameraX: Float, cameraY: Float) {
+    fun draw(canvas: Canvas, cameraX: Float, cameraY: Float, player: PlayerSprite? = null) {
         canvas.drawColor(android.graphics.Color.BLACK)
         backdrop?.let { canvas.drawBitmap(it, null, RectF(0f, 0f, LOGICAL_WIDTH, LOGICAL_HEIGHT), paint) }
 
@@ -38,31 +55,96 @@ class MapSceneRenderer(
         val endY = (camY.toInt() + radiusY).coerceAtMost(map.height - 1)
         val centerX = LOGICAL_WIDTH / 2f
         val centerY = LOGICAL_HEIGHT / 2f
-
-        // Preserve the original back / middle / front passes and Y-then-X painter order.
         val animationFrame = animationCounter++
-        for (layer in 0..2) {
-            for (y in startY..endY) {
-                for (x in startX..endX) {
-                    if (layer == 0 && (x % 2 != 0 || y % 2 != 0)) continue
-                    val tile = map.tile(x, y) ?: continue
-                    val id = layerId(tile, layer, animationFrame)
-                    if (id < 0) continue
-                    val screenX = centerX + (x - camX) * tileWidth
-                    val screenY = centerY + (y - camY) * tileHeight
-                    if (screenX < -tileWidth || screenX > LOGICAL_WIDTH + tileWidth ||
-                        screenY < -tileHeight || screenY > LOGICAL_HEIGHT + tileHeight) continue
-                    val bitmap = frameFor(layer, id, tile.area) ?: continue
-                    val offset = frameOffset(layer, id, tile.area) ?: (0 to 0)
-                    val drawY = if (layer == 2) screenY + tileHeight - bitmap.height + offset.second
-                        else screenY + offset.second
-                    paint.alpha = if (layer == 2 && (tile.animationFrame and 0x80) != 0) 160 else 255
-                    canvas.drawBitmap(bitmap, screenX + offset.first, drawY, paint)
-                    paint.alpha = 255
-                }
+
+        // Original background pass: large tiles occupy even X/Y anchors only.
+        for (y in startY..endY) for (x in startX..endX) {
+            if (x % 2 != 0 || y % 2 != 0) continue
+            val tile = map.tile(x, y) ?: continue
+            val id = layerId(tile, 0, animationFrame)
+            if (id < 0) continue
+            val screenX = centerX + (x - camX) * tileWidth
+            val screenY = centerY + (y - camY) * tileHeight
+            if (!visible(screenX, screenY)) continue
+            val bitmap = frameFor(0, id, tile.area) ?: continue
+            val offset = frameOffset(0, id, tile.area) ?: (0 to 0)
+            paint.alpha = 255
+            canvas.drawBitmap(bitmap, screenX + offset.first, screenY + offset.second, paint)
+        }
+
+        // Original middle pass.
+        for (y in startY..endY) for (x in startX..endX) {
+            val tile = map.tile(x, y) ?: continue
+            val id = layerId(tile, 1, animationFrame)
+            if (id < 0) continue
+            val screenX = centerX + (x - camX) * tileWidth
+            val screenY = centerY + (y - camY) * tileHeight
+            if (!visible(screenX, screenY)) continue
+            val bitmap = frameFor(1, id, tile.area) ?: continue
+            val offset = frameOffset(1, id, tile.area) ?: (0 to 0)
+            paint.alpha = 255
+            canvas.drawBitmap(bitmap, screenX + offset.first, screenY + offset.second, paint)
+        }
+
+        // Foreground map objects are merged with the player and sorted by foot Y.
+        val commands = ArrayList<DrawCommand>()
+        var stableOrder = 0
+        for (y in startY..endY) for (x in startX..endX) {
+            val tile = map.tile(x, y) ?: continue
+            val id = layerId(tile, 2, animationFrame)
+            if (id < 0) continue
+            val screenX = centerX + (x - camX) * tileWidth
+            val screenY = centerY + (y - camY) * tileHeight
+            if (!visible(screenX, screenY)) continue
+            val bitmap = frameFor(2, id, tile.area) ?: continue
+            val offset = frameOffset(2, id, tile.area) ?: (0 to 0)
+            commands += DrawCommand(
+                sortY = screenY + tileHeight,
+                sortX = screenX + tileWidth / 2f,
+                stableOrder = stableOrder++,
+                bitmap = bitmap,
+                drawX = screenX + offset.first,
+                drawY = screenY + tileHeight - bitmap.height + offset.second,
+                alpha = if ((tile.animationFrame and 0x80) != 0) 160 else 255
+            )
+        }
+        if (player != null) {
+            val screenX = centerX + (player.x - camX) * tileWidth
+            val screenY = centerY + (player.y - camY) * tileHeight
+            val bitmap = player.bitmap
+            commands += DrawCommand(
+                sortY = screenY + tileHeight,
+                sortX = screenX + tileWidth / 2f,
+                stableOrder = stableOrder,
+                bitmap = bitmap,
+                drawX = if (bitmap != null) screenX + (tileWidth - bitmap.width) / 2f + player.offsetX
+                    else screenX + tileWidth / 2f,
+                drawY = if (bitmap != null) screenY + tileHeight - bitmap.height + player.offsetY
+                    else screenY + tileHeight / 2f,
+                alpha = 255
+            )
+        }
+
+        commands.sortWith(compareBy<DrawCommand> { it.sortY }
+            .thenBy { it.sortX }
+            .thenBy { it.stableOrder })
+        commands.forEach { command ->
+            paint.alpha = command.alpha
+            val bitmap = command.bitmap
+            if (bitmap != null) {
+                paint.color = android.graphics.Color.WHITE
+                canvas.drawBitmap(bitmap, command.drawX, command.drawY, paint)
+            } else {
+                paint.color = android.graphics.Color.rgb(220, 195, 150)
+                canvas.drawCircle(command.drawX, command.drawY, 13f, paint)
             }
         }
+        paint.alpha = 255
     }
+
+    private fun visible(x: Float, y: Float) =
+        x >= -tileWidth && x <= LOGICAL_WIDTH + tileWidth &&
+            y >= -tileHeight && y <= LOGICAL_HEIGHT + tileHeight
 
     private fun layerId(tile: SmTile, layer: Int, animationFrame: Int): Int = when (layer) {
         0 -> (tile.background and 0x7fff) - 1
