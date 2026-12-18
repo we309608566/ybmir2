@@ -11,7 +11,8 @@ data class WzlFrameHeader(
     val offsetY: Int,
     val compressedSize: Int,
     val recordOffset: Long,
-    val payloadOffset: Long
+    val payloadOffset: Long,
+    val pixelFormat: Int = if (is16Bit) 5 else 4
 )
 
 data class WzlEntry(val index: Int, val dataOffset: Int, val header: WzlFrameHeader?)
@@ -35,7 +36,8 @@ object Wzl {
                         "WZL frame header outside file index=$frameIndex offset=$rawOffset file=${file.name}"
                     }
                     raf.seek(offset)
-                    val is16Bit = raf.read() == 5
+                    val pixelFormat = raf.read()
+                    require(pixelFormat >= 0) { "WZL pixel format missing index=$frameIndex" }
                     repeat(3) { require(raf.read() >= 0) { "WZL frame header truncated index=$frameIndex" } }
                     val width = readShortLE(raf)
                     val height = readShortLE(raf)
@@ -48,7 +50,7 @@ object Wzl {
                     require(size in 0..MAX_COMPRESSED_BYTES && offset + FRAME_HEADER_BYTES + size <= raf.length()) {
                         "WZL compressed payload outside file index=$frameIndex size=$size file=${file.name}"
                     }
-                    WzlEntry(frameIndex, rawOffset, WzlFrameHeader(is16Bit, width, height, x, y, size, offset, offset + FRAME_HEADER_BYTES))
+                    WzlEntry(frameIndex, rawOffset, WzlFrameHeader(pixelFormat == 5, width, height, x, y, size, offset, offset + FRAME_HEADER_BYTES, pixelFormat))
                 }
             }
             return WzlLibrary(file, index, entries)
