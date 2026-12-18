@@ -174,14 +174,14 @@ class LoginFlow(
     }
 
     fun register(account: String, password: String) {
-        require(account.isNotBlank() && password.isNotBlank()) { "账号和密码不能为空" }
+        require(account.isNotBlank()) { "账号不能为空" }
+        require(account.length <= 32 && password.length in 6..64) { "账号最多32位，密码必须为6-64位" }
         sendAccountCommand(Protocol.Command.REGISTER, encodeStrings(account, password))
     }
 
     fun changePassword(account: String, oldPassword: String, newPassword: String) {
-        require(account.isNotBlank() && oldPassword.isNotBlank() && newPassword.isNotBlank()) {
-            "账号和新旧密码不能为空"
-        }
+        require(account.isNotBlank() && oldPassword.isNotBlank()) { "账号和原密码不能为空" }
+        require(newPassword.length in 6..64) { "新密码必须为6-64位" }
         sendAccountCommand(Protocol.Command.CHANGE_PASSWORD, encodeStrings(account, oldPassword, newPassword))
     }
 
