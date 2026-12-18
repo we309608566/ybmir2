@@ -124,7 +124,9 @@ class LoginFlow(
                     null
                 }
                 characterPreview?.let { preview ->
-                    characterList = (characterList.filterNot { it.name == preview.name } + preview)
+                    val index = characterList.indexOfFirst { it.name == preview.name }
+                    characterList = if (index >= 0) characterList.toMutableList().also { it[index] = preview }
+                        else characterList + preview
                 }
                 state = State.CHARACTER_SELECT
                 onState(state)
