@@ -66,6 +66,9 @@ object PicDecoder {
                 raf.seek(header.payloadOffset)
                 ByteArray(rawSize).also { raf.readFully(it) }
             } else {
+                require(header.payloadCapacity < 0 || header.compressedSize <= header.payloadCapacity) {
+                    "WZL compressed payload crosses next frame boundary file=${file.name} bytes=${header.compressedSize} capacity=${header.payloadCapacity}"
+                }
                 require(header.payloadOffset + header.compressedSize <= raf.length()) {
                     "WZL compressed payload outside file ${file.name}"
                 }
