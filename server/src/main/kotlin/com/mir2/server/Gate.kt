@@ -61,6 +61,16 @@ class Gate(private val dbWorld: World) {
                     send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString()))
                 }
             }
+            Protocol.Command.DELETE_CHAR -> {
+                val input = DataInputStream(frame.payload.inputStream())
+                val name = readString(input)
+                val next = dbWorld.deleteCharacter(session, name)
+                if (next == null) {
+                    send(channel, Protocol.Command.CHARACTER_LIST, frame.sequence, byteArrayOf(0, 0))
+                } else {
+                    send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(next.name, next.job, next.level.toString()))
+                }
+            }
             Protocol.Command.ENTER_MAP -> {
                 val c = session.character
                 if (c == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("尚未选择角色"))
