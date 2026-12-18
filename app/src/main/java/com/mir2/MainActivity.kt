@@ -60,8 +60,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var gameScene: SceneGame? = null
     private var assetStore: MirAssetStore? = null
     private var resourceLoadAttempted = false
-    private var frameStore: WilFrameStore? = null
-    private var mapRenderer: MapSceneRenderer? = null
+    @Volatile private var frameStore: WilFrameStore? = null
+    @Volatile private var mapRenderer: MapSceneRenderer? = null
+    @Volatile private var lastMapPreloadKey: Long = Long.MIN_VALUE
     private var playerInfo: PlayerInfo? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -378,6 +379,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         frames.preload("Hum", (0..7).toList())
     }
 
+    /** Decode the next visible map window off the render thread as the player explores. */
+    private fun scheduleMapFramePreload(centerX: Int, centerY: Int) {
+        val frames = frameStore ?: return
+        val map = mapRenderer?.map ?: return
+        val key = (centerX.toLong() shl 32) xor (centerY.toLong() and 0xffffffffL)
+        if (lastMapPreloadKey == key) return
+        lastMapPreloadKey = key
+        resourceScope.launch(Dispatchers.IO) {
+            try {
+                preloadMapFrames(frames, map, centerX, centerY)
+            } catch (t: Throwable) {
+                Log.e("Mir2", "Map frame window preload failed center=($centerX,$centerY)", t)
+            }
+        }
+    }
+
     private fun preloadMapFrames(frames: WilFrameStore, map: MapData, centerX: Int, centerY: Int) {
         val requests = linkedMapOf<String, MutableSet<Int>>()
         fun add(library: String, frame: Int) {
@@ -468,7 +485,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     initialY = spawn?.y ?: 100,
                     frameForHandle = { handle -> frameStore?.frameByHandle(handle) },
                     frameForLibrary = { library, index -> frameStore?.frame(library, index) },
-                    frameOffsetForLibrary = { library, index -> frameStore?.frameOffset(library, index) }
+                    frameOffsetForLibrary = { library, index -> frameStore?.frameOffset(library, index) },
+                    onMapPreloadRegion = { centerX, centerY ->
+                        scheduleMapFramePreload(centerX, centerY)
+                    }
                 )
                 scenes.switchTo(gameScene!!)
             }
