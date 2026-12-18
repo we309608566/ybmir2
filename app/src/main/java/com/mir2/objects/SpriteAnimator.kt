@@ -20,6 +20,13 @@ object HumanAnimation {
     val STAND = AnimationClip(startFrame = 0, frameCount = 4, frameDurationMs = 200, directionStride = 8)
     val WALK = AnimationClip(startFrame = 64, frameCount = 6, frameDurationMs = 90, directionStride = 8)
     val RUN = AnimationClip(startFrame = 128, frameCount = 6, frameDurationMs = 120, directionStride = 8)
+    val HIT = AnimationClip(startFrame = 200, frameCount = 6, frameDurationMs = 85, directionStride = 8)
+    val HEAVY_HIT = AnimationClip(startFrame = 264, frameCount = 6, frameDurationMs = 90, directionStride = 8)
+    val BIG_HIT = AnimationClip(startFrame = 328, frameCount = 8, frameDurationMs = 70, directionStride = 8)
+    val SPELL = AnimationClip(startFrame = 392, frameCount = 6, frameDurationMs = 60, directionStride = 8)
+    val SIT = AnimationClip(startFrame = 456, frameCount = 2, frameDurationMs = 300, directionStride = 2)
+    val STRUCK = AnimationClip(startFrame = 472, frameCount = 3, frameDurationMs = 70, directionStride = 8)
+    val DIE = AnimationClip(startFrame = 536, frameCount = 4, frameDurationMs = 120, directionStride = 8)
 }
 
 class SpriteAnimator {
