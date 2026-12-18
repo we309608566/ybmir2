@@ -28,6 +28,20 @@ class PicDecoderTest {
     }
 
     @Test
+    fun decodesTwentyFourBitBgrFramePixels() {
+        val header = WzlFrameHeader(false, 1, 1, 0, 0, 3, 0, 16, pixelFormat = 6)
+        val pixels = PicDecoder.decodePixels(header, byteArrayOf(0x11, 0x22, 0x33))
+        assertEquals(0xFF332211.toInt(), pixels.single())
+    }
+
+    @Test
+    fun decodesThirtyTwoBitBgraFramePixelsAndPreservesAlpha() {
+        val header = WzlFrameHeader(false, 1, 1, 0, 0, 4, 0, 16, pixelFormat = 7)
+        val pixels = PicDecoder.decodePixels(header, byteArrayOf(0x11, 0x22, 0x33, 0x44))
+        assertEquals(0x44332211, pixels.single())
+    }
+
+    @Test
     fun decodesRgb565FramePixels() {
         val header = WzlFrameHeader(true, 1, 1, -2, 3, 2, 0, 16)
         val pixels = PicDecoder.decodePixels(header, byteArrayOf(0x00, 0xF8.toByte(), 0, 0))
