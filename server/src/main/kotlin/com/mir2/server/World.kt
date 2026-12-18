@@ -41,6 +41,10 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     }
 
     fun session(id: String) = sessions.computeIfAbsent(id) { Session() }
+    fun registerAccount(account: String, password: String): Boolean = db.registerAccount(account, password)
+    fun changePassword(account: String, oldPassword: String, newPassword: String): Boolean =
+        db.changePassword(account, oldPassword, newPassword)
+
     fun login(session: Session, account: String, password: String): Boolean {
         session.account = null
         session.character = null
