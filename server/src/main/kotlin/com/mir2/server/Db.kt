@@ -146,23 +146,23 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
 
     @Synchronized
     fun character(account: String): Character? {
-        connection.prepareStatement("SELECT name,job,level,map_id,x,y FROM characters WHERE account=? LIMIT 1").use { ps ->
+        connection.prepareStatement("SELECT name,job,level,map_id,x,y,gender FROM characters WHERE account=? LIMIT 1").use { ps ->
             ps.setString(1, account)
             ps.executeQuery().use { rs ->
                 if (!rs.next()) return null
-                return Character(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6))
+                return Character(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6), rs.getString(7))
             }
         }
     }
 
     @Synchronized
     fun character(account: String, name: String): Character? {
-        connection.prepareStatement("SELECT name,job,level,map_id,x,y FROM characters WHERE account=? AND name=? LIMIT 1").use { ps ->
+        connection.prepareStatement("SELECT name,job,level,map_id,x,y,gender FROM characters WHERE account=? AND name=? LIMIT 1").use { ps ->
             ps.setString(1, account)
             ps.setString(2, name)
             ps.executeQuery().use { rs ->
                 if (!rs.next()) return null
-                return Character(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6))
+                return Character(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6), rs.getString(7))
             }
         }
     }
