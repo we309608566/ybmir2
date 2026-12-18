@@ -20,7 +20,12 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
             canvas.drawBitmap(background, null, RectF((960f - width) / 2f, (540f - height) / 2f,
                 (960f + width) / 2f, (540f + height) / 2f), paint)
         }
-        val character = frameFor("ChrSel", 60)
+        val jobIndex = when (jobName) {
+            "法师", "魔法师" -> 1
+            "道士" -> 2
+            else -> 0
+        }
+        val character = frameFor("ChrSel", 60 + jobIndex * 40)
         if (character != null) {
             val scale = minOf(160f / character.width, 220f / character.height)
             val width = character.width * scale
