@@ -6,12 +6,27 @@ import java.io.RandomAccessFile
 class CollisionMap private constructor(
     val width: Int,
     val height: Int,
-    private val walkableCells: ByteArray
+    private val terrainWalkable: ByteArray,
+    private val closedDoorCells: ByteArray
 ) {
+    /** Original TEnvirnoment.CanWalk terrain flag check. */
     fun isWalkable(x: Int, y: Int): Boolean {
         if (x !in 0 until width || y !in 0 until height) return false
-        return (walkableCells[y * width + x].toInt() and 0xff) != 0
+        return terrainWalkable[y * width + x].toInt() != 0
     }
+
+    /** Original TEnvirnoment.ArroundDoorOpened: a closed door blocks its surrounding 3x3 area. */
+    fun isDoorAreaOpen(x: Int, y: Int): Boolean {
+        if (x !in 0 until width || y !in 0 until height) return false
+        for (doorY in (y - 1).coerceAtLeast(0)..(y + 1).coerceAtMost(height - 1)) {
+            for (doorX in (x - 1).coerceAtLeast(0)..(x + 1).coerceAtMost(width - 1)) {
+                if (closedDoorCells[doorY * width + doorX].toInt() != 0) return false
+            }
+        }
+        return true
+    }
+
+    fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorAreaOpen(x, y)
 
     companion object {
         private const val HEADER_BYTES = 52L
@@ -30,10 +45,10 @@ class CollisionMap private constructor(
                 require(HEADER_BYTES + width.toLong() * height * TILE_BYTES <= raf.length()) {
                     "Collision map tile data truncated: ${file.name}"
                 }
-                val pass = ByteArray(width * height)
-                // Original TMap.CanMove rejects blocked background/foreground flags,
-                // then rejects a door tile when the door is present but not open.
-                // Source map records are column-major; runtime collision queries are row-major.
+                val terrain = ByteArray(width * height)
+                val closedDoors = ByteArray(width * height)
+                // Source records are column-major; runtime arrays are row-major.
+                // chFlag is set by the background/foreground high bits; door proximity is separate.
                 for (x in 0 until width) {
                     for (y in 0 until height) {
                         val fileIndex = x * height + y
@@ -50,12 +65,13 @@ class CollisionMap private constructor(
                         }
                         val terrainBlocked = (background and 0x8000) != 0 || (foreground and 0x8000) != 0
                         val closedDoor = (doorIndex and 0x80) != 0 && (doorOffset and 0x80) == 0
-                        val blocked = terrainBlocked || closedDoor
-                        pass[y * width + x] = if (blocked) 0 else 1
+                        val index = y * width + x
+                        terrain[index] = if (terrainBlocked) 0 else 1
+                        closedDoors[index] = if (closedDoor) 1 else 0
                     }
                 }
                 println("Loaded collision map ${file.name} dimensions=${width}x$height")
-                return CollisionMap(width, height, pass)
+                return CollisionMap(width, height, terrain, closedDoors)
             }
         }
 
