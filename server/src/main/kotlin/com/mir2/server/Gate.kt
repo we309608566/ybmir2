@@ -9,6 +9,16 @@ import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
 class Gate(private val dbWorld: World) {
     fun handle(channel: SocketChannel, session: World.Session, frame: Protocol.Frame) {
+        try {
+            handleValidated(channel, session, frame)
+        } catch (_: IllegalArgumentException) {
+            send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("请求数据格式无效"))
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("请求文本编码无效"))
+        }
+    }
+
+    private fun handleValidated(channel: SocketChannel, session: World.Session, frame: Protocol.Frame) {
         when (frame.command) {
             Protocol.Command.LOGIN -> {
                 val (account, password, _) = Protocol.decodeStrings(frame.payload, 3)
