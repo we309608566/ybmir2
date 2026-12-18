@@ -50,5 +50,6 @@ class MovementCodecTest {
         assertEquals(6, MovementCodec.direction8(-1f, 0f))
         assertEquals(7, MovementCodec.direction8(-1f, -1f))
         assertEquals(-1, MovementCodec.direction8(0f, 0f))
+        assertEquals(-1, MovementCodec.direction8(0.1f, 0f))
     }
 }
