@@ -24,6 +24,21 @@ class MapHeaderReaderTest {
     }
 
     @Test
+    fun pathTraversalRejectsBlockedIntermediateTilesAndDiagonalCornerCuts() {
+        val map = MapData(
+            3, 3,
+            Array(9) { index ->
+                if (index == 1) SmTile(0x8000, 0, 0, 0, 0, 0, 0, 0, 0)
+                else SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
+            }
+        )
+        assertEquals(false, map.canTraverse(0, 0, 2, 0))
+        assertEquals(false, map.canTraverse(0, 0, 1, 1))
+        assertEquals(true, map.canTraverse(0, 0, 0, 1))
+        assertEquals(false, map.canTraverse(0, 0, 3, 0))
+    }
+
+    @Test
     fun readsWidthAndHeightFromFirstTwoLittleEndianWords() {
         val file = File.createTempFile("mir2-header", ".map")
         try {
