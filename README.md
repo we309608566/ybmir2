@@ -8,6 +8,7 @@ This repository contains the pure-Kotlin Android client, shared protocol module,
 - The client resolves `data/`, `map/`, and `wav/` directories case-insensitively; `music/` is optional.
 - The client scans `data/` and `map/` recursively for matching `.wzl` + `.wzx` pairs; `.wix` files are detected as legacy indexes but are not used for the primary WZL path.
 - The app does not download, repack, or bundle game assets.
+- WZL/WZX frame parsing, supported pixel formats, raw/compressed payload handling, and remaining asset-validation caveats are documented in [docs/wzl-format.md](docs/wzl-format.md).
 - The server resolves map ID 0 from `mir2/map/0.map`, `../mir2/map/0.map`, or `/storage/emulated/0/mir2/map/0.map` (case-insensitive folder/file lookup).
 - MAP files use a 52-byte header and column-major 12-byte `TMapInfo` records. Both sides block background/foreground high-bit terrain cells and use cell-local closed-door checks for ordinary movement. The client mirrors `TMap.CanMove`; the server also models `TEnvirnoment.CanWalk`. The separate server map-gate check `ArroundDoorOpened` excludes the surrounding 3×3 area around a closed door. Active-player occupancy is enforced by the world session layer; NPC/monster occupancy still needs the world object layer.
 
