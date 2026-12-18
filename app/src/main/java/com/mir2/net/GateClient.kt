@@ -65,16 +65,26 @@ class GateClient(
                         val connectedImmediately = socket.connect(InetSocketAddress(host, port))
                         val initialOps = if (connectedImmediately) SelectionKey.OP_READ else SelectionKey.OP_CONNECT
                         val key = socket.register(sel, initialOps)
-                        selectionKey = key
+                        synchronized(lifecycleLock) {
+                            if (!open.get() || generation.get() != connectionGeneration) {
+                                throw CancellationException("Gate connection superseded")
+                            }
+                            selectionKey = key
+                        }
                         val incoming = ByteBuffer.allocate(131072)
                         var connectedCallbackSent = connectedImmediately
                         var lastPingNanos = System.nanoTime()
                         if (connectedImmediately) {
-                            connected = true
+                            synchronized(lifecycleLock) {
+                                if (!open.get() || generation.get() != connectionGeneration) {
+                                    throw CancellationException("Gate connection superseded")
+                                }
+                                connected = true
+                            }
                             dispatchConnectCallbacks()
                         }
 
-                        while (open.get()) {
+                        while (open.get() && generation.get() == connectionGeneration) {
                             sel.select(500)
                             val iterator = sel.selectedKeys().iterator()
                             while (iterator.hasNext()) {
@@ -86,8 +96,13 @@ class GateClient(
                                     if (sc.finishConnect()) {
                                         selected.interestOps(SelectionKey.OP_READ)
                                         if (!connectedCallbackSent) {
-                                            connectedCallbackSent = true
-                                            connected = true
+                                            synchronized(lifecycleLock) {
+                                                if (!open.get() || generation.get() != connectionGeneration) {
+                                                    throw CancellationException("Gate connection superseded")
+                                                }
+                                                connectedCallbackSent = true
+                                                connected = true
+                                            }
                                             dispatchConnectCallbacks()
                                         }
                                     }
