@@ -111,13 +111,13 @@ class GateClient(
                     connected = false
                     connectCallbacks.clear()
                     open.set(false)
+                    try { channel?.close() } catch (_: Throwable) { }
+                    try { selector?.close() } catch (_: Throwable) { }
+                    channel = null
+                    selector = null
+                    selectionKey = null
+                    outbound.clear()
                 }
-                try { channel?.close() } catch (_: Throwable) { }
-                try { selector?.close() } catch (_: Throwable) { }
-                channel = null
-                selector = null
-                selectionKey = null
-                outbound.clear()
             }
         }, "mir2-gate-client").start()
     }
@@ -141,11 +141,14 @@ class GateClient(
             open.set(false)
             connected = false
             connectCallbacks.clear()
+            selector?.wakeup()
+            try { channel?.close() } catch (t: Throwable) { Log.w(TAG, "Close gate failed", t) }
+            try { selector?.close() } catch (_: Throwable) { }
+            channel = null
+            selector = null
+            selectionKey = null
+            outbound.clear()
         }
-        selector?.wakeup()
-        try { channel?.close() } catch (t: Throwable) { Log.w(TAG, "Close gate failed", t) }
-        try { selector?.close() } catch (_: Throwable) { }
-        channel = null
     }
 
     private fun dispatchConnectCallbacks() {
