@@ -10,6 +10,7 @@ import com.mir2.ui.InventoryGrid
 import com.mir2.ui.MiniMap
 import com.mir2.objects.Drawable
 import com.mir2.shared.MovementCodec
+import java.util.concurrent.atomic.AtomicReference
 
 class SceneGame(
     private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> },
@@ -47,6 +48,7 @@ class SceneGame(
     @Volatile var playerY = initialY.toFloat().coerceIn(0f, (mapRenderer?.map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
         private set
     private var movementSendAccumulator = 0L
+    private val pendingServerPosition = AtomicReference<MovementCodec.Position?>(null)
     private var lastSentX = initialX
     private var lastSentY = initialY
     @Volatile private var runTogglePointerId: Int? = null
@@ -60,13 +62,10 @@ class SceneGame(
 
     fun showStatus(value: String) { statusText = value }
 
+    /** Network callbacks enqueue authoritative coordinates; the logic loop applies them. */
     fun applyServerPosition(x: Int, y: Int) {
         statusText = ""
-        val map = mapRenderer?.map
-        playerX = x.toFloat().coerceIn(0f, (map?.width?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
-        playerY = y.toFloat().coerceIn(0f, (map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
-        lastSentX = playerX.toInt()
-        lastSentY = playerY.toInt()
+        pendingServerPosition.set(MovementCodec.Position(x, y))
     }
 
     fun updatePlayerInfo(info: com.mir2.net.PlayerInfo) {
@@ -123,6 +122,24 @@ class SceneGame(
 
     override fun update(deltaNanos: Long) {
         mapRenderer?.advanceAnimation()
+        pendingServerPosition.getAndSet(null)?.let { server ->
+            val map = mapRenderer?.map
+            val targetX = server.x.toFloat().coerceIn(0f, (map?.width?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
+            val targetY = server.y.toFloat().coerceIn(0f, (map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
+            val dx = targetX - playerX
+            val dy = targetY - playerY
+            // Large corrections (teleports/initial spawn) are authoritative immediately.
+            // Small movement acknowledgements are blended to avoid visible rubber-banding.
+            if (!joystick.vector.active || dx * dx + dy * dy > 4f) {
+                playerX = targetX
+                playerY = targetY
+            } else {
+                playerX += dx * 0.25f
+                playerY += dy * 0.25f
+            }
+            lastSentX = targetX.toInt()
+            lastSentY = targetY.toInt()
+        }
         val v = joystick.vector
         if (!v.active) { movementSendAccumulator = 0L; return }
         facingDirection = v.direction8
