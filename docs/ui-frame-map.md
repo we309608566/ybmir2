@@ -10,7 +10,7 @@ The Android scene layer now asks the local WZL frame store for the original UI f
 | Change-password button | `Prguse` | 50 | Opens old/new password dialog |
 | Server-select slab | `Prguse2` | 256 | Falls back to `ui3` frame 0 |
 | Server-select button | `Prguse2` | 286 | Text button fallback if missing |
-| Character-select background | `Prguse` | 65 | Text fallback if missing |
+| Character-select background | `ChrSel` | 0 | Original character-select stone gate backdrop |
 | Character-select start button | `Prguse` | 68 | Text button fallback if missing |
 | Character-create button | `Prguse` | 69 | Opens the in-scene create modal |
 | Character-create panel | `Prguse` | 73 | Modal drawn over character-select scene |
