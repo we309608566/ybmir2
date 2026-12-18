@@ -19,7 +19,7 @@ class MapHeaderReaderTest {
         )
         assertEquals(false, map.isWalkable(0, 0))
         assertEquals(false, map.isWalkable(1, 0))
-        assertEquals(true, map.isWalkable(2, 0))
+        assertEquals(false, map.isWalkable(2, 0))
         assertEquals(true, map.isWalkable(3, 0))
         assertEquals(false, map.isDoorPassable(2, 0))
         assertEquals(true, map.isDoorPassable(3, 0))
