@@ -39,6 +39,26 @@ class MapSceneRendererBoundsTest {
         assertEquals(7, bounds.endY)
     }
     @Test
+    fun backgroundPreloadBoundsMatchRendererTwoByTwoAlignment() {
+        val foreground = MapScanBounds(startX = 3, endX = 18, startY = 5, endY = 20)
+        val background = MapRenderGeometry.backgroundScanBounds(30, 30, foreground)
+        assertEquals(2, background.startX)
+        assertEquals(18, background.endX)
+        assertEquals(4, background.startY)
+        assertEquals(20, background.endY)
+    }
+
+    @Test
+    fun backgroundPreloadBoundsStayInsideOddSizedMapEdges() {
+        val foreground = MapScanBounds(startX = 0, endX = 9, startY = 0, endY = 7)
+        val background = MapRenderGeometry.backgroundScanBounds(10, 8, foreground)
+        assertEquals(0, background.startX)
+        assertEquals(9, background.endX)
+        assertEquals(0, background.startY)
+        assertEquals(7, background.endY)
+    }
+
+    @Test
     fun cameraClampUsesRendererTileDimensions() {
         val (cameraX, cameraY) = MapRenderGeometry.cameraCenter(
             mapWidth = 80,
