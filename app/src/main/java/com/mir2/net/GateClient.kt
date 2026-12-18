@@ -22,14 +22,16 @@ class GateClient(
     private val open = AtomicBoolean(false)
     private val sequence = AtomicInteger(1)
     private val outbound = ConcurrentLinkedQueue<ByteBuffer>()
+    private val connectCallbacks = ConcurrentLinkedQueue<() -> Unit>()
     @Volatile private var channel: SocketChannel? = null
     @Volatile private var connected: Boolean = false
     @Volatile private var selector: Selector? = null
     @Volatile private var selectionKey: SelectionKey? = null
 
     fun connect(onConnected: () -> Unit = {}) {
+        connectCallbacks.add(onConnected)
         if (!open.compareAndSet(false, true)) {
-            if (connected) onConnected()
+            if (connected) dispatchConnectCallbacks()
             return
         }
         Thread({
@@ -50,7 +52,7 @@ class GateClient(
                         var lastPingNanos = System.nanoTime()
                         if (connectedImmediately) {
                             connected = true
-                            onConnected()
+                            dispatchConnectCallbacks()
                         }
 
                         while (open.get()) {
@@ -67,7 +69,7 @@ class GateClient(
                                         if (!connectedCallbackSent) {
                                             connectedCallbackSent = true
                                             connected = true
-                                            onConnected()
+                                            dispatchConnectCallbacks()
                                         }
                                     }
                                 }
@@ -102,8 +104,9 @@ class GateClient(
                     onError(t)
                 }
             } finally {
-                open.set(false)
                 connected = false
+                connectCallbacks.clear()
+                open.set(false)
                 try { channel?.close() } catch (_: Throwable) { }
                 try { selector?.close() } catch (_: Throwable) { }
                 channel = null
@@ -131,10 +134,18 @@ class GateClient(
     override fun close() {
         open.set(false)
         connected = false
+        connectCallbacks.clear()
         selector?.wakeup()
         try { channel?.close() } catch (t: Throwable) { Log.w(TAG, "Close gate failed", t) }
         try { selector?.close() } catch (_: Throwable) { }
         channel = null
+    }
+
+    private fun dispatchConnectCallbacks() {
+        while (true) {
+            val callback = connectCallbacks.poll() ?: break
+            callback()
+        }
     }
 
     private fun flushOutbound(socket: SocketChannel, key: SelectionKey) {
