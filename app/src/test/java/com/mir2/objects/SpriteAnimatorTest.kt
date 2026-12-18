@@ -28,4 +28,12 @@ class SpriteAnimatorTest {
         assertEquals(72, animator.frame(99, 2, 500L, 100L))
         assertEquals(2, animator.frame(-1, 2, 0L, 0L))
     }
+    @Test
+    fun copiesDirectionTableAtConstruction() {
+        val starts = intArrayOf(0, 10, 20, 30, 40, 50, 60, 70)
+        val isolated = SpriteAnimator(starts, 4, 100L)
+        starts[1] = 999
+        assertEquals(10, isolated.frame(1, 0, 0L, 0L))
+    }
+
 }
