@@ -8,6 +8,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import com.mir2.res.MapData
 import com.mir2.res.SmTile
+import com.mir2.res.MapLibraryResolver
 import kotlin.math.ceil
 import java.util.concurrent.atomic.AtomicLong
 
@@ -188,22 +189,7 @@ class MapSceneRenderer(
     private fun layerId(tile: SmTile, layer: Int, animationFrame: Long): Int = when (layer) {
         0 -> (tile.background and 0x7fff) - 1
         1 -> tile.middle - 1
-        else -> {
-            var image = tile.foreground and 0x7fff
-            if (image <= 0) -1 else {
-                val animationCount = tile.animationFrame and 0x7f
-                if (animationCount > 0) {
-                    // Original client clamps AniTick to at least one frame.
-                    val delay = tile.animationTick.coerceAtLeast(1).toLong() + 1L
-                    val cycle = animationCount.toLong() * delay
-                    image += ((animationFrame % cycle) / delay).toInt()
-                }
-                if ((tile.doorOffset and 0x80) != 0 && (tile.doorIndex and 0x7f) > 0) {
-                    image += tile.doorOffset and 0x7f
-                }
-                image - 1
-            }
-        }
+        else -> MapLibraryResolver.foregroundFrameId(tile, animationFrame)
     }
 
     companion object {
