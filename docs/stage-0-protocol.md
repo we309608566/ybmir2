@@ -805,3 +805,52 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 - 心跳间隔、超时和重复登录策略。
 
 这些项目完成前，不生成共享协议 Kotlin 实现。
+
+
+## LoginSrv 账号认证与选服业务链（源码函数体核验）
+
+来源：[LoginSrv/LMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/LoginSrv/LMain.pas)，固定提交 `98711dad31567d9a7e272956f6c5a2487000848b`。
+
+### 统一业务分发
+
+- `DecodeUserData` 以 `#...!` 为帧边界提取数据；完整消息至少达到 `DEFBLOCKSIZE + 1` 后，去掉帧序号首字符，再交给 `ProcessUserMsg`。
+- `ProcessUserMsg` 将前 `DEFBLOCKSIZE` 字符解码为 `TDefaultMessage`，剩余部分作为附加数据 `sData`。业务分派至少明确覆盖 `CM_SELECTSERVER`、`CM_PROTOCOL`、`CM_IDPASSWORD`、`CM_ADDNEWUSER`、`CM_CHANGEPASSWORD` 等；账号创建和改密有 5 秒操作间隔限制。
+- 登录、注册、改密等消息编号来自消息头 `Ident`，而不是附加体字符串前缀。具体字段仍必须按每个处理函数单独解释。
+
+### 账号登录 CM_IDPASSWORD
+
+- 附加体先经 `DecodeString` 解码，再按 `/` 分隔为账号和密码；源码的 `GetValidStr3` 调用顺序是先取密码到 `sPassword`，再把账号写入 `sLoginID`。
+- 账号记录通过账号索引读取；密码相同才成功。错误次数达到限制时按源码计时条件返回锁定错误；密码错误会递增错误次数并记录操作 tick。
+- 同一账号已有在线会话时，服务端先执行 `SessionKick`，本次登录结果改为重复登录错误。
+- 成功时分配 SessionID，登记账号/IP/付费状态，并发送 `SM_PASSOK_SELECTSERVER`。消息头的参数包含服务器数量及账号/IP 计费字段；消息头后附加 `EncodeString(GetServerListInfo)`。
+- 服务器列表附加字符串按每项 `服务器名/状态/` 拼接。服务端列表内容来自当前 LoginSrv 的 `ServerNameList` 和 `FrmMasSoc.ServerStatus`，不是客户端硬编码列表。
+- 如果账号记录缺少用户名称或第二组安全问答，服务端先发送 `SM_NEEDUPDATE_ACCOUNT`，并附加编码后的 `TUserEntry` 数据；这不是登录失败响应。
+
+### 注册 CM_ADDNEWUSER
+
+- 注册附加体不是简单的账号/密码文本。服务端先按 `GetCodeMsgSize(SizeOf(TUserEntry) * 4/3)` 将附加体拆成两段，再分别调用 `DecodeBuffer` 解码到 `TUserEntry` 和 `TUserEntryAdd`。
+- 账号名通过 `CheckAccountName` 校验；账号数据库中不存在该账号才写入 `TAccountDBRecord`。
+- 成功响应为 `SM_NEWID_SUCCESS`，失败响应为 `SM_NEWID_FAIL`，错误码来自数据库/账号名校验分支。
+- 两段缓冲区的精确字节长度、record packing 和 Delphi 字符串字段布局仍需追踪 `LSShare.pas` 与 `GetCodeMsgSize/DecodeBuffer` 定义，当前不把它们猜成 UTF-8 JSON。
+
+### 修改密码 CM_CHANGEPASSWORD
+
+- 附加体经 `DecodeString` 后按制表符 `#9` 分成账号、旧密码、新密码（源码调用顺序依次写入 `sLoginID`、`sOldPassword`、`sNewPassword`）。
+- 新密码长度至少 3；账号记录存在且旧密码匹配才更新密码。
+- 成功响应 `SM_CHGPASSWD_SUCCESS`，失败响应 `SM_CHGPASSWD_FAIL`；失败码包括密码错误/频率锁定等分支。
+- 处理入口还要求用户尚未登录，并受 5 秒操作间隔控制。
+
+### 选服 CM_SELECTSERVER
+
+- 附加体经 `DecodeString` 解码为服务器名称。
+- 必须已有有效账号会话，且服务器名称非空；服务端从路由配置选择一个启用的 SelGate，选择索引按可用网关轮换。
+- 服务端先向 GameCenter/M2 管理通信层发送 `SS_OPENSESSION`，附加内容为 `账号/SessionID/付费标志/计费模式/用户IP`。
+- 成功响应 `SM_SELECTSERVER_OK` 的消息头参数包含 SessionID；后附加编码字符串 `SelGateIP/端口/SessionID`。若目标游戏服已满则返回 `SM_STARTFAIL` 并撤销选服状态。
+- 该响应中的地址/端口是客户端后续连接游戏网关所需的路由数据，不是 M2 地图服务器地址。
+
+### LoginSrv 对客户端的外层响应封装
+
+- `SendGateMsg` 实际发送文本为 `%<sockIndex>/#<encoded-message>!$`。其中 `%.../$` 是 LoginGate 控制层路由封装，内部 `#...!` 才是客户端消息帧。
+- 因此客户端登录阶段至少存在三层：LoginSrv 业务消息体、`#...!` 客户端消息帧、`%sockIndex/...$` LoginGate 会话转发封装。实现时必须分别处理，不能把整串当成一个普通字符串协议。
+
+**阶段 0 冻结状态：** 登录账号解析、成功服务器列表响应、注册数据双 record 拆分、改密字段分隔、选服路由响应和 LoginSrv→LoginGate 封装已从函数体核实；尚未核实的 record 精确布局、缓冲编码字节长度、SelGate 后续角色选择/创建/删除消息及客户端收到响应后的状态迁移仍保持待核验。
