@@ -15,7 +15,8 @@ class LoginFlow(
     private val onState: (State) -> Unit,
     private val onMagicList: (List<com.mir2.ui.MagicSlot>) -> Unit = {},
     private val onPlayerInfo: (PlayerInfo) -> Unit = {},
-    private val onMovement: (x: Int, y: Int) -> Unit = { _, _ -> }
+    private val onMovement: (x: Int, y: Int) -> Unit = { _, _ -> },
+    private val onMovementError: (String) -> Unit = {}
 ) {
     enum class State { DISCONNECTED, CONNECTING, LOGIN, SERVER_SELECT, CHARACTER_SELECT, ENTERING, IN_GAME, ERROR }
 
@@ -91,8 +92,12 @@ class LoginFlow(
                     input.readFully(bytes)
                     bytes.toString(Charsets.UTF_8)
                 } catch (_: Throwable) { "服务器返回错误" }
-                state = State.ERROR
-                onState(state)
+                if (state == State.IN_GAME) {
+                    onMovementError(lastErrorMessage ?: "移动请求被拒绝")
+                } else {
+                    state = State.ERROR
+                    onState(state)
+                }
             }
             else -> Unit
         }
