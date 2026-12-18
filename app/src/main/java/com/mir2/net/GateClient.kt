@@ -23,11 +23,15 @@ class GateClient(
     private val sequence = AtomicInteger(1)
     private val outbound = ConcurrentLinkedQueue<ByteBuffer>()
     @Volatile private var channel: SocketChannel? = null
+    @Volatile private var connected: Boolean = false
     @Volatile private var selector: Selector? = null
     @Volatile private var selectionKey: SelectionKey? = null
 
     fun connect(onConnected: () -> Unit = {}) {
-        if (!open.compareAndSet(false, true)) return
+        if (!open.compareAndSet(false, true)) {
+            if (connected) onConnected()
+            return
+        }
         Thread({
             try {
                 Selector.open().use { sel ->
@@ -44,7 +48,10 @@ class GateClient(
                         val incoming = ByteBuffer.allocate(131072)
                         var connectedCallbackSent = connectedImmediately
                         var lastPingNanos = System.nanoTime()
-                        if (connectedImmediately) onConnected()
+                        if (connectedImmediately) {
+                            connected = true
+                            onConnected()
+                        }
 
                         while (open.get()) {
                             sel.select(500)
@@ -59,6 +66,7 @@ class GateClient(
                                         selected.interestOps(SelectionKey.OP_READ)
                                         if (!connectedCallbackSent) {
                                             connectedCallbackSent = true
+                                            connected = true
                                             onConnected()
                                         }
                                     }
@@ -95,6 +103,7 @@ class GateClient(
                 }
             } finally {
                 open.set(false)
+                connected = false
                 try { channel?.close() } catch (_: Throwable) { }
                 try { selector?.close() } catch (_: Throwable) { }
                 channel = null
@@ -121,6 +130,7 @@ class GateClient(
 
     override fun close() {
         open.set(false)
+        connected = false
         selector?.wakeup()
         try { channel?.close() } catch (t: Throwable) { Log.w(TAG, "Close gate failed", t) }
         try { selector?.close() } catch (_: Throwable) { }
