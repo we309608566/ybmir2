@@ -211,7 +211,7 @@ class SceneGame(
         val action = currentAction.clip
         if (action != null && !currentAction.dead) {
             val elapsed = (animationClockMs - currentAction.startedAtMs).coerceAtLeast(0L)
-            if (elapsed >= action.frameCount.toLong() * action.frameDurationMs) {
+            if (elapsed >= action.durationMs) {
                 actionState.compareAndSet(currentAction, currentAction.copy(clip = null))
             }
         }
