@@ -61,8 +61,8 @@ class BinaryIndexTest {
             }
             RandomAccessFile(wzx, "rw").use { raf ->
                 raf.write(ByteArray(40))
-                writeIntLE(raf, 2)
                 writeIntLE(raf, 0)
+                writeIntLE(raf, 2)
                 writeIntLE(raf, 16)
                 writeIntLE(raf, 40)
             }
@@ -74,7 +74,7 @@ class BinaryIndexTest {
             assertEquals(1, library.entries[1].header?.width)
             assertTrue(library.entries[0].header?.is16Bit ?: false)
             assertEquals(5, library.entries[0].header?.pixelFormat)
-            assertEquals(4, library.entries[1].header?.pixelFormat) // non-5 WZL flags are indexed 8-bit
+            assertEquals(6, library.entries[1].header?.pixelFormat) // format 6 is BGR24 / packed-alpha RGB565
             assertEquals(8, library.entries[0].header?.payloadCapacity)
             assertEquals(1, library.entries[1].header?.payloadCapacity)
         } finally {
