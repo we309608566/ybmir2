@@ -18,6 +18,14 @@ data class SmTile(
 data class MapPosition(val x: Float, val y: Float)
 
 data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, val cellBytes: Int = 12) {
+    init {
+        require(width > 0 && height > 0) { "Map dimensions must be positive: ${width}x$height" }
+        require(width.toLong() * height.toLong() == tiles.size.toLong()) {
+            "Map tile count mismatch: dimensions=${width}x$height tiles=${tiles.size}"
+        }
+        require(cellBytes in 12..64) { "Unsupported map cell size: $cellBytes" }
+    }
+
     fun tile(x: Int, y: Int): SmTile? =
         if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
 
@@ -66,7 +74,7 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, va
 
     fun canTraverse(fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
         if (tile(fromX, fromY) == null || tile(toX, toY) == null) return false
-        if (fromX == toX && fromY == toY) return true
+        if (fromX == toX && fromY == toY) return isPassable(fromX, fromY)
         if (!isPassable(toX, toY)) return false
         var x = fromX
         var y = fromY
