@@ -58,7 +58,7 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
         } ?: return false
         if (!verifyPassword(password, stored)) return false
         // Upgrade the seeded/legacy plaintext account record after its first successful login.
-        if (!stored.startsWith("pbkdf2$")) {
+        if (!stored.startsWith("pbkdf2\$")) {
             connection.prepareStatement("UPDATE accounts SET password=? WHERE name=?").use { ps ->
                 ps.setString(1, hashPassword(password))
                 ps.setString(2, account)
@@ -73,13 +73,13 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
         val spec = PBEKeySpec(password.toCharArray(), salt, PBKDF2_ITERATIONS, HASH_BITS)
         val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         spec.clearPassword()
-        return "pbkdf2$" + PBKDF2_ITERATIONS + "$" +
+        return "pbkdf2\$" + PBKDF2_ITERATIONS + "$" +
             Base64.getEncoder().withoutPadding().encodeToString(salt) + "$" +
             Base64.getEncoder().withoutPadding().encodeToString(hash)
     }
 
     private fun verifyPassword(password: String, stored: String): Boolean {
-        if (!stored.startsWith("pbkdf2$")) return stored == password
+        if (!stored.startsWith("pbkdf2\$")) return stored == password
         return try {
             val parts = stored.split('$')
             if (parts.size != 4 || parts[1].toInt() !in 10_000..1_000_000) return false
