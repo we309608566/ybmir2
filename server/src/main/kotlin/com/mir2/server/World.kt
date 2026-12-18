@@ -106,8 +106,8 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
             } == true
         }
 
-    private fun canTraverse(fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
-        val map = collisionMap ?: return true
+    private fun canTraverse(session: Session, mapId: Int, fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
+        val map = collisionMap
         var x = fromX
         var y = fromY
         val dx = kotlin.math.abs(toX - fromX)
@@ -127,11 +127,12 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
                 error += dx
                 y += stepY
             }
-            // A diagonal step may not cut through a blocked corner.
+            // A diagonal step may not cut through a blocked or occupied corner.
             if (x != oldX && y != oldY) {
-                if (!map.isWalkable(x, oldY) || !map.isWalkable(oldX, y)) return false
+                if ((map != null && (!map.isWalkable(x, oldY) || !map.isWalkable(oldX, y))) ||
+                    isOccupied(session, mapId, x, oldY) || isOccupied(session, mapId, oldX, y)) return false
             }
-            if (!map.isWalkable(x, y)) return false
+            if ((map != null && !map.isWalkable(x, y)) || isOccupied(session, mapId, x, y)) return false
         }
         return true
     }
@@ -162,8 +163,7 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
                     (directionSigns.second == 0 && dy != 0)) return null
             }
         }
-        if (isOccupied(session, character.mapId, nx, ny)) return null
-        if (!canTraverse(character.x, character.y, nx, ny)) return null
+        if (!canTraverse(session, character.mapId, character.x, character.y, nx, ny)) return null
         if (nx != character.x || ny != character.y) {
             val now = System.nanoTime()
             val minInterval = if (running) 175_000_000L else 350_000_000L
