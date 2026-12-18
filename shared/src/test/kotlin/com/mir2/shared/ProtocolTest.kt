@@ -14,7 +14,11 @@ class ProtocolIncrementalDecoderTest {
         buffer.put(bytes, 0, 3)
         assertEquals(emptyList<Protocol.Frame>(), Protocol.readAvailable(buffer))
         buffer.put(bytes, 3, bytes.size - 3)
-        assertEquals(listOf(Protocol.Frame(Protocol.Command.PING, 9, byteArrayOf())), Protocol.readAvailable(buffer))
+        val decoded = Protocol.readAvailable(buffer)
+        assertEquals(1, decoded.size)
+        assertEquals(Protocol.Command.PING, decoded[0].command)
+        assertEquals(9, decoded[0].sequence)
+        assertArrayEquals(byteArrayOf(), decoded[0].payload)
     }
 
     @Test
@@ -24,7 +28,11 @@ class ProtocolIncrementalDecoderTest {
         buffer.put(bytes, 0, bytes.size - 2)
         assertEquals(emptyList<Protocol.Frame>(), Protocol.readAvailable(buffer))
         buffer.put(bytes, bytes.size - 2, 2)
-        assertEquals(listOf(Protocol.Frame(Protocol.Command.CHAT, 12, byteArrayOf(1, 2, 3, 4))), Protocol.readAvailable(buffer))
+        val decoded = Protocol.readAvailable(buffer)
+        assertEquals(1, decoded.size)
+        assertEquals(Protocol.Command.CHAT, decoded[0].command)
+        assertEquals(12, decoded[0].sequence)
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4), decoded[0].payload)
     }
 
     @Test
@@ -34,13 +42,14 @@ class ProtocolIncrementalDecoderTest {
         val buffer = ByteBuffer.allocate(64)
         buffer.put(first)
         buffer.put(second)
-        assertEquals(
-            listOf(
-                Protocol.Frame(Protocol.Command.PING, 1, byteArrayOf()),
-                Protocol.Frame(Protocol.Command.CHAT, 2, byteArrayOf(7))
-            ),
-            Protocol.readAvailable(buffer)
-        )
+        val decoded = Protocol.readAvailable(buffer)
+        assertEquals(2, decoded.size)
+        assertEquals(Protocol.Command.PING, decoded[0].command)
+        assertEquals(1, decoded[0].sequence)
+        assertArrayEquals(byteArrayOf(), decoded[0].payload)
+        assertEquals(Protocol.Command.CHAT, decoded[1].command)
+        assertEquals(2, decoded[1].sequence)
+        assertArrayEquals(byteArrayOf(7), decoded[1].payload)
     }
 
     @Test
