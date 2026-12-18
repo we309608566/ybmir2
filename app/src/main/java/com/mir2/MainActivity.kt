@@ -364,8 +364,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     }
                     ResourceBundle(store, loadedFrames, loadedMapRenderer)
                 }
+                val previousFrames = frameStore
                 assetStore = bundle.store
                 frameStore = bundle.frames
+                if (previousFrames !== bundle.frames) previousFrames?.close()
                 mapRenderer = bundle.mapRenderer
                 gameScene?.updateMapRenderer(bundle.mapRenderer)
             } catch (t: kotlinx.coroutines.CancellationException) {
@@ -612,7 +614,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun onDestroy() {
+        cancelMapFramePreload()
         resourceScope.cancel()
+        frameStore?.close()
+        frameStore = null
+        mapRenderer = null
+        assetStore = null
         gateClient.close()
         super.onDestroy()
     }
