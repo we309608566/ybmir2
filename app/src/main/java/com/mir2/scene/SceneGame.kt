@@ -133,9 +133,13 @@ class SceneGame(
         val maxY = (map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat()
         val nextX = (playerX + v.x * speed * dtMs).coerceIn(0f, maxX)
         val nextY = (playerY + v.y * speed * dtMs).coerceIn(0f, maxY)
-        if (map == null || map.canTraverse(playerX.toInt(), playerY.toInt(), nextX.toInt(), nextY.toInt())) {
+        if (map == null) {
             playerX = nextX
             playerY = nextY
+        } else {
+            val resolved = map.resolveMovement(playerX, playerY, nextX, nextY)
+            playerX = resolved.x
+            playerY = resolved.y
         }
         movementSendAccumulator += deltaNanos
         val sendInterval = if (walkRun.isRunning) 175_000_000L else 350_000_000L
