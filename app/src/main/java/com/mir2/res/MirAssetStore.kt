@@ -4,8 +4,8 @@ import android.util.Log
 import java.io.File
 import java.io.FileNotFoundException
 
-class MirAssetStore(private val root: File = File("/sdcard/mir2")) {
-    private val opened = linkedMapOf<String, WzlLibrary>()
+class MirAssetStore(private val root: File = File("/storage/emulated/0/mir2")) {
+    private val opened = linkedMapOf<String, WilLibrary>()
 
     fun requireRoot(): File {
         if (!root.isDirectory) throw FileNotFoundException("Mir2 resource root missing: ${root.absolutePath}")
@@ -24,50 +24,46 @@ class MirAssetStore(private val root: File = File("/sdcard/mir2")) {
     fun soundDirectory(): File = findDirectory("wav", "sound")
     fun musicDirectory(): File = findDirectory("music")
 
-    fun openLibraries(): Map<String, WzlLibrary> {
+    fun openLibraries(): Map<String, WilLibrary> {
         val data = dataDirectory()
         if (!data.isDirectory) throw FileNotFoundException("Mir2 data directory missing: ${data.absolutePath}")
-        val map = mapDirectory()
-        val roots = listOf(map, data).filter { it.isDirectory }
-        val files = roots.flatMap { root ->
-            root.walkTopDown().filter { it.isFile && it.extension.equals("wzl", true) }.toList()
-        }.distinctBy { it.absolutePath }
-        if (files.isEmpty()) Log.e(TAG, "No WZL libraries found under ${data.absolutePath} or ${map.absolutePath}")
-        files.sortedWith(compareBy<File> { if (it.absolutePath.contains("WemadeMir2", true)) 0 else 1 }.thenBy { it.absolutePath.lowercase() }).forEach { file ->
+        val files = data.walkTopDown().filter {
+            it.isFile && it.extension.equals("wil", ignoreCase = true)
+        }.sortedBy { it.absolutePath.lowercase() }.toList()
+        if (files.isEmpty()) throw FileNotFoundException("No official WIL libraries found under ${data.absolutePath}")
+
+        files.forEach { wilFile ->
+            val wixFile = wilFile.parentFile?.listFiles()?.firstOrNull {
+                it.isFile && it.nameWithoutExtension.equals(wilFile.nameWithoutExtension, ignoreCase = true) &&
+                    it.extension.equals("wix", ignoreCase = true)
+            } ?: run {
+                Log.e(TAG, "Companion WIX missing for ${wilFile.absolutePath}")
+                return@forEach
+            }
             try {
-                val indexFile = file.parentFile?.listFiles()?.firstOrNull {
-                    it.isFile && it.nameWithoutExtension.equals(file.nameWithoutExtension, true) &&
-                        it.extension.equals("wzx", true)
-                } ?: throw FileNotFoundException("Companion WZX missing for ${file.absolutePath}")
-                val index = Wzx.read(indexFile)
-                val library = Wzl.open(file, index)
-                val key = file.nameWithoutExtension
+                val library = Wil.open(wilFile, wixFile)
+                val key = wilFile.nameWithoutExtension
                 if (opened.keys.any { it.equals(key, true) }) {
-                    Log.w(TAG, "Duplicate WZL library name=$key path=${file.absolutePath}; keeping first loaded library")
+                    Log.w(TAG, "Duplicate WIL library name=$key path=${wilFile.absolutePath}; keeping first")
                 } else {
                     opened[key] = library
-                    Log.i(TAG, "Opened WZL/WZX name=$key data=${file.absolutePath} frames=${library.entries.size} title=${index.title}")
+                    Log.i(TAG, "Opened WIL/WIX name=$key frames=${library.imageCount} title=${library.title}")
                 }
             } catch (t: Throwable) {
-                Log.e(TAG, "Unable to open WZL/WZX pair data=${file.absolutePath}", t)
+                Log.e(TAG, "Unable to open WIL/WIX pair wil=${wilFile.absolutePath} wix=${wixFile.absolutePath}", t)
             }
         }
-        val legacyIndexes = roots.flatMap { root ->
-            root.walkTopDown().filter { it.isFile && it.extension.equals("wix", true) }.toList()
-        }
-        if (legacyIndexes.isNotEmpty()) {
-            Log.w(TAG, "Legacy WIX indexes detected count=${legacyIndexes.size}; primary WZL path requires WZX")
-        }
         val expectedLibraries = listOf("Tiles", "SmTiles", "Objects", "ChrSel", "Prguse", "Prguse2", "Hum")
-        expectedLibraries.filterNot { expected -> opened.keys.any { it.equals(expected, true) } }
-            .forEach { missing -> Log.w(TAG, "Expected WZL library not found: $missing") }
+        val missing = expectedLibraries.filterNot { expected -> opened.keys.any { it.equals(expected, true) } }
+        if (missing.isNotEmpty()) Log.w(TAG, "Expected WIL libraries missing: ${missing.joinToString()}")
+        if (opened.isEmpty()) throw IllegalStateException("No valid WIL/WIX library pairs found in ${data.absolutePath}")
         return opened.toMap()
     }
 
-    fun library(name: String): WzlLibrary? =
+    fun library(name: String): WilLibrary? =
         opened.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
-    fun createFrameStore(): WzlFrameStore = WzlFrameStore(opened.toMap())
+    fun createFrameStore(): WilFrameStore = WilFrameStore(opened.toMap())
 
     companion object { private const val TAG = "Mir2AssetStore" }
 }
