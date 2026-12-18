@@ -7,7 +7,7 @@ import com.mir2.shared.Protocol
 import com.mir2.shared.MovementCodec
 
 class World(private val db: Db, private val collisionMap: CollisionMap? = null) {
-    data class Session(var account: String? = null, var character: Db.Character? = null)
+    data class Session(var account: String? = null, var character: Db.Character? = null, var lastMoveNanos: Long = 0L)
     private val sessions = ConcurrentHashMap<String, Session>()
     private val connections = ConcurrentHashMap<String, SocketChannel>()
 
@@ -52,12 +52,21 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     }
     fun move(session: Session, x: Int, y: Int, running: Boolean): Db.Character? {
         val character = session.character ?: return null
-        val nx = x.coerceIn(0, (collisionMap?.width?.minus(1) ?: 255).coerceAtLeast(0))
-        val ny = y.coerceIn(0, (collisionMap?.height?.minus(1) ?: 255).coerceAtLeast(0))
+        val maxX = (collisionMap?.width?.minus(1) ?: 255).coerceAtLeast(0)
+        val maxY = (collisionMap?.height?.minus(1) ?: 255).coerceAtLeast(0)
+        if (x !in 0..maxX || y !in 0..maxY) return null
+        val nx = x
+        val ny = y
         val maxStep = if (running) 2 else 1
         if (kotlin.math.abs(nx - character.x) > maxStep || kotlin.math.abs(ny - character.y) > maxStep) return null
         if (collisionMap != null && !collisionMap.isWalkable(nx, ny)) return null
-        db.updatePosition(character.name, nx, ny)
+        if (nx != character.x || ny != character.y) {
+            val now = System.nanoTime()
+            val minInterval = if (running) 175_000_000L else 350_000_000L
+            if (session.lastMoveNanos != 0L && now - session.lastMoveNanos < minInterval) return null
+            db.updatePosition(character.name, nx, ny)
+            session.lastMoveNanos = now
+        }
         return character.copy(x = nx, y = ny).also { session.character = it }
     }
 }
