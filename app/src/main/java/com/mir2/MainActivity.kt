@@ -497,7 +497,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun onLoginState(state: LoginFlow.State) {
         when (state) {
-            LoginFlow.State.CONNECTING -> (scenes.activeScene() as? SceneLogin)?.showStatus("正在连接服务器…")
+            LoginFlow.State.CONNECTING -> {
+                // A fresh login starts a new server session; discard stale local
+                // player/game references so they cannot leak into the next entry.
+                playerInfo = null
+                gameScene = null
+                (scenes.activeScene() as? SceneLogin)?.showStatus("正在连接服务器…")
+            }
             LoginFlow.State.LOGIN -> (scenes.activeScene() as? SceneLogin)?.showStatus("正在验证账号…")
             LoginFlow.State.SERVER_SELECT -> scenes.switchTo(SceneSelect(
                 onEnter = { loginFlow.selectServer(1) },
