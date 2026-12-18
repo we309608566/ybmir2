@@ -597,7 +597,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private fun startRenderLoop(holder: SurfaceHolder) {
         if (loop?.isTerminated() == true) loop = null
         if (loop != null || !holder.surface.isValid) return
-        mapRenderer?.let { gameScene?.updateMapRenderer(it) }
+        // A cached renderer may belong to the previous map. Never attach it
+        // to a newly entered game unless its ID matches the server's map ID.
+        mapRenderer?.let { renderer ->
+            if (gameScene == null || mapRendererId == loginFlow.mapId) {
+                gameScene?.updateMapRenderer(renderer)
+            }
+        }
         loop = Loop(holder, update = { delta -> scenes.update(delta) }) { canvas ->
             canvas2D.begin(canvas) { logical, _ -> scenes.draw(logical) }
         }.also { it.start() }
