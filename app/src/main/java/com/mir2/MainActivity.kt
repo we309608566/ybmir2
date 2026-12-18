@@ -326,10 +326,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 onBack = { scenes.switchTo(createLoginScene()) },
                 frameFor = { library, index -> frameStore?.frame(library, index) }
             ))
-            LoginFlow.State.CHARACTER_SELECT -> scenes.switchTo(SceneSelectChar(
-                onStart = { loginFlow.enterMap() },
-                frameFor = { library, index -> frameStore?.frame(library, index) }
-            ))
+            LoginFlow.State.CHARACTER_SELECT -> {
+                val preview = loginFlow.characterPreview
+                scenes.switchTo(SceneSelectChar(
+                    onStart = { loginFlow.enterMap() },
+                    frameFor = { library, index -> frameStore?.frame(library, index) },
+                    characterName = preview?.name ?: "测试勇者",
+                    jobName = preview?.job ?: "战士",
+                    level = preview?.level ?: 1
+                ))
+            }
             LoginFlow.State.IN_GAME -> {
                 val spawn = loginFlow.mapPosition
                 gameScene = SceneGame(
