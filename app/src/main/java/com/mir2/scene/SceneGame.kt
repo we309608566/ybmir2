@@ -79,6 +79,9 @@ class SceneGame(
     private var animationClockMs = 0L
     private var animationStartTimeMs = 0L
     private var playerAnimation = PlayerAnimation.STAND
+    @Volatile private var oneShotAnimation: com.mir2.objects.AnimationClip? = null
+    @Volatile private var oneShotAnimationStartMs = 0L
+    @Volatile private var playerDead = false
     private val pendingServerPosition = AtomicReference<MovementCodec.Position?>(null)
     private var lastSentX = initialX
     private var lastSentY = initialY
@@ -92,6 +95,36 @@ class SceneGame(
     @Volatile private var facingDirection: Int = 0
 
     fun showStatus(value: String) { statusText = value }
+
+    /** Starts a one-shot original human action; movement animation resumes when it ends. */
+    @Synchronized
+    fun playHumanAction(clip: com.mir2.objects.AnimationClip) {
+        if (playerDead) return
+        oneShotAnimation = clip
+        oneShotAnimationStartMs = animationClockMs
+    }
+
+    fun playAttack() = playHumanAction(HumanAnimation.HIT)
+    fun playHeavyAttack() = playHumanAction(HumanAnimation.HEAVY_HIT)
+    fun playBigAttack() = playHumanAction(HumanAnimation.BIG_HIT)
+    fun playSpell() = playHumanAction(HumanAnimation.SPELL)
+    fun playSitDown() = playHumanAction(HumanAnimation.SIT)
+    fun playStruck() = playHumanAction(HumanAnimation.STRUCK)
+
+    @Synchronized
+    fun playDeath() {
+        playerDead = true
+        oneShotAnimation = HumanAnimation.DIE
+        oneShotAnimationStartMs = animationClockMs
+    }
+
+    @Synchronized
+    fun playAlive() {
+        playerDead = false
+        oneShotAnimation = null
+        playerAnimation = PlayerAnimation.STAND
+        animationStartTimeMs = animationClockMs
+    }
 
     /** Network callbacks enqueue authoritative coordinates; the logic loop applies them. */
     fun applyServerPosition(x: Int, y: Int) {
@@ -173,8 +206,19 @@ class SceneGame(
             requestMapPreload()
         }
         animationClockMs += deltaNanos.coerceAtLeast(0L) / 1_000_000L
+        val action = oneShotAnimation
+        if (action != null && !playerDead) {
+            val elapsed = (animationClockMs - oneShotAnimationStartMs).coerceAtLeast(0L)
+            if (elapsed >= action.frameCount.toLong() * action.frameDurationMs) {
+                oneShotAnimation = null
+            }
+        }
         val v = joystick.vector
         if (v.active) facingDirection = v.direction8
+        if (playerDead) {
+            movementSendAccumulator = 0L
+            return
+        }
         val nextAnimation = when {
             !v.active -> PlayerAnimation.STAND
             walkRun.isRunning -> PlayerAnimation.RUN
@@ -221,12 +265,17 @@ class SceneGame(
 
     override fun draw(canvas: Canvas) {
         val activeMapRenderer = mapRenderer
-        val animationClip = when (playerAnimation) {
-            PlayerAnimation.STAND -> HumanAnimation.STAND
-            PlayerAnimation.WALK -> HumanAnimation.WALK
-            PlayerAnimation.RUN -> HumanAnimation.RUN
+        val actionClip = oneShotAnimation
+        val humFrame = if (actionClip != null) {
+            playerAnimator.frameOnce(facingDirection, actionClip, oneShotAnimationStartMs, animationClockMs)
+        } else {
+            val animationClip = when (playerAnimation) {
+                PlayerAnimation.STAND -> HumanAnimation.STAND
+                PlayerAnimation.WALK -> HumanAnimation.WALK
+                PlayerAnimation.RUN -> HumanAnimation.RUN
+            }
+            playerAnimator.frame(facingDirection, animationClip, animationStartTimeMs, animationClockMs)
         }
-        val humFrame = playerAnimator.frame(facingDirection, animationClip, animationStartTimeMs, animationClockMs)
         val playerSprite = frameForLibrary("Hum", humFrame)
         val playerOffset = frameOffsetForLibrary("Hum", humFrame) ?: (0 to 0)
         if (activeMapRenderer != null) {
