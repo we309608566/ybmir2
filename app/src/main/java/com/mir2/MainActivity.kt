@@ -440,23 +440,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             val tile = map.tile(x, y) ?: continue
             if (x % 2 == 0 && y % 2 == 0) add("Tiles", (tile.background and 0x7fff) - 1)
             add("SmTiles", tile.middle - 1)
-            val foreground = tile.foreground and 0x7fff
-            if (foreground > 0) {
-                // Match MapSceneRenderer.layerId exactly: animated foreground
-                // frames advance from the base frame, then the active door
-                // offset is applied to every frame in that animation sequence.
-                val animationCount = tile.animationFrame and 0x7f
-                val doorOffset = if ((tile.doorOffset and 0x80) != 0 &&
-                    (tile.doorIndex and 0x7f) > 0) {
-                    tile.doorOffset and 0x7f
-                } else {
-                    0
-                }
+            val foregroundFrames = MapLibraryResolver.foregroundFrameIds(tile)
+            if (foregroundFrames.isNotEmpty()) {
                 val library = MapLibraryResolver.objects(tile.area)
-                val frameCount = animationCount.coerceAtLeast(1)
-                for (frame in 0 until frameCount) {
-                    add(library, foreground + doorOffset + frame - 1)
-                }
+                foregroundFrames.forEach { add(library, it) }
             }
         }
         val coroutineContext = currentCoroutineContext()
