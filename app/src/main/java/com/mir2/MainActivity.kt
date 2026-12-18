@@ -379,7 +379,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun preloadUiFrames(frames: WzlFrameStore) {
         frames.preload("ChrSel", listOf(22, 0, 60, 100, 140))
-        frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69, 70))
+        frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69, 70, 73, 74, 75, 76, 77, 78))
         frames.preload("Prguse2", listOf(256, 286))
         frames.preload("ui3", listOf(0))
         frames.preload("Hum", (0..7).toList())
