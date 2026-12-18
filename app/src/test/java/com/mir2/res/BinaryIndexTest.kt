@@ -1,7 +1,7 @@
 package com.mir2.res
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.io.RandomAccessFile
@@ -53,10 +53,10 @@ class BinaryIndexTest {
         try {
             RandomAccessFile(wzl, "rw").use { raf ->
                 raf.seek(16)
-                writeFrameHeader(raf, 2, 2, -3, 4, 1)
+                writeFrameHeader(raf, 2, 2, -3, 4, 1, 5)
                 raf.write(0)
                 raf.seek(40)
-                writeFrameHeader(raf, 1, 1, 2, -1, 1)
+                writeFrameHeader(raf, 1, 1, 2, -1, 1, 6)
                 raf.write(0)
             }
             RandomAccessFile(wzx, "rw").use { raf ->
@@ -72,15 +72,19 @@ class BinaryIndexTest {
             assertEquals(-3, library.entries[0].header?.offsetX)
             assertEquals(4, library.entries[0].header?.offsetY)
             assertEquals(1, library.entries[1].header?.width)
-            assertFalse(library.entries[0].header?.is16Bit ?: true)
+            assertTrue(library.entries[0].header?.is16Bit ?: false)
+            assertEquals(5, library.entries[0].header?.pixelFormat)
+            assertEquals(6, library.entries[1].header?.pixelFormat)
+            assertEquals(8, library.entries[0].header?.payloadCapacity)
+            assertEquals(1, library.entries[1].header?.payloadCapacity)
         } finally {
             wzl.delete()
             wzx.delete()
         }
     }
 
-    private fun writeFrameHeader(raf: RandomAccessFile, width: Int, height: Int, x: Int, y: Int, compressedSize: Int) {
-        raf.write(0)
+    private fun writeFrameHeader(raf: RandomAccessFile, width: Int, height: Int, x: Int, y: Int, compressedSize: Int, pixelFormat: Int = 4) {
+        raf.write(pixelFormat)
         raf.write(byteArrayOf(0, 0, 0))
         writeShortLE(raf, width)
         writeShortLE(raf, height)
