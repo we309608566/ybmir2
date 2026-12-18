@@ -43,18 +43,18 @@ class CollisionMap private constructor(
                 val terrain = ByteArray(width * height)
                 val closedDoors = ByteArray(width * height)
                 // Source records are column-major; runtime arrays are row-major.
+                // Read sequentially to avoid a seek per cell on large maps.
                 // chFlag is set by the background/foreground high bits; door proximity is separate.
+                raf.seek(HEADER_BYTES)
                 for (x in 0 until width) {
                     for (y in 0 until height) {
-                        val fileIndex = x * height + y
-                        val recordOffset = HEADER_BYTES + fileIndex.toLong() * TILE_BYTES
-                        raf.seek(recordOffset)
                         val background = readU16LE(raf)
-                        raf.seek(recordOffset + 4L)
+                        readU16LE(raf) // middle image
                         val foreground = readU16LE(raf)
-                        raf.seek(recordOffset + 6L)
                         val doorIndex = raf.read()
                         val doorOffset = raf.read()
+                        val tail = ByteArray(4)
+                        raf.readFully(tail)
                         require(doorIndex >= 0 && doorOffset >= 0) {
                             "Collision metadata EOF at cell=($x,$y) file=${file.name}"
                         }
