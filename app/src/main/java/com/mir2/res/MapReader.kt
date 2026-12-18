@@ -1,6 +1,5 @@
 package com.mir2.res
 
-import android.util.Log
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -117,7 +116,6 @@ object MapReader {
                     if (cellBytes > MIN_TILE_BYTES) raf.seek(raf.filePointer + cellBytes - MIN_TILE_BYTES)
                 }
             }
-            Log.i(TAG, "Loaded map tile data file=${file.name} dimensions=${width}x$height tiles=$count cellBytes=$cellBytes")
             return MapData(width, height, tiles, cellBytes)
         }
     }
@@ -127,5 +125,4 @@ object MapReader {
         return readTiles(file, header.width, header.height, MapHeaderReader.HEADER_BYTES.toLong())
     }
 
-    private const val TAG = "Mir2MapReader"
 }
