@@ -27,5 +27,24 @@ class MapCollisionTest {
         assertTrue(open.isPassable(0, 0))
     }
 
+
+    @Test
+    fun diagonalMovementCannotCutAcrossBlockedCorner() {
+        val tiles = Array(9) { SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0) }
+        tiles[1 * 3 + 0] = SmTile(0x8001, 0, 0, 0, 0, 0, 0, 0, 0)
+        val map = MapData(3, 3, tiles)
+        assertFalse(map.canTraverse(0, 0, 1, 1))
+    }
+
+    @Test
+    fun traversalRejectsOutOfBoundsAndBlockedIntermediateCells() {
+        val tiles = Array(4) { SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0) }
+        tiles[1] = SmTile(0x8001, 0, 0, 0, 0, 0, 0, 0, 0)
+        val map = MapData(4, 1, tiles)
+        assertFalse(map.canTraverse(0, 0, 4, 0))
+        assertFalse(map.canTraverse(0, 0, 3, 0))
+        assertTrue(map.canTraverse(2, 0, 3, 0))
+    }
+
     private fun mapOf(tile: SmTile) = MapData(1, 1, arrayOf(tile))
 }
