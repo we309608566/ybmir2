@@ -59,6 +59,21 @@ class MapCollisionTest {
     }
 
     @Test
+    fun blockedSpawnCellAllowsLeavingButNotMovementWithinTheCell() {
+        val tiles = arrayOf(
+            SmTile(0x8001, 0, 0, 0, 0, 0, 0, 0, 0),
+            SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        )
+        val map = MapData(2, 1, tiles)
+        assertFalse(map.canTraverse(0, 0, 0, 0))
+        assertTrue(map.canTraverse(0, 0, 1, 0))
+        val stayed = map.resolveMovement(0.1f, 0f, 0.8f, 0f)
+        assertEquals(0.1f, stayed.x, 0.001f)
+        val escaped = map.resolveMovement(0.1f, 0f, 1.1f, 0f)
+        assertEquals(1.1f, escaped.x, 0.001f)
+    }
+
+    @Test
     fun resolvedMovementRemainsInsideMapBounds() {
         val map = MapData(2, 2, Array(4) { SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0) })
         val result = map.resolveMovement(0.5f, 0.5f, 5f, -2f)
