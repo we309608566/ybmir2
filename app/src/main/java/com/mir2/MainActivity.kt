@@ -101,8 +101,44 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun createLoginScene() = SceneLogin(
         onLogin = { loginFlow.connectAndLogin() },
-        onSettings = { showServerSettings() }
+        onSettings = { showServerSettings() },
+        onCredentials = { showCredentialsDialog() }
     )
+
+    private fun showCredentialsDialog() {
+        val accountInput = EditText(this).apply {
+            setSingleLine(true)
+            hint = "账号"
+            setText("123456")
+        }
+        val passwordInput = EditText(this).apply {
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "密码"
+            setText("123456")
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (18 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            addView(accountInput)
+            addView(passwordInput)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("账号登录")
+            .setView(layout)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("登录") { _, _ ->
+                val account = accountInput.text.toString().trim()
+                val password = passwordInput.text.toString()
+                try {
+                    loginFlow.connectAndLogin(account, password)
+                } catch (t: Throwable) {
+                    (scenes.activeScene() as? SceneLogin)?.showStatus(t.message ?: "账号密码无效")
+                }
+            }
+            .show()
+    }
 
     private fun showServerSettings() {
         val endpoint = ServerConfig.load(this)
@@ -237,6 +273,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun onLoginState(state: LoginFlow.State) {
         when (state) {
+            LoginFlow.State.CONNECTING -> (scenes.activeScene() as? SceneLogin)?.showStatus("正在连接服务器…")
+            LoginFlow.State.LOGIN -> (scenes.activeScene() as? SceneLogin)?.showStatus("正在验证账号…")
             LoginFlow.State.SERVER_SELECT -> scenes.switchTo(SceneSelect { loginFlow.selectServer(1) })
             LoginFlow.State.CHARACTER_SELECT -> scenes.switchTo(SceneSelectChar { loginFlow.enterMap() })
             LoginFlow.State.IN_GAME -> {
@@ -250,7 +288,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
             LoginFlow.State.ERROR -> {
                 val loginScene = scenes.activeScene() as? SceneLogin ?: createLoginScene().also { scenes.switchTo(it) }
-                loginScene.showStatus("连接服务器失败，请检查服务器地址")
+                loginScene.showStatus(loginFlow.lastErrorMessage ?: "登录失败，请检查服务器地址或账号密码")
             }
             else -> Unit
         }
