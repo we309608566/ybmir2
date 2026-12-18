@@ -9,6 +9,8 @@ import com.mir2.ui.SkillBar
 import com.mir2.ui.InventoryGrid
 import com.mir2.ui.MiniMap
 import com.mir2.objects.Drawable
+import com.mir2.objects.HumanAnimation
+import com.mir2.objects.SpriteAnimator
 import com.mir2.shared.MovementCodec
 import java.util.concurrent.atomic.AtomicReference
 
@@ -72,6 +74,11 @@ class SceneGame(
         requestMapPreload()
     }
     private var movementSendAccumulator = 0L
+    private enum class PlayerAnimation { STAND, WALK, RUN }
+    private val playerAnimator = SpriteAnimator()
+    private var animationClockMs = 0L
+    private var animationStartTimeMs = 0L
+    private var playerAnimation = PlayerAnimation.STAND
     private val pendingServerPosition = AtomicReference<MovementCodec.Position?>(null)
     private var lastSentX = initialX
     private var lastSentY = initialY
@@ -165,9 +172,19 @@ class SceneGame(
             lastSentY = targetY.toInt()
             requestMapPreload()
         }
+        animationClockMs += deltaNanos.coerceAtLeast(0L) / 1_000_000L
         val v = joystick.vector
+        if (v.active) facingDirection = v.direction8
+        val nextAnimation = when {
+            !v.active -> PlayerAnimation.STAND
+            walkRun.isRunning -> PlayerAnimation.RUN
+            else -> PlayerAnimation.WALK
+        }
+        if (nextAnimation != playerAnimation) {
+            playerAnimation = nextAnimation
+            animationStartTimeMs = animationClockMs
+        }
         if (!v.active) { movementSendAccumulator = 0L; return }
-        facingDirection = v.direction8
         val speed = if (walkRun.isRunning) 0.005f else 0.0025f
         val dtMs = deltaNanos / 1_000_000f
         val map = mapRenderer?.map
@@ -204,7 +221,12 @@ class SceneGame(
 
     override fun draw(canvas: Canvas) {
         val activeMapRenderer = mapRenderer
-        val humFrame = facingDirection.coerceIn(0, 7)
+        val animationClip = when (playerAnimation) {
+            PlayerAnimation.STAND -> HumanAnimation.STAND
+            PlayerAnimation.WALK -> HumanAnimation.WALK
+            PlayerAnimation.RUN -> HumanAnimation.RUN
+        }
+        val humFrame = playerAnimator.frame(facingDirection, animationClip, animationStartTimeMs, animationClockMs)
         val playerSprite = frameForLibrary("Hum", humFrame)
         val playerOffset = frameOffsetForLibrary("Hum", humFrame) ?: (0 to 0)
         if (activeMapRenderer != null) {
