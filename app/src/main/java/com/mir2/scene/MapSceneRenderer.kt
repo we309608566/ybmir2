@@ -45,8 +45,12 @@ class MapSceneRenderer(
         canvas.drawColor(android.graphics.Color.BLACK)
         backdrop?.let { canvas.drawBitmap(it, null, RectF(0f, 0f, LOGICAL_WIDTH, LOGICAL_HEIGHT), paint) }
 
-        val camX = cameraX.coerceIn(0f, (map.width - 1).coerceAtLeast(0).toFloat())
-        val camY = cameraY.coerceIn(0f, (map.height - 1).coerceAtLeast(0).toFloat())
+        val viewTilesX = LOGICAL_WIDTH / tileWidth
+        val viewTilesY = LOGICAL_HEIGHT / tileHeight
+        val camX = if (map.width <= viewTilesX) (map.width - 1) / 2f
+            else cameraX.coerceIn(viewTilesX / 2f, map.width - viewTilesX / 2f)
+        val camY = if (map.height <= viewTilesY) (map.height - 1) / 2f
+            else cameraY.coerceIn(viewTilesY / 2f, map.height - viewTilesY / 2f)
         val radiusX = ceil(LOGICAL_WIDTH / tileWidth / 2f).toInt() + 2
         val radiusY = ceil(LOGICAL_HEIGHT / tileHeight / 2f).toInt() + 2
         val startX = (camX.toInt() - radiusX).coerceAtLeast(0)
