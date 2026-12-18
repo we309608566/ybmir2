@@ -130,14 +130,17 @@ class LoginFlow(
                 onState(state)
             }
             Protocol.Command.MAP_INFO -> {
-                if (frame.payload.size != 12) {
-                    lastErrorMessage = "地图信息长度错误"
-                    state = State.ERROR
-                } else {
-                    val buffer = ByteBuffer.wrap(frame.payload).order(ByteOrder.BIG_ENDIAN)
-                    mapId = buffer.int
-                    mapPosition = MovementCodec.Position(buffer.int, buffer.int)
+                try {
+                    val info = com.mir2.shared.MapInfoCodec.decode(frame.payload)
+                    mapId = info.mapId
+                    mapPosition = MovementCodec.Position(info.x, info.y)
                     state = State.ENTERING
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Invalid MAP_INFO payload bytes=${frame.payload.size}", t)
+                    mapId = 0
+                    mapPosition = null
+                    lastErrorMessage = "地图信息数据无效"
+                    state = State.ERROR
                 }
                 onState(state)
             }
