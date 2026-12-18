@@ -43,7 +43,7 @@ class SceneSelectChar(
 
     override fun draw(canvas: Canvas) {
         canvas.drawColor(Color.rgb(24, 18, 13))
-        val background = frameFor("Prguse", 65)
+        val background = frameFor("ChrSel", 0)
         if (background != null) {
             val scale = minOf(960f / background.width, 540f / background.height)
             val width = background.width * scale
