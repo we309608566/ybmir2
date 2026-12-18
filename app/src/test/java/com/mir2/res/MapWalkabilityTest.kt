@@ -8,20 +8,23 @@ class MapWalkabilityTest {
     @Test
     fun rejectsBackgroundForegroundAndClosedDoorFlags() {
         val map = MapData(
-            4, 1, arrayOf(
+            5, 1, arrayOf(
                 SmTile(0x8000, 0, 0, 0, 0, 0, 0, 0, 0),
                 SmTile(0, 0, 0x8000, 0, 0, 0, 0, 0, 0),
                 SmTile(0, 0, 0, 0x80, 0, 0, 0, 0, 0),
-                SmTile(0, 0, 0, 0x80, 0x80, 0, 0, 0, 0)
+                SmTile(0, 0, 0, 0x80, 0x80, 0, 0, 0, 0),
+                SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
             )
         )
         assertFalse(map.isWalkable(0, 0))
         assertFalse(map.isWalkable(1, 0))
         assertTrue(map.isWalkable(2, 0)) // Door metadata is separate from terrain.
         assertFalse(map.isDoorPassable(2, 0))
-        assertTrue(map.isDoorPassable(3, 0))
+        assertFalse(map.isDoorPassable(3, 0)) // Adjacent to the closed door.
+        assertTrue(map.isDoorPassable(4, 0)) // Outside its 3x3 blocking area.
         assertFalse(map.isPassable(2, 0))
-        assertTrue(map.isPassable(3, 0))
+        assertFalse(map.isPassable(3, 0))
+        assertTrue(map.isPassable(4, 0))
         assertFalse(map.isWalkable(-1, 0))
     }
     @Test
@@ -35,11 +38,12 @@ class MapWalkabilityTest {
         )
         assertFalse(map.canTraverse(0, 0, 2, 0))
         assertTrue(map.canTraverse(0, 0, 0, 0))
-        val closedDoorStart = MapData(2, 1, arrayOf(
+        val doorArea = MapData(3, 1, arrayOf(
+            SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0),
             SmTile(0, 0, 0, 0x80, 0, 0, 0, 0, 0),
             SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
         ))
-        assertTrue(closedDoorStart.canTraverse(0, 0, 1, 0))
+        assertFalse(doorArea.canTraverse(0, 0, 1, 0))
     }
 
 }
