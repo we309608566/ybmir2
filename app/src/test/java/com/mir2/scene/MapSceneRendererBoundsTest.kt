@@ -6,7 +6,7 @@ import org.junit.Test
 class MapSceneRendererBoundsTest {
     @Test
     fun preloadBoundsFollowClampedCameraAtTopLeftMapEdge() {
-        val (cameraX, cameraY) = MapSceneRenderer.cameraCenter(
+        val (cameraX, cameraY) = MapRenderGeometry.cameraCenter(
             mapWidth = 100,
             mapHeight = 100,
             playerX = 0f,
@@ -15,7 +15,7 @@ class MapSceneRendererBoundsTest {
         assertEquals(10f, cameraX, 0.001f)
         assertEquals(8.4375f, cameraY, 0.001f)
 
-        val bounds = MapSceneRenderer.foregroundScanBounds(100, 100, cameraX, cameraY)
+        val bounds = MapRenderGeometry.foregroundScanBounds(100, 100, cameraX, cameraY)
         assertEquals(0, bounds.startX)
         assertEquals(26, bounds.endX)
         assertEquals(0, bounds.startY)
@@ -24,7 +24,7 @@ class MapSceneRendererBoundsTest {
 
     @Test
     fun preloadBoundsUseMapCenterWhenMapIsSmallerThanViewport() {
-        val (cameraX, cameraY) = MapSceneRenderer.cameraCenter(
+        val (cameraX, cameraY) = MapRenderGeometry.cameraCenter(
             mapWidth = 10,
             mapHeight = 8,
             playerX = 0f,
@@ -32,7 +32,7 @@ class MapSceneRendererBoundsTest {
         )
         assertEquals(4.5f, cameraX, 0.001f)
         assertEquals(3.5f, cameraY, 0.001f)
-        val bounds = MapSceneRenderer.foregroundScanBounds(10, 8, cameraX, cameraY)
+        val bounds = MapRenderGeometry.foregroundScanBounds(10, 8, cameraX, cameraY)
         assertEquals(0, bounds.startX)
         assertEquals(9, bounds.endX)
         assertEquals(0, bounds.startY)
