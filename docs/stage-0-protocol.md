@@ -961,3 +961,53 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 这与 DBServer 返回结构闭环：角色列表是编码字符串而非 `TQueryChr` 数组；选角成功响应体是下一跳路由 `IP/端口`，客户端据此建立游戏连接。
 
 **待继续：** 登录/选服场景各状态对象内部按钮、绘制与素材帧映射；连接下一跳后的认证/登录消息和地图初始化链。
+
+## 游戏连接认证与首张地图初始化（新增核验）
+
+证据固定为 Delphi 仓库 commit `98711dad31567d9a7e272956f6c5a2487000848b`，本节仅记录已在源码正文核实的行为。
+
+### 客户端选角成功后的运行服认证包
+
+来源：`GameOfMir/Client/ClMain.pas`
+
+- `SendRunLogin`（约 2907-2924 行）生成文本 `**<LoginId>/<CharName>/<Certification>/<CLIENT_VERSION_NUMBER>/<RUNLOGINCODE>`，再调用 `EncodeString` 并通过 `SendSocket` 发送。
+- 该运行服认证消息不是 `TDefaultMessage` 头加普通业务附加体的形式；当前源码函数直接发送编码字符串。不要把登录服/选角服业务包格式套用到此认证消息。
+- `ClientGetStartPlay` 收到 `SM_STARTPLAY` 后解析服务端返回的运行服地址和端口，并切换到游戏服连接；具体地址字符串字段仍以该函数完整实现为准（此前角色选择链已核实）。
+
+### RunGate 的认证与业务消息入口
+
+来源：`GameOfMir/M2Server/RunSock.pas`
+
+- `ExecGateMsg`（约 788-882 行）按 `TMsgHeader.wIdent` 分派网关控制消息。
+- `GM_OPEN` 创建 Gate 用户槽并回送用户索引；`GM_CLOSE` 清理用户；`GM_CHECKCLIENT` 设置待回送 keepalive；`GM_RECEIVE_OK` 清除发送流控等待状态。
+- `GM_DATA` 通过 socket 与用户列表索引定位会话。尚未认证的会话调用 `DoClientCertification`；已认证且消息长度至少为 `SizeOf(TDefaultMessage)` 时，将头部作为 `TDefaultMessage`，剩余字节作为附加体交给 `UserEngine.ProcessUserMessage`。
+- `DoClientCertification`（约 396-480 行）先对文本帧去除 `#...!` 外壳，再 `DecodeString`；解码文本要求以 `**` 开头，依次拆出账号、角色名、SessionID、客户端版本和标志字段。随后通过 `FrmIDSoc.GetAdmission` 核验账号/IP/SessionID 与付费状态，并将认证信息交给 `FrontEngine.AddToLoadRcdList`。
+- 因此游戏服认证链是：客户端编码认证文本 → RunGate 收到完整帧 → 解码并校验会话准入 → FrontEngine 加载角色 → 后续 GM_DATA 业务消息交给 M2 的 UserEngine。认证文本不能误判为角色业务消息。
+
+### 客户端接收 SM_NEWMAP / SM_LOGON
+
+来源：`GameOfMir/Client/ClMain.pas`（约 3835-3870 行）及 `GameOfMir/Client/PlayScn.pas`（约 2260-2310 行）。
+
+- `SM_NEWMAP`：客户端对附加体调用 `DecodeString` 得到地图名；将消息参数 `Param`、`Tag`、`Series` 分别作为地图 X、Y、暗度传给 `PlayScene.SendMsg`。
+- `TPlayScene.SendMsg` 对 `SM_NEWMAP` 与 `SM_CHANGEMAP` 共用处理：调用 `Map.LoadMap(mapName, x, y)`；根据暗度参数设置雾效；若启用小地图则请求小地图数据。首次新地图时还会同步更新自身角色当前坐标并从旧对象位置移除。
+- `SM_LOGON`：客户端将附加体解码到 `TMessageBodyWL`，把角色识别号、坐标、方向、特征和状态交给 `PlayScene.SendMsg` 创建/定位自身 Actor；随后切换场景为 `stPlayGame`、请求背包物品，并应用组队权限位及用户配置。
+- 首张地图和角色上线是两个不同消息职责：地图数据由 `SM_NEWMAP` 驱动，玩家实体登录由 `SM_LOGON` 驱动。不能仅收到 `SM_LOGON` 就假设地图文件已经加载。
+
+### MAP 文件读取布局与局部窗口
+
+来源：`GameOfMir/Client/MapUnit.pas`。
+
+- `TMapHeader` 为 packed record：宽高 Word、标题 ShortString[16]、TDateTime、Reserved[0..22]；声明字段布局按 Delphi 实际类型计算，不以注释中的 Reserved 长度替代声明。
+- `TMapInfo` 为 packed record，包含三个 Word 图像索引和六个 Byte 属性字段。
+- `LoadMap` 设置当前地图名，重置当前加载窗口坐标，关闭分段地图标志，然后调用 `UpdateMapPos`。
+- `LoadMapArr` 读取 `m_sMapBase + m_sCurrentMap + '.map'`。源码默认 `m_sMapBase='.\Map\'`；窗口范围以当前位置为中心，X/Y 分别取 `(nCurr-1)*LOGICALMAPUNIT` 到 `(nCurr+2)*LOGICALMAPUNIT` 并裁剪地图边界。
+- 每列字节数为 `SizeOf(TMapInfo) * Header.wHeight`；读取偏移为 `SizeOf(TMapHeader) + X*每列字节数 + Y*SizeOf(TMapInfo)`。由此可确认 MAP 数据按 X 列连续、每列内 Y 连续读取。
+- `CanMove` 根据当前窗口内格子的背景与前景图像索引最高位判断阻挡，并进一步检查门索引/门开关状态。Android 端必须保留此位语义，不能仅凭图块是否透明判断碰撞。
+
+### 对 Kotlin 实现的约束
+
+1. 运行服认证消息单独实现，保持 `**账号/角色名/SessionID/客户端版本/标志` 的字段顺序与 `EncodeString` 编码；不得包裹成未经源码证明的通用 JSON 或新协议。
+2. RunGate 会话准入、角色加载与 M2 业务消息入口分层实现；会话准入成功前不接受普通玩法消息。
+3. 地图加载与角色上线分离处理；先按 `SM_NEWMAP` 加载 MAP，再按 `SM_LOGON` 建立玩家 Actor，最终执行顺序以服务端实际发包顺序核验。
+4. MAP 解析必须按 Delphi packed record 和列优先偏移复刻；当前尚无用户本地十周年 MAP 样本用于字节级黄金验证，因此该项属于“源码布局已核实、真实素材验证待完成”。
+
