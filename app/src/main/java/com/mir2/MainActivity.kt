@@ -13,6 +13,7 @@ import android.net.Uri
 import android.provider.Settings
 import com.mir2.res.MirAssetStore
 import com.mir2.res.MapInfoReader
+import com.mir2.res.MapInfoEntry
 import com.mir2.res.MapReader
 import com.mir2.res.MapData
 import com.mir2.res.MapLibraryResolver
@@ -65,6 +66,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var resourceLoadAttempted = false
     @Volatile private var frameStore: WilFrameStore? = null
     @Volatile private var mapRenderer: MapSceneRenderer? = null
+    @Volatile private var mapEntries: Map<Int, MapInfoEntry> = emptyMap()
+    private var mapLoadJob: Job? = null
+    private var mapLoadGeneration = 0L
     @Volatile private var lastMapPreloadKey: String? = null
     @Volatile private var mapPreloadJob: Job? = null
     private var playerInfo: PlayerInfo? = null
@@ -339,29 +343,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                         val frames = store.createFrameStore()
                         loadedFrames = frames
                         preloadUiFrames(frames)
-                        val mapEntries = MapInfoReader.read(store.mapDirectory())
-                        val bichMap = mapEntries.firstOrNull { it.id == 0 }
+                        val entries = MapInfoReader.read(store.mapDirectory())
+                        val bichMap = entries.firstOrNull { it.id == 0 }
                             ?: throw IllegalStateException("MapInfo.txt does not contain required map ID 0 (比奇省)")
-                        require(bichMap.mapFile.isFile) {
-                            "Required BiQi map file is missing: ${bichMap.mapFile.absolutePath}"
-                        }
-                        val mapData = MapReader.readMap(bichMap.mapFile)
-                        preloadMapFrames(frames, mapData, 100, 100)
-                        val backdrop = bichMap.backdropName?.let { loadBackdrop(store, it) }
-                        val loadedMapRenderer = MapSceneRenderer(
-                            mapData,
-                            backdrop = backdrop,
-                            frameOffset = { layer, frameId, area ->
-                                val library = MapLibraryResolver.forLayer(layer, area)
-                                frames.frameOffset(library, frameId)
-                            }
-                        ) { layer, frameId, area ->
-                            val library = MapLibraryResolver.forLayer(layer, area)
-                            frames.frame(library, frameId)
-                        }.also {
-                            Log.i("Mir2", "Loaded map id=0 name=${bichMap.name} dimensions=${mapData.width}x${mapData.height}")
-                        }
-                        ResourceBundle(store, frames, loadedMapRenderer)
+                        val loadedMapRenderer = createMapRenderer(store, frames, bichMap, 100, 100)
+                        ResourceBundle(store, frames, loadedMapRenderer, entries.associateBy { it.id })
                     } catch (t: Throwable) {
                         loadedFrames?.close()
                         throw t
@@ -371,6 +357,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 assetStore = bundle.store
                 frameStore = bundle.frames
                 if (previousFrames !== bundle.frames) previousFrames?.close()
+                mapEntries = bundle.mapEntries
                 mapRenderer = bundle.mapRenderer
                 gameScene?.updateMapRenderer(bundle.mapRenderer)
             } catch (t: kotlinx.coroutines.CancellationException) {
@@ -469,8 +456,47 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private data class ResourceBundle(
         val store: MirAssetStore,
         val frames: WilFrameStore,
-        val mapRenderer: MapSceneRenderer?
+        val mapRenderer: MapSceneRenderer?,
+        val mapEntries: Map<Int, MapInfoEntry>
     )
+
+    /** Build the renderer for the server-selected map. This method runs on IO. */
+    private suspend fun createMapRenderer(store: MirAssetStore, frames: WilFrameStore, entry: MapInfoEntry, spawnX: Int, spawnY: Int): MapSceneRenderer {
+        require(entry.mapFile.isFile) { "Map ${entry.id} (${entry.name}) file is missing: ${entry.mapFile.absolutePath}" }
+        val mapData = MapReader.readMap(entry.mapFile)
+        require(spawnX in 0 until mapData.width && spawnY in 0 until mapData.height) { "Server spawn (${spawnX},${spawnY}) is outside map ${entry.id} bounds ${mapData.width}x${mapData.height}" }
+        preloadMapFrames(frames, mapData, spawnX, spawnY)
+        val backdrop = entry.backdropName?.let { loadBackdrop(store, it) }
+        return MapSceneRenderer(mapData, backdrop = backdrop, frameOffset = { layer, frameId, area ->
+            frames.frameOffset(MapLibraryResolver.forLayer(layer, area), frameId)
+        }) { layer, frameId, area -> frames.frame(MapLibraryResolver.forLayer(layer, area), frameId) }
+            .also { Log.i("Mir2", "Loaded map id=${entry.id} name=${entry.name} dimensions=${mapData.width}x${mapData.height}") }
+    }
+
+    private fun loadServerMap(scene: SceneGame, mapId: Int, x: Int, y: Int) {
+        mapLoadJob?.cancel()
+        val generation = ++mapLoadGeneration
+        val store = assetStore
+        val frames = frameStore
+        if (store == null || frames == null) { scene.showStatus("地图资源尚未准备完成"); return }
+        val entry = mapEntries[mapId]
+        if (entry == null) { scene.showStatus("MapInfo.txt 中不存在服务器地图 ID=${mapId}"); return }
+        mapLoadJob = resourceScope.launch {
+            try {
+                val renderer = withContext(Dispatchers.IO) { createMapRenderer(store, frames, entry, x, y) }
+                if (generation != mapLoadGeneration || gameScene !== scene) return@launch
+                mapRenderer = renderer
+                scene.updateMapRenderer(renderer)
+                scene.showStatus("")
+            } catch (t: kotlinx.coroutines.CancellationException) { throw t }
+            catch (t: Throwable) {
+                if (generation == mapLoadGeneration && gameScene === scene) {
+                    scene.showStatus(t.message ?: "地图加载失败")
+                    Log.e("Mir2", "Failed to load server map id=${mapId}", t)
+                }
+            }
+        }
+    }
 
     private fun loadBackdrop(store: MirAssetStore, name: String): android.graphics.Bitmap? {
         val raw = File(name)
@@ -527,9 +553,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
             LoginFlow.State.IN_GAME -> {
                 val spawn = loginFlow.mapPosition
+                val targetMapId = loginFlow.mapId
                 gameScene = SceneGame(
                     onMove = { direction, x, y, running -> loginFlow.walk(direction, x, y, running) },
-                    mapRenderer = mapRenderer,
+                    mapRenderer = null,
                     playerInfo = playerInfo,
                     initialX = spawn?.x ?: 100,
                     initialY = spawn?.y ?: 100,
@@ -541,7 +568,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     },
                     onMapPreloadCancel = { cancelMapFramePreload() }
                 )
-                scenes.switchTo(gameScene!!)
+                val activeGame = gameScene!!
+                scenes.switchTo(activeGame)
+                loadServerMap(activeGame, targetMapId, spawn?.x ?: 100, spawn?.y ?: 100)
             }
             LoginFlow.State.ERROR -> {
                 val loginScene = scenes.activeScene() as? SceneLogin ?: createLoginScene().also { scenes.switchTo(it) }
