@@ -9,6 +9,7 @@ import android.graphics.PorterDuffXfermode
 import com.mir2.res.MapData
 import com.mir2.res.SmTile
 import kotlin.math.ceil
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Renders the original 48x32 MAP cell grid. Ground and middle passes are drawn first;
@@ -42,11 +43,11 @@ class MapSceneRenderer(
     )
 
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private var animationCounter = 0
+    private val animationCounter = AtomicInteger(0)
 
     /** Advance map animation once per game-loop update, never once per render pass. */
     fun advanceAnimation() {
-        animationCounter++
+        animationCounter.incrementAndGet()
     }
 
     fun draw(canvas: Canvas, cameraX: Float, cameraY: Float, player: PlayerSprite? = null) {
@@ -67,7 +68,7 @@ class MapSceneRenderer(
         val endY = (camY.toInt() + radiusY).coerceAtMost(map.height - 1)
         val centerX = LOGICAL_WIDTH / 2f
         val centerY = LOGICAL_HEIGHT / 2f
-        val animationFrame = animationCounter
+        val animationFrame = animationCounter.get()
 
         // Background tiles are anchored on even/even cells; align the cull bounds
         // outward so an odd camera edge never drops the first visible 2x2 tile.
