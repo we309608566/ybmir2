@@ -3,6 +3,7 @@ package com.mir2.res
 import android.graphics.Bitmap
 import android.util.Log
 import android.util.LruCache
+import java.util.concurrent.ConcurrentHashMap
 
 /** Exact-library WIL/WIX frame access with a bounded decoded bitmap cache. */
 class WilFrameStore(
@@ -11,6 +12,7 @@ class WilFrameStore(
 ) {
     private val names = libraries.keys.sortedBy { it.lowercase() }
     private val byName = libraries.entries.associate { it.key.lowercase() to it.value }
+    private val reportedMissing = ConcurrentHashMap.newKeySet<String>()
     private val cache = object : LruCache<String, Bitmap>((cacheBytes / 1024).coerceAtLeast(1)) {
         override fun sizeOf(key: String, value: Bitmap): Int = ((value.allocationByteCount + 1023) / 1024).coerceAtLeast(1)
         override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
@@ -26,14 +28,42 @@ class WilFrameStore(
     }
 
     fun frame(libraryName: String, frameIndex: Int): Bitmap? {
-        if (frameIndex < 0) return null
-        val library = byName[libraryName.lowercase()] ?: return null
-        if (frameIndex !in library.offsets.indices) return null
+        if (frameIndex < 0) {
+            reportMissing(libraryName, frameIndex, "negative frame index")
+            return null
+        }
+        val library = byName[libraryName.lowercase()] ?: run {
+            reportMissing(libraryName, frameIndex, "WIL library not opened")
+            return null
+        }
+        if (frameIndex !in library.offsets.indices) {
+            reportMissing(libraryName, frameIndex, "frame index outside WIX table (count=${library.offsets.size})")
+            return null
+        }
+        if (library.offsets[frameIndex] == 0) {
+            reportMissing(libraryName, frameIndex, "WIX entry has no frame offset")
+            return null
+        }
         val key = "${library.file.absolutePath.lowercase()}:$frameIndex"
         cache.get(key)?.let { return it }
-        val bitmap = Wil.decode(library, frameIndex) ?: return null
+        val bitmap = Wil.decode(library, frameIndex) ?: run {
+            reportMissing(libraryName, frameIndex, "frame decode returned no bitmap")
+            return null
+        }
         cache.put(key, bitmap)
         return bitmap
+    }
+
+    /** Use at required UI/map checkpoints where a missing frame must fail loudly. */
+    fun frameRequired(libraryName: String, frameIndex: Int): Bitmap =
+        frame(libraryName, frameIndex)
+            ?: throw IllegalStateException("Required WIL frame missing: library=$libraryName frame=$frameIndex")
+
+    private fun reportMissing(libraryName: String, frameIndex: Int, reason: String) {
+        val key = "${libraryName.lowercase()}:$frameIndex"
+        if (reportedMissing.add(key)) {
+            Log.e(TAG, "Missing WIL frame library=$libraryName frame=$frameIndex reason=$reason")
+        }
     }
 
     fun frameOffset(libraryName: String, frameIndex: Int): Pair<Int, Int>? {
