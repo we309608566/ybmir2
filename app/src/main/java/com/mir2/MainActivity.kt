@@ -664,7 +664,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
-                game?.pointerUp()
+                // ACTION_CANCEL means Android revoked the gesture (focus loss,
+                // parent interception, or system gesture). Do not treat it as a
+                // normal joystick release: that would flush a movement packet.
+                game?.cancelInput()
                 return true
             }
         }
