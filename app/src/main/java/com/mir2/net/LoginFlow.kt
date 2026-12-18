@@ -74,11 +74,7 @@ class LoginFlow(
             Protocol.Command.LOGIN_OK -> { state = State.SERVER_SELECT; onState(state) }
             Protocol.Command.REGISTER_OK, Protocol.Command.CHANGE_PASSWORD_OK -> {
                 val notice = try {
-                    val input = java.io.DataInputStream(frame.payload.inputStream())
-                    val length = input.readUnsignedShort()
-                    val bytes = ByteArray(length)
-                    input.readFully(bytes)
-                    bytes.toString(Charsets.UTF_8)
+                    Protocol.decodeStrings(frame.payload, 1).single()
                 } catch (_: Throwable) {
                     if (frame.command == Protocol.Command.REGISTER_OK) "注册成功" else "密码修改成功"
                 }
@@ -101,16 +97,9 @@ class LoginFlow(
             }
             Protocol.Command.SELECT_CHAR -> {
                 characterPreview = try {
-                    val input = java.io.DataInputStream(frame.payload.inputStream())
-                    fun readText(): String {
-                        val length = input.readUnsignedShort()
-                        val bytes = ByteArray(length)
-                        input.readFully(bytes)
-                        return bytes.toString(Charsets.UTF_8)
-                    }
-                    val preview = CharacterPreview(readText(), readText(), readText().toInt(), readText())
+                    val fields = Protocol.decodeStrings(frame.payload, 4)
+                    val preview = CharacterPreview(fields[0], fields[1], fields[2].toInt(), fields[3])
                     require(preview.name.isNotBlank() && preview.level >= 0) { "Invalid selected character fields" }
-                    require(input.available() == 0) { "Trailing bytes in SELECT_CHAR payload" }
                     preview
                 } catch (t: Throwable) {
                     Log.e(TAG, "Invalid SELECT_CHAR payload bytes=${frame.payload.size}", t)
@@ -170,11 +159,7 @@ class LoginFlow(
             }
             Protocol.Command.ERROR -> {
                 lastErrorMessage = try {
-                    val input = java.io.DataInputStream(frame.payload.inputStream())
-                    val length = input.readUnsignedShort()
-                    val bytes = ByteArray(length)
-                    input.readFully(bytes)
-                    bytes.toString(Charsets.UTF_8)
+                    Protocol.decodeStrings(frame.payload, 1).single()
                 } catch (_: Throwable) { "服务器返回错误" }
                 when (state) {
                     State.IN_GAME -> onMovementError(lastErrorMessage ?: "移动请求被拒绝")
@@ -252,13 +237,11 @@ class LoginFlow(
 
     private fun parsePlayerInfo(payload: ByteArray): PlayerInfo? {
         return try {
-            val input = java.io.DataInputStream(payload.inputStream())
-            fun readText(): String { val length = input.readUnsignedShort(); val bytes = ByteArray(length); input.readFully(bytes); return bytes.toString(Charsets.UTF_8) }
+            val fields = Protocol.decodeStrings(payload, 7)
             val info = PlayerInfo(
-                readText(), readText(), readText().toInt(), readText().toInt(),
-                readText().toInt(), readText().toInt(), readText().toInt()
+                fields[0], fields[1], fields[2].toInt(), fields[3].toInt(),
+                fields[4].toInt(), fields[5].toInt(), fields[6].toInt()
             )
-            require(input.available() == 0) { "Trailing bytes in PLAYER_LIST payload" }
             require(info.level >= 0 && info.hp >= 0 && info.maxHp >= 0 && info.mp >= 0 && info.maxMp >= 0) {
                 "Negative player status value"
             }
