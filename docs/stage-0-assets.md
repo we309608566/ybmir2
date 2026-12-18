@@ -692,3 +692,46 @@
 - `GetObjs` / `GetObjsEx` 的具体 area→素材库映射、帧号基准、帧缓存与透明混合实现仍未从当前已检查的调用单元中确认；继续沿函数定义与资源库初始化追踪。
 - `CanMove`、`CrashMan` 已确认客户端目标格判断；服务器端移动合法性、跑步步长、速度计时、服务端回包校正仍需追踪。
 - 真实地图的门格、前景大型对象、动画和 btArea 分区必须用用户本地十周年 `mir2/map` 与 `mir2/data` 样本核对。
+
+
+## 地图对象素材分区、按需加载与移动节奏（追加）
+
+来源：固定 Delphi commit `98711dad31567d9a7e272956f6c5a2487000848b`，`GameOfMir/Client/MShare.pas`、`PlayScn.pas`、`ClMain.pas`。
+
+### btArea 到素材库的真实映射
+
+- `MShare.pas` 声明 `g_WObjectArr: array[0..14] of TWMImages`，地图对象库不是一个全局单库，而是按 `nUnit` 分区的 15 个槽位。
+- `GetObjs(nUnit,nIdx)` 与 `GetObjsEx(nUnit,nIdx,px,py)` 都先检查分区范围；不在 `0..14` 时回退到分区 0。
+- 对应槽位尚未创建时，函数按需检查文件是否存在，再创建 `TWMImages`，绑定 DirectDraw，设置文件名和 `ltUseCache`，调用 `Initialize`；之后从该库取指定帧。
+- 分区 0 使用 `OBJECTIMAGEFILE`；分区 1..14 使用 `format(OBJECTIMAGEFILE1,[nUnit+1])`。因此分区编号到文件名存在 +1 转换，不能直接把 area 数值当成文件序号。
+- `GetObjs` 返回 `Images[nIdx]`；`GetObjsEx` 返回 `GetCachedImage(nIdx,px,py)`，后者额外取得图像绘制偏移。两条路径不可合并成不带偏移的统一帧访问。
+- 这已经确认 `btArea` 的实际作用：它选择地图对象 WIL 库分区；不是图像帧号，也不是地图图层号。具体各分区实际文件名仍须结合 `Share.pas` 常量与本地文件目录确认。
+- 文件缺失时原函数直接返回 nil；Android 应保留“资源缺失可定位”的错误信息，不得静默换用别的分区或网络下载替代素材。
+
+### 怪物素材库按需分区（相邻发现）
+
+- `MShare.pas` 的 `GetMonImg(nAppr)`：当外观编号小于 1000 时，分区号为 `nAppr div 10`；大于等于 1000 时分区号直接使用 `nAppr`。
+- 分区超出 `g_WMonImagesArr[0..9999]` 时回退到 0。
+- 默认怪物文件名由 `MONIMAGEFILE` 和 `nUnit+1` 格式化；分区 80 改用龙素材文件，90 改用效果素材文件，编号大于等于 1000 则走 `MONIMAGEFILEEX`。
+- 怪物库同样在首次访问时创建 `TWMImages` 并使用 `ltUseCache`；`GetMonAction(nAppr)` 另行读取对应怪物动作数据文件，动作元数据和图像帧不是同一文件。
+- 该逻辑证明角色/怪物外观编号不是直接 WIL 帧号；Android 端需要保留外观编号到素材库分区的映射步骤。
+
+### 移动、跑步与动画时钟
+
+- `TPlayScene` 的角色移动处理以约 100ms 为一个移动 tick；每个 tick 将 `m_nMoveStepCount` 在 0 与 1 之间切换，并调用 Actor.Move 推进动作。这个值是客户端动画/动作推进节奏，不应直接等同于网络包发送频率。
+- 地图动画计数器约每 50ms 增加一次，供 `btAniFrame` / `btAniTick` 计算前景动画帧偏移。
+- `ProcessActionMessages` 在有目标坐标、动作允许且服务端允许下一动作时才处理移动；方向由 `GetNextDirection` 计算，动作锁由 `IsUnLockAction(CM_WALK/CM_RUN/CM_HORSERUN,dir)` 检查。
+- 普通行走每次通过 `GetNextPosXY` 计算下一格，先用 `PlayScene.CanWalk` 检查地图和角色占位；失败时会尝试开门动作，或按 `PrivDir` / `NextDir` 偏转到邻近方向，仍失败则转向或结束当前目标。
+- 普通跑步需目标距离至少 2 格，并由 `GetNextRunXY` 计算跑步目标；若 `PlayScene.CanRun` 失败，源码会退回行走分支重试，而不是把跑步目标强行发送。
+- 骑马跑步是单独的 `CM_HORSERUN` 分支：要求骑乘状态、目标距离至少 3 格、动作可解锁，并通过 `GetNextHorseRunXY` 和 `CanRun` 检查；失败同样回退普通行走。
+- `CanRun` 先计算下一方向相邻格与终点格，执行地图通行检查；随后调用 `CanWalkEx` 对这两格进行地图通行及可配置角色占位检查。源码中第二次赋值会覆盖第一次的 Result，因此移植时应按最终有效条件实现，不能只保留第一段地图判断。
+- 走/跑的移动消息经 `g_MySelf.UpdateMsg` 进入角色消息处理链，且更新时间戳 `g_dwLastMoveTick`；本次核验没有据此确认固定的服务器走/跑速度数值，不能把 100ms 客户端动画 tick 当作服务端移动速度。
+- 服务器端移动包校验、速度限制和纠正回包仍需追踪服务端角色移动处理代码；目前只完成客户端发送前的动作节奏与合法性判断核验。
+
+### Android 移植要求
+
+- 地图对象素材读取器按 area 分区惰性创建缓存，映射关系严格使用 `0 -> OBJECTIMAGEFILE`、`1..14 -> OBJECTIMAGEFILE1[nUnit+1]`；在具体常量文件路径确认前不得硬编码推测文件名。
+- 怪物外观编号先映射资源分区，再读取动作数据；不得把外观编号直接作为单一 WIL 帧索引。
+- 分开维护 100ms 角色动作推进、50ms 地图动画推进和网络收发时钟；这些时钟不能互相替代。
+- 跑步目标必须同时检查方向下一格和终点格的地图/角色占位；骑马跑步使用独立步长函数。
+- 以上是固定 Delphi 源码核验，不代表 Android 对应代码已实现或素材样本已通过验收。
