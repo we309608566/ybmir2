@@ -3,6 +3,7 @@ package com.mir2.engine
 import android.graphics.Canvas
 import android.view.SurfaceHolder
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 class Loop(
     private val holder: SurfaceHolder,
@@ -10,17 +11,20 @@ class Loop(
     private val render: (Canvas) -> Unit
 ) {
     private val running = AtomicBoolean(false)
+    private val generation = AtomicLong(0)
     @Volatile private var logicThread: Thread? = null
     @Volatile private var renderThread: Thread? = null
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
-        logicThread = Thread(::runLogic, "mir2-logic-loop").also { it.start() }
-        renderThread = Thread(::runRender, "mir2-render-loop").also { it.start() }
+        val runGeneration = generation.incrementAndGet()
+        logicThread = Thread({ runLogic(runGeneration) }, "mir2-logic-loop").also { it.start() }
+        renderThread = Thread({ runRender(runGeneration) }, "mir2-render-loop").also { it.start() }
     }
 
     fun stop() {
         running.set(false)
+        generation.incrementAndGet()
         logicThread?.interrupt()
         renderThread?.interrupt()
         join(logicThread)
@@ -29,16 +33,16 @@ class Loop(
         renderThread = null
     }
 
-    private fun runLogic() {
+    private fun runLogic(runGeneration: Long) {
         val stepNs = 16_666_667L
         var previous = System.nanoTime()
         var accumulator = 0L
-        while (running.get()) {
+        while (isCurrentRun(runGeneration)) {
             val now = System.nanoTime()
             accumulator += (now - previous).coerceAtMost(stepNs * 10)
             previous = now
             var steps = 0
-            while (accumulator >= stepNs && steps < MAX_CATCH_UP_STEPS && running.get()) {
+            while (accumulator >= stepNs && steps < MAX_CATCH_UP_STEPS && isCurrentRun(runGeneration)) {
                 try {
                     update(stepNs)
                 } catch (t: Throwable) {
@@ -52,16 +56,16 @@ class Loop(
         }
     }
 
-    private fun runRender() {
+    private fun runRender(runGeneration: Long) {
         val frameNs = 16_666_667L
-        while (running.get()) {
+        while (isCurrentRun(runGeneration)) {
             val started = System.nanoTime()
             var canvas: Canvas? = null
             try {
                 canvas = holder.lockCanvas()
                 if (canvas != null) render(canvas)
             } catch (t: Throwable) {
-                if (running.get()) android.util.Log.e(TAG, "Render loop failed", t)
+                if (isCurrentRun(runGeneration)) android.util.Log.e(TAG, "Render loop failed", t)
             } finally {
                 if (canvas != null) {
                     try { holder.unlockCanvasAndPost(canvas) } catch (t: Throwable) {
@@ -72,6 +76,9 @@ class Loop(
             sleepUntilNextStep(frameNs - (System.nanoTime() - started))
         }
     }
+
+    private fun isCurrentRun(runGeneration: Long): Boolean =
+        running.get() && generation.get() == runGeneration
 
     private fun sleepUntilNextStep(nanos: Long) {
         if (nanos <= 0L) return
