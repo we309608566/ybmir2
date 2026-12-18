@@ -9,7 +9,7 @@ class MapLibraryResolverTest {
         assertEquals("Objects", MapLibraryResolver.objects(0))
         assertEquals("Objects2", MapLibraryResolver.objects(1))
         assertEquals("Objects3", MapLibraryResolver.objects(2))
-        assertEquals("Objects256", MapLibraryResolver.objects(255 - 1))
+        assertEquals("Objects256", MapLibraryResolver.objects(255))
     }
 
     @Test
