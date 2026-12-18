@@ -15,7 +15,7 @@ data class SmTile(
     val light: Int
 )
 
-data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, val cellBytes: Int = 12) {
+data class MapPosition(val x: Float, val y: Float)\n\ndata class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, val cellBytes: Int = 12) {
     fun tile(x: Int, y: Int): SmTile? =
         if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
 
@@ -34,6 +34,33 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, va
     } ?: false
 
     fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorPassable(x, y)
+
+    /**
+     * Move in continuous tile coordinates while respecting cell collision.
+     * If a diagonal step is blocked, resolve each axis independently so the
+     * player can slide along a wall instead of stopping completely.
+     */
+    fun resolveMovement(fromX: Float, fromY: Float, toX: Float, toY: Float): MapPosition {
+        val maxX = (width - 1).coerceAtLeast(0).toFloat()
+        val maxY = (height - 1).coerceAtLeast(0).toFloat()
+        val startX = fromX.coerceIn(0f, maxX)
+        val startY = fromY.coerceIn(0f, maxY)
+        val targetX = toX.coerceIn(0f, maxX)
+        val targetY = toY.coerceIn(0f, maxY)
+        if (canTraverse(startX.toInt(), startY.toInt(), targetX.toInt(), targetY.toInt())) {
+            return MapPosition(targetX, targetY)
+        }
+
+        var resolvedX = startX
+        var resolvedY = startY
+        if (canTraverse(startX.toInt(), startY.toInt(), targetX.toInt(), startY.toInt())) {
+            resolvedX = targetX
+        }
+        if (canTraverse(resolvedX.toInt(), startY.toInt(), resolvedX.toInt(), targetY.toInt())) {
+            resolvedY = targetY
+        }
+        return MapPosition(resolvedX, resolvedY)
+    }
 
     fun canTraverse(fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
         if (tile(fromX, fromY) == null || tile(toX, toY) == null) return false
