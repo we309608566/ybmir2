@@ -88,9 +88,20 @@ class WilFrameStore(
         return meta.hotX to meta.hotY
     }
 
-    fun preload(libraryName: String, frameIndices: Iterable<Int>): Int {
+    /**
+     * Decode a batch of frames while allowing the caller to stop stale background work.
+     * The predicate is checked between frames, not while a single frame is being decoded.
+     */
+    fun preload(
+        libraryName: String,
+        frameIndices: Iterable<Int>,
+        shouldContinue: () -> Boolean = { true }
+    ): Int {
         var loaded = 0
-        frameIndices.distinct().forEach { if (frame(libraryName, it) != null) loaded++ }
+        for (index in frameIndices.distinct()) {
+            if (!shouldContinue()) break
+            if (frame(libraryName, index) != null) loaded++
+        }
         Log.i(TAG, "Preloaded WIL frames library=$libraryName loaded=$loaded")
         return loaded
     }
