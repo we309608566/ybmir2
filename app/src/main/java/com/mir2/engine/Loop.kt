@@ -41,7 +41,7 @@ class Loop(
         var accumulator = 0L
         while (isCurrentRun(runGeneration)) {
             val now = System.nanoTime()
-            accumulator += (now - previous).coerceAtMost(stepNs * 10)
+            accumulator += (now - previous).coerceIn(0L, stepNs * 10)
             previous = now
             var steps = 0
             while (accumulator >= stepNs && steps < MAX_CATCH_UP_STEPS && isCurrentRun(runGeneration)) {
@@ -65,7 +65,7 @@ class Loop(
             var canvas: Canvas? = null
             try {
                 canvas = holder.lockCanvas()
-                if (canvas != null) render(canvas)
+                if (canvas != null && isCurrentRun(runGeneration)) render(canvas)
             } catch (t: Throwable) {
                 if (isCurrentRun(runGeneration)) android.util.Log.e(TAG, "Render loop failed", t)
             } finally {
