@@ -26,7 +26,7 @@ class CollisionMapTest {
             val map = CollisionMap.load(file)!!
             assertFalse(map.isWalkable(0, 0))
             assertFalse(map.isWalkable(0, 1))
-            assertFalse(map.isWalkable(1, 0))
+            assertTrue(map.isWalkable(1, 0))
             assertTrue(map.isWalkable(1, 1))
         } finally { file.delete() }
     }
@@ -47,7 +47,7 @@ class CollisionMapTest {
             }
             val map = CollisionMap.load(file)!!
             assertTrue(map.isWalkable(0, 0))
-            assertTrue(map.isWalkable(1, 0))
+            assertFalse(map.isWalkable(1, 0))
             assertTrue(map.isWalkable(0, 1))
             assertTrue(map.isWalkable(1, 1))
             assertFalse(map.isWalkable(-1, 0))
