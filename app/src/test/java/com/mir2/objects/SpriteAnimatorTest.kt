@@ -57,7 +57,7 @@ class SpriteAnimatorTest {
         assertEquals(200, animator.frameOnce(0, HumanAnimation.HIT, 0L, 0L))
         assertEquals(205, animator.frameOnce(0, HumanAnimation.HIT, 0L, 425L))
         assertEquals(205, animator.frameOnce(0, HumanAnimation.HIT, 0L, 5_000L))
-        assertEquals(256, animator.frameOnce(7, HumanAnimation.HIT, 0L, 5_000L))
+        assertEquals(261, animator.frameOnce(7, HumanAnimation.HIT, 0L, 5_000L))
         assertEquals(536, animator.frameOnce(0, HumanAnimation.DIE, 0L, 10_000L))
     }
 
