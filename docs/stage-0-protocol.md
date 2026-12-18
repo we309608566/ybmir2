@@ -37,6 +37,10 @@ Delphi 原始参考仓库：`lzxsz/MIR2`，commit `98711dad31567d9a7e272956f6c5a
 | Client → Select | CM_DELCHR | 102 | 删除人物 | 已确认 |
 | Client → Select | CM_SELCHR | 103 | 选择人物 | 已确认 |
 | Client → Login | CM_SELECTSERVER | 104 | 选择服务器 | 已确认 |
+| Client → Login | CM_IDPASSWORD | 2001 | 发送用户名/密码 | 已确认 |
+| Client → Login | CM_ADDNEWUSER | 2002 | 新建账号（符号及编号已确认；字段待核） | 已确认编号 |
+| Client → Login | CM_CHANGEPASSWORD | 2003 | 更改密码 | 已确认编号 |
+| Client → Login | CM_UPDATEUSER | 2004 | 更新账号 | 已确认编号 |
 | Server → Client | SM_QUERYCHR | 520 | 查询人物（2人窗口） | 已确认 |
 | Server → Client | SM_NEWCHR_SUCCESS | 521 | 创建人物成功 | 已确认 |
 | Server → Client | SM_NEWCHR_FAIL | 522 | 创建人物失败 | 已确认 |
@@ -49,7 +53,7 @@ Delphi 原始参考仓库：`lzxsz/MIR2`，commit `98711dad31567d9a7e272956f6c5a
 | Server → Client | SM_PASSOK_SELECTSERVER | 529 | 用户名/密码验证通过 | 已确认 |
 | Server → Client | SM_SELECTSERVER_OK | 530 | 服务器选择成功 | 已确认 |
 
-注意：账号登录命令（如 CM_IDPASSWORD）需继续从 Grobal2.pas 和 ClMain 的调用点提取；本表没有猜测补入。
+注意：账号登录命令 CM_IDPASSWORD=2001 已从 Grobal2.pas:170-174 核实；ClMain.pas:2827-2835 显示其消息体为 EncodeString(uid + '/' + passwd)。
 
 ## 客户端发送方法核对
 
@@ -65,7 +69,7 @@ Delphi 原始参考仓库：`lzxsz/MIR2`，commit `98711dad31567d9a7e272956f6c5a
 | SendSelChr | 2896-2903 | `CM_SELCHR` + `EncodeString(LoginId + '/' + characterName)` |
 | SendRunLogin | 2907 起 | 游戏服初始登录消息；完整函数体待逐行冻结 |
 
-## 6-bit 编解码入口
+## 消息长度与共享地图常量\n\n来源：`Common/Grobal2.pas:58-64`。`DEFBLOCKSIZE=16`、`BUFFERSIZE=10000`、`LOGICALMAPUNIT=40`、`UNITX=48`、`UNITY=32`。注意 `DEFBLOCKSIZE` 是协议代码中用于判定默认消息编码块长度的常量；真实消息记录本身是 12 字节，编码后字符串长度及尾部行为仍需结合 EDcode 函数和调用处黄金样例验证。\n\n## 6-bit 编解码入口
 
 来源：`Common/EDcode.pas:17-25`。
 
@@ -80,7 +84,7 @@ Delphi 原始参考仓库：`lzxsz/MIR2`，commit `98711dad31567d9a7e272956f6c5a
 
 当前可见编码实现中输出字符加常量 `$3C`，解码端相应减去 `$3C`；源文件还存在编译条件分支（`NEWMODE` 等）和掩码表。最终采用哪一分支，必须继续核实项目编译定义/配置，不能直接把二手文档中的“OLDMODE”当作已冻结事实。
 
-## TCP 文本帧
+## 编码封装行为（已确认入口）\n\n`EDcode.pas:228-234` 的 `DecodeMessage` 将输入字符串交给 `Decode6BitBuf`，再把 `SizeOf(TDefaultMessage)` 字节复制为消息记录。`EDcode.pas:249-254` 的 `DecodeString` 同样调用 `Decode6BitBuf`，并以 `StrPas` 取出结果；`EDcode.pas:304-309` 的 `EncodeString` 调用 `Encode6BitBuf` 后以 `StrPas` 生成字符串。解码目标缓冲区固定为 `BUFFERSIZE`。这些事实意味着字符串终止符和缓冲区长度属于兼容性边界，Kotlin 不能简单用 UTF-8 字符串替代原始字节。\n\n## TCP 文本帧
 
 客户端发送封装：`ClMain.pas:2805-2813`，形式为 `#<sequence><encoded payload>!`；同一函数维护序列字符，完整循环/异常策略需再核验。
 
