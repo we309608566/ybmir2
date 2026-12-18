@@ -53,6 +53,7 @@ class SceneGame(
     @Volatile private var playerMp = playerInfo?.mp ?: 50
     @Volatile private var playerMaxMp = playerInfo?.maxMp ?: 50
     @Volatile private var statusText: String = ""
+    @Volatile private var facingDirection: Int = 0
 
     fun showStatus(value: String) { statusText = value }
 
@@ -96,6 +97,7 @@ class SceneGame(
     override fun update(deltaNanos: Long) {
         val v = joystick.vector
         if (!v.active) { movementSendAccumulator = 0L; return }
+        facingDirection = v.direction8
         val speed = if (walkRun.isRunning) 0.005f else 0.0025f
         val dtMs = deltaNanos / 1_000_000f
         val map = mapRenderer?.map
@@ -117,8 +119,9 @@ class SceneGame(
 
     override fun draw(canvas: Canvas) {
         val activeMapRenderer = mapRenderer
-        val playerSprite = frameForLibrary("Hum", 0)
-        val playerOffset = frameOffsetForLibrary("Hum", 0) ?: (0 to 0)
+        val humFrame = facingDirection.coerceIn(0, 7)
+        val playerSprite = frameForLibrary("Hum", humFrame)
+        val playerOffset = frameOffsetForLibrary("Hum", humFrame) ?: (0 to 0)
         if (activeMapRenderer != null) {
             activeMapRenderer.draw(
                 canvas,
