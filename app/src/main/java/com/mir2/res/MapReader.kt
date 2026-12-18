@@ -15,7 +15,9 @@ data class SmTile(
     val light: Int
 )
 
-data class MapPosition(val x: Float, val y: Float)\n\ndata class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, val cellBytes: Int = 12) {
+data class MapPosition(val x: Float, val y: Float)
+
+data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, val cellBytes: Int = 12) {
     fun tile(x: Int, y: Int): SmTile? =
         if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
 
