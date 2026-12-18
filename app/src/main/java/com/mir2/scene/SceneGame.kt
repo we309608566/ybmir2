@@ -14,6 +14,8 @@ class SceneGame(
     private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> },
     mapRenderer: MapSceneRenderer? = null,
     playerInfo: com.mir2.net.PlayerInfo? = null,
+    initialX: Int = 100,
+    initialY: Int = 100,
     frameForHandle: (Int) -> android.graphics.Bitmap? = { null }
 ) : Scene {
     @Volatile private var mapRenderer: MapSceneRenderer? = mapRenderer
@@ -30,9 +32,9 @@ class SceneGame(
     val effectLayer = EffectLayer()
     val weatherLayer = WeatherLayer()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    @Volatile var playerX = 100f
+    @Volatile var playerX = initialX.toFloat().coerceIn(0f, (mapRenderer?.map?.width?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
         private set
-    @Volatile var playerY = 100f
+    @Volatile var playerY = initialY.toFloat().coerceIn(0f, (mapRenderer?.map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
         private set
     private var movementSendAccumulator = 0L
     @Volatile private var runTogglePointerId: Int? = null
