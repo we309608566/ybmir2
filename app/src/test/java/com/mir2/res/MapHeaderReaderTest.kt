@@ -7,7 +7,7 @@ import java.io.RandomAccessFile
 
 class MapHeaderReaderTest {
     @Test
-    fun mapCellsHonorTerrainAndClosedDoorBlockingBits() {
+    fun mapCellsSeparateTerrainBlockingFromDoorPassability() {
         val map = MapData(
             4, 1,
             arrayOf(
@@ -19,8 +19,12 @@ class MapHeaderReaderTest {
         )
         assertEquals(false, map.isWalkable(0, 0))
         assertEquals(false, map.isWalkable(1, 0))
-        assertEquals(false, map.isWalkable(2, 0))
+        assertEquals(true, map.isWalkable(2, 0))
         assertEquals(true, map.isWalkable(3, 0))
+        assertEquals(false, map.isDoorPassable(2, 0))
+        assertEquals(true, map.isDoorPassable(3, 0))
+        assertEquals(false, map.isPassable(2, 0))
+        assertEquals(true, map.isPassable(3, 0))
     }
 
     @Test
