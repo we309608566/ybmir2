@@ -44,6 +44,9 @@ import com.mir2.scene.SceneSelect
 import com.mir2.scene.SceneSelectChar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -63,6 +66,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     @Volatile private var frameStore: WilFrameStore? = null
     @Volatile private var mapRenderer: MapSceneRenderer? = null
     @Volatile private var lastMapPreloadKey: Long = Long.MIN_VALUE
+    private var mapPreloadJob: Job? = null
     private var playerInfo: PlayerInfo? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -386,16 +390,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val key = (centerX.toLong() shl 32) xor (centerY.toLong() and 0xffffffffL)
         if (lastMapPreloadKey == key) return
         lastMapPreloadKey = key
-        resourceScope.launch(Dispatchers.IO) {
+        mapPreloadJob?.cancel()
+        mapPreloadJob = resourceScope.launch(Dispatchers.IO) {
             try {
                 preloadMapFrames(frames, map, centerX, centerY)
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                // A newer player window superseded this preload request.
+                throw t
             } catch (t: Throwable) {
                 Log.e("Mir2", "Map frame window preload failed center=($centerX,$centerY)", t)
             }
         }
     }
 
-    private fun preloadMapFrames(frames: WilFrameStore, map: MapData, centerX: Int, centerY: Int) {
+    private suspend fun preloadMapFrames(frames: WilFrameStore, map: MapData, centerX: Int, centerY: Int) {
         val requests = linkedMapOf<String, MutableSet<Int>>()
         fun add(library: String, frame: Int) {
             if (frame >= 0) requests.getOrPut(library) { linkedSetOf() }.add(frame)
@@ -419,7 +427,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 add(library, foreground - 1)
             }
         }
-        requests.forEach { (library, indices) -> frames.preload(library, indices) }
+        for ((library, indices) in requests) {
+            for (index in indices) {
+                currentCoroutineContext().ensureActive()
+                frames.preload(library, listOf(index))
+            }
+        }
     }
 
     private data class ResourceBundle(
