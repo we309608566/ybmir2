@@ -266,10 +266,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         fun add(library: String, frame: Int) {
             if (frame >= 0) requests.getOrPut(library) { linkedSetOf() }.add(frame)
         }
-        val startX = (centerX - 12).coerceAtLeast(0)
-        val endX = (centerX + 12).coerceAtMost(map.width - 1)
-        val startY = (centerY - 10).coerceAtLeast(0)
-        val endY = (centerY + 10).coerceAtMost(map.height - 1)
+        val cx = centerX.coerceIn(0, map.width - 1)
+        val cy = centerY.coerceIn(0, map.height - 1)
+        val startX = (cx - 12).coerceAtLeast(0)
+        val endX = (cx + 12).coerceAtMost(map.width - 1)
+        val startY = (cy - 10).coerceAtLeast(0)
+        val endY = (cy + 10).coerceAtMost(map.height - 1)
         for (x in startX..endX) for (y in startY..endY) {
             val tile = map.tile(x, y) ?: continue
             if (x % 2 == 0 && y % 2 == 0) add("Tiles", (tile.background and 0x7fff) - 1)
