@@ -66,6 +66,62 @@ class ProtocolIncrementalDecoderTest {
     }
 }
 
+
+class ProtocolStringPayloadTest {
+    private fun payload(vararg values: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        values.forEach { value ->
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            out.write((bytes.size ushr 8) and 0xff)
+            out.write(bytes.size and 0xff)
+            out.write(bytes)
+        }
+        return out.toByteArray()
+    }
+
+    @Test
+    fun decodesExactUtf8StringSequence() {
+        assertEquals(listOf("account", "密码", ""), Protocol.decodeStrings(payload("account", "密码", ""), 3))
+    }
+
+    @Test
+    fun rejectsMissingLengthAndTruncatedString() {
+        for (bytes in listOf(byteArrayOf(1), byteArrayOf(0, 3, 65))) {
+            var rejected = false
+            try {
+                Protocol.decodeStrings(bytes, 1)
+            } catch (_: IllegalArgumentException) {
+                rejected = true
+            }
+            assertEquals(true, rejected)
+        }
+    }
+
+    @Test
+    fun rejectsUnexpectedTrailingBytesAndWrongStringCount() {
+        for ((bytes, count) in listOf(payload("one", "two") to 1, payload("one") to 2)) {
+            var rejected = false
+            try {
+                Protocol.decodeStrings(bytes, count)
+            } catch (_: IllegalArgumentException) {
+                rejected = true
+            }
+            assertEquals(true, rejected)
+        }
+    }
+
+    @Test
+    fun rejectsMalformedUtf8() {
+        var rejected = false
+        try {
+            Protocol.decodeStrings(byteArrayOf(0, 1, 0xC3.toByte()), 1)
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            rejected = true
+        }
+        assertEquals(true, rejected)
+    }
+}
+
 class ProtocolTest {
     @Test
     fun encodesSixByteBigEndianHeader() {
