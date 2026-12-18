@@ -66,6 +66,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var resourceLoadAttempted = false
     @Volatile private var frameStore: WilFrameStore? = null
     @Volatile private var mapRenderer: MapSceneRenderer? = null
+    @Volatile private var mapRendererId: Int? = null
     @Volatile private var mapEntries: Map<Int, MapInfoEntry> = emptyMap()
     private var mapLoadJob: Job? = null
     private var mapLoadGeneration = 0L
@@ -359,6 +360,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 if (previousFrames !== bundle.frames) previousFrames?.close()
                 mapEntries = bundle.mapEntries
                 mapRenderer = bundle.mapRenderer
+                mapRendererId = 0
                 gameScene?.updateMapRenderer(bundle.mapRenderer)
             } catch (t: kotlinx.coroutines.CancellationException) {
                 throw t
@@ -481,11 +483,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         if (store == null || frames == null) { scene.showStatus("地图资源尚未准备完成"); return }
         val entry = mapEntries[mapId]
         if (entry == null) { scene.showStatus("MapInfo.txt 中不存在服务器地图 ID=${mapId}"); return }
+        val alreadyLoaded = mapRenderer
+        if (mapRendererId == mapId && alreadyLoaded != null) {
+            scene.updateMapRenderer(alreadyLoaded)
+            scene.showStatus("")
+            return
+        }
         mapLoadJob = resourceScope.launch {
             try {
                 val renderer = withContext(Dispatchers.IO) { createMapRenderer(store, frames, entry, x, y) }
                 if (generation != mapLoadGeneration || gameScene !== scene) return@launch
                 mapRenderer = renderer
+                mapRendererId = mapId
                 scene.updateMapRenderer(renderer)
                 scene.showStatus("")
             } catch (t: kotlinx.coroutines.CancellationException) { throw t }
@@ -526,6 +535,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             LoginFlow.State.CONNECTING -> {
                 // A fresh login starts a new server session; discard stale local
                 // player/game references so they cannot leak into the next entry.
+                mapLoadGeneration++
+                mapLoadJob?.cancel()
+                mapLoadJob = null
                 playerInfo = null
                 gameScene = null
                 (scenes.activeScene() as? SceneLogin)?.showStatus("正在连接服务器…")
