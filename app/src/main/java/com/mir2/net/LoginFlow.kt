@@ -132,10 +132,22 @@ class LoginFlow(
                 onState(state)
             }
             Protocol.Command.PLAYER_LIST -> { parsePlayerInfo(frame.payload)?.let(onPlayerInfo); state = State.IN_GAME; onState(state) }
-            Protocol.Command.MAGIC_LIST -> onMagicList(parseMagicList(frame.payload))
-            Protocol.Command.MOVE -> if (frame.payload.size >= 8) {
-                val position = MovementCodec.decodePosition(frame.payload)
-                onMovement(position.x, position.y)
+            Protocol.Command.MAGIC_LIST -> {
+                val slots = try {
+                    parseMagicList(frame.payload)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Invalid MAGIC_LIST payload bytes=${frame.payload.size}", t)
+                    emptyList()
+                }
+                onMagicList(slots)
+            }
+            Protocol.Command.MOVE -> {
+                try {
+                    val position = MovementCodec.decodePosition(frame.payload)
+                    onMovement(position.x, position.y)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Invalid MOVE position payload bytes=${frame.payload.size}", t)
+                }
             }
             Protocol.Command.ERROR -> {
                 lastErrorMessage = try {
@@ -234,7 +246,9 @@ class LoginFlow(
         if (payload.size < 2) return emptyList()
         val buffer = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN)
         val count = buffer.short.toInt() and 0xffff
-        require(count <= 64 && buffer.remaining() >= count * 7) { "Invalid MAGIC_LIST payload size=${payload.size} count=$count" }
+        require(count <= 64 && buffer.remaining() == count * 7) {
+            "Invalid MAGIC_LIST payload size=${payload.size} count=$count remaining=${buffer.remaining()}"
+        }
         return List(count) {
             val id = buffer.short.toInt() and 0xffff
             val handle = buffer.int
