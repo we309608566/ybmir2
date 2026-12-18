@@ -889,3 +889,58 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 - DBServer 的 `IDSocCli.pas` 不是角色列表业务处理器，而是 GameCenter/服务端全局会话管理连接：处理 `SS_OPENSESSION=100`、`SS_CLOSESESSION=101`、`SS_KEEPALIVE=104`，其内部帧为 `(<ident>/<body>)`。会话打开体拆为账号、SessionID、计费/状态字段、IP，并登记全局会话状态；不能把该内部会话协议误当作 CM_QUERYCHR/CM_NEWCHR 的角色业务协议。
 
 **本轮边界：** 已冻结四种角色操作的客户端发送字段与消息 ID，以及响应 ID 常量；角色响应数据结构和服务端实际业务处理入口仍待继续追踪。特别是创建角色的 `uid/uname/shair/sjob/ssex` 各字段语义和取值编码尚未从服务端验证，不得自行赋予新含义。
+
+
+## SelGate → DBServer 角色业务链（服务端处理函数已核实）
+
+来源：[DBServer/UsrSoc.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/DBServer/UsrSoc.pas)，固定提交 `98711dad31567d9a7e272956f6c5a2487000848b`。
+
+### 网关接收与消息拆分
+
+- DBServer 的 `ProcessGateMsg` 解析 SelGate 上游控制帧：`%...$`。`%-` 为心跳，`%A<connId>/<payload>$` 按连接 ID 找到 UserInfo 并追加到客户端缓存，`%O<connId>/<clientIP>/<gateIP>$` 创建用户会话。
+- 每个用户缓存按 `#...!` 提取完整客户端帧，去掉序号首字符后要求至少有 `DEFBLOCKSIZE=16` 字节，再由 `DeCodeUserMsg` 解码前 16 字节为 `TDefaultMessage`，余下部分作为附加体。
+- 新建 UserInfo 时初始化账号为空、SessionID=0、`boChrSelected=False`、`boChrQueryed=False`，并记录 SelGate ID 与客户端/网关 IP。
+
+### 角色操作鉴权和频率限制
+
+- `CM_QUERYCHR`：首次查询可执行；之后需满足源码的 200ms 时间门槛。查询成功才将 `boChrQueryed=True`。
+- `CM_NEWCHR`、`CM_DELCHR`：要求距离上次角色操作超过 1000ms，且账号非空、账号/IP/SessionID 通过 GameCenter 的全局会话检查；否则发出断线响应或计入超速操作。
+- `CM_SELCHR`：要求角色尚未查询（源码以 `not boChrQueryed` 判断），且账号会话验证通过；成功后设置 `boChrSelected=True`。
+- 角色列表、创建、删除、选择并非 M2Server 的普通游戏消息分发；这组流程由 DBServer 的 `UsrSoc.pas` 处理。M2Server 的 `UsrEngn.ProcessUserMessage` 是进入游戏后的玩法消息入口，不能用它替代角色选择业务处理。
+
+### 查询角色 CM_QUERYCHR
+
+- 附加体经 `DecodeString` 后按 `账号/SessionID` 拆分；服务端将 SessionID 写入 UserInfo，再调用 GameCenter 全局会话检查。
+- 会话通过后，DBServer 按账号查角色索引，并只列出当前 SelGate ID 对应、未删除且有角色数据记录的角色；最多返回 2 个。
+- 返回消息头为 `SM_QUERYCHR`，`Recog=nChrCount`；附加体为编码字符串，每个角色按 `角色名/职业/发型/等级/性别/` 顺序串接。如果角色记录标记为已选中，角色名之前会追加 `*`。
+- 会话验证失败时返回 `SM_QUERYCHR_FAIL`，随后关闭该用户会话。
+
+### 删除角色 CM_DELCHR
+
+- 附加体解码为角色名；DBServer 查找角色记录，并要求记录所属账号等于当前 UserInfo 账号。
+- 删除是软删除：设置 `boDeleted=True`、更新时间并更新记录，不是立即物理删除角色文件。
+- 响应为 `SM_DELCHR_SUCCESS` 或 `SM_DELCHR_FAIL`，消息头不带额外字符串体。
+
+### 创建角色 CM_NEWCHR
+
+- 服务端按 `账号/角色名/发型/职业/性别` 拆分附加体；这与客户端参数变量名 `uid/uname/shair/sjob/ssex` 一一对应，服务端实际解释顺序已由解析代码确认。
+- 名称经过长度、语言模式、禁用名、字符集/非法符号等校验；角色名必须至少 3 个字符。账号角色数量上限为 2，角色名还需全局唯一。
+- 先写角色索引记录，记录账号、角色名、删除状态和当前 SelGate 归属；再通过 `NewChrData(name, sex, job, hair)` 建立角色数据。
+- 成功响应为 `SM_NEWCHR_SUCCESS`；失败响应为 `SM_NEWCHR_FAIL`，错误码写在消息头 `Recog`（源码注释列出名称非法、重名、角色数超限、创建数据失败等分支）。
+
+### 选择角色 CM_SELCHR 与进入游戏路由
+
+- 附加体解码后按 `账号/角色名` 拆分，账号必须与当前 UserInfo 账号一致。
+- 服务端更新该账号角色记录的选中标记，并从角色数据记录读取当前地图名。
+- 找到有效角色数据后返回 `SM_STARTPLAY`，附加体为编码字符串 `路由IP/路由端口`。路由端口由 Gate 路由配置计算，并叠加地图索引；动态 IP 模式下改用用户连接时记录的 Gate IP。
+- 角色数据无效时返回 `SM_STARTFAIL`。成功后 GameCenter 全局会话状态切换为正在游戏。
+- 注意：`SM_STARTPLAY` 附加体并非地图名，而是客户端进入游戏阶段所需的下一跳路由地址。
+
+### GameCenter 全局会话协议补充
+
+来源：`DBServer/IDSocCli.pas`。
+- M2/DB 与 GameCenter 会话管理之间使用 `(<ident>/<body>)` 控制帧；`SS_OPENSESSION=100` 创建会话，`SS_CLOSESESSION=101` 删除会话，`SS_KEEPALIVE=104` 心跳/在线状态。
+- DBServer 的角色业务在查询角色时验证账号、IP 和 SessionID；角色创建/删除/选择也检查全局会话是否存在。
+- 选角成功后切换全局会话的 `boStartPlay` 状态，连接断开时按会话状态决定是否发送软退出并清理全局会话。
+
+**本轮确认范围：** 角色四项业务（查询/创建/删除/选择）的 DBServer 处理入口、鉴权、限频、请求字段、查询返回串、删除软删除、创建校验与错误码位置、进入游戏路由响应均已由源码函数体核实。仍待核实：Delphi record/字符串在 Kotlin 的逐字节兼容向量、Gate 路由表完整计算分支、客户端接收这些响应后的每个界面状态迁移，以及真实服务端运行环境验证。
