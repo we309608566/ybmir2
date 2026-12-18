@@ -38,6 +38,9 @@ class Loop(
         if (renderThread?.isAlive != true) renderThread = null
     }
 
+    /** True only after both worker threads have actually exited. */
+    fun isTerminated(): Boolean = logicThread?.isAlive != true && renderThread?.isAlive != true
+
     private fun runLogic(runGeneration: Long) {
         val stepNs = 16_666_667L
         var previous = System.nanoTime()
