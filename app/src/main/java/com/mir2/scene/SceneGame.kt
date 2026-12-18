@@ -27,6 +27,7 @@ class SceneGame(
     @Volatile private var miniMap: MiniMap? = mapRenderer?.map?.let { MiniMap(it) }
     @Volatile private var lastPreloadRegion: Pair<Int, Int>? = null
 
+    @Synchronized
     private fun requestMapPreload() {
         val map = mapRenderer?.map ?: return
         val regionX = playerX.toInt().coerceAtLeast(0) / 6
@@ -40,6 +41,7 @@ class SceneGame(
         )
     }
 
+    @Synchronized
     fun updateMapRenderer(value: MapSceneRenderer?) {
         mapRenderer = value
         lastPreloadRegion = null
