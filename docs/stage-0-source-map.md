@@ -1,0 +1,50 @@
+# 阶段 0：Delphi 源码映射
+
+## 基线与证据规则
+
+- Android/JVM 新实现仓库：`we309608566/ybmir2`，本次以已清空的 `main` 文件树为起点。
+- Delphi 只读参考：`lzxsz/MIR2`，固定核验提交 `98711dad31567d9a7e272956f6c5a2487000848b`。
+- 辅助索引/交叉阅读：`pyq0109/mirgo`，提交 `8443cfb14520d1a66b22393644a290c6ef7a3a7e`。该仓库是 Go 重实现及其研究笔记，不作为 Delphi 原始行为的最终证据。
+- 本文件中的行号对应上述固定 Delphi 提交；后续若更换提交，必须重新核验行号。
+- 本阶段只建立证据映射，不写游戏玩法代码，不复制 Delphi 源文件或游戏素材到新仓库。
+
+## 入口工程与模块映射
+
+| Delphi 原版单元/工程 | 新模块目标 | 输入 | 处理职责 | 输出 | Delphi 证据（固定提交路径:行） | 状态 |
+|---|---|---|---|---|---|---|
+| Client `mir2.dpr` | `android` 启动入口、客户端组合根 | Windows 应用启动 | 创建主窗体、场景窗体、初始化对象并进入消息循环 | 客户端生命周期 | [Client/mir2.dpr](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/mir2.dpr) | 已确认入口 uses 清单和启动顺序 |
+| Client `ClMain.pas` / `TfrmMain` | `android:client-runtime`、`client/net`、`client/state` | Socket 字节、输入、定时器 | 客户端主控制、发包、拆包、消息分派、登录/选角回调 | 客户端状态事件和命令 | [ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas): 2805-2813（发送封装）、2827-2903（登录/选服/选角发送）、3606 起（消息解析）、5014-5132（登录响应） | 已确认主要入口；需逐消息补齐处理器映射 |
+| Client `IntroScn.pas` / `TIntroScene,TLoginScene,TSelectChrScene` | `android:ui` + `client/state` | 登录状态、角色列表 | 登录、注册、选服、选角/创角等场景表现 | UI 操作与状态转换 | [IntroScn.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/IntroScn.pas): 18-19（场景枚举）、52-122（场景类声明） | 已确认场景类型；转换条件待逐函数映射 |
+| Client `DrawScrn.pas` | `client/scene` | 当前场景 | 场景切换、统一绘制入口 | 场景帧 | 由 `mir2.dpr` uses 证实依赖；具体调用链待仓库正文确认 | 待仓库正文确认 |
+| Client `PlayScn.pas` / `TPlayScene` | `android/render`、`client/scene` | 地图、对象、帧和相机状态 | 地图绘制、对象绘制、场景合成 | SurfaceView 画面 | [PlayScn.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/PlayScn.pas): 145 起（类声明）、537 起（DrawTileMap） | 已确认场景类和地图绘制入口；层序/脏区完整链路待核 |
+| Client `MapUnit.pas` / `TMap` | `client/assets/map`、`client/world/collision` | MAP 数据、地图坐标 | 地图块装载、地图窗口更新、门和行走判定 | 地图格、可行走状态 | [MapUnit.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MapUnit.pas): 38-47（TMapInfo）、248 起（UpdateMapPos）、LoadMap/CanMove 过程 | 已确认结构与碰撞规则；MAP 文件头/整图读取待核 |
+| Client `WIL.pas` / `TWMImages` | `client/assets/wil`、`FrameCache` | WIL/WIX 文件与帧索引 | 初始化、索引加载、按偏移读取图像帧、缓存 | Bitmap/Surface | [WIL.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/WIL.pas): 29-78（类/接口）、137 起（Initialize）、317 起（LoadIndex）、379 起（LoadDxImage）、447 起（LoadBmpImage） | 已确认 WIL/WIX 加载职责；二进制字段需逐读函数核验 |
+| Common `Grobal2.pas` | `shared/protocol` | 消息号、记录结构、常量 | 客户端/服务端共享协议定义 | 共享 Kotlin 常量与模型 | [Grobal2.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/Grobal2.pas): 114-118（角色命令）、266-274（登录/选角响应）、497-504（TDefaultMessage）、1014-1020（GM 命令）、1035-1043（TMsgHeader） | 已确认核心结构/命令编号；完整消息目录待提取 |
+| Common `EDcode.pas` | `shared/protocol` / `WireCodec` | 原始消息与字节流 | 6-bit 编码/解码、消息和字符串封装 | 线上字节 | [EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/EDcode.pas): 17-25（API）、实现约 100 行以后 | 已确认算法入口；编译条件分支和全部边界条件待冻结 |
+| LoginGate `LoginGate.dpr` / `Main.pas` | `server/gate-login` | 客户端登录连接 | 会话接入、与 LoginSrv 转发、心跳/断线 | 登录响应 | [LoginGate.dpr](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/LoginGate/LoginGate.dpr): 1-25；[Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/LoginGate/Main.pas): 30、73 起（窗体/Socket 事件声明） | 已确认工程入口；转发状态机待逐过程核验 |
+| LoginSrv `LoginSrv.dpr` / `LMain.pas` | `server/login` | LoginGate 内部消息、账号凭据 | 账号认证、网关状态/会话管理 | 登录认证结果、选服信息 | [LoginSrv.dpr](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/LoginSrv/LoginSrv.dpr): 1-30；[LMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/LoginSrv/LMain.pas): 62 起（TFrmMain）、312 起（GSocketClientRead） | 已确认工程和通信入口；密码验证具体实现待核 |
+| SelGate `SelGate.dpr` / `Main.pas` | `server/gate-select` | 选服后客户端连接、角色请求 | 选角会话转发、DBServer 连接和响应 | 角色列表/进入游戏结果 | [SelGate.dpr](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/SelGate/SelGate.dpr): 1-20；[Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/SelGate/Main.pas): 30、73 起 | 已确认工程入口；完整选角路由待核 |
+| DBServer `DBServer.dpr` / `IDSocCli.pas` / `HumDB.pas` | `server/db` | 账号/角色请求、会话票据 | 角色数据查询/创建/删除/选择、会话检查与存档 | 角色摘要/角色数据/结果消息 | [DBServer.dpr](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/DBServer/DBServer.dpr): 1-42；[IDSocCli.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/DBServer/IDSocCli.pas): 125-133（内部消息发送）、137 起（CheckSession） | 已确认工程/会话函数；各命令处理过程待核 |
+| RunGate `RunGate.dpr` / `Main.pas` | `server/gate-run` | 客户端游戏帧 | 接入、包边界恢复、序列检查、转发 GM_DATA、流控 | M2Server 游戏消息 | [RunGate.dpr](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/RunGate.dpr): 1-22；[Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas): 129-136（处理接口）、约 430 起（ProcessUserPacket，待最终行号核验） | 已确认工程和包处理函数；完整 GM 消息处理待核 |
+| M2Server `M2Server.dpr` / `UsrEngn.pas` / `ObjBase.pas` / `RunSock.pas` | `server/game`、`server/world` | RunGate 转发的玩家命令 | 世界 tick、玩家/怪物/NPC、地图、规则裁决和广播 | 世界状态增量、DB 操作 | [M2Server.dpr](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/M2Server/M2Server.dpr): 1-91；[UsrEngn.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/M2Server/UsrEngn.pas): 57-64（处理阶段声明）、3043 起（PrcocessData） | 已确认入口和 tick 责任；ObjBase/Envir/RunSock 深层调用链待逐项核对 |
+
+## 当前阶段确认的关键链路
+
+1. 客户端主程序 `mir2.dpr` 创建 `TfrmMain`、对话框和配置窗体，调用 `InitObj()`，随后进入 `Application.Run`。
+2. 客户端 `TfrmMain.SendSocket` 负责把消息包成 `#...!` 并发送；登录、选服、查询角色、创建角色、选择角色的发送方法位于 ClMain。
+3. 客户端 `DecodeMessagePacket` 是接收消息的解析/分发入口；登录和选角响应处理方法集中在 ClMain。
+4. 角色/登录命令和消息记录由 Common/Grobal2.pas 共享定义；6-bit API 由 Common/EDcode.pas 提供。
+5. 服务端不是单个 Delphi 进程：LoginGate、LoginSrv、SelGate、DBServer、RunGate、M2Server 各有独立工程入口。Kotlin 可按固定技术栈整合部署形态，但必须先保留每个原版职责边界和线协议。
+6. M2Server 的 `TUserEngine.PrcocessData` 显示世界驱动按 Humans、Monsters、Merchants、NPCs 等阶段处理；精确调度顺序以函数体为准。
+
+## 尚未冻结的项目
+
+- LoginSrv 密码校验、账号持久化和重复登录策略的完整调用链。
+- DBServer 各角色命令的请求字段、响应字段、数据库记录布局。
+- LoginGate/SelGate/RunGate 与后端服务之间所有内部帧、心跳和超时常量。
+- 客户端 DecodeMessagePacket 中每个 SM 消息 ID 到 handler 的完整映射。
+- WIL/WIX 所有版本分支、索引字段、图像头和透明像素解码的逐字节 Kotlin 兼容。
+- MAP 文件头、列/行顺序、区域/动画/门字段与加载器完整读取链。
+- 资源文件在用户本地 `mir2/` 中的实际清单、大小和哈希。
+
+以上项目在证据补齐前均不得在 Kotlin 代码中按猜测实现。
