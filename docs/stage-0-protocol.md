@@ -795,12 +795,12 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 
 ## 阶段 0 尚未冻结的协议项
 
-- CM_IDPASSWORD、注册、改密等账号消息的完整编号和消息体。
+- 账号消息的固定 record 字段布局、EncodeBuffer 精确长度和字符集；已核实的登录/注册/改密/选服字段说明见上文。
 - 每条 CM/SM 的 Recog/Param/Tag/Series 语义。
 - 字符串/二进制附加体长度、字符编码、终止符和边界情况。
 - 6-bit 编译分支与所有解码异常行为。
 - 客户端接收帧的粘包、半包和序列号回绕规则。
-- Gate 与 LoginSrv/DBServer/M2Server 的内部协议。
+- Gate 与 DBServer/M2Server 的内部协议，以及 SelGate 后续角色业务消息（角色列表、创建、删除、选择）。
 - TMsgHeader 的真实线上布局、校验和长度定义。
 - 心跳间隔、超时和重复登录策略。
 
