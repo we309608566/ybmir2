@@ -74,7 +74,7 @@ class BinaryIndexTest {
             assertEquals(1, library.entries[1].header?.width)
             assertTrue(library.entries[0].header?.is16Bit ?: false)
             assertEquals(5, library.entries[0].header?.pixelFormat)
-            assertEquals(6, library.entries[1].header?.pixelFormat)
+            assertEquals(4, library.entries[1].header?.pixelFormat) // non-5 WZL flags are indexed 8-bit
             assertEquals(8, library.entries[0].header?.payloadCapacity)
             assertEquals(1, library.entries[1].header?.payloadCapacity)
         } finally {
