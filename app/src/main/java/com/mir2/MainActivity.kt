@@ -443,7 +443,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val (cameraX, cameraY) = com.mir2.scene.MapRenderGeometry.cameraCenter(
             map.width, map.height, centerX.toFloat(), centerY.toFloat()
         )
-        val bounds = com.mir2.scene.MapRenderGeometry.foregroundScanBounds(map.width, map.height, cameraX, cameraY)
+        val bounds = com.mir2.scene.MapRenderGeometry.foregroundScanBounds(
+            map.width, map.height, cameraX, cameraY,
+            radiusX = kotlin.math.ceil(960f / 48f / 2f).toInt() + 2,
+            radiusY = kotlin.math.ceil(540f / 32f / 2f).toInt() + 2
+        )
         val startX = bounds.startX
         val endX = bounds.endX
         val startY = bounds.startY
