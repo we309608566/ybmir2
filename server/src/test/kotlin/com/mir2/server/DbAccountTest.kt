@@ -21,9 +21,12 @@ class DbAccountTest {
                 assertFalse(db.authenticate("tester", "first-pass"))
                 assertTrue(db.authenticate("tester", "new-pass"))
                 assertTrue(db.createCharacter("tester", "NewHero", "战士"))
+                assertTrue(db.createCharacter("tester", "MageHero", "法师"))
+                assertEquals(listOf("NewHero", "MageHero"), db.characters("tester").map { it.name })
                 assertEquals("NewHero", db.character("tester", "NewHero")?.name)
                 assertTrue(db.deleteCharacter("tester", "NewHero"))
                 assertNull(db.character("tester", "NewHero"))
+                assertEquals(listOf("MageHero"), db.characters("tester").map { it.name })
             }
         } finally {
             file.delete()
