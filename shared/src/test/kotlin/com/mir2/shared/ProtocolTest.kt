@@ -40,6 +40,39 @@ class MovementCodecTest {
     }
 
     @Test
+    fun movementPositionDecoderRejectsTruncatedAndExtendedPackets() {
+        for (payload in listOf(ByteArray(7), ByteArray(9))) {
+            var rejected = false
+            try {
+                MovementCodec.decodePosition(payload)
+            } catch (_: IllegalArgumentException) {
+                rejected = true
+            }
+            assertEquals(true, rejected)
+        }
+    }
+
+    @Test
+    fun movementRequestDecoderRejectsInvalidDirectionAndLength() {
+        val invalidDirection = byteArrayOf(8, 0, 1, 0, 2, 0, 0, 0)
+        var directionRejected = false
+        try {
+            MovementCodec.decodeRequest(invalidDirection)
+        } catch (_: IllegalArgumentException) {
+            directionRejected = true
+        }
+        assertEquals(true, directionRejected)
+
+        var lengthRejected = false
+        try {
+            MovementCodec.decodeRequest(ByteArray(7))
+        } catch (_: IllegalArgumentException) {
+            lengthRejected = true
+        }
+        assertEquals(true, lengthRejected)
+    }
+
+    @Test
     fun joystickMapsAllEightDirectionsClockwiseFromNorth() {
         assertEquals(0, MovementCodec.direction8(0f, -1f))
         assertEquals(1, MovementCodec.direction8(1f, -1f))
