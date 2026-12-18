@@ -150,25 +150,7 @@ class GateClient(
     }
 
     private fun dispatchFrames(buffer: ByteBuffer) {
-        buffer.flip()
-        while (buffer.remaining() >= Protocol.HEADER_SIZE) {
-            buffer.mark()
-            val header = ByteArray(Protocol.HEADER_SIZE)
-            buffer.get(header)
-            val (length, commandId, seq) = Protocol.decodeHeader(header)
-            val payloadLength = length - Protocol.HEADER_SIZE
-            if (buffer.remaining() < payloadLength) {
-                buffer.reset()
-                break
-            }
-            val payload = ByteArray(payloadLength)
-            buffer.get(payload)
-            val command = Protocol.Command.fromId(commandId)
-                ?: throw IllegalStateException("Unknown server command=$commandId")
-            onFrame(Protocol.Frame(command, seq, payload))
-        }
-        buffer.compact()
-        if (!buffer.hasRemaining()) throw IllegalStateException("Gate receive buffer exhausted")
+        Protocol.readAvailable(buffer).forEach(onFrame)
     }
 
     companion object { private const val TAG = "Mir2GateClient" }
