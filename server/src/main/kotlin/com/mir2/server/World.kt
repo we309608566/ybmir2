@@ -47,7 +47,7 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     fun createCharacter(session: Session, name: String, job: String): Db.Character? {
         val account = session.account ?: return null
         if (!db.createCharacter(account, name, job)) return null
-        return db.character(account)?.also { session.character = it; session.lastMoveNanos = 0L }
+        return db.character(account, name)?.also { session.character = it; session.lastMoveNanos = 0L }
     }
 
     fun login(session: Session, account: String, password: String): Boolean {
