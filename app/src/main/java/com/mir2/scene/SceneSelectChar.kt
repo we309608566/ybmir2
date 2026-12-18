@@ -4,13 +4,22 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Bitmap
 
-class SceneSelectChar(private val onStart: () -> Unit) : Scene {
+class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }) : Scene {
     private val start = RectF(390f, 390f, 570f, 450f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun update(deltaNanos: Long) = Unit
     override fun draw(canvas: Canvas) {
         canvas.drawColor(Color.rgb(24, 18, 13))
+        val background = frameFor("Prguse", 65)
+        if (background != null) {
+            val scale = minOf(960f / background.width, 540f / background.height)
+            val width = background.width * scale
+            val height = background.height * scale
+            canvas.drawBitmap(background, null, RectF((960f - width) / 2f, (540f - height) / 2f,
+                (960f + width) / 2f, (540f + height) / 2f), paint)
+        }
         paint.color = Color.rgb(205, 183, 136)
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = 28f
