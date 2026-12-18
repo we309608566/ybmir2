@@ -129,10 +129,11 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
             }
             // A diagonal step may not cut through a blocked or occupied corner.
             if (x != oldX && y != oldY) {
-                if ((map != null && (!map.isPassable(x, oldY) || !map.isPassable(oldX, y))) ||
+                if ((map != null && (!map.isPassable(x, oldY) || !map.isDoorAreaOpen(x, oldY) ||
+                    !map.isPassable(oldX, y) || !map.isDoorAreaOpen(oldX, y))) ||
                     isOccupied(session, mapId, x, oldY) || isOccupied(session, mapId, oldX, y)) return false
             }
-            if ((map != null && !map.isPassable(x, y)) || isOccupied(session, mapId, x, y)) return false
+            if ((map != null && (!map.isPassable(x, y) || !map.isDoorAreaOpen(x, y))) || isOccupied(session, mapId, x, y)) return false
         }
         return true
     }
