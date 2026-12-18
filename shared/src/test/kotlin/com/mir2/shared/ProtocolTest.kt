@@ -3,6 +3,59 @@ package com.mir2.shared
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.nio.ByteBuffer
+
+
+class ProtocolIncrementalDecoderTest {
+    @Test
+    fun preservesPartialHeaderUntilNextRead() {
+        val bytes = Protocol.encode(Protocol.Frame(Protocol.Command.PING, 9, byteArrayOf()))
+        val buffer = ByteBuffer.allocate(64)
+        buffer.put(bytes, 0, 3)
+        assertEquals(emptyList<Protocol.Frame>(), Protocol.readAvailable(buffer))
+        buffer.put(bytes, 3, bytes.size - 3)
+        assertEquals(listOf(Protocol.Frame(Protocol.Command.PING, 9, byteArrayOf())), Protocol.readAvailable(buffer))
+    }
+
+    @Test
+    fun preservesPartialPayloadUntilNextRead() {
+        val bytes = Protocol.encode(Protocol.Frame(Protocol.Command.CHAT, 12, byteArrayOf(1, 2, 3, 4)))
+        val buffer = ByteBuffer.allocate(64)
+        buffer.put(bytes, 0, bytes.size - 2)
+        assertEquals(emptyList<Protocol.Frame>(), Protocol.readAvailable(buffer))
+        buffer.put(bytes, bytes.size - 2, 2)
+        assertEquals(listOf(Protocol.Frame(Protocol.Command.CHAT, 12, byteArrayOf(1, 2, 3, 4))), Protocol.readAvailable(buffer))
+    }
+
+    @Test
+    fun decodesMultipleCoalescedFramesInOrder() {
+        val first = Protocol.encode(Protocol.Frame(Protocol.Command.PING, 1, byteArrayOf()))
+        val second = Protocol.encode(Protocol.Frame(Protocol.Command.CHAT, 2, byteArrayOf(7)))
+        val buffer = ByteBuffer.allocate(64)
+        buffer.put(first)
+        buffer.put(second)
+        assertEquals(
+            listOf(
+                Protocol.Frame(Protocol.Command.PING, 1, byteArrayOf()),
+                Protocol.Frame(Protocol.Command.CHAT, 2, byteArrayOf(7))
+            ),
+            Protocol.readAvailable(buffer)
+        )
+    }
+
+    @Test
+    fun rejectsUnknownCommandIds() {
+        val buffer = ByteBuffer.allocate(16)
+        buffer.put(byteArrayOf(0, 6, 0, 99, 0, 1))
+        var rejected = false
+        try {
+            Protocol.readAvailable(buffer)
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertEquals(true, rejected)
+    }
+}
 
 class ProtocolTest {
     @Test
