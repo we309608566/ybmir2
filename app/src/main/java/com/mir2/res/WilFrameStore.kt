@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.util.LruCache
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicBoolean
@@ -73,6 +74,8 @@ class WilFrameStore(
                 cache.put(key, bitmap)
             }
             return bitmap
+        } catch (_: CancellationException) {
+            return null
         } catch (t: InterruptedException) {
             Thread.currentThread().interrupt()
             return null
@@ -107,8 +110,11 @@ class WilFrameStore(
             return null
         }
         val key = "${library.file.absolutePath.lowercase()}:$frameIndex"
-        val meta = frameMetaCache[key] ?: Wil.frameMeta(library, frameIndex)?.also {
-            frameMetaCache.putIfAbsent(key, it)
+        val meta = synchronized(lifecycleLock) {
+            if (closed.get()) return null
+            frameMetaCache[key] ?: Wil.frameMeta(library, frameIndex)?.also {
+                if (!closed.get()) frameMetaCache.putIfAbsent(key, it)
+            }
         } ?: run {
             reportMissing(libraryName, frameIndex, "frame metadata decode failed")
             return null
@@ -141,6 +147,8 @@ class WilFrameStore(
     fun close() {
         synchronized(lifecycleLock) {
             if (!closed.compareAndSet(false, true)) return
+            inFlightDecodes.values.forEach { it.cancel(true) }
+            inFlightDecodes.clear()
             cache.evictAll()
             frameMetaCache.clear()
             reportedMissing.clear()
