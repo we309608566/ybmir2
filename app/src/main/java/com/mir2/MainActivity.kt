@@ -15,7 +15,7 @@ import com.mir2.res.MirAssetStore
 import com.mir2.res.MapInfoReader
 import com.mir2.res.MapReader
 import com.mir2.res.MapData
-import com.mir2.res.WzlFrameStore
+import com.mir2.res.WilFrameStore
 import com.mir2.scene.MapSceneRenderer
 import android.util.Log
 import android.view.SurfaceHolder
@@ -59,7 +59,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var gameScene: SceneGame? = null
     private var assetStore: MirAssetStore? = null
     private var resourceLoadAttempted = false
-    private var frameStore: WzlFrameStore? = null
+    private var frameStore: WilFrameStore? = null
     private var mapRenderer: MapSceneRenderer? = null
     private var playerInfo: PlayerInfo? = null
 
@@ -377,7 +377,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
-    private fun preloadUiFrames(frames: WzlFrameStore) {
+    private fun preloadUiFrames(frames: WilFrameStore) {
         frames.preload("ChrSel", listOf(22, 0, 60, 100, 140))
         frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69, 70, 73, 74, 75, 76, 77, 78, 81))
         frames.preload("Prguse2", listOf(256, 286))
@@ -385,7 +385,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         frames.preload("Hum", (0..7).toList())
     }
 
-    private fun preloadMapFrames(frames: WzlFrameStore, map: MapData, centerX: Int, centerY: Int) {
+    private fun preloadMapFrames(frames: WilFrameStore, map: MapData, centerX: Int, centerY: Int) {
         val requests = linkedMapOf<String, MutableSet<Int>>()
         fun add(library: String, frame: Int) {
             if (frame >= 0) requests.getOrPut(library) { linkedSetOf() }.add(frame)
@@ -414,7 +414,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private data class ResourceBundle(
         val store: MirAssetStore,
-        val frames: WzlFrameStore,
+        val frames: WilFrameStore,
         val mapRenderer: MapSceneRenderer?
     )
 
