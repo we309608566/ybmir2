@@ -526,6 +526,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             scene.showStatus("")
             return
         }
+        // Detach the previous map immediately. Keeping it visible while a new
+        // map loads makes the player appear in the wrong world and can expose
+        // stale collision/minimap data during a server map transition.
+        scene.updateMapRenderer(null)
+        scene.showStatus("正在加载地图…")
         mapLoadJob = resourceScope.launch {
             try {
                 val renderer = withContext(Dispatchers.IO) { createMapRenderer(store, frames, entry, x, y) }
