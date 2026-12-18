@@ -4,7 +4,7 @@ package com.mir2.engine
  * Maps SurfaceView pixels through the original 1024x600 viewport into the
  * centered 960x540 authored scene. Artwork and hit zones use scene coordinates.
  */
-data class ViewportTransform private constructor(
+class ViewportTransform private constructor(
     val surfaceWidth: Int,
     val surfaceHeight: Int,
     val viewportOffsetX: Float,
