@@ -379,7 +379,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69, 70))
         frames.preload("Prguse2", listOf(256, 286))
         frames.preload("ui3", listOf(0))
-        frames.preload("Hum", listOf(0))
+        frames.preload("Hum", (0..7).toList())
     }
 
     private fun preloadMapFrames(frames: WzlFrameStore, map: MapData, centerX: Int, centerY: Int) {
