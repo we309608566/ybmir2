@@ -52,6 +52,29 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
     }
 
     @Synchronized
+    fun createCharacter(account: String, name: String, job: String): Boolean {
+        if (name.length !in 2..12 || name.any { it.isWhitespace() } || job !in setOf("战士", "法师", "道士")) return false
+        connection.prepareStatement("SELECT COUNT(*) FROM characters WHERE account=?").use { ps ->
+            ps.setString(1, account)
+            ps.executeQuery().use { rs ->
+                if (rs.next() && rs.getInt(1) >= 3) return false
+            }
+        }
+        return try {
+            connection.prepareStatement(
+                "INSERT INTO characters(name,account,job,level,map_id,x,y) VALUES(?,?,?,1,0,100,100)"
+            ).use { ps ->
+                ps.setString(1, name)
+                ps.setString(2, account)
+                ps.setString(3, job)
+                ps.executeUpdate() == 1
+            }
+        } catch (_: java.sql.SQLException) {
+            false
+        }
+    }
+
+    @Synchronized
     fun character(account: String): Character? {
         connection.prepareStatement("SELECT name,job,level,map_id,x,y FROM characters WHERE account=? LIMIT 1").use { ps ->
             ps.setString(1, account)
