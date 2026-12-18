@@ -27,6 +27,8 @@ import android.app.AlertDialog
 import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import com.mir2.engine.Canvas2D
 import com.mir2.engine.Loop
 import com.mir2.net.GateClient
@@ -141,6 +143,36 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     loginFlow.connectAndLogin(account, password)
                 } catch (t: Throwable) {
                     (scenes.activeScene() as? SceneLogin)?.showStatus(t.message ?: "账号密码无效")
+                }
+            }
+            .show()
+    }
+
+    private fun showCreateCharacterDialog() {
+        val nameInput = EditText(this).apply {
+            setSingleLine(true)
+            hint = "角色名称（2-12 字）"
+        }
+        val jobs = arrayOf("战士", "法师", "道士")
+        val jobInput = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, jobs)
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (18 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            addView(nameInput)
+            addView(jobInput)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("创建角色")
+            .setView(layout)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("创建") { _, _ ->
+                try {
+                    loginFlow.createCharacter(nameInput.text.toString().trim(), jobInput.selectedItem.toString())
+                } catch (t: Throwable) {
+                    (scenes.activeScene() as? SceneSelectChar)?.showStatus(t.message ?: "角色信息无效")
                 }
             }
             .show()
@@ -324,7 +356,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun preloadUiFrames(frames: WzlFrameStore) {
         frames.preload("ChrSel", listOf(22, 0, 60, 100, 140))
-        frames.preload("Prguse", listOf(50, 60, 61, 65, 68))
+        frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69))
         frames.preload("Prguse2", listOf(256, 286))
         frames.preload("ui3", listOf(0))
         frames.preload("Hum", listOf(0))
@@ -402,7 +434,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     frameFor = { library, index -> frameStore?.frame(library, index) },
                     characterName = preview?.name ?: "测试勇者",
                     jobName = preview?.job ?: "战士",
-                    level = preview?.level ?: 1
+                    level = preview?.level ?: 1,
+                    hasCharacter = preview != null,
+                    onCreate = { showCreateCharacterDialog() }
                 ))
             }
             LoginFlow.State.IN_GAME -> {
