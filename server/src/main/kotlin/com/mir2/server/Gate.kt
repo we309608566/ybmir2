@@ -2,6 +2,8 @@ package com.mir2.server
 
 import com.mir2.shared.Protocol
 import com.mir2.shared.MovementCodec
+import com.mir2.shared.CharacterSummary
+import com.mir2.shared.CharacterListCodec
 import com.mir2.shared.CharacterListCodec
 import com.mir2.shared.CharacterSummary
 import java.io.ByteArrayOutputStream
@@ -123,11 +125,9 @@ class Gate(private val dbWorld: World) {
     }
 
     private fun characterListPayload(characters: List<Db.Character>, selectedName: String?): ByteArray {
+        val summaries = characters.map { CharacterSummary(it.name, it.job, it.level, it.gender) }
         val selectedIndex = characters.indexOfFirst { it.name == selectedName }
-        return CharacterListCodec.encode(
-            characters.map { CharacterSummary(it.name, it.job, it.level, it.gender) },
-            selectedIndex
-        )
+        return CharacterListCodec.encode(summaries, selectedIndex)
     }
 
     private fun stringPayload(vararg values: String): ByteArray {
