@@ -20,8 +20,12 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, va
         if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
 
     /** Terrain collision only; door state is evaluated separately. */
+    /**
+     * Delphi TMap.CanMove checks the background collision bit (wBkImg bit 15).
+     * The foreground bit belongs to CanFly and must not block ordinary walking.
+     */
     fun isWalkable(x: Int, y: Int): Boolean = tile(x, y)?.let { cell ->
-        (cell.background and 0x8000) == 0 && (cell.foreground and 0x8000) == 0
+        (cell.background and 0x8000) == 0
     } ?: false
 
     /** Client TMap.CanMove blocks the door cell unless its open bit is set. */
