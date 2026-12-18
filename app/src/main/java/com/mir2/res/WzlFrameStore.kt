@@ -57,6 +57,16 @@ class WzlFrameStore(
         return header.offsetX to header.offsetY
     }
 
+    /** Decode a bounded set of frequently visible frames on the resource IO thread. */
+    fun preload(libraryName: String, frameIndices: Iterable<Int>): Int {
+        var loaded = 0
+        frameIndices.distinct().forEach { index ->
+            if (index >= 0 && frame(libraryName, index) != null) loaded++
+        }
+        Log.i(TAG, "Preloaded frames library=$libraryName loaded=$loaded")
+        return loaded
+    }
+
     fun clearDecoded() = handles.clearDecoded()
     fun clear() { handles.clear(); bitmapPool.clear() }
 
