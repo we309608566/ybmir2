@@ -6,11 +6,13 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Bitmap
 
-class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> Unit = {}, private val onCredentials: () -> Unit = {}, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }) : Scene {
+class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> Unit = {}, private val onCredentials: () -> Unit = {}, private val onRegister: () -> Unit = {}, private val onChangePassword: () -> Unit = {}, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }) : Scene {
     private val button = RectF(405f, 350f, 555f, 405f)
     private val settings = RectF(680f, 450f, 920f, 510f)
     private val accountField = RectF(400f, 215f, 625f, 260f)
     private val passwordField = RectF(400f, 270f, 625f, 315f)
+    private val registerButton = RectF(300f, 420f, 450f, 465f)
+    private val changePasswordButton = RectF(470f, 420f, 650f, 465f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     @Volatile private var statusText: String = ""
 
@@ -45,14 +47,29 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
         canvas.drawText("123456", accountField.left + 12f, accountField.centerY() + 6f, paint)
         canvas.drawText("••••••", passwordField.left + 12f, passwordField.centerY() + 6f, paint)
         val loginButton = frameFor("Prguse", 60)
-        if (loginButton != null) {
-            canvas.drawBitmap(loginButton, null, button, paint)
-        } else {
+        if (loginButton != null) canvas.drawBitmap(loginButton, null, button, paint)
+        else {
             paint.color = Color.rgb(88, 62, 36)
             canvas.drawRoundRect(button, 8f, 8f, paint)
             paint.color = Color.WHITE
             paint.textAlign = Paint.Align.CENTER
             canvas.drawText("登录", button.centerX(), button.centerY() + 7f, paint)
+        }
+        val registerArt = frameFor("Prguse", 61)
+        if (registerArt != null) canvas.drawBitmap(registerArt, null, registerButton, paint)
+        else {
+            paint.color = Color.rgb(88, 62, 36)
+            canvas.drawRoundRect(registerButton, 6f, 6f, paint)
+            paint.color = Color.WHITE
+            canvas.drawText("注册", registerButton.centerX(), registerButton.centerY() + 6f, paint)
+        }
+        val passwordArt = frameFor("Prguse", 50)
+        if (passwordArt != null) canvas.drawBitmap(passwordArt, null, changePasswordButton, paint)
+        else {
+            paint.color = Color.rgb(88, 62, 36)
+            canvas.drawRoundRect(changePasswordButton, 6f, 6f, paint)
+            paint.color = Color.WHITE
+            canvas.drawText("修改密码", changePasswordButton.centerX(), changePasswordButton.centerY() + 6f, paint)
         }
         paint.textAlign = Paint.Align.LEFT
         paint.color = Color.rgb(170, 150, 112)
@@ -73,6 +90,8 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
             onCredentials()
             return true
         }
+        if (registerButton.contains(x, y)) { onRegister(); return true }
+        if (changePasswordButton.contains(x, y)) { onChangePassword(); return true }
         if (!button.contains(x, y)) return false
         onLogin()
         return true
