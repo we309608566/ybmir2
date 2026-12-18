@@ -13,7 +13,7 @@ class SceneSelectChar(
     private val jobName: String = "战士",
     private val level: Int = 1,
     private val hasCharacter: Boolean = true,
-    private val onCreate: (String) -> Unit = {},
+    private val onCreate: (String, String) -> Unit = {},
     private val onCreateCancel: () -> Unit = {},
     private val onDelete: (String) -> Unit = {},
     private val characters: List<com.mir2.net.CharacterPreview> = emptyList(),
@@ -72,7 +72,7 @@ class SceneSelectChar(
                 paint.color = if (character.name == characterName) Color.rgb(110, 78, 42) else Color.rgb(54, 42, 30)
                 canvas.drawRoundRect(row, 6f, 6f, paint)
                 paint.color = Color.rgb(235, 220, 190)
-                canvas.drawText("${character.name}  ·  ${character.job}  ·  Lv.${character.level}", row.centerX(), row.centerY() + 7f, paint)
+                canvas.drawText("${character.name}  ·  ${character.job}  ·  ${character.gender}  ·  Lv.${character.level}", row.centerX(), row.centerY() + 7f, paint)
             }
         } else {
             paint.color = Color.rgb(235, 190, 115)
@@ -188,7 +188,7 @@ class SceneSelectChar(
             if (maleBounds.contains(x, y)) { female = false; return true }
             if (femaleBounds.contains(x, y)) { female = true; return true }
             if (confirmCreate.contains(x, y)) {
-                onCreate(selectedJob)
+                onCreate(selectedJob, if (female) "女" else "男")
                 return true
             }
             if (cancelCreate.contains(x, y) || !createPanel.contains(x, y)) {
