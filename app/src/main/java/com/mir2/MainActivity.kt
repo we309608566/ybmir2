@@ -513,7 +513,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 if (!canvas2D.containsScreenPoint(screenX, screenY, surface.width, surface.height)) {
                     return true
                 }
-                val (x, y) = canvas2D.toLogical(event.x, event.y, surface.width, surface.height)
+                val (x, y) = canvas2D.toLogical(screenX, screenY, surface.width, surface.height)
                 if (game != null && scenes.activeScene() === game) {
                     val (px, py) = canvas2D.toLogical(screenX, screenY, surface.width, surface.height)
                     game.pointerDown(event.getPointerId(index), px, py)
