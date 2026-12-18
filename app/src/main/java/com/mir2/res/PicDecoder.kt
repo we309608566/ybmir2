@@ -29,7 +29,7 @@ object PicDecoder {
             val packedSize = (rowBytes.toLong() * header.height).toInt()
             val paddedSize = (paddedStride.toLong() * header.height).toInt()
             val alpha4Size = if (header.pixelFormat == 6 && header.width % 2 == 0) {
-                (header.width.toLong() * header.height * 2L + header.width / 2L * header.height).toInt()
+                (header.width.toLong() * header.height * 2L + (header.width / 2).toLong() * header.height).toInt()
             } else null
             val validSizes = setOfNotNull(packedSize, paddedSize, alpha4Size)
             val minimumSize = validSizes.minOrNull() ?: error("No valid WZL payload size")
