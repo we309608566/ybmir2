@@ -28,12 +28,14 @@ class SceneSelect(private val onEnter: () -> Unit, private val frameFor: (String
         canvas.drawText("选择服务器", 480f, 150f, paint)
         paint.textSize = 22f
         canvas.drawText("比奇", 480f, 240f, paint)
+        val enterButton = frameFor("Prguse2", 286)
         paint.color = Color.rgb(88, 62, 36)
-        canvas.drawRoundRect(enter, 8f, 8f, paint)
+        if (enterButton != null) canvas.drawBitmap(enterButton, null, enter, paint)
+        else canvas.drawRoundRect(enter, 8f, 8f, paint)
         canvas.drawRoundRect(back, 8f, 8f, paint)
         paint.color = Color.WHITE
         paint.textSize = 19f
-        canvas.drawText("进入游戏", enter.centerX(), enter.centerY() + 7f, paint)
+        if (enterButton == null) canvas.drawText("进入游戏", enter.centerX(), enter.centerY() + 7f, paint)
         canvas.drawText("返回", back.centerX(), back.centerY() + 7f, paint)
     }
     override fun onTap(x: Float, y: Float): Boolean {
