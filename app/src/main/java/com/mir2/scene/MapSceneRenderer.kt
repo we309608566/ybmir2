@@ -9,7 +9,7 @@ import android.graphics.PorterDuffXfermode
 import com.mir2.res.MapData
 import com.mir2.res.SmTile
 import kotlin.math.ceil
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /** WIL HotX/HotY define the sprite origin relative to the actor's map position. */
 internal fun playerSpriteOrigin(
@@ -51,11 +51,11 @@ class MapSceneRenderer(
     )
 
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val animationCounter = AtomicInteger(0)
+    private val animationCounter = AtomicLong(0L)
 
     /** Advance map animation once per game-loop update, never once per render pass. */
     fun advanceAnimation() {
-        animationCounter.incrementAndGet()
+        animationCounter.updateAndGet { current -> if (current == Long.MAX_VALUE) current else current + 1L }
     }
 
     fun draw(canvas: Canvas, cameraX: Float, cameraY: Float, player: PlayerSprite? = null) {
@@ -185,7 +185,7 @@ class MapSceneRenderer(
         x >= -tileWidth && x <= LOGICAL_WIDTH + tileWidth &&
             y >= -tileHeight && y <= LOGICAL_HEIGHT + tileHeight
 
-    private fun layerId(tile: SmTile, layer: Int, animationFrame: Int): Int = when (layer) {
+    private fun layerId(tile: SmTile, layer: Int, animationFrame: Long): Int = when (layer) {
         0 -> (tile.background and 0x7fff) - 1
         1 -> tile.middle - 1
         else -> {
@@ -194,9 +194,9 @@ class MapSceneRenderer(
                 val animationCount = tile.animationFrame and 0x7f
                 if (animationCount > 0) {
                     // Original client clamps AniTick to at least one frame.
-                    val delay = tile.animationTick.coerceAtLeast(1) + 1
-                    val cycle = animationCount * delay
-                    image += (animationFrame % cycle) / delay
+                    val delay = tile.animationTick.coerceAtLeast(1).toLong() + 1L
+                    val cycle = animationCount.toLong() * delay
+                    image += ((animationFrame % cycle) / delay).toInt()
                 }
                 if ((tile.doorOffset and 0x80) != 0 && (tile.doorIndex and 0x7f) > 0) {
                     image += tile.doorOffset and 0x7f
