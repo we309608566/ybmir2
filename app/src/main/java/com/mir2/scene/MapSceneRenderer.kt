@@ -146,6 +146,7 @@ class MapSceneRenderer(
             val screenX = centerX + (player.x - camX) * tileWidth
             val screenY = centerY + (player.y - camY) * tileHeight
             val bitmap = player.bitmap
+            val origin = playerSpriteOrigin(screenX, screenY, player.offsetX, player.offsetY)
             commands += DrawCommand(
                 sortY = screenY + tileHeight,
                 sortX = screenX + tileWidth / 2f,
@@ -154,8 +155,8 @@ class MapSceneRenderer(
                 // WIL HotX/HotY are the actor's draw origin offsets. The original
                 // client draws the frame at actor screen position + hotspot; do not
                 // additionally center or bottom-align the bitmap by its dimensions.
-                drawX = playerSpriteOrigin(screenX, screenY, player.offsetX, player.offsetY).first,
-                drawY = playerSpriteOrigin(screenX, screenY, player.offsetX, player.offsetY).second,
+                drawX = origin.first,
+                drawY = origin.second,
                 alpha = 255,
                 additiveBlend = false
             )
