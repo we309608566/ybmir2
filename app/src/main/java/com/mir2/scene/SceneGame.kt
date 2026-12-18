@@ -220,13 +220,7 @@ class SceneGame(
             // request: never silently relocate it to a nearby tile. Doing so makes
             // the client's send baseline diverge from the server's authoritative
             // position and can produce repeated correction oscillation.
-            val target = if (map != null) {
-                if (map.isPassable(server.x, server.y)) {
-                    com.mir2.res.MapPosition(server.x.toFloat(), server.y.toFloat())
-                } else null
-            } else if (server.x in 0..255 && server.y in 0..255) {
-                com.mir2.res.MapPosition(server.x.toFloat(), server.y.toFloat())
-            } else null
+            val target = authoritativeServerPosition(map, server.x, server.y)
             if (target == null) {
                 statusText = "服务器位置不可通行，已忽略异常坐标"
                 return@let
