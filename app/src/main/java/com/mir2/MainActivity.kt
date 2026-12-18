@@ -430,15 +430,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         fun add(library: String, frame: Int) {
             if (frame >= 0) requests.getOrPut(library) { linkedSetOf() }.add(frame)
         }
-        val cx = centerX.coerceIn(0, map.width - 1)
-        val cy = centerY.coerceIn(0, map.height - 1)
-        // Match MapSceneRenderer's foreground-object scan, not only the
-        // ground/middle viewport. Tall objects can be anchored up to 10 rows
-        // above the visible area and 4 columns outside either horizontal edge.
-        val startX = (cx - 16).coerceAtLeast(0)
-        val endX = (cx + 16).coerceAtMost(map.width - 1)
-        val startY = (cy - 21).coerceAtLeast(0)
-        val endY = (cy + 11).coerceAtMost(map.height - 1)
+        // Use the exact same camera clamp and foreground scan bounds as rendering.
+        // At map edges the camera stays centered on the viewport, not on the player;
+        // basing preload bounds directly on the player would leave visible cells cold.
+        val (cameraX, cameraY) = MapSceneRenderer.cameraCenter(
+            map.width, map.height, centerX.toFloat(), centerY.toFloat()
+        )
+        val bounds = MapSceneRenderer.foregroundScanBounds(map.width, map.height, cameraX, cameraY)
+        val startX = bounds.startX
+        val endX = bounds.endX
+        val startY = bounds.startY
+        val endY = bounds.endY
         for (x in startX..endX) for (y in startY..endY) {
             val tile = map.tile(x, y) ?: continue
             if (x % 2 == 0 && y % 2 == 0) add("Tiles", (tile.background and 0x7fff) - 1)
