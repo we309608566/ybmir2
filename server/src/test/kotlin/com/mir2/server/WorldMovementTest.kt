@@ -10,6 +10,30 @@ import java.io.RandomAccessFile
 
 class WorldMovementTest {
     @Test
+    fun rejectsMovingIntoAnotherActiveCharacterTile() {
+        val file = File.createTempFile("mir2-occupancy", ".db")
+        try {
+            Db(file).use { db ->
+                assertTrue(db.registerAccount("other", "second-pass"))
+                assertTrue(db.createCharacter("other", "OtherHero", "战士"))
+                val world = World(db)
+                val first = world.session("first-session")
+                val second = world.session("second-session")
+                assertTrue(world.login(first, "123456", "123456"))
+                assertTrue(world.login(second, "other", "second-pass"))
+                assertNotNull(world.selectCharacter(first))
+                assertNotNull(world.selectCharacter(second, "OtherHero"))
+                assertNotNull(world.enterMap(first))
+                assertNotNull(world.enterMap(second))
+                assertNotNull(world.move(first, 2, 101, 100, running = false))
+                assertNull(world.move(second, 2, 101, 100, running = false))
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun enforcesWalkRunIntervalsAndRejectsOutOfBoundsCoordinates() {
         val file = File.createTempFile("mir2-world", ".db")
         try {
