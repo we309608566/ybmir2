@@ -7,7 +7,12 @@ import com.mir2.shared.Protocol
 import com.mir2.shared.MovementCodec
 
 class World(private val db: Db, private val collisionMap: CollisionMap? = null) {
-    data class Session(var account: String? = null, var character: Db.Character? = null, var lastMoveNanos: Long = 0L)
+    data class Session(
+        var account: String? = null,
+        var character: Db.Character? = null,
+        var lastMoveNanos: Long = 0L,
+        var inGame: Boolean = false
+    )
     private val sessions = ConcurrentHashMap<String, Session>()
     private val connections = ConcurrentHashMap<String, SocketChannel>()
 
@@ -47,13 +52,18 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     fun createCharacter(session: Session, name: String, job: String, gender: String = "男"): Db.Character? {
         val account = session.account ?: return null
         if (!db.createCharacter(account, name, job, gender)) return null
-        return db.character(account, name)?.also { session.character = it; session.lastMoveNanos = 0L }
+        return db.character(account, name)?.also {
+            session.character = it
+            session.lastMoveNanos = 0L
+            session.inGame = false
+        }
     }
     fun deleteCharacter(session: Session, name: String): Db.Character? {
         val account = session.account ?: return null
         if (!db.deleteCharacter(account, name)) return null
         session.character = null
         session.lastMoveNanos = 0L
+        session.inGame = false
         return db.character(account)?.also { session.character = it }
     }
 
@@ -61,6 +71,7 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
         session.account = null
         session.character = null
         session.lastMoveNanos = 0L
+        session.inGame = false
         if (!db.authenticate(account, password)) return false
         session.account = account
         return true
@@ -72,15 +83,29 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     fun selectCharacter(session: Session): Db.Character? {
         val account = session.account ?: return null
         session.lastMoveNanos = 0L
+        session.inGame = false
         return db.character(account).also { session.character = it }
     }
     fun selectCharacter(session: Session, name: String): Db.Character? {
         val account = session.account ?: return null
         val selected = db.character(account, name) ?: return null
         session.lastMoveNanos = 0L
+        session.inGame = false
         session.character = selected
         return selected
     }
+    fun enterMap(session: Session): Db.Character? {
+        val character = session.character ?: return null
+        session.inGame = true
+        return character
+    }
+    private fun isOccupied(session: Session, mapId: Int, x: Int, y: Int): Boolean =
+        sessions.values.any { other ->
+            other !== session && other.inGame && other.character?.let {
+                it.mapId == mapId && it.x == x && it.y == y
+            } == true
+        }
+
     private fun canTraverse(fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
         val map = collisionMap ?: return true
         var x = fromX
@@ -135,6 +160,7 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
                     (directionSigns.second == 0 && dy != 0)) return null
             }
         }
+        if (isOccupied(session, character.mapId, nx, ny)) return null
         if (!canTraverse(character.x, character.y, nx, ny)) return null
         if (nx != character.x || ny != character.y) {
             val now = System.nanoTime()
