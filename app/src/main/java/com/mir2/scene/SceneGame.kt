@@ -131,6 +131,8 @@ class SceneGame(
         bodyLayer.draw(canvas)
         val playerSprite = frameForLibrary("Hum", 0)
         if (playerSprite != null) {
+            paint.color = Color.WHITE
+            paint.alpha = 255
             val offset = frameOffsetForLibrary("Hum", 0) ?: (0 to 0)
             val left = 480f - playerSprite.width / 2f + offset.first
             val top = 270f + 16f - playerSprite.height + offset.second
