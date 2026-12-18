@@ -161,9 +161,9 @@ object Wil {
                     val at = srcRow + x * 2
                     val value = (raw[at].toInt() and 0xff) or ((raw[at + 1].toInt() and 0xff) shl 8)
                     if (value == 0) 0 else {
-                        val red = ((value ushr 11) and 0x1f) * 255 / 31
-                        val green = ((value ushr 5) and 0x3f) * 255 / 63
-                        val blue = (value and 0x1f) * 255 / 31
+                        val red = ((value ushr 11) and 0x1f) shl 3
+                        val green = ((value ushr 5) and 0x3f) shl 2
+                        val blue = (value and 0x1f) shl 3
                         argb(255, red, green, blue)
                     }
                 }
