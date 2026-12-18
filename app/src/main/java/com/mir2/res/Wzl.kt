@@ -43,8 +43,11 @@ object Wzl {
                     raf.seek(offset)
                     val rawPixelFormat = raf.read()
                     require(rawPixelFormat >= 0) { "WZL pixel format missing index=$frameIndex" }
-                    // Original Shanda WZL uses byte value 5 for RGB565; all other values are indexed 8-bit.
-                    val pixelFormat = if (rawPixelFormat == 5) 5 else 4
+                    // Shanda frame modes: 5=RGB565, 6=BGR24/RGB565+alpha4, 7=BGRA32; other values are indexed 8-bit.
+                    val pixelFormat = when (rawPixelFormat) {
+                        5, 6, 7 -> rawPixelFormat
+                        else -> 4
+                    }
                     repeat(3) { require(raf.read() >= 0) { "WZL frame header truncated index=$frameIndex" } }
                     val width = readShortLE(raf)
                     val height = readShortLE(raf)
@@ -66,7 +69,7 @@ object Wzl {
                         "WZL compressed frame overlaps next index entry index=$frameIndex size=$size capacity=$payloadCapacity file=${file.name}"
                     }
                     WzlEntry(frameIndex, rawOffset, WzlFrameHeader(
-                        pixelFormat == 5, if (size == 0) 0 else width, height, x, y, size, offset,
+                        pixelFormat == 5, width, height, x, y, size, offset,
                         offset + FRAME_HEADER_BYTES, pixelFormat, payloadCapacity.toInt()
                     ))
                 }
