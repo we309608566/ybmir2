@@ -156,16 +156,17 @@ class GateClient(
         }, "mir2-gate-client").start()
     }
 
-    @Synchronized
     fun send(command: Protocol.Command, payload: ByteArray = byteArrayOf()) {
-        check(open.get()) { "Gate is not connected" }
-        val bytes = Protocol.encode(Protocol.Frame(command, sequence.getAndIncrement() and 0xffff, payload))
-        outbound.add(ByteBuffer.wrap(bytes))
-        selector?.wakeup()
-        selectionKey?.let { key ->
-            if (key.isValid && channel?.isConnected == true) {
-                try { key.interestOps(key.interestOps() or SelectionKey.OP_WRITE or SelectionKey.OP_READ) }
-                catch (t: Throwable) { Log.w(TAG, "Unable to schedule socket write", t) }
+        synchronized(lifecycleLock) {
+            check(open.get()) { "Gate is not connected" }
+            val bytes = Protocol.encode(Protocol.Frame(command, sequence.getAndIncrement() and 0xffff, payload))
+            outbound.add(ByteBuffer.wrap(bytes))
+            selector?.wakeup()
+            selectionKey?.let { key ->
+                if (key.isValid && channel?.isConnected == true) {
+                    try { key.interestOps(key.interestOps() or SelectionKey.OP_WRITE or SelectionKey.OP_READ) }
+                    catch (t: Throwable) { Log.w(TAG, "Unable to schedule socket write", t) }
+                }
             }
         }
     }
