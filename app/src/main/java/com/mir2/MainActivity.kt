@@ -476,9 +476,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val coroutineContext = currentCoroutineContext()
         for ((library, indices) in requests) {
             coroutineContext.ensureActive()
-            frames.preload(library, indices) {
-                coroutineContext.ensureActive()
-                true
+            // The frame decoder performs blocking file I/O. Make cancellation
+            // interrupt that work as well as checking between individual frames;
+            // otherwise a stale map window can keep an IO worker occupied until a
+            // large frame finishes decoding.
+            kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+                frames.preload(library, indices) {
+                    coroutineContext.ensureActive()
+                    true
+                }
             }
         }
     }
