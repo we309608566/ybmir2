@@ -55,7 +55,7 @@ class MapSceneRenderer(
 
     /** Advance map animation once per game-loop update, never once per render pass. */
     fun advanceAnimation() {
-        animationCounter.updateAndGet { current -> if (current == Long.MAX_VALUE) current else current + 1L }
+        animationCounter.updateAndGet(::nextMapAnimationFrame)
     }
 
     fun draw(canvas: Canvas, cameraX: Float, cameraY: Float, player: PlayerSprite? = null) {
