@@ -524,7 +524,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             MotionEvent.ACTION_MOVE -> {
                 if (game != null && scenes.activeScene() === game) {
                     for (index in 0 until event.pointerCount) {
-                        val (px, py) = canvas2D.toLogical(event.getX(index), event.getY(index), surface.width, surface.height)
+                        val (px, py) = canvas2D.toLogicalClamped(event.getX(index), event.getY(index), surface.width, surface.height)
                         game.pointerMove(event.getPointerId(index), px, py)
                     }
                 }
