@@ -253,7 +253,7 @@ class LoginFlow(
     }
 
     private fun parseMagicList(payload: ByteArray): List<com.mir2.ui.MagicSlot> {
-        if (payload.size < 2) return emptyList()
+        require(payload.size >= 2) { "MAGIC_LIST is missing its count field" }
         val buffer = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN)
         val count = buffer.short.toInt() and 0xffff
         require(count <= 64 && buffer.remaining() == count * 7) {
