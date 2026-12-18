@@ -367,7 +367,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun onPause() {
         loop?.stop()
         loop = null
-        gateClient.close()
+        // Keep the authenticated socket alive across short app backgrounding;
+        // the final Activity teardown closes it in onDestroy().
         super.onPause()
     }
 
