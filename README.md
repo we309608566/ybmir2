@@ -19,7 +19,7 @@ From the repository root:
 gradle :server:run
 ```
 
-The server listens on TCP port 7100 and initializes the test account `123456 / 123456` plus the test character `测试勇者` in its SQLite database.
+The server listens on TCP port 7100 and initializes the test account `123456 / 123456` plus the test character `测试勇者` in its SQLite database. New and changed passwords are stored using PBKDF2-HMAC-SHA256; the seeded legacy test password is upgraded after its first successful login.
 
 ## Android client
 
