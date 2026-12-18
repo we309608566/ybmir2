@@ -134,4 +134,12 @@ class PicDecoderTest {
         assertArrayEquals(packed, PicDecoder.decompressPayloadRange(compressed, 2, 4))
     }
 
+    @Test
+    fun decodesPackedRgb565WithFourBitAlphaInFormatSixFrames() {
+        val header = WzlFrameHeader(false, 2, 1, 0, 0, 5, 0, 16, pixelFormat = 6)
+        val pixels = PicDecoder.decodePixels(header, byteArrayOf(0x00, 0xF8.toByte(), 0x1F, 0x00, 0xF0.toByte()))
+        assertEquals(0xFFF80000.toInt(), pixels[0])
+        assertEquals(0x000000F8, pixels[1])
+    }
+
 }
