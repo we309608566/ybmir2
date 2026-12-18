@@ -56,7 +56,8 @@ class Gate(private val dbWorld: World) {
                 val input = DataInputStream(frame.payload.inputStream())
                 val name = readString(input)
                 val job = readString(input)
-                val character = dbWorld.createCharacter(session, name, job)
+                val gender = readString(input)
+                val character = dbWorld.createCharacter(session, name, job, gender)
                 if (character == null) {
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("创建角色失败：名称无效、已存在或角色数量已达上限"))
                 } else {
@@ -69,7 +70,7 @@ class Gate(private val dbWorld: World) {
                 val name = readString(input)
                 val character = dbWorld.selectCharacter(session, name)
                 if (character == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("角色不存在"))
-                else send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString()))
+                else send(channel, Protocol.Command.SELECT_CHAR, frame.sequence, stringPayload(character.name, character.job, character.level.toString(), character.gender))
             }
             Protocol.Command.DELETE_CHAR -> {
                 val input = DataInputStream(frame.payload.inputStream())
