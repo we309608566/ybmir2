@@ -15,8 +15,15 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
     private val changePasswordButton = RectF(470f, 420f, 650f, 465f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     @Volatile private var statusText: String = ""
+    @Volatile private var accountValue: String = "123456"
+    @Volatile private var passwordValue: String = "123456"
 
     fun showStatus(value: String) { statusText = value }
+    fun credentials(): Pair<String, String> = accountValue to passwordValue
+    fun setCredentials(account: String, password: String) {
+        accountValue = account
+        passwordValue = password
+    }
 
     override fun update(deltaNanos: Long) = Unit
 
@@ -44,8 +51,8 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
         paint.color = Color.rgb(205, 183, 136)
         paint.textAlign = Paint.Align.LEFT
         paint.textSize = 18f
-        canvas.drawText("123456", accountField.left + 12f, accountField.centerY() + 6f, paint)
-        canvas.drawText("••••••", passwordField.left + 12f, passwordField.centerY() + 6f, paint)
+        canvas.drawText(accountValue, accountField.left + 12f, accountField.centerY() + 6f, paint)
+        canvas.drawText("•".repeat(passwordValue.length.coerceAtMost(16)), passwordField.left + 12f, passwordField.centerY() + 6f, paint)
         val loginButton = frameFor("Prguse", 60)
         if (loginButton != null) canvas.drawBitmap(loginButton, null, button, paint)
         else {
