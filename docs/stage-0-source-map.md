@@ -92,3 +92,15 @@
 
 **资源格式口径更新：**指定 Delphi commit 的实际 WIL.pas 读取器明确打开 `.WIL` 并派生同名 `.WIX`。因此当前 ybmir2 资源格式实现口径固定为 WIL/WIX；不得引入 WZL/WZX 或格式 auto 探测。十周年本地样本是否完全符合该读取器的版本分支、索引数量与像素步长，仍须实际扫描验证。
 
+## 资源库注册、固定文件与动态分库职责映射（新增）
+
+| Delphi 单元/函数 | 新模块目标 | 职责 | 源码证据 | 状态 |
+|---|---|---|---|---|
+| `Share.pas` 文件常量 | `client-assets-catalog` | 固定 UI、地图、角色、人物、物品、武器、NPC、魔法等 WIL 路径；主 UI 路径受 `CUSTOMLIBFILE` 条件编译控制 | [Share.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/Share.pas): 30-72 | 源码已核实；实际构建宏与本地文件待核 |
+| `MShare.pas` / `LoadWMImagesLib` | `client-assets-catalog` | 预创建固定图像库对象，清零动态地图对象/怪物库数组 | [MShare.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MShare.pas): 559-588 | 源码已核实 |
+| `MShare.pas` / `InitWMImagesLib` | `client-assets-catalog` | DirectDraw 创建后设置图像库路径和 `ltUseCache` 并初始化固定库 | [MShare.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MShare.pas): 590-714 | 源码已核实 |
+| `MShare.pas` / `GetObjsEx`、`GetMonImg` | `client-assets-catalog` | 地图对象/怪物资源库首次访问时按编号选择 WIL 文件，创建缓存实例 | [MShare.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MShare.pas): 795-860 | 源码已核实 |
+| `ClMain.pas` / `GetNpcImg`、`GetWStateImg`、`GetWWeaponImg`、`GetWHumImg` | `client-assets-catalog` | NPC/状态物品/武器/人物外观按 Appr 或文件编号建立独立缓存库 | [ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas): 6153-6310 | 源码已核实 |
+
+**实现约束补充：**资源清单应建模为“固定文件映射 + 动态文件模板 + 实际扫描发现的实例”，不允许用宽泛目录扫描结果替代源码中的资源编号映射；所有动态路径必须经 `mir2/` 根目录白名单校验。
+
