@@ -6,7 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Bitmap
 
-class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }, private val characterName: String = "测试勇者", private val jobName: String = "战士", private val level: Int = 1, private val hasCharacter: Boolean = true, private val onCreate: () -> Unit = {}, private val onDelete: (String) -> Unit = {}) : Scene {
+class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }, private val characterName: String = "测试勇者", private val jobName: String = "战士", private val level: Int = 1, private val hasCharacter: Boolean = true, private val onCreate: () -> Unit = {}, private val onDelete: (String) -> Unit = {}, private val characters: List<com.mir2.net.CharacterPreview> = emptyList(), private val onSelect: (String) -> Unit = {}) : Scene {
     private val start = RectF(390f, 390f, 570f, 450f)
     private val delete = RectF(170f, 420f, 340f, 480f)
     private val create = RectF(620f, 420f, 790f, 480f)
@@ -40,7 +40,18 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
         paint.textSize = 28f
         canvas.drawText("选择角色", 480f, 140f, paint)
         paint.textSize = 21f
-        if (hasCharacter) canvas.drawText("$characterName  ·  $jobName  ·  Lv.$level", 480f, 260f, paint)
+        if (characters.isNotEmpty()) {
+            characters.forEachIndexed { index, character ->
+                val row = RectF(390f, 185f + index * 52f, 760f, 230f + index * 52f)
+                paint.color = if (character.name == characterName) Color.rgb(110, 78, 42) else Color.rgb(54, 42, 30)
+                canvas.drawRoundRect(row, 6f, 6f, paint)
+                paint.color = Color.rgb(235, 220, 190)
+                canvas.drawText("${character.name}  ·  ${character.job}  ·  Lv.${character.level}", row.centerX(), row.centerY() + 7f, paint)
+            }
+        } else {
+            paint.color = Color.rgb(235, 190, 115)
+            canvas.drawText("尚无角色，请先创建角色", 480f, 330f, paint)
+        }
         if (hasCharacter) {
             val startButton = frameFor("Prguse", 68)
             if (startButton != null) canvas.drawBitmap(startButton, null, start, paint)
@@ -51,10 +62,6 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
                 paint.textSize = 20f
                 canvas.drawText("开始游戏", start.centerX(), start.centerY() + 7f, paint)
             }
-        } else {
-            paint.color = Color.rgb(235, 190, 115)
-            paint.textSize = 20f
-            canvas.drawText("尚无角色，请先创建角色", 480f, 380f, paint)
         }
         if (hasCharacter) {
             val deleteButton = frameFor("Prguse", 70)
@@ -79,6 +86,13 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
     }
     override fun onTap(x: Float, y: Float): Boolean {
         if (create.contains(x, y)) { onCreate(); return true }
+        characters.forEachIndexed { index, character ->
+            val row = RectF(390f, 185f + index * 52f, 760f, 230f + index * 52f)
+            if (row.contains(x, y)) {
+                if (character.name != characterName) onSelect(character.name)
+                return true
+            }
+        }
         if (hasCharacter && delete.contains(x, y)) { onDelete(characterName); return true }
         if (!hasCharacter || !start.contains(x, y)) return false
         onStart()
