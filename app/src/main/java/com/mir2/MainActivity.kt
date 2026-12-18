@@ -15,6 +15,7 @@ import com.mir2.res.MirAssetStore
 import com.mir2.res.MapInfoReader
 import com.mir2.res.MapReader
 import com.mir2.res.MapData
+import com.mir2.res.MapLibraryResolver
 import com.mir2.res.WilFrameStore
 import com.mir2.scene.MapSceneRenderer
 import android.util.Log
@@ -344,19 +345,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                             mapData,
                             backdrop = backdrop,
                             frameOffset = { layer, frameId, area ->
-                                val library = when (layer) {
-                                    0 -> "Tiles"
-                                    1 -> "SmTiles"
-                                    else -> if (area == 0) "Objects" else "Objects${area + 1}"
-                                }
+                                val library = MapLibraryResolver.forLayer(layer, area)
                                 loadedFrames.frameOffset(library, frameId)
                             }
                         ) { layer, frameId, area ->
-                            val library = when (layer) {
-                                0 -> "Tiles"
-                                1 -> "SmTiles"
-                                else -> if (area == 0) "Objects" else "Objects${area + 1}"
-                            }
+                            val library = MapLibraryResolver.forLayer(layer, area)
                             loadedFrames.frame(library, frameId)
                         }.also {
                             Log.i("Mir2", "Loaded map id=0 name=${bichMap.name} dimensions=${mapData.width}x${mapData.height}")
@@ -405,7 +398,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 if ((tile.doorOffset and 0x80) != 0 && (tile.doorIndex and 0x7f) > 0) {
                     foreground += tile.doorOffset and 0x7f
                 }
-                val library = if (tile.area == 0) "Objects" else "Objects${tile.area + 1}"
+                val library = MapLibraryResolver.objects(tile.area)
                 add(library, foreground - 1)
             }
         }
