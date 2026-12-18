@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.sql.DriverManager
 
 class DbAccountTest {
     @Test
@@ -40,4 +41,26 @@ class DbAccountTest {
             file.delete()
         }
     }
+    @Test
+    fun addsGenderColumnToExistingCharacterTableWithoutLosingCharacters() {
+        val file = File.createTempFile("mir2-legacy-schema", ".db")
+        try {
+            DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { connection ->
+                connection.createStatement().use { statement ->
+                    statement.executeUpdate("CREATE TABLE accounts (name TEXT PRIMARY KEY, password TEXT NOT NULL)")
+                    statement.executeUpdate("CREATE TABLE characters (name TEXT PRIMARY KEY, account TEXT NOT NULL, job TEXT NOT NULL, level INTEGER NOT NULL, map_id INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL)")
+                    statement.executeUpdate("INSERT INTO accounts(name,password) VALUES('legacy','legacy-pass')")
+                    statement.executeUpdate("INSERT INTO characters(name,account,job,level,map_id,x,y) VALUES('OldHero','legacy','战士',3,0,100,100)")
+                }
+            }
+            Db(file).use { db ->
+                assertEquals("男", db.character("legacy", "OldHero")?.gender)
+                assertTrue(db.createCharacter("legacy", "NewHero", "法师", "女"))
+                assertEquals("女", db.character("legacy", "NewHero")?.gender)
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
 }
