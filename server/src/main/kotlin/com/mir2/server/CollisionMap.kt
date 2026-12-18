@@ -23,17 +23,6 @@ class CollisionMap private constructor(
 
     fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorPassable(x, y)
 
-    /** Original TEnvirnoment.ArroundDoorOpened: gate transitions require the surrounding 3x3 to be clear. */
-    fun isDoorAreaOpen(x: Int, y: Int): Boolean {
-        if (x !in 0 until width || y !in 0 until height) return false
-        for (doorY in (y - 1).coerceAtLeast(0)..(y + 1).coerceAtMost(height - 1)) {
-            for (doorX in (x - 1).coerceAtLeast(0)..(x + 1).coerceAtMost(width - 1)) {
-                if (closedDoorCells[doorY * width + doorX].toInt() != 0) return false
-            }
-        }
-        return true
-    }
-
     /** Server TEnvirnoment.ArroundDoorOpened: closed doors exclude their surrounding 3x3 area. */
     fun isDoorAreaOpen(x: Int, y: Int): Boolean {
         if (x !in 0 until width || y !in 0 until height) return false
