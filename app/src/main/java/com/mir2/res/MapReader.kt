@@ -24,8 +24,7 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
     fun isWalkable(x: Int, y: Int): Boolean = tile(x, y)?.let { cell ->
         val blockedBackground = (cell.background and 0x8000) != 0
         val blockedForeground = (cell.foreground and 0x8000) != 0
-        val closedDoor = (cell.doorIndex and 0x80) != 0 && (cell.doorOffset and 0x80) == 0
-        !blockedBackground && !blockedForeground && !closedDoor
+        !blockedBackground && !blockedForeground
     } ?: false
 }
 
