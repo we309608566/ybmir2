@@ -93,22 +93,30 @@ class MapSceneRenderer(
         // Foreground map objects are merged with the player and sorted by foot Y.
         val commands = ArrayList<DrawCommand>()
         var stableOrder = 0
-        for (y in startY..endY) for (x in startX..endX) {
+        // Tall trees/buildings can extend into view from cells below or beside the viewport.
+        val objectStartX = (camX.toInt() - radiusX - 4).coerceAtLeast(0)
+        val objectEndX = (camX.toInt() + radiusX + 4).coerceAtMost(map.width - 1)
+        val objectStartY = (camY.toInt() - radiusY - 10).coerceAtLeast(0)
+        val objectEndY = (camY.toInt() + radiusY).coerceAtMost(map.height - 1)
+        for (y in objectStartY..objectEndY) for (x in objectStartX..objectEndX) {
             val tile = map.tile(x, y) ?: continue
             val id = layerId(tile, 2, animationFrame)
             if (id < 0) continue
             val screenX = centerX + (x - camX) * tileWidth
             val screenY = centerY + (y - camY) * tileHeight
-            if (!visible(screenX, screenY)) continue
             val bitmap = frameFor(2, id, tile.area) ?: continue
             val offset = frameOffset(2, id, tile.area) ?: (0 to 0)
+            val drawX = screenX + offset.first
+            val drawY = screenY + tileHeight - bitmap.height + offset.second
+            if (drawX + bitmap.width < 0f || drawX > LOGICAL_WIDTH ||
+                drawY + bitmap.height < 0f || drawY > LOGICAL_HEIGHT) continue
             commands += DrawCommand(
                 sortY = screenY + tileHeight,
                 sortX = screenX + tileWidth / 2f,
                 stableOrder = stableOrder++,
                 bitmap = bitmap,
-                drawX = screenX + offset.first,
-                drawY = screenY + tileHeight - bitmap.height + offset.second,
+                drawX = drawX,
+                drawY = drawY,
                 alpha = if ((tile.animationFrame and 0x80) != 0) 160 else 255
             )
         }
