@@ -53,6 +53,23 @@ class SpriteAnimatorTest {
     }
 
     @Test
+    fun oneShotActionsHoldTheirLastFrameInsteadOfLooping() {
+        assertEquals(200, animator.frameOnce(0, HumanAnimation.HIT, 0L, 0L))
+        assertEquals(205, animator.frameOnce(0, HumanAnimation.HIT, 0L, 425L))
+        assertEquals(205, animator.frameOnce(0, HumanAnimation.HIT, 0L, 5_000L))
+        assertEquals(256, animator.frameOnce(7, HumanAnimation.HIT, 0L, 5_000L))
+        assertEquals(536, animator.frameOnce(0, HumanAnimation.DIE, 0L, 10_000L))
+    }
+
+    @Test
+    fun elapsedTimeDoesNotOverflowForExtremeClockValues() {
+        assertEquals(
+            205,
+            animator.frameOnce(0, HumanAnimation.HIT, Long.MIN_VALUE, Long.MAX_VALUE)
+        )
+    }
+
+    @Test
     fun clampsDirectionAndTreatsEarlierClockAsZeroElapsed() {
         assertEquals(56, animator.frame(99, HumanAnimation.STAND, 500L, 100L))
         assertEquals(0, animator.frame(-1, HumanAnimation.STAND, 0L, 0L))
