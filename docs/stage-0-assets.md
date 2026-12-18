@@ -32,12 +32,12 @@
 - 这些入口已从源文件确认，但头结构字段、偏移计算、像素格式、透明规则和版本分支仍需按完整函数体逐字段核验，不能仅凭二手格式说明编码。
 - 当前阶段不得默认使用 WZL/WZX，也不得启用自动探测的其他格式分支；如原始源码或用户指定资源实证冲突，先停下来列证据，不做静默兼容。
 
-## MAP 读取契约状态
+## MAP 读取契约状态\n\n- `MapUnit.pas:31-37` 声明 `TMapHeader` 为 packed record：宽、高各 Word，标题 `String[16]`，更新日期 `TDateTime`，保留字节数组 `[0..22]`。声明字段的实际总字节数需按 Delphi ShortString 布局核算并与真实 MAP 样例核对；源码注释中 Reserved 的字节注释与数组边界存在不一致，不能仅按注释断言文件头长度。\n- `MapUnit.pas:38-47` 的 `TMapInfo` 是 packed record；地图单元字段按原声明逐字节移植。
 
 - MapUnit.pas 声明 `TMapInfo` 为 packed record，字段包括 `wBkImg`、`wMidImg`、`wFrImg`、`btDoorIndex`、`btDoorOffset`、`btAniFrame`、`btAniTick`、`btArea` 等。
 - `TMap.CanMove` 使用背景/前景图索引高位和门状态判定是否可走。
 - `LoadMap` 更新当前地图与地图窗口位置。
-- 地图文件头长度、格子数组读入顺序、地图目录和地图名映射尚未从读取函数完整核实，均为 `TODO_SOURCE_VERIFY`。
+- 地图文件头总长度、格子数组读入顺序、地图目录和地图名映射尚未从读取函数完整核实，均为 `TODO_SOURCE_VERIFY`。
 
 ## 启动资源扫描输出要求
 
