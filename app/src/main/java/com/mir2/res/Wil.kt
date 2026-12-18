@@ -119,8 +119,8 @@ object Wil {
             RandomAccessFile(library.file, "r").use { raf ->
                 raf.seek(offset.toLong())
                 val width = readShortLE(raf); val height = readShortLE(raf)
-                readShortLE(raf) // hotX, queried separately by frameMeta
-                readShortLE(raf) // hotY
+                readShortLE(raf)
+                readShortLE(raf)
                 if (library.btVersion == 0) readIntLE(raf)
                 require(width in 1..MAX_DIMENSION && height in 1..MAX_DIMENSION) {
                     "WIL invalid frame dimensions index=$frameIndex ${width}x$height"
@@ -133,24 +133,7 @@ object Wil {
                 }
                 val raw = ByteArray(byteCount.toInt())
                 raf.readFully(raw)
-                val pixels = IntArray(width * height)
-                for (y in 0 until height) {
-                    val srcRow = (height - 1 - y) * rowBytes
-                    for (x in 0 until width) {
-                        pixels[y * width + x] = if (bpp == 8) {
-                            library.palette[raw[srcRow + x].toInt() and 0xff]
-                        } else {
-                            val at = srcRow + x * 2
-                            val value = (raw[at].toInt() and 0xff) or ((raw[at + 1].toInt() and 0xff) shl 8)
-                            if (value == 0) 0x00000000 else {
-                                val red = ((value ushr 11) and 0x1f) * 255 / 31
-                                val green = ((value ushr 5) and 0x3f) * 255 / 63
-                                val blue = (value and 0x1f) * 255 / 31
-                                argb(255, red, green, blue)
-                            }
-                        }
-                    }
-                }
+                val pixels = decodePixels(library, width, height, raw)
                 Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
                     setPixels(pixels, 0, width, 0, 0, width, height)
                 }
@@ -159,6 +142,34 @@ object Wil {
             Log.e(TAG, "WIL decode failed file=${library.file.name} frame=$frameIndex", t)
             null
         }
+    }
+
+    internal fun decodePixels(library: WilLibrary, width: Int, height: Int, raw: ByteArray): IntArray {
+        require(width in 1..MAX_DIMENSION && height in 1..MAX_DIMENSION)
+        val bpp = if (library.colorCount > 256) 16 else 8
+        val rowBytes = (((width * bpp) + 31) / 32) * 4
+        require(raw.size.toLong() == rowBytes.toLong() * height) {
+            "WIL pixel payload size mismatch expected=${rowBytes * height} actual=${raw.size}"
+        }
+        val pixels = IntArray(width * height)
+        for (y in 0 until height) {
+            val srcRow = (height - 1 - y) * rowBytes
+            for (x in 0 until width) {
+                pixels[y * width + x] = if (bpp == 8) {
+                    library.palette[raw[srcRow + x].toInt() and 0xff]
+                } else {
+                    val at = srcRow + x * 2
+                    val value = (raw[at].toInt() and 0xff) or ((raw[at + 1].toInt() and 0xff) shl 8)
+                    if (value == 0) 0 else {
+                        val red = ((value ushr 11) and 0x1f) * 255 / 31
+                        val green = ((value ushr 5) and 0x3f) * 255 / 63
+                        val blue = (value and 0x1f) * 255 / 31
+                        argb(255, red, green, blue)
+                    }
+                }
+            }
+        }
+        return pixels
     }
 
     fun frameMeta(library: WilLibrary, frameIndex: Int): WilFrameMeta? {
