@@ -116,14 +116,22 @@ class SceneGame(
 
     override fun draw(canvas: Canvas) {
         val activeMapRenderer = mapRenderer
+        val playerSprite = frameForLibrary("Hum", 0)
+        val playerOffset = frameOffsetForLibrary("Hum", 0) ?: (0 to 0)
         if (activeMapRenderer != null) {
-            activeMapRenderer.draw(canvas, playerX, playerY)
+            activeMapRenderer.draw(
+                canvas,
+                playerX,
+                playerY,
+                MapSceneRenderer.PlayerSprite(playerX, playerY, playerSprite, playerOffset.first, playerOffset.second)
+            )
         } else {
             canvas.drawColor(Color.BLACK)
             paint.color = Color.rgb(220, 195, 150)
             paint.textSize = 18f
             paint.textAlign = Paint.Align.CENTER
             canvas.drawText("比奇地图资源尚未加载", 480f, 270f, paint)
+            canvas.drawCircle(480f, 270f, 13f, paint)
             paint.textAlign = Paint.Align.LEFT
         }
         objectLayer.draw(canvas) { target, payload -> (payload as? Drawable)?.draw(target) }
