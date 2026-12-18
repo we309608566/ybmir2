@@ -42,9 +42,16 @@ class Gate(private val dbWorld: World) {
                 try {
                     val request = MovementCodec.decodeRequest(frame.payload)
                     val moved = dbWorld.move(session, request.x, request.y, request.running)
-                    if (moved == null) send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("移动被拒绝：未进入地图、超出步长或地形阻挡"))
-                    else dbWorld.sendMove(channel, frame.sequence, moved.x, moved.y)
+                    if (moved == null) {
+                        session.character?.let { current ->
+                            dbWorld.sendMove(channel, frame.sequence, current.x, current.y)
+                        }
+                        send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("移动被拒绝：坐标越界、步长超限、移动过快或关闭的门阻挡"))
+                    } else dbWorld.sendMove(channel, frame.sequence, moved.x, moved.y)
                 } catch (t: IllegalArgumentException) {
+                    session.character?.let { current ->
+                        dbWorld.sendMove(channel, frame.sequence, current.x, current.y)
+                    }
                     send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("MOVE 参数无效"))
                 }
             }
