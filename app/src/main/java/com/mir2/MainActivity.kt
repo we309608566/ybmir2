@@ -368,6 +368,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 frameStore = bundle.frames
                 mapRenderer = bundle.mapRenderer
                 gameScene?.updateMapRenderer(bundle.mapRenderer)
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                throw t
             } catch (t: Throwable) {
                 resourceLoadAttempted = false
                 Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/data and /sdcard/mir2/map", t)
@@ -375,17 +377,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
-    private fun preloadUiFrames(frames: WilFrameStore) {
-        frames.preload("ChrSel", listOf(22, 0, 60, 100, 140))
-        frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69, 70, 73, 74, 75, 76, 77, 78, 81))
-        frames.preload("Prguse2", listOf(256, 286))
-        frames.preload("ui3", listOf(0))
+    private suspend fun preloadUiFrames(frames: WilFrameStore) {
+        val coroutineContext = currentCoroutineContext()
+        fun continueLoading(): Boolean {
+            coroutineContext.ensureActive()
+            return true
+        }
+        frames.preload("ChrSel", listOf(22, 0, 60, 100, 140), ::continueLoading)
+        frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69, 70, 73, 74, 75, 76, 77, 78, 81), ::continueLoading)
+        frames.preload("Prguse2", listOf(256, 286), ::continueLoading)
+        frames.preload("ui3", listOf(0), ::continueLoading)
         val humanActionFrames = (0..7).flatMap { direction ->
             (0 until 4).map { direction * 8 + it } +
                 (0 until 6).map { 64 + direction * 8 + it } +
                 (0 until 6).map { 128 + direction * 8 + it }
         }
-        frames.preload("Hum", humanActionFrames)
+        frames.preload("Hum", humanActionFrames, ::continueLoading)
     }
 
     @Synchronized
