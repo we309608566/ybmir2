@@ -3,6 +3,10 @@ package com.mir2.server
 import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
+import java.security.SecureRandom
+import java.util.Base64
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 class Db(file: File = File("mir2-server.db")) : AutoCloseable {
     private val connection: Connection
@@ -19,11 +23,11 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
 
     @Synchronized
     fun registerAccount(account: String, password: String): Boolean {
-        if (account.isBlank() || password.isBlank() || account.length > 32 || password.length > 64) return false
+        if (account.isBlank() || password.length !in 6..64 || account.length > 32) return false
         return try {
             connection.prepareStatement("INSERT INTO accounts(name,password) VALUES(?,?)").use { ps ->
                 ps.setString(1, account)
-                ps.setString(2, password)
+                ps.setString(2, hashPassword(password))
                 ps.executeUpdate() == 1
             }
         } catch (_: java.sql.SQLException) {
@@ -33,22 +37,67 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
 
     @Synchronized
     fun changePassword(account: String, oldPassword: String, newPassword: String): Boolean {
-        if (newPassword.isBlank() || newPassword.length > 64) return false
-        return connection.prepareStatement("UPDATE accounts SET password=? WHERE name=? AND password=?").use { ps ->
-            ps.setString(1, newPassword)
+        if (newPassword.length !in 6..64) return false
+        val stored = connection.prepareStatement("SELECT password FROM accounts WHERE name=?").use { ps ->
+            ps.setString(1, account)
+            ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+        } ?: return false
+        if (!verifyPassword(oldPassword, stored)) return false
+        return connection.prepareStatement("UPDATE accounts SET password=? WHERE name=?").use { ps ->
+            ps.setString(1, hashPassword(newPassword))
             ps.setString(2, account)
-            ps.setString(3, oldPassword)
             ps.executeUpdate() == 1
         }
     }
 
     @Synchronized
     fun authenticate(account: String, password: String): Boolean {
-        connection.prepareStatement("SELECT 1 FROM accounts WHERE name=? AND password=?").use { ps ->
+        val stored = connection.prepareStatement("SELECT password FROM accounts WHERE name=?").use { ps ->
             ps.setString(1, account)
-            ps.setString(2, password)
-            ps.executeQuery().use { rs -> return rs.next() }
+            ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+        } ?: return false
+        if (!verifyPassword(password, stored)) return false
+        // Upgrade the seeded/legacy plaintext account record after its first successful login.
+        if (!stored.startsWith("pbkdf2$")) {
+            connection.prepareStatement("UPDATE accounts SET password=? WHERE name=?").use { ps ->
+                ps.setString(1, hashPassword(password))
+                ps.setString(2, account)
+                ps.executeUpdate()
+            }
         }
+        return true
+    }
+
+    private fun hashPassword(password: String): String {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val spec = PBEKeySpec(password.toCharArray(), salt, PBKDF2_ITERATIONS, HASH_BITS)
+        val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        spec.clearPassword()
+        return "pbkdf2$" + PBKDF2_ITERATIONS + "$" +
+            Base64.getEncoder().withoutPadding().encodeToString(salt) + "$" +
+            Base64.getEncoder().withoutPadding().encodeToString(hash)
+    }
+
+    private fun verifyPassword(password: String, stored: String): Boolean {
+        if (!stored.startsWith("pbkdf2$")) return stored == password
+        return try {
+            val parts = stored.split('$')
+            if (parts.size != 4 || parts[1].toInt() !in 10_000..1_000_000) return false
+            val iterations = parts[1].toInt()
+            val salt = Base64.getDecoder().decode(parts[2])
+            val expected = Base64.getDecoder().decode(parts[3])
+            val spec = PBEKeySpec(password.toCharArray(), salt, iterations, expected.size * 8)
+            val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            spec.clearPassword()
+            java.security.MessageDigest.isEqual(expected, actual)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private companion object {
+        const val PBKDF2_ITERATIONS = 120_000
+        const val HASH_BITS = 256
     }
 
     @Synchronized
