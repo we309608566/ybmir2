@@ -8,10 +8,10 @@ import com.mir2.shared.MovementCodec
 
 class World(private val db: Db, private val collisionMap: CollisionMap? = null) {
     data class Session(
-        var account: String? = null,
-        var character: Db.Character? = null,
-        var lastMoveNanos: Long = 0L,
-        var inGame: Boolean = false
+        @Volatile var account: String? = null,
+        @Volatile var character: Db.Character? = null,
+        @Volatile var lastMoveNanos: Long = 0L,
+        @Volatile var inGame: Boolean = false
     )
     private val sessions = ConcurrentHashMap<String, Session>()
     private val connections = ConcurrentHashMap<String, SocketChannel>()
@@ -136,6 +136,7 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
         return true
     }
 
+    @Synchronized
     fun move(session: Session, direction: Int, x: Int, y: Int, running: Boolean): Db.Character? {
         if (!session.inGame) return null
         val character = session.character ?: return null
