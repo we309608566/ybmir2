@@ -78,3 +78,37 @@
 ## 用户侧资源准备要求
 
 请保持本地原始资源目录为 `mir2/`，不要改名成 `assets`。阶段 0 源码映射与协议核验可以先继续；在阶段 2 前必须让构建/运行环境能读取该目录并生成实际文件清单与哈希。
+
+## 指定 HTML5 项目：本地启动与素材加载参考（只作两项辅助参考）
+
+参考边界：仅使用用户指定的 `we309608566/mir2-client-js`（与其 README 明确链接的 `Umsp-netty`、`WebAppLauncher`）核对本地服务端集成方式和十周年素材组织/加载方式。此处内容不替代 Delphi 原版协议和素材格式。
+
+### 服务端与离线启动器：已核实的边界
+
+- HTML5 仓库 `readme.md` 明确将客户端标为 Egret(JavaScript)，服务端标为独立 `umsp` Java 项目，并链接 `https://gitee.com/geliang/Umsp-netty`；“离线体验”链接到 `https://gitee.com/geliang/WebAppLauncher`。
+- 客户端 `Basic/src/efinal/UmspManager.ts` 创建 `UmspClient`，调用 `login(userID, token, gameID, callback, networkListener, env)`；客户端使用网络 SDK 连接服务端，不是在该客户端类中直接实例化或启动 Java 服务端进程。
+- `libs/umsp/umsp.js` 内置多个环境地址：`LocalConf` 指向 `ws://127.0.0.1:8888/ws` 与 `http://127.0.0.1:8080`；`fluttergo` 环境则指向远程 `118.24.53.22:8888` 和 `fluttergo.com`。`Basic/src/efinal/GameData.ts` 当前默认 `env="fluttergo"`。因此客户端代码支持连接本机部署服务，但当前默认配置实际选择远端环境。
+- `Umsp-netty` README 将其描述为 CS 结构：服务端 Java/Netty，客户端跨平台；并说明服务端可由 IDEA/Eclipse 打开、本地依赖可离线运行，四个 JAR 可分开部署。其 README 说明支持 TCP/WebSocket/KCP 等接入方式。
+- `WebAppLauncher` README 明确说明它是 NW.js 桌面 Web 打包器：把 HTML/JS/CSS 放入 package 目录，NW.js 内置 Chromium+Node.js，再用本地 HTTP 静态资源服务器运行网页。它不是游戏业务服务端，也不是把 Umsp Java 服务端合并进客户端进程。
+- 因此当前可证实的“本地化”是：WebAppLauncher 本地承载 H5 静态网页，Umsp Java 服务端可独立本地部署，客户端把连接环境切换到 LocalConf；并无证据证明二者被合并为一个进程或单个桌面包。Android 新项目应采用“本地服务端独立生命周期 + 客户端 loopback/本地网络连接”的方式作为研究线索，不复制 NW.js 桌面容器。
+
+证据入口：
+- [HTML5 readme.md](https://github.com/we309608566/mir2-client-js/blob/master/readme.md)
+- [UmspManager.ts](https://github.com/we309608566/mir2-client-js/blob/master/Basic/src/efinal/UmspManager.ts)
+- [GameData.ts](https://github.com/we309608566/mir2-client-js/blob/master/Basic/src/efinal/GameData.ts)
+- [umsp.js](https://github.com/we309608566/mir2-client-js/blob/master/libs/umsp/umsp.js)
+- [Umsp-netty README](https://gitee.com/geliang/Umsp-netty)
+- [WebAppLauncher README](https://gitee.com/geliang/WebAppLauncher)
+
+### 十周年素材组织与加载：已核实的部分
+
+- GitHub 镜像树固定于 `master` commit `695c237376f770d0e7a4fd5e1dfe15f7ea426589`，递归树返回 452 项，`truncated=false`。树内可见 `Basic/resource/mir2/ui/login/login.png` + `login.json`，`Basic/resource/mir2/ui/ChrSel/` 下职业/性别角色动画 JSON 与纹理 PNG，以及 `Basic/resource/mir2/wav/` 声音文件。
+- `Basic/resource/default.res.json` 是 Egret RES 资源清单，按资源名、URL、类型和 group 组织；预加载组包含登录图集、角色选择动画 JSON/PNG、声音等。登录图集子键可见 `login_50`、`login_60`、`login_63`、`login_65` 等。
+- `Basic/resource/mir2/ui/login/login.json` 将图集帧名映射到 PNG 的 `x/y/w/h/offX/offY/sourceW/sourceH`；这是一套 PNG 图集裁切描述，不是 Delphi WIL/WIX 的二进制索引格式。
+- `Basic/src/Main.ts` 加载 `resource/default.res.json` 并加载 `preload` group；`ResourceUtils.ts` 通过 RES 取纹理或从 SpriteSheet 取子图；`ImageLoader.ts` 从资源缓存取图片并可按 `#subkey` 动态创建子纹理。
+- `Basic/src/efinal/FileLoader.ts` 使用 Egret URLLoader 读取文本/XML；`TileMap.ts` 解析 TMX 图层和 tileset。其地图渲染函数存在硬编码外部图片 URL `http://118.24.53.22:11111/`，不能复制到本项目，违反素材不得联网下载的硬约束。
+- 该 GitHub 镜像不是完整的数 GB 客户端资源库：README 明确称完整客户端文件很大并迁移到 Gitee。当前可见树只是镜像中的部分资源，不等于用户本地 `mir2/` 的完整十周年素材清单。
+- 上述 PNG/JSON atlas 可参考资源清单、图集裁切、动画元数据的组织思路；不能将它作为原版 WIL/WIX 格式证据，也不能把 PNG/JSON 资源直接替代用户本地原始素材。
+
+**实施约束：**新项目只从本地 `mir2/` 白名单读取。可借鉴 Egret 的 manifest→group→texture/atlas 分层，但要由 Delphi 原版资源读取代码确定真实二进制格式、帧偏移、透明规则与动画语义。任何远程 URL、在线 RES 下载或示例图均不得进入正式资源管线。
+
