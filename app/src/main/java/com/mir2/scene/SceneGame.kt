@@ -50,8 +50,18 @@ class SceneGame(
         lastPreloadRegion = null
         miniMap = value?.map?.let { MiniMap(it) }
         value?.map?.let { map ->
-            playerX = playerX.coerceIn(0f, (map.width - 1).coerceAtLeast(0).toFloat())
-            playerY = playerY.coerceIn(0f, (map.height - 1).coerceAtLeast(0).toFloat())
+            val spawn = map.nearestPassable(playerX.toInt(), playerY.toInt())
+            if (spawn != null) {
+                playerX = spawn.x
+                playerY = spawn.y
+                lastSentX = spawn.x.toInt()
+                lastSentY = spawn.y.toInt()
+                statusText = ""
+            } else {
+                playerX = playerX.coerceIn(0f, (map.width - 1).coerceAtLeast(0).toFloat())
+                playerY = playerY.coerceIn(0f, (map.height - 1).coerceAtLeast(0).toFloat())
+                statusText = "出生点附近没有可通行位置"
+            }
         }
         requestMapPreload()
     }
@@ -204,8 +214,14 @@ class SceneGame(
         mapRenderer?.advanceAnimation()
         pendingServerPosition.getAndSet(null)?.let { server ->
             val map = mapRenderer?.map
-            val targetX = server.x.toFloat().coerceIn(0f, (map?.width?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
-            val targetY = server.y.toFloat().coerceIn(0f, (map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
+            val target = if (map != null) map.nearestPassable(server.x, server.y) else
+                com.mir2.res.MapPosition(server.x.toFloat().coerceIn(0f, 255f), server.y.toFloat().coerceIn(0f, 255f))
+            if (target == null) {
+                statusText = "服务器位置不可通行，已忽略异常坐标"
+                return@let
+            }
+            val targetX = target.x
+            val targetY = target.y
             val dx = targetX - playerX
             val dy = targetY - playerY
             // Large corrections (teleports/initial spawn) are authoritative immediately.
