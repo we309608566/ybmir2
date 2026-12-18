@@ -3,6 +3,7 @@ package com.mir2.net
 import android.util.Log
 import com.mir2.shared.Protocol
 import com.mir2.shared.MovementCodec
+import com.mir2.shared.CharacterListCodec
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
@@ -85,22 +86,9 @@ class LoginFlow(
             }
             Protocol.Command.CHARACTER_LIST -> {
                 try {
-                    val input = java.io.DataInputStream(frame.payload.inputStream())
-                    val count = input.readUnsignedShort()
-                    val selectedIndex = input.readUnsignedShort()
-                    require(count <= 3) { "Character list exceeds account limit" }
-                    val parsed = ArrayList<CharacterPreview>(count)
-                    repeat(count) {
-                        fun readText(): String {
-                            val length = input.readUnsignedShort()
-                            val bytes = ByteArray(length)
-                            input.readFully(bytes)
-                            return bytes.toString(Charsets.UTF_8)
-                        }
-                        parsed += CharacterPreview(readText(), readText(), readText().toInt())
-                    }
-                    characterList = parsed
-                    characterPreview = parsed.getOrNull(selectedIndex)
+                    val decoded = CharacterListCodec.decode(frame.payload)
+                    characterList = decoded.characters.map { CharacterPreview(it.name, it.job, it.level) }
+                    characterPreview = decoded.selected?.let { CharacterPreview(it.name, it.job, it.level) }
                 } catch (t: Throwable) {
                     Log.e(TAG, "Invalid CHARACTER_LIST payload bytes=${frame.payload.size}", t)
                     characterList = emptyList()
