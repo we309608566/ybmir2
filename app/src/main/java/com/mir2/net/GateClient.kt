@@ -216,7 +216,15 @@ class GateClient(
     }
 
     private fun dispatchFrames(buffer: ByteBuffer) {
-        Protocol.readAvailable(buffer).forEach(onFrame)
+        for (frame in Protocol.readAvailable(buffer)) {
+            try {
+                onFrame(frame)
+            } catch (t: Throwable) {
+                // Keep transport alive if one application-level frame handler fails;
+                // subsequent frames in the same read must still be dispatched.
+                Log.e(TAG, "Gate frame handler failed command=${frame.command}", t)
+            }
+        }
     }
 
     companion object { private const val TAG = "Mir2GateClient" }
