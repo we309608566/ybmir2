@@ -79,15 +79,30 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
         session.lastMoveNanos = 0L
         return db.character(account, name).also { session.character = it }
     }
-    fun move(session: Session, x: Int, y: Int, running: Boolean): Db.Character? {
+    fun move(session: Session, x: Int, y: Int, running: Boolean, direction: Int? = null): Db.Character? {
         val character = session.character ?: return null
         val maxX = (collisionMap?.width?.minus(1) ?: 255).coerceAtLeast(0)
         val maxY = (collisionMap?.height?.minus(1) ?: 255).coerceAtLeast(0)
         if (x !in 0..maxX || y !in 0..maxY) return null
         val nx = x
         val ny = y
+        val dx = nx - character.x
+        val dy = ny - character.y
         val maxStep = if (running) 2 else 1
-        if (kotlin.math.abs(nx - character.x) > maxStep || kotlin.math.abs(ny - character.y) > maxStep) return null
+        if (kotlin.math.abs(dx) > maxStep || kotlin.math.abs(dy) > maxStep) return null
+        if (dx != 0 || dy != 0) {
+            if (direction != null) {
+                if (direction !in 0..7) return null
+                val directionSigns = arrayOf(
+                    0 to -1, 1 to -1, 1 to 0, 1 to 1,
+                    0 to 1, -1 to 1, -1 to 0, -1 to -1
+                )[direction]
+                if ((dx.sign() != 0 && dx.sign() != directionSigns.first) ||
+                    (dy.sign() != 0 && dy.sign() != directionSigns.second) ||
+                    (directionSigns.first == 0 && dx != 0) ||
+                    (directionSigns.second == 0 && dy != 0)) return null
+            }
+        }
         if (collisionMap != null && !collisionMap.isWalkable(nx, ny)) return null
         if (nx != character.x || ny != character.y) {
             val now = System.nanoTime()
