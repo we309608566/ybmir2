@@ -20,15 +20,19 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
     fun tile(x: Int, y: Int): SmTile? =
         if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
 
-    /** MAP passability uses the 0x8000 background/foreground block flags plus closed-door state. */
+    /** Terrain collision only; door state is evaluated separately. */
     fun isWalkable(x: Int, y: Int): Boolean = tile(x, y)?.let { cell ->
-        val blockedBackground = (cell.background and 0x8000) != 0
-        val blockedForeground = (cell.foreground and 0x8000) != 0
-        !blockedBackground && !blockedForeground
+        (cell.background and 0x8000) == 0 && (cell.foreground and 0x8000) == 0
     } ?: false
 
+    fun isDoorPassable(x: Int, y: Int): Boolean = tile(x, y)?.let { cell ->
+        (cell.doorIndex and 0x80) == 0 || (cell.doorOffset and 0x80) != 0
+    } ?: false
+
+    fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorPassable(x, y)
+
     fun canTraverse(fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
-        if (tile(fromX, fromY) == null || tile(toX, toY) == null) return false
+        if (!isPassable(fromX, fromY) || !isPassable(toX, toY)) return false
         var x = fromX
         var y = fromY
         val dx = kotlin.math.abs(toX - fromX)
@@ -49,8 +53,8 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
                 y += stepY
             }
             if (x != oldX && y != oldY &&
-                (!isWalkable(x, oldY) || !isWalkable(oldX, y))) return false
-            if (!isWalkable(x, y)) return false
+                (!isPassable(x, oldY) || !isPassable(oldX, y))) return false
+            if (!isPassable(x, y)) return false
         }
         return true
     }
