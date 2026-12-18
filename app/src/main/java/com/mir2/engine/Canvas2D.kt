@@ -38,6 +38,12 @@ class Canvas2D {
         return ((x - offsetX) / scale) to ((y - offsetY) / scale)
     }
 
+    /** Keep an active drag inside the authored scene while it crosses the letterbox edge. */
+    fun toLogicalClamped(x: Float, y: Float, viewWidth: Int, viewHeight: Int): Pair<Float, Float> {
+        val (logicalX, logicalY) = toLogical(x, y, viewWidth, viewHeight)
+        return logicalX.coerceIn(0f, LOGICAL_WIDTH) to logicalY.coerceIn(0f, LOGICAL_HEIGHT)
+    }
+
     companion object {
         const val LOGICAL_WIDTH = 960f
         const val LOGICAL_HEIGHT = 540f
