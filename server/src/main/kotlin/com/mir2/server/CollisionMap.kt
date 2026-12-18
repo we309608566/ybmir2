@@ -53,8 +53,7 @@ class CollisionMap private constructor(
                         val foreground = readU16LE(raf)
                         val doorIndex = raf.read()
                         val doorOffset = raf.read()
-                        val tail = ByteArray(4)
-                        raf.readFully(tail)
+                        raf.readFully(ByteArray(4))
                         require(doorIndex >= 0 && doorOffset >= 0) {
                             "Collision metadata EOF at cell=($x,$y) file=${file.name}"
                         }
