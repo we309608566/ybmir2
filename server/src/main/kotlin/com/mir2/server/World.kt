@@ -76,8 +76,10 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     }
     fun selectCharacter(session: Session, name: String): Db.Character? {
         val account = session.account ?: return null
+        val selected = db.character(account, name) ?: return null
         session.lastMoveNanos = 0L
-        return db.character(account, name).also { session.character = it }
+        session.character = selected
+        return selected
     }
     fun move(session: Session, x: Int, y: Int, running: Boolean, direction: Int? = null): Db.Character? {
         val character = session.character ?: return null
