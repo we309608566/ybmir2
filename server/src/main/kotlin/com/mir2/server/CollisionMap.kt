@@ -64,7 +64,7 @@ class CollisionMap private constructor(
                         val foreground = readU16LE(raf)
                         val doorIndex = raf.read()
                         val doorOffset = raf.read()
-                        raf.readFully(ByteArray(4))
+                        require(raf.skipBytes(4) == 4) { "Truncated TMapInfo metadata in ${file.name}" }
                         require(doorIndex >= 0 && doorOffset >= 0) {
                             "Collision metadata EOF at cell=($x,$y) file=${file.name}"
                         }
