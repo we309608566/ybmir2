@@ -28,6 +28,23 @@ class PicDecoderTest {
     }
 
     @Test
+    fun rejectsCompressedFramePayloadThatWouldOverlapTheNextIndexedFrame() {
+        val file = File.createTempFile("mir2-compressed-boundary", ".wzl")
+        try {
+            file.writeBytes(ByteArray(64))
+            val header = WzlFrameHeader(
+                false, 2, 1, 0, 0, 8, 0, 16,
+                payloadCapacity = 4
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                PicDecoder.readFramePayload(file, header, minimumSize = 2, maximumSize = 4)
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun decompressesZlibFramePayload() {
         val expected = byteArrayOf(1, 2, 3, 4, 0, 0, 0, 0)
         val compressed = ByteArrayOutputStream().also { output ->
