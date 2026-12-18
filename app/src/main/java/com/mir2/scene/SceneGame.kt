@@ -20,7 +20,14 @@ class SceneGame(
 ) : Scene {
     @Volatile private var mapRenderer: MapSceneRenderer? = mapRenderer
     @Volatile private var miniMap: MiniMap? = mapRenderer?.map?.let { MiniMap(it) }
-    fun updateMapRenderer(value: MapSceneRenderer?) { mapRenderer = value; miniMap = value?.map?.let { MiniMap(it) } }
+    fun updateMapRenderer(value: MapSceneRenderer?) {
+        mapRenderer = value
+        miniMap = value?.map?.let { MiniMap(it) }
+        value?.map?.let { map ->
+            playerX = playerX.coerceIn(0f, (map.width - 1).coerceAtLeast(0).toFloat())
+            playerY = playerY.coerceIn(0f, (map.height - 1).coerceAtLeast(0).toFloat())
+        }
+    }
 
     val joystick = HudJoystick()
     val walkRun = WalkRunToggle()
