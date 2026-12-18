@@ -147,6 +147,11 @@ class LoginFlow(
         sendAccountCommand(Protocol.Command.CREATE_CHAR, encodeStrings(name, job))
     }
 
+    fun deleteCharacter(name: String) {
+        require(name.isNotBlank()) { "角色名称不能为空" }
+        sendAccountCommand(Protocol.Command.DELETE_CHAR, encodeStrings(name))
+    }
+
     fun register(account: String, password: String) {
         require(account.isNotBlank() && password.isNotBlank()) { "账号和密码不能为空" }
         sendAccountCommand(Protocol.Command.REGISTER, encodeStrings(account, password))
@@ -168,6 +173,7 @@ class LoginFlow(
         onNotice(when (command) {
             Protocol.Command.REGISTER -> "正在注册账号…"
             Protocol.Command.CREATE_CHAR -> "正在创建角色…"
+            Protocol.Command.DELETE_CHAR -> "正在删除角色…"
             else -> "正在修改密码…"
         })
         gate.connect {
