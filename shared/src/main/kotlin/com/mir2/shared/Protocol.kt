@@ -16,7 +16,7 @@ object Protocol {
         MAP_INFO(5), LOGIN_OK(6), PLAYER_LIST(7), MAGIC_LIST(8),
         MOVE(9), CHAT(10), PING(11),
         REGISTER(12), CHANGE_PASSWORD(13), REGISTER_OK(14), CHANGE_PASSWORD_OK(15),
-        CREATE_CHAR(16), CHARACTER_LIST(17),
+        CREATE_CHAR(16), CHARACTER_LIST(17), DELETE_CHAR(18),
         ERROR(255);
 
         companion object {
