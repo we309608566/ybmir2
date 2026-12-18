@@ -453,7 +453,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     level = preview?.level ?: 1,
                     hasCharacter = preview != null,
                     onCreate = { showCreateCharacterDialog() },
-                    onDelete = { name -> showDeleteCharacterDialog(name) }
+                    onDelete = { name -> showDeleteCharacterDialog(name) },
+                    characters = loginFlow.characterList,
+                    onSelect = { name -> loginFlow.selectCharacter(name) }
                 ))
             }
             LoginFlow.State.IN_GAME -> {
