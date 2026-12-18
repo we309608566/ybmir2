@@ -23,6 +23,17 @@ class CollisionMap private constructor(
 
     fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorPassable(x, y)
 
+    /** Server TEnvirnoment.ArroundDoorOpened: closed doors exclude their surrounding 3x3 area. */
+    fun isDoorAreaOpen(x: Int, y: Int): Boolean {
+        if (x !in 0 until width || y !in 0 until height) return false
+        for (doorY in (y - 1).coerceAtLeast(0)..(y + 1).coerceAtMost(height - 1)) {
+            for (doorX in (x - 1).coerceAtLeast(0)..(x + 1).coerceAtMost(width - 1)) {
+                if (!isDoorPassable(doorX, doorY)) return false
+            }
+        }
+        return true
+    }
+
     companion object {
         private const val HEADER_BYTES = 52L
         private const val TILE_BYTES = 12L
