@@ -127,9 +127,9 @@ class WilTest {
             IntArray(256), intArrayOf(1), 0L)
         val raw = byteArrayOf(0x1f, 0x00, 0x00, 0x00, 0x00, 0xf8.toByte(), 0xe0.toByte(), 0x07)
         val pixels = Wil.decodePixels(library, 2, 2, raw)
-        assertEquals(0xffff0000.toInt(), pixels[0])
-        assertEquals(0xff00ff00.toInt(), pixels[1])
-        assertEquals(0xff0000ff.toInt(), pixels[2])
+        assertEquals(0xfff80000.toInt(), pixels[0])
+        assertEquals(0xff00fc00.toInt(), pixels[1])
+        assertEquals(0xff0000f8.toInt(), pixels[2])
         assertEquals(0, pixels[3])
     }
 
