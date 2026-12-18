@@ -21,7 +21,7 @@ fun main() {
             it.isFile && it.name.equals("0.map", ignoreCase = true)
         }
     }.firstOrNull() ?: java.io.File("mir2/map/0.map")
-    val collisionMap = CollisionMap.load(mapFile)
+    val collisionMap = requireNotNull(CollisionMap.load(mapFile)) { "Required local map file missing or invalid: ${mapFile.absolutePath}" }
     val world = World(db, collisionMap)
     val gate = Gate(world)
     val server = ServerSocketChannel.open()
