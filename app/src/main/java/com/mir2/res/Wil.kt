@@ -74,7 +74,7 @@ object Wil {
             }
             Header(title, count, colorCount, btVersion, palette, dataStart)
         }
-        val offsets = readWix(wixFile, h.count, h.version)
+        val offsets = readWix(wixFile, h.count)
         RandomAccessFile(wilFile, "r").use { raf ->
             offsets.forEachIndexed { i, offset ->
                 if (offset == 0) return@forEachIndexed
@@ -86,19 +86,17 @@ object Wil {
         return WilLibrary(wilFile, wixFile, h.title, h.count, h.colors, h.version, h.palette, offsets, h.dataStart)
     }
 
-    private fun readWix(file: File, expectedCount: Int, btVersion: Int): IntArray {
+    private fun readWix(file: File, expectedCount: Int): IntArray {
         RandomAccessFile(file, "r").use { raf ->
-            require(raf.length() >= 45L) { "WIX header truncated: ${file.name}" }
-            val magicBytes = ByteArray(5)
-            raf.readFully(magicBytes)
-            val isIndexLibrary = String(magicBytes, Charsets.ISO_8859_1) == "#INDX"
-            val countOffset = if (isIndexLibrary) 44L else 41L
-            raf.seek(countOffset)
+            // The 10th-anniversary WIX has a fixed 44-byte header.
+            // uint32 image count is at [44,48), followed immediately by uint32 offsets.
+            require(raf.length() >= 48L) { "WIX fixed header/count truncated: ${file.name}" }
+            raf.seek(44L)
             val count = readIntLE(raf)
             require(count == expectedCount) {
                 "WIX/WIL image count mismatch wix=$count wil=$expectedCount file=${file.name}"
             }
-            if (!isIndexLibrary && btVersion == 0) readIntLE(raf) // explicit version word
+            require(count in 1..MAX_IMAGES)
             val offsetsStart = raf.filePointer
             require(offsetsStart + count.toLong() * 4L <= raf.length()) {
                 "WIX offset table truncated file=${file.name} count=$count"
