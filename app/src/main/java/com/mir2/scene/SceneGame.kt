@@ -42,6 +42,7 @@ class SceneGame(
 
     fun updateMapRenderer(value: MapSceneRenderer?) {
         mapRenderer = value
+        lastPreloadRegion = null
         miniMap = value?.map?.let { MiniMap(it) }
         value?.map?.let { map ->
             playerX = playerX.coerceIn(0f, (map.width - 1).coerceAtLeast(0).toFloat())
