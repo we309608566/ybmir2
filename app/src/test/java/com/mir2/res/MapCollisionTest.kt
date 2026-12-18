@@ -46,5 +46,24 @@ class MapCollisionTest {
         assertTrue(map.canTraverse(2, 0, 3, 0))
     }
 
+
+    @Test
+    fun blockedDiagonalSlidesAlongOpenAxis() {
+        val tiles = Array(9) { SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0) }
+        tiles[1] = SmTile(0x8001, 0, 0, 0, 0, 0, 0, 0, 0)
+        val map = MapData(3, 3, tiles)
+        val result = map.resolveMovement(0.5f, 0.5f, 1.5f, 1.5f)
+        assertTrue(result.x < 1f)
+        assertEquals(1.5f, result.y, 0.001f)
+    }
+
+    @Test
+    fun resolvedMovementRemainsInsideMapBounds() {
+        val map = MapData(2, 2, Array(4) { SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0) })
+        val result = map.resolveMovement(0.5f, 0.5f, 5f, -2f)
+        assertEquals(1f, result.x, 0.001f)
+        assertEquals(0f, result.y, 0.001f)
+    }
+
     private fun mapOf(tile: SmTile) = MapData(1, 1, arrayOf(tile))
 }
