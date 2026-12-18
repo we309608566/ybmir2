@@ -25,8 +25,9 @@ class WorldMovementTest {
                 assertNotNull(world.selectCharacter(second, "OtherHero"))
                 assertNotNull(world.enterMap(first))
                 assertNotNull(world.enterMap(second))
-                assertNotNull(world.move(first, 2, 101, 100, running = false))
-                assertNull(world.move(second, 2, 101, 100, running = false))
+                assertNotNull(world.move(second, 2, 101, 100, running = false))
+                assertNull(world.move(first, 2, 101, 100, running = false))
+                assertNull(world.move(first, 2, 102, 100, running = true)) // running cannot cross the occupied intermediate tile
             }
         } finally {
             file.delete()
