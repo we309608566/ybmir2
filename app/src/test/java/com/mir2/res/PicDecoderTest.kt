@@ -17,10 +17,10 @@ class PicDecoderTest {
             file.writeBytes(ByteArray(64))
             val header = WzlFrameHeader(
                 false, 2, 2, 0, 0, 0, 0, 16,
-                payloadCapacity = 4
+                payloadCapacity = 3
             )
             assertThrows(IllegalArgumentException::class.java) {
-                PicDecoder.readFramePayload(file, header, expectedSize = 8)
+                PicDecoder.readFramePayload(file, header, minimumSize = 4, maximumSize = 8)
             }
         } finally {
             file.delete()
