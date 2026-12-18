@@ -58,9 +58,10 @@ class SceneGame(
                 lastSentY = spawn.y.toInt()
                 statusText = ""
             } else {
-                playerX = playerX.coerceIn(0f, (map.width - 1).coerceAtLeast(0).toFloat())
-                playerY = playerY.coerceIn(0f, (map.height - 1).coerceAtLeast(0).toFloat())
-                statusText = "出生点附近没有可通行位置"
+                // Do not clamp an invalid spawn onto the map edge: that edge may
+                // itself be blocked. Keep the last known coordinates and surface
+                // the map/spawn inconsistency instead of creating an illegal cell.
+                statusText = "出生点无效或附近没有可通行位置"
             }
         }
         requestMapPreload()
