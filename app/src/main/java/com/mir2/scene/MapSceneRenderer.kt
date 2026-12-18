@@ -11,6 +11,14 @@ import com.mir2.res.SmTile
 import kotlin.math.ceil
 import java.util.concurrent.atomic.AtomicInteger
 
+/** WIL HotX/HotY define the sprite origin relative to the actor's map position. */
+internal fun playerSpriteOrigin(
+    screenX: Float,
+    screenY: Float,
+    hotX: Int,
+    hotY: Int
+): Pair<Float, Float> = (screenX + hotX) to (screenY + hotY)
+
 /**
  * Renders the original 48x32 MAP cell grid. Ground and middle passes are drawn first;
  * foreground objects and the player are then merged into one Y-sorted painter pass.
@@ -146,8 +154,8 @@ class MapSceneRenderer(
                 // WIL HotX/HotY are the actor's draw origin offsets. The original
                 // client draws the frame at actor screen position + hotspot; do not
                 // additionally center or bottom-align the bitmap by its dimensions.
-                drawX = screenX + player.offsetX,
-                drawY = screenY + player.offsetY,
+                drawX = playerSpriteOrigin(screenX, screenY, player.offsetX, player.offsetY).first,
+                drawY = playerSpriteOrigin(screenX, screenY, player.offsetX, player.offsetY).second,
                 alpha = 255,
                 additiveBlend = false
             )
