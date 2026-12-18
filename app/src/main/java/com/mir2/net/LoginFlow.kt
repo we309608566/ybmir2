@@ -46,7 +46,13 @@ class LoginFlow(
     fun connectAndLogin(account: String = "123456", password: String = "123456") {
         require(account.isNotBlank()) { "账号不能为空" }
         require(password.isNotBlank()) { "密码不能为空" }
+        // A new authentication attempt must not inherit map/character state
+        // from a previous connection or partially completed login flow.
         lastErrorMessage = null
+        mapPosition = null
+        mapId = 0
+        characterPreview = null
+        characterList = emptyList()
         state = State.CONNECTING
         onState(state)
         gate.connect {
