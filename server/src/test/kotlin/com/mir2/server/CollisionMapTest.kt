@@ -32,7 +32,7 @@ class CollisionMapTest {
     }
 
     @Test
-    fun keepsDoorMetadataSeparateFromTerrainAndAppliesOriginalClosedDoorRadius() {
+    fun keepsTerrainAndDoorChecksSeparateAndUsesCellLocalDoorState() {
         val file = File.createTempFile("mir2-collision", ".map")
         try {
             RandomAccessFile(file, "rw").use { raf ->
@@ -53,10 +53,10 @@ class CollisionMapTest {
             }
             val map = CollisionMap.load(file)!!
             assertTrue(map.isWalkable(1, 1)) // CanWalk terrain flag is clear
-            assertFalse(map.isDoorAreaOpen(1, 1))
-            assertFalse(map.isDoorAreaOpen(2, 2)) // closed door blocks the surrounding 3x3
-            assertTrue(map.isDoorAreaOpen(3, 3)) // open door does not block
-            assertTrue(map.isDoorAreaOpen(3, 2))
+            assertFalse(map.isDoorPassable(1, 1))
+            assertTrue(map.isDoorPassable(2, 2)) // ordinary movement checks only the target cell
+            assertTrue(map.isDoorPassable(3, 3)) // open door does not block
+            assertTrue(map.isDoorPassable(3, 2))
             assertFalse(map.isWalkable(-1, 0))
             assertFalse(map.isPassable(1, 1))
         } finally { file.delete() }
