@@ -62,6 +62,44 @@ class WorldMovementTest {
         }
     }
     @Test
+    fun movementRespectsServerClosedDoorRadiusAroundTheDoorTile() {
+        val dbFile = File.createTempFile("mir2-door-radius", ".db")
+        val mapFile = File.createTempFile("mir2-door-radius", ".map")
+        try {
+            val width = 103
+            val height = 103
+            RandomAccessFile(mapFile, "rw").use { raf ->
+                raf.write(width and 0xff)
+                raf.write((width ushr 8) and 0xff)
+                raf.write(height and 0xff)
+                raf.write((height ushr 8) and 0xff)
+                raf.write(ByteArray(48))
+                for (x in 0 until width) for (y in 0 until height) {
+                    val cell = ByteArray(12)
+                    if (x == 101 && y == 101) {
+                        cell[6] = 0x80.toByte()
+                        cell[7] = 0 // closed door
+                    }
+                    raf.write(cell)
+                }
+            }
+            Db(dbFile).use { db ->
+                val world = World(db, CollisionMap.load(mapFile))
+                val session = world.session("door-radius")
+                assertTrue(world.login(session, "123456", "123456"))
+                assertNotNull(world.selectCharacter(session))
+                assertNotNull(world.enterMap(session))
+                assertNull(world.move(session, 2, 101, 100, running = false))
+                assertEquals(100, session.character?.x)
+                assertEquals(100, session.character?.y)
+            }
+        } finally {
+            dbFile.delete()
+            mapFile.delete()
+        }
+    }
+
+    @Test
     fun runningCannotSkipBlockedTilesOrCutBlockedDiagonalCorners() {
         val dbFile = File.createTempFile("mir2-world-path", ".db")
         val mapFile = File.createTempFile("mir2-world-path", ".map")
