@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 data class PlayerInfo(val name: String, val job: String, val level: Int, val hp: Int, val maxHp: Int, val mp: Int, val maxMp: Int)
-data class CharacterPreview(val name: String, val job: String, val level: Int)
+data class CharacterPreview(val name: String, val job: String, val level: Int, val gender: String = "男")
 
 class LoginFlow(
     private val gate: GateClient,
@@ -106,7 +106,7 @@ class LoginFlow(
                         input.readFully(bytes)
                         return bytes.toString(Charsets.UTF_8)
                     }
-                    CharacterPreview(readText(), readText(), readText().toInt())
+                    CharacterPreview(readText(), readText(), readText().toInt(), readText())
                 } catch (t: Throwable) {
                     Log.e(TAG, "Invalid SELECT_CHAR payload bytes=${frame.payload.size}", t)
                     null
@@ -163,9 +163,10 @@ class LoginFlow(
         gate.send(Protocol.Command.SELECT_CHAR, encodeStrings(name))
     }
 
-    fun createCharacter(name: String, job: String) {
+    fun createCharacter(name: String, job: String, gender: String = "男") {
         require(name.isNotBlank()) { "角色名称不能为空" }
-        sendAccountCommand(Protocol.Command.CREATE_CHAR, encodeStrings(name, job))
+        require(gender == "男" || gender == "女") { "角色性别无效" }
+        sendAccountCommand(Protocol.Command.CREATE_CHAR, encodeStrings(name, job, gender))
     }
 
     fun deleteCharacter(name: String) {
