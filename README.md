@@ -9,7 +9,7 @@ This repository contains the pure-Kotlin Android client, shared protocol module,
 - The client scans `data/` and `map/` recursively for matching `.wzl` + `.wzx` pairs; `.wix` files are detected as legacy indexes but are not used for the primary WZL path.
 - The app does not download, repack, or bundle game assets.
 - The server resolves map ID 0 from `mir2/map/0.map`, `../mir2/map/0.map`, or `/storage/emulated/0/mir2/map/0.map` (case-insensitive folder/file lookup).
-- MAP files use a 52-byte header and column-major 12-byte `TMapInfo` records. Current collision checks cover closed doors; full terrain/object blocking still needs the original server's separate collision rules.
+- MAP files use a 52-byte header and column-major 12-byte `TMapInfo` records. Collision checks honor the original map's blocked-background and blocked-foreground high bits plus the current closed-door flag; dynamic moving-object occupancy and the original door-state radius rule remain server-side follow-up work.
 
 ## Server
 
