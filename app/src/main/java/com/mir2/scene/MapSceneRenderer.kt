@@ -20,6 +20,8 @@ internal fun playerSpriteOrigin(
     hotY: Int
 ): Pair<Float, Float> = (screenX + hotX) to (screenY + hotY)
 
+internal data class MapScanBounds(val startX: Int, val endX: Int, val startY: Int, val endY: Int)
+
 /**
  * Renders the original 48x32 MAP cell grid. Ground and middle passes are drawn first;
  * foreground objects and the player are then merged into one Y-sorted painter pass.
@@ -114,10 +116,11 @@ class MapSceneRenderer(
         val commands = ArrayList<DrawCommand>()
         var stableOrder = 0
         // Tall trees/buildings can extend into view from cells below or beside the viewport.
-        val objectStartX = (camX.toInt() - radiusX - 4).coerceAtLeast(0)
-        val objectEndX = (camX.toInt() + radiusX + 4).coerceAtMost(map.width - 1)
-        val objectStartY = (camY.toInt() - radiusY - 10).coerceAtLeast(0)
-        val objectEndY = (camY.toInt() + radiusY).coerceAtMost(map.height - 1)
+        val objectBounds = foregroundScanBounds(map.width, map.height, camX, camY, radiusX, radiusY)
+        val objectStartX = objectBounds.startX
+        val objectEndX = objectBounds.endX
+        val objectStartY = objectBounds.startY
+        val objectEndY = objectBounds.endY
         for (y in objectStartY..objectEndY) for (x in objectStartX..objectEndX) {
             val tile = map.tile(x, y) ?: continue
             val id = layerId(tile, 2, animationFrame)
@@ -196,5 +199,36 @@ class MapSceneRenderer(
         private val ADDITIVE_BLEND = PorterDuffXfermode(PorterDuff.Mode.ADD)
         private const val LOGICAL_WIDTH = 960f
         private const val LOGICAL_HEIGHT = 540f
+
+        /** Shared foreground scan bounds so preloading and rendering cannot drift apart. */
+        internal fun foregroundScanBounds(
+            mapWidth: Int,
+            mapHeight: Int,
+            cameraX: Float,
+            cameraY: Float,
+            radiusX: Int = ceil(LOGICAL_WIDTH / 48f / 2f).toInt() + 2,
+            radiusY: Int = ceil(LOGICAL_HEIGHT / 32f / 2f).toInt() + 2
+        ): MapScanBounds = MapScanBounds(
+            startX = (cameraX.toInt() - radiusX - 4).coerceAtLeast(0),
+            endX = (cameraX.toInt() + radiusX + 4).coerceAtMost(mapWidth - 1),
+            startY = (cameraY.toInt() - radiusY - 10).coerceAtLeast(0),
+            endY = (cameraY.toInt() + radiusY).coerceAtMost(mapHeight - 1)
+        )
+
+        /** Camera clamping is shared with the preloader, including small maps and map edges. */
+        internal fun cameraCenter(
+            mapWidth: Int,
+            mapHeight: Int,
+            playerX: Float,
+            playerY: Float
+        ): Pair<Float, Float> {
+            val viewTilesX = LOGICAL_WIDTH / 48f
+            val viewTilesY = LOGICAL_HEIGHT / 32f
+            val camX = if (mapWidth <= viewTilesX) (mapWidth - 1) / 2f
+                else playerX.coerceIn(viewTilesX / 2f, mapWidth - viewTilesX / 2f)
+            val camY = if (mapHeight <= viewTilesY) (mapHeight - 1) / 2f
+                else playerY.coerceIn(viewTilesY / 2f, mapHeight - viewTilesY / 2f)
+            return camX to camY
+        }
     }
 }
