@@ -15,7 +15,7 @@ The Android scene layer now asks the local WZL frame store for the original UI f
 | Character-create button | `Prguse` | 69 | Opens class/name dialog |
 | Character-delete button | `Prguse` | 70 | Opens deletion confirmation |
 | Default character preview | `ChrSel` | 60 | Preview only; selected character appearance still needs server appearance fields |
-| In-game controlled actor | `Hum` | 0 | Initial static frame probe; full action/direction animation requires appearance and action-table data |
+| In-game controlled actor | `Hum` | 0–7 | Provisional eight-way idle-facing frames; full walk/run action animation still requires appearance and action-table data |
 
 The login account and password fields are editable through the native credential dialog; both are prefilled with `123456`. Tapping either field opens the editor. The login button itself retains the default prefilled login path.
 
