@@ -75,6 +75,15 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, va
     fun resolveMovement(fromX: Float, fromY: Float, toX: Float, toY: Float): MapPosition {
         val maxX = (width - 1).coerceAtLeast(0).toFloat()
         val maxY = (height - 1).coerceAtLeast(0).toFloat()
+        // Float.coerceIn does not sanitize NaN: it can propagate through the
+        // collision resolver and poison the player's world/camera coordinates.
+        // Reject malformed movement atomically and preserve the last valid point.
+        if (!fromX.isFinite() || !fromY.isFinite() ||
+            !toX.isFinite() || !toY.isFinite()) {
+            val safeX = if (fromX.isFinite()) fromX.coerceIn(0f, maxX) else 0f
+            val safeY = if (fromY.isFinite()) fromY.coerceIn(0f, maxY) else 0f
+            return MapPosition(safeX, safeY)
+        }
         val startX = fromX.coerceIn(0f, maxX)
         val startY = fromY.coerceIn(0f, maxY)
         val targetX = toX.coerceIn(0f, maxX)
