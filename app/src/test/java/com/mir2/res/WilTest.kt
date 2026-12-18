@@ -17,6 +17,48 @@ class WilTest {
         verifyPair(btVersion = 1)
     }
 
+    @Test
+    fun opensILIBAndINDXVariantWithFixedHeaderOffsets() {
+        val dir = createTempDir(prefix = "mir2-ilib-test")
+        try {
+            val wil = File(dir, "ChrSel.wil")
+            val wix = File(dir, "ChrSel.wix")
+            val frameOffset = 56 + 1024
+            RandomAccessFile(wil, "rw").use { raf ->
+                raf.write("#ILIB".toByteArray(Charsets.ISO_8859_1))
+                raf.write(ByteArray(35))
+                writeIntLE(raf, 0) // btVersion 0
+                writeIntLE(raf, 1)
+                writeIntLE(raf, 256)
+                writeIntLE(raf, 1024)
+                raf.write(ByteArray(1024))
+                writeShortLE(raf, 3)
+                writeShortLE(raf, 2)
+                writeShortLE(raf, 7)
+                writeShortLE(raf, -5)
+                writeIntLE(raf, 0)
+                raf.write(ByteArray(16))
+            }
+            RandomAccessFile(wix, "rw").use { raf ->
+                raf.write("#INDX".toByteArray(Charsets.ISO_8859_1))
+                raf.write(ByteArray(39))
+                writeIntLE(raf, 1)
+                writeIntLE(raf, frameOffset)
+            }
+            val library = Wil.open(wil, wix)
+            assertEquals("#ILIB", library.title)
+            assertEquals(0, library.btVersion)
+            assertArrayEquals(intArrayOf(frameOffset), library.offsets)
+            val meta = Wil.frameMeta(library, 0)!!
+            assertEquals(3, meta.width)
+            assertEquals(2, meta.height)
+            assertEquals(7, meta.hotX)
+            assertEquals(-5, meta.hotY)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     private fun verifyPair(btVersion: Int) {
         val dir = createTempDir(prefix = "mir2-wil-test")
         try {
