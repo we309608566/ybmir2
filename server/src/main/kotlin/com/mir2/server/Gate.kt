@@ -121,6 +121,7 @@ class Gate(private val dbWorld: World) {
         val out = ByteArrayOutputStream()
         values.forEach { value ->
             val bytes = value.toByteArray(Charsets.UTF_8)
+            require(bytes.size <= 0xffff) { "Protocol string exceeds 65535 UTF-8 bytes" }
             out.write((bytes.size ushr 8) and 0xff)
             out.write(bytes.size and 0xff)
             out.write(bytes)
