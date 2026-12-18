@@ -333,36 +333,39 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             try {
                 val bundle = withContext(Dispatchers.IO) {
                     val store = MirAssetStore()
-                    store.openLibraries()
-                    val loadedFrames = store.createFrameStore()
-                    preloadUiFrames(loadedFrames)
-                    val mapEntries = MapInfoReader.read(store.mapDirectory())
-                    val bichMap = mapEntries.firstOrNull { it.id == 0 }
-                        ?: throw IllegalStateException("MapInfo.txt does not contain required map ID 0 (比奇省)")
-                    require(bichMap.mapFile.isFile) {
-                        "Required BiQi map file is missing: ${bichMap.mapFile.absolutePath}"
-                    }
-                    val loadedMapRenderer = if (bichMap.mapFile.isFile) {
+                    var loadedFrames: WilFrameStore? = null
+                    try {
+                        store.openLibraries()
+                        val frames = store.createFrameStore()
+                        loadedFrames = frames
+                        preloadUiFrames(frames)
+                        val mapEntries = MapInfoReader.read(store.mapDirectory())
+                        val bichMap = mapEntries.firstOrNull { it.id == 0 }
+                            ?: throw IllegalStateException("MapInfo.txt does not contain required map ID 0 (比奇省)")
+                        require(bichMap.mapFile.isFile) {
+                            "Required BiQi map file is missing: ${bichMap.mapFile.absolutePath}"
+                        }
                         val mapData = MapReader.readMap(bichMap.mapFile)
-                        preloadMapFrames(loadedFrames, mapData, 100, 100)
+                        preloadMapFrames(frames, mapData, 100, 100)
                         val backdrop = bichMap.backdropName?.let { loadBackdrop(store, it) }
-                        MapSceneRenderer(
+                        val loadedMapRenderer = MapSceneRenderer(
                             mapData,
                             backdrop = backdrop,
                             frameOffset = { layer, frameId, area ->
                                 val library = MapLibraryResolver.forLayer(layer, area)
-                                loadedFrames.frameOffset(library, frameId)
+                                frames.frameOffset(library, frameId)
                             }
                         ) { layer, frameId, area ->
                             val library = MapLibraryResolver.forLayer(layer, area)
-                            loadedFrames.frame(library, frameId)
+                            frames.frame(library, frameId)
                         }.also {
                             Log.i("Mir2", "Loaded map id=0 name=${bichMap.name} dimensions=${mapData.width}x${mapData.height}")
                         }
-                    } else {
-                        throw IllegalStateException("Required BiQi map ID 0 is unavailable")
+                        ResourceBundle(store, frames, loadedMapRenderer)
+                    } catch (t: Throwable) {
+                        loadedFrames?.close()
+                        throw t
                     }
-                    ResourceBundle(store, loadedFrames, loadedMapRenderer)
                 }
                 val previousFrames = frameStore
                 assetStore = bundle.store
