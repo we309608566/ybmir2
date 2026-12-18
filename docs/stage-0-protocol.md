@@ -944,3 +944,20 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 - 选角成功后切换全局会话的 `boStartPlay` 状态，连接断开时按会话状态决定是否发送软退出并清理全局会话。
 
 **本轮确认范围：** 角色四项业务（查询/创建/删除/选择）的 DBServer 处理入口、鉴权、限频、请求字段、查询返回串、删除软删除、创建校验与错误码位置、进入游戏路由响应均已由源码函数体核实。仍待核实：Delphi record/字符串在 Kotlin 的逐字节兼容向量、Gate 路由表完整计算分支、客户端接收这些响应后的每个界面状态迁移，以及真实服务端运行环境验证。
+
+
+## Delphi 客户端角色响应分发与状态迁移（已核实）
+
+来源：固定提交 `98711dad31567d9a7e272956f6c5a2487000848b` 的 `GameOfMir/Client/ClMain.pas`。
+
+- `SM_QUERYCHR` → `ClientGetReceiveChrs(body)`：先清空角色槽，解码附加字符串，循环读取两组 `角色名/职业/发型/等级/性别/`；角色名前缀 `*` 表示服务端标记的已选角色。随后调用 `SelectChrScene.AddChr` 填充角色槽并更新冻结/选中状态。
+- `SM_NEWCHR_SUCCESS` → 立即调用 `SendQueryChr`，重新请求角色列表；`SM_NEWCHR_FAIL` 按消息头 `Recog` 显示错误提示，错误码 0/2/3/4 分别对应非法名称/重名/角色数上限/创建数据失败。
+- `SM_DELCHR_SUCCESS` → 立即重新查询角色列表；`SM_DELCHR_FAIL` 显示删除失败提示。
+- `SM_QUERYCHR_FAIL` → 关闭淡入淡出状态、提示获取角色信息失败并关闭客户端。
+- `SM_STARTPLAY` → `ClientGetStartPlay(body)`：解码附加体并按 `IP/端口` 拆分，设置运行服务器地址/端口，关闭当前角色选择连接，切换连接阶段为 `cnsPlay`，然后连接下一跳游戏服务器。
+- `SM_STARTFAIL` → 提示服务器满员并回到服务器选择流程。
+- `SM_OUTOFCONNECTION` 在该分发分支中没有专用立即处理逻辑，继续由后续消息/连接处理流程承担。
+
+这与 DBServer 返回结构闭环：角色列表是编码字符串而非 `TQueryChr` 数组；选角成功响应体是下一跳路由 `IP/端口`，客户端据此建立游戏连接。
+
+**待继续：** 登录/选服场景各状态对象内部按钮、绘制与素材帧映射；连接下一跳后的认证/登录消息和地图初始化链。
