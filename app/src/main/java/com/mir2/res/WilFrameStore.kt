@@ -113,15 +113,21 @@ class WilFrameStore(
             return null
         }
         val key = "${library.file.absolutePath.lowercase()}:$frameIndex"
-        val meta = synchronized(lifecycleLock) {
-            if (closed.get()) return null
-            frameMetaCache[key] ?: Wil.frameMeta(library, frameIndex)?.also {
-                if (!closed.get()) frameMetaCache.putIfAbsent(key, it)
-            }
-        } ?: run {
-            reportMissing(libraryName, frameIndex, "frame metadata decode failed")
+        // Never perform file I/O while holding lifecycleLock: close() must be
+        // able to cancel outstanding work and release caches without waiting for
+        // a slow storage read. Metadata is immutable, so concurrent misses may
+        // safely decode the same small header and race to publish one value.
+        frameMetaCache[key]?.let { return it.hotX to it.hotY }
+        if (closed.get()) return null
+        val decoded = Wil.frameMeta(library, frameIndex) ?: run {
+            if (!closed.get()) reportMissing(libraryName, frameIndex, "frame metadata decode failed")
             return null
         }
+        synchronized(lifecycleLock) {
+            if (closed.get()) return null
+            frameMetaCache.putIfAbsent(key, decoded)
+        }
+        val meta = frameMetaCache[key] ?: return null
         return meta.hotX to meta.hotY
     }
 
