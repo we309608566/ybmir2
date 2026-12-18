@@ -45,6 +45,27 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, va
 
     fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorPassable(x, y)
 
+    /** Finds a nearby passable spawn without placing the player inside a wall or closed door. */
+    fun nearestPassable(x: Int, y: Int, maxRadius: Int = 12): MapPosition? {
+        require(maxRadius >= 0)
+        val originX = x.coerceIn(0, width - 1)
+        val originY = y.coerceIn(0, height - 1)
+        if (isPassable(originX, originY)) return MapPosition(originX.toFloat(), originY.toFloat())
+        for (radius in 1..maxRadius) {
+            for (dx in -radius..radius) {
+                val dy = radius - kotlin.math.abs(dx)
+                val candidateX = originX + dx
+                val candidateY1 = originY - dy
+                if (isPassable(candidateX, candidateY1)) return MapPosition(candidateX.toFloat(), candidateY1.toFloat())
+                if (dy != 0) {
+                    val candidateY2 = originY + dy
+                    if (isPassable(candidateX, candidateY2)) return MapPosition(candidateX.toFloat(), candidateY2.toFloat())
+                }
+            }
+        }
+        return null
+    }
+
     /**
      * Move in continuous tile coordinates while respecting cell collision.
      * If a diagonal step is blocked, resolve each axis independently so the
