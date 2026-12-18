@@ -191,6 +191,21 @@ class MovementCodecTest {
     }
 
     @Test
+    fun movementRequestRejectsInvalidRunningFlagAndReservedBits() {
+        val invalidRunning = byteArrayOf(2, 0, 1, 0, 2, 2, 0, 0)
+        val invalidReserved = byteArrayOf(2, 0, 1, 0, 2, 1, 0, 1)
+        for (payload in listOf(invalidRunning, invalidReserved)) {
+            var rejected = false
+            try {
+                MovementCodec.decodeRequest(payload)
+            } catch (_: IllegalArgumentException) {
+                rejected = true
+            }
+            assertEquals(true, rejected)
+        }
+    }
+
+    @Test
     fun joystickRejectsNonFiniteDirectionVectors() {
         assertEquals(-1, MovementCodec.direction8(Float.NaN, 1f))
         assertEquals(-1, MovementCodec.direction8(1f, Float.NaN))
