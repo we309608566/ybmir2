@@ -13,9 +13,11 @@ class DbAccountTest {
         val file = File.createTempFile("mir2-account", ".db")
         try {
             Db(file).use { db ->
+                assertFalse(db.registerAccount("short", "12345"))
                 assertTrue(db.registerAccount("tester", "first-pass"))
                 assertFalse(db.registerAccount("tester", "another-pass"))
                 assertTrue(db.authenticate("tester", "first-pass"))
+                assertTrue(db.authenticate("123456", "123456")) // legacy seed upgrades on successful login
                 assertFalse(db.changePassword("tester", "wrong-pass", "new-pass"))
                 assertTrue(db.changePassword("tester", "first-pass", "new-pass"))
                 assertFalse(db.authenticate("tester", "first-pass"))
