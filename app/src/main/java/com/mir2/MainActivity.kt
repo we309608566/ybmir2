@@ -112,7 +112,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun createLoginScene() = SceneLogin(
-        onLogin = { loginFlow.connectAndLogin() },
+        onLogin = {
+            val (account, password) = (scenes.activeScene() as? SceneLogin)?.credentials()
+                ?: ("123456" to "123456")
+            loginFlow.connectAndLogin(account, password)
+        },
         onSettings = { showServerSettings() },
         onCredentials = { showCredentialsDialog() },
         onRegister = { showRegisterDialog() },
@@ -124,13 +128,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val accountInput = EditText(this).apply {
             setSingleLine(true)
             hint = "账号"
-            setText("123456")
+            setText((scenes.activeScene() as? SceneLogin)?.credentials()?.first ?: "123456")
         }
         val passwordInput = EditText(this).apply {
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             hint = "密码"
-            setText("123456")
+            setText((scenes.activeScene() as? SceneLogin)?.credentials()?.second ?: "123456")
         }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -147,6 +151,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 val account = accountInput.text.toString().trim()
                 val password = passwordInput.text.toString()
                 try {
+                    (scenes.activeScene() as? SceneLogin)?.setCredentials(account, password)
                     loginFlow.connectAndLogin(account, password)
                 } catch (t: Throwable) {
                     (scenes.activeScene() as? SceneLogin)?.showStatus(t.message ?: "账号密码无效")
