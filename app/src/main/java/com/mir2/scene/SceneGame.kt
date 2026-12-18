@@ -90,6 +90,13 @@ class SceneGame(
         requestMapPreload()
     }
 
+    /** Resume may follow a cancelled background preload while the scene remains active. */
+    @Synchronized
+    fun resumeMapPreload() {
+        lastPreloadRegion = null
+        requestMapPreload()
+    }
+
     override fun onExit() {
         cancelInput()
         onMapPreloadCancel()
