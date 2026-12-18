@@ -26,13 +26,13 @@ class CollisionMapTest {
             val map = CollisionMap.load(file)!!
             assertFalse(map.isWalkable(0, 0))
             assertFalse(map.isWalkable(0, 1))
-            assertTrue(map.isWalkable(1, 0))
+            assertFalse(map.isWalkable(1, 0))
             assertTrue(map.isWalkable(1, 1))
         } finally { file.delete() }
     }
 
     @Test
-    fun readsColumnMajorCellsWithoutTreatingDoorMetadataAsTerrainCollision() {
+    fun readsColumnMajorCellsAndBlocksClosedDoorCells() {
         val file = File.createTempFile("mir2-collision", ".map")
         try {
             RandomAccessFile(file, "rw").use { raf ->
