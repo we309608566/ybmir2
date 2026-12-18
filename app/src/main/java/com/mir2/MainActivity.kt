@@ -125,6 +125,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     )
 
     private fun showCredentialsDialog() {
+        val currentCredentials = (scenes.activeScene() as? SceneLogin)?.credentials() ?: ("123456" to "123456")
         val accountInput = EditText(this).apply {
             setSingleLine(true)
             hint = "账号"
