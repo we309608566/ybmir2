@@ -9,6 +9,7 @@ import com.mir2.ui.SkillBar
 import com.mir2.ui.InventoryGrid
 import com.mir2.ui.MiniMap
 import com.mir2.objects.Drawable
+import com.mir2.shared.MovementCodec
 
 class SceneGame(
     private val onMove: (direction: Int, x: Int, y: Int, running: Boolean) -> Unit = { _, _, _, _ -> },
@@ -108,7 +109,12 @@ class SceneGame(
         val targetX = playerX.toInt()
         val targetY = playerY.toInt()
         if (targetX != lastSentX || targetY != lastSentY) {
-            onMove(direction.takeIf { it in 0..7 } ?: facingDirection, targetX, targetY, walkRun.isRunning)
+            val netDirection = MovementCodec.direction8(
+                (targetX - lastSentX).toFloat(),
+                (targetY - lastSentY).toFloat()
+            )
+            onMove(netDirection.takeIf { it in 0..7 } ?: direction.takeIf { it in 0..7 } ?: facingDirection,
+                targetX, targetY, walkRun.isRunning)
             lastSentX = targetX
             lastSentY = targetY
         }
@@ -137,7 +143,11 @@ class SceneGame(
             val targetX = playerX.toInt()
             val targetY = playerY.toInt()
             if (targetX != lastSentX || targetY != lastSentY) {
-                onMove(v.direction8, targetX, targetY, walkRun.isRunning)
+                val netDirection = MovementCodec.direction8(
+                    (targetX - lastSentX).toFloat(),
+                    (targetY - lastSentY).toFloat()
+                )
+                onMove(netDirection, targetX, targetY, walkRun.isRunning)
                 lastSentX = targetX
                 lastSentY = targetY
             }
