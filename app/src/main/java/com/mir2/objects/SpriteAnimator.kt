@@ -13,6 +13,11 @@ data class AnimationClip(
         require(frameDurationMs > 0)
         require(directionStride >= frameCount)
     }
+
+    /** Total clip duration without overflowing for externally supplied animation data. */
+    val durationMs: Long
+        get() = if (frameDurationMs > Long.MAX_VALUE / frameCount) Long.MAX_VALUE
+        else frameDurationMs * frameCount
 }
 
 /** Original 10th-anniversary human WIL action ranges (600 frames per appearance). */
