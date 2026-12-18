@@ -58,6 +58,9 @@ class MirAssetStore(private val root: File = File("/sdcard/mir2")) {
         if (legacyIndexes.isNotEmpty()) {
             Log.w(TAG, "Legacy WIX indexes detected count=${legacyIndexes.size}; primary WZL path requires WZX")
         }
+        val expectedLibraries = listOf("Tiles", "SmTiles", "Objects", "ChrSel", "Prguse", "Prguse2", "Hum")
+        expectedLibraries.filterNot { expected -> opened.keys.any { it.equals(expected, true) } }
+            .forEach { missing -> Log.w(TAG, "Expected WZL library not found: $missing") }
         return opened.toMap()
     }
 
