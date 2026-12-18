@@ -99,4 +99,30 @@ class WorldMovementTest {
         }
     }
 
+    @Test
+    fun activePlayersCannotMoveIntoAnotherPlayersOccupiedTile() {
+        val file = File.createTempFile("mir2-world-occupied", ".db")
+        try {
+            Db(file).use { db ->
+                assertTrue(db.registerAccount("tester", "pass123"))
+                assertTrue(db.createCharacter("tester", "OtherHero", "战士"))
+                val world = World(db)
+                val first = world.session("first")
+                val second = world.session("second")
+                assertTrue(world.login(first, "123456", "123456"))
+                assertTrue(world.login(second, "tester", "pass123"))
+                assertNotNull(world.selectCharacter(first))
+                assertNotNull(world.selectCharacter(second, "OtherHero"))
+                assertNotNull(world.enterMap(first))
+                assertNotNull(world.enterMap(second))
+                assertNotNull(world.move(second, 2, 101, 100, running = false))
+                assertNull(world.move(first, 2, 101, 100, running = false))
+                assertEquals(100, first.character?.x)
+                assertEquals(101, second.character?.x)
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
 }
