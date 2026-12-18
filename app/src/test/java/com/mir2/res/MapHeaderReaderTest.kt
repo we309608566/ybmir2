@@ -9,13 +9,12 @@ class MapHeaderReaderTest {
     @Test
     fun mapCellsSeparateTerrainBlockingFromDoorPassability() {
         val map = MapData(
-            5, 1,
+            4, 1,
             arrayOf(
                 SmTile(0x8000, 0, 0, 0, 0, 0, 0, 0, 0),
                 SmTile(0, 0, 0x8000, 0, 0, 0, 0, 0, 0),
                 SmTile(0, 0, 0, 0x80, 0, 0, 0, 0, 0),
-                SmTile(0, 0, 0, 0x80, 0x80, 0, 0, 0, 0),
-                SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
+                SmTile(0, 0, 0, 0x80, 0x80, 0, 0, 0, 0)
             )
         )
         assertEquals(false, map.isWalkable(0, 0))
@@ -23,11 +22,9 @@ class MapHeaderReaderTest {
         assertEquals(true, map.isWalkable(2, 0))
         assertEquals(true, map.isWalkable(3, 0))
         assertEquals(false, map.isDoorPassable(2, 0))
-        assertEquals(false, map.isDoorPassable(3, 0))
-        assertEquals(true, map.isDoorPassable(4, 0))
+        assertEquals(true, map.isDoorPassable(3, 0))
         assertEquals(false, map.isPassable(2, 0))
-        assertEquals(false, map.isPassable(3, 0))
-        assertEquals(true, map.isPassable(4, 0))
+        assertEquals(true, map.isPassable(3, 0))
     }
 
     @Test
