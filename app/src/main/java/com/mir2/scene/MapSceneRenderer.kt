@@ -78,9 +78,8 @@ class MapSceneRenderer(
             val screenY = centerY + (y - camY) * tileHeight
             if (!visible(screenX, screenY)) continue
             val bitmap = frameFor(0, id, tile.area) ?: continue
-            val offset = frameOffset(0, id, tile.area) ?: (0 to 0)
             paint.alpha = 255
-            canvas.drawBitmap(bitmap, screenX + offset.first, screenY + offset.second, paint)
+            canvas.drawBitmap(bitmap, screenX, screenY, paint)
         }
 
         // Original middle pass.
@@ -92,9 +91,8 @@ class MapSceneRenderer(
             val screenY = centerY + (y - camY) * tileHeight
             if (!visible(screenX, screenY)) continue
             val bitmap = frameFor(1, id, tile.area) ?: continue
-            val offset = frameOffset(1, id, tile.area) ?: (0 to 0)
             paint.alpha = 255
-            canvas.drawBitmap(bitmap, screenX + offset.first, screenY + offset.second, paint)
+            canvas.drawBitmap(bitmap, screenX, screenY, paint)
         }
 
         // Foreground map objects are merged with the player and sorted by foot Y.
