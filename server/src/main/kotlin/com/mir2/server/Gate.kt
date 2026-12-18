@@ -19,6 +19,27 @@ class Gate(private val dbWorld: World) {
                     send(channel, Protocol.Command.LOGIN_OK, frame.sequence, stringPayload("1", "比奇"))
                 } else send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("账号或密码错误"))
             }
+            Protocol.Command.REGISTER -> {
+                val input = DataInputStream(frame.payload.inputStream())
+                val account = readString(input)
+                val password = readString(input)
+                if (dbWorld.registerAccount(account, password)) {
+                    send(channel, Protocol.Command.REGISTER_OK, frame.sequence, stringPayload("注册成功，请登录"))
+                } else {
+                    send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("注册失败：账号已存在或账号密码不符合要求"))
+                }
+            }
+            Protocol.Command.CHANGE_PASSWORD -> {
+                val input = DataInputStream(frame.payload.inputStream())
+                val account = readString(input)
+                val oldPassword = readString(input)
+                val newPassword = readString(input)
+                if (dbWorld.changePassword(account, oldPassword, newPassword)) {
+                    send(channel, Protocol.Command.CHANGE_PASSWORD_OK, frame.sequence, stringPayload("密码修改成功"))
+                } else {
+                    send(channel, Protocol.Command.ERROR, frame.sequence, stringPayload("密码修改失败：账号或原密码错误"))
+                }
+            }
             Protocol.Command.SELECT_SERVER -> {
                 val serverId = if (frame.payload.size >= 4) ByteBuffer.wrap(frame.payload).int else -1
                 if (serverId != 1) {
