@@ -21,14 +21,20 @@ class LoginFlow(
 
     @Volatile var state: State = State.DISCONNECTED
         private set
+    @Volatile var lastErrorMessage: String? = null
+        private set
 
     fun connectionFailed(error: Throwable) {
+        lastErrorMessage = error.message ?: "无法连接服务器"
         Log.e(TAG, "Gate connection unavailable", error)
         state = State.ERROR
         onState(state)
     }
 
     fun connectAndLogin(account: String = "123456", password: String = "123456") {
+        require(account.isNotBlank()) { "账号不能为空" }
+        require(password.isNotBlank()) { "密码不能为空" }
+        lastErrorMessage = null
         state = State.CONNECTING
         onState(state)
         gate.connect {
@@ -62,7 +68,17 @@ class LoginFlow(
                 val position = MovementCodec.decodePosition(frame.payload)
                 onMovement(position.x, position.y)
             }
-            Protocol.Command.ERROR -> { state = State.ERROR; onState(state) }
+            Protocol.Command.ERROR -> {
+                lastErrorMessage = try {
+                    val input = java.io.DataInputStream(frame.payload.inputStream())
+                    val length = input.readUnsignedShort()
+                    val bytes = ByteArray(length)
+                    input.readFully(bytes)
+                    bytes.toString(Charsets.UTF_8)
+                } catch (_: Throwable) { "服务器返回错误" }
+                state = State.ERROR
+                onState(state)
+            }
             else -> Unit
         }
     }
