@@ -4,8 +4,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Bitmap
 
-class SceneSelect(private val onEnter: () -> Unit) : Scene {
+class SceneSelect(private val onEnter: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }) : Scene {
     private val enter = RectF(380f, 330f, 580f, 390f)
     private val back = RectF(380f, 410f, 580f, 460f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -13,6 +14,14 @@ class SceneSelect(private val onEnter: () -> Unit) : Scene {
     override fun update(deltaNanos: Long) = Unit
     override fun draw(canvas: Canvas) {
         canvas.drawColor(Color.rgb(22, 17, 12))
+        val background = frameFor("Prguse2", 256) ?: frameFor("ui3", 0)
+        if (background != null) {
+            val scale = minOf(960f / background.width, 540f / background.height)
+            val width = background.width * scale
+            val height = background.height * scale
+            canvas.drawBitmap(background, null, RectF((960f - width) / 2f, (540f - height) / 2f,
+                (960f + width) / 2f, (540f + height) / 2f), paint)
+        }
         paint.color = Color.rgb(205, 183, 136)
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = 30f
