@@ -454,12 +454,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val endY = bounds.endY
         for (x in startX..endX) for (y in startY..endY) {
             val tile = map.tile(x, y) ?: continue
-            if (x % 2 == 0 && y % 2 == 0) add("Tiles", (tile.background and 0x7fff) - 1)
             add("SmTiles", tile.middle - 1)
             val foregroundFrames = MapLibraryResolver.foregroundFrameIds(tile)
             if (foregroundFrames.isNotEmpty()) {
                 val library = MapLibraryResolver.objects(tile.area)
                 foregroundFrames.forEach { add(library, it) }
+            }
+        }
+        // Ground rendering expands the visible bounds outward to the 2x2 tile
+        // origin. Preload that identical even/even window or edge ground frames
+        // can still decode synchronously on the render thread.
+        val backgroundBounds = com.mir2.scene.MapRenderGeometry.backgroundScanBounds(
+            map.width, map.height, bounds
+        )
+        for (x in backgroundBounds.startX..backgroundBounds.endX step 2) {
+            for (y in backgroundBounds.startY..backgroundBounds.endY step 2) {
+                val tile = map.tile(x, y) ?: continue
+                add("Tiles", (tile.background and 0x7fff) - 1)
             }
         }
         val coroutineContext = currentCoroutineContext()
