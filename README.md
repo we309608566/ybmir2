@@ -27,7 +27,7 @@ The server listens on TCP port 7100 and initializes the test account `123456 / 1
 - A physical device can use the login screen's server settings to enter the PC's LAN IP and port.
 - The app requests access to `/sdcard/mir2/` before loading local resources.
 - The login screen supports account registration, password changes, and editable credentials (default test login `123456 / 123456`).
-- Character selection lists up to three account characters and supports selecting, creating and deleting them before entering map ID 0; new accounts start with empty character slots.
+- Character selection lists up to three account characters (including persisted gender) and supports selecting, creating and deleting them before entering map ID 0; the in-scene create overlay uses the original class and gender frames, and new accounts start with empty character slots.
 - The in-game HUD includes an eight-direction virtual joystick and a WALK/RUN toggle; touch pointers are tracked independently for multi-touch.
 
 ## Build
