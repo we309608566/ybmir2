@@ -17,8 +17,11 @@ class MapWalkabilityTest {
         )
         assertFalse(map.isWalkable(0, 0))
         assertFalse(map.isWalkable(1, 0))
-        assertFalse(map.isWalkable(2, 0))
-        assertTrue(map.isWalkable(3, 0))
+        assertTrue(map.isWalkable(2, 0)) // Door metadata is separate from terrain.
+        assertFalse(map.isDoorPassable(2, 0))
+        assertTrue(map.isDoorPassable(3, 0))
+        assertFalse(map.isPassable(2, 0))
+        assertTrue(map.isPassable(3, 0))
         assertFalse(map.isWalkable(-1, 0))
     }
 }
