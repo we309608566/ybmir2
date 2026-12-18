@@ -5,9 +5,11 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 
-class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> Unit = {}) : Scene {
+class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> Unit = {}, private val onCredentials: () -> Unit = {}) : Scene {
     private val button = RectF(405f, 350f, 555f, 405f)
     private val settings = RectF(680f, 450f, 920f, 510f)
+    private val accountField = RectF(400f, 215f, 625f, 260f)
+    private val passwordField = RectF(400f, 270f, 625f, 315f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     @Volatile private var statusText: String = ""
 
@@ -24,9 +26,15 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
         paint.textSize = 19f
         paint.textAlign = Paint.Align.LEFT
         canvas.drawText("账号", 335f, 245f, paint)
-        canvas.drawText("123456", 410f, 245f, paint)
-        canvas.drawText("密码", 335f, 295f, paint)
-        canvas.drawText("••••••", 410f, 295f, paint)
+        canvas.drawText("密码", 335f, 300f, paint)
+        paint.color = Color.rgb(45, 37, 27)
+        canvas.drawRoundRect(accountField, 5f, 5f, paint)
+        canvas.drawRoundRect(passwordField, 5f, 5f, paint)
+        paint.color = Color.rgb(205, 183, 136)
+        paint.textAlign = Paint.Align.LEFT
+        paint.textSize = 18f
+        canvas.drawText("123456", accountField.left + 12f, accountField.centerY() + 6f, paint)
+        canvas.drawText("••••••", passwordField.left + 12f, passwordField.centerY() + 6f, paint)
         paint.color = Color.rgb(88, 62, 36)
         canvas.drawRoundRect(button, 8f, 8f, paint)
         paint.color = Color.WHITE
@@ -47,6 +55,10 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
 
     override fun onTap(x: Float, y: Float): Boolean {
         if (settings.contains(x, y)) { onSettings(); return true }
+        if (accountField.contains(x, y) || passwordField.contains(x, y)) {
+            onCredentials()
+            return true
+        }
         if (!button.contains(x, y)) return false
         onLogin()
         return true
