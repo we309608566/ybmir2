@@ -14,6 +14,7 @@ import android.provider.Settings
 import com.mir2.res.MirAssetStore
 import com.mir2.res.MapInfoReader
 import com.mir2.res.MapReader
+import com.mir2.res.MapData
 import com.mir2.res.WzlFrameStore
 import com.mir2.scene.MapSceneRenderer
 import android.util.Log
@@ -208,10 +209,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     val store = MirAssetStore()
                     store.openLibraries()
                     val loadedFrames = store.createFrameStore()
+                    preloadUiFrames(loadedFrames)
                     val mapEntries = MapInfoReader.read(store.mapDirectory())
                     val bichMap = mapEntries.firstOrNull { it.id == 0 }
                     val loadedMapRenderer = if (bichMap != null && bichMap.mapFile.isFile) {
                         val mapData = MapReader.readMap(bichMap.mapFile)
+                        preloadMapFrames(loadedFrames, mapData, 100, 100)
                         val backdrop = bichMap.backdropName?.let { loadBackdrop(store, it) }
                         MapSceneRenderer(
                             mapData,
@@ -248,6 +251,39 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 Log.e("Mir2", "Resource initialization failed; expected /sdcard/mir2/data", t)
             }
         }
+    }
+
+    private fun preloadUiFrames(frames: WzlFrameStore) {
+        frames.preload("ChrSel", listOf(22, 0, 60))
+        frames.preload("Prguse", listOf(60, 65, 68))
+        frames.preload("Prguse2", listOf(256, 286))
+        frames.preload("ui3", listOf(0))
+        frames.preload("Hum", listOf(0))
+    }
+
+    private fun preloadMapFrames(frames: WzlFrameStore, map: MapData, centerX: Int, centerY: Int) {
+        val requests = linkedMapOf<String, MutableSet<Int>>()
+        fun add(library: String, frame: Int) {
+            if (frame >= 0) requests.getOrPut(library) { linkedSetOf() }.add(frame)
+        }
+        val startX = (centerX - 12).coerceAtLeast(0)
+        val endX = (centerX + 12).coerceAtMost(map.width - 1)
+        val startY = (centerY - 10).coerceAtLeast(0)
+        val endY = (centerY + 10).coerceAtMost(map.height - 1)
+        for (x in startX..endX) for (y in startY..endY) {
+            val tile = map.tile(x, y) ?: continue
+            if (x % 2 == 0 && y % 2 == 0) add("Tiles", (tile.background and 0x7fff) - 1)
+            add("SmTiles", tile.middle - 1)
+            var foreground = tile.foreground and 0x7fff
+            if (foreground > 0) {
+                if ((tile.doorOffset and 0x80) != 0 && (tile.doorIndex and 0x7f) > 0) {
+                    foreground += tile.doorOffset and 0x7f
+                }
+                val library = if (tile.area == 0) "Objects" else "Objects${tile.area}"
+                add(library, foreground - 1)
+            }
+        }
+        requests.forEach { (library, indices) -> frames.preload(library, indices) }
     }
 
     private data class ResourceBundle(
