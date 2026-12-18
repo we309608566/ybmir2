@@ -18,6 +18,9 @@ class DbAccountTest {
                 assertFalse(db.registerAccount("tester", "another-pass"))
                 assertTrue(db.authenticate("tester", "first-pass"))
                 assertTrue(db.authenticate("123456", "123456")) // legacy seed upgrades on successful login
+                assertTrue(db.changePassword("123456", "123456", "secure-pass"))
+                assertFalse(db.authenticate("123456", "123456"))
+                assertTrue(db.authenticate("123456", "secure-pass"))
                 assertFalse(db.changePassword("tester", "wrong-pass", "new-pass"))
                 assertTrue(db.changePassword("tester", "first-pass", "new-pass"))
                 assertFalse(db.authenticate("tester", "first-pass"))
