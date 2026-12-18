@@ -380,7 +380,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         frames.preload("Prguse", listOf(50, 60, 61, 65, 68, 69, 70, 73, 74, 75, 76, 77, 78, 81))
         frames.preload("Prguse2", listOf(256, 286))
         frames.preload("ui3", listOf(0))
-        frames.preload("Hum", (0..7).toList())
+        val humanActionFrames = (0..7).flatMap { direction ->
+            (0 until 4).map { direction * 8 + it } +
+                (0 until 6).map { 64 + direction * 8 + it } +
+                (0 until 6).map { 128 + direction * 8 + it }
+        }
+        frames.preload("Hum", humanActionFrames)
     }
 
     /** Decode the next visible map window off the render thread as the player explores. */
