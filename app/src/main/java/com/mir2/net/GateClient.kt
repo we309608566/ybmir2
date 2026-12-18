@@ -103,7 +103,7 @@ class GateClient(
                                                 connectedCallbackSent = true
                                                 connected = true
                                             }
-                                            dispatchConnectCallbacks()
+                                            dispatchConnectCallbacks(connectionGeneration)
                                         }
                                     }
                                 }
