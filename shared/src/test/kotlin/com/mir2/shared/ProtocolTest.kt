@@ -227,3 +227,31 @@ class MovementCodecTest {
         assertEquals(-1, MovementCodec.direction8(0.1f, 0f))
     }
 }
+
+
+class MapInfoCodecTest {
+    @Test
+    fun decodesExactMapAndSpawnCoordinates() {
+        val payload = ByteBuffer.allocate(12).putInt(7).putInt(120).putInt(88).array()
+        assertEquals(MapInfoCodec.MapInfo(7, 120, 88), MapInfoCodec.decode(payload))
+    }
+
+    @Test
+    fun rejectsInvalidLengthAndNegativeMapIdOrCoordinates() {
+        val invalid = listOf(
+            ByteArray(11),
+            ByteBuffer.allocate(12).putInt(-1).putInt(0).putInt(0).array(),
+            ByteBuffer.allocate(12).putInt(1).putInt(-1).putInt(0).array(),
+            ByteBuffer.allocate(12).putInt(1).putInt(0).putInt(-1).array()
+        )
+        for (payload in invalid) {
+            var rejected = false
+            try {
+                MapInfoCodec.decode(payload)
+            } catch (_: IllegalArgumentException) {
+                rejected = true
+            }
+            assertEquals(true, rejected)
+        }
+    }
+}
