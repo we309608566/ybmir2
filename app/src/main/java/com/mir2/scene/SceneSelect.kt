@@ -6,7 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Bitmap
 
-class SceneSelect(private val onEnter: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }) : Scene {
+class SceneSelect(private val onEnter: () -> Unit, private val onBack: () -> Unit = {}, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }) : Scene {
     private val enter = RectF(380f, 330f, 580f, 390f)
     private val back = RectF(380f, 410f, 580f, 460f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -40,6 +40,7 @@ class SceneSelect(private val onEnter: () -> Unit, private val frameFor: (String
     }
     override fun onTap(x: Float, y: Float): Boolean {
         if (enter.contains(x, y)) { onEnter(); return true }
-        return back.contains(x, y)
+        if (back.contains(x, y)) { onBack(); return true }
+        return false
     }
 }
