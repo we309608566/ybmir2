@@ -3,7 +3,6 @@ package com.mir2.res
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertArrayEquals
 import org.junit.Test
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -65,6 +64,31 @@ class WilTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun decodesIndexedPalettePixelsAndFlipsBottomUpRows() {
+        val palette = IntArray(256)
+        palette[1] = 0xff110001.toInt()
+        palette[2] = 0xff220002.toInt()
+        palette[3] = 0xff330003.toInt()
+        palette[4] = 0xff440004.toInt()
+        val library = WilLibrary(File("test.wil"), File("test.wix"), "test", 1, 256, 1,
+            palette, intArrayOf(1), 0L)
+        val pixels = Wil.decodePixels(library, 2, 2, byteArrayOf(3, 4, 0, 0, 1, 2, 0, 0))
+        assertArrayEquals(intArrayOf(palette[1], palette[2], palette[3], palette[4]), pixels)
+    }
+
+    @Test
+    fun decodesRgb565PixelsAndKeepsZeroTransparent() {
+        val library = WilLibrary(File("test.wil"), File("test.wix"), "test", 1, 65536, 1,
+            IntArray(256), intArrayOf(1), 0L)
+        val raw = byteArrayOf(0x1f, 0x00, 0x00, 0x00, 0x00, 0xf8.toByte(), 0xe0.toByte(), 0x07)
+        val pixels = Wil.decodePixels(library, 2, 2, raw)
+        assertEquals(0xffff0000.toInt(), pixels[0])
+        assertEquals(0xff00ff00.toInt(), pixels[1])
+        assertEquals(0xff0000ff.toInt(), pixels[2])
+        assertEquals(0, pixels[3])
     }
 
     private fun writeShortLE(raf: RandomAccessFile, value: Int) {
