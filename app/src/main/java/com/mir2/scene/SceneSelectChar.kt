@@ -6,7 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Bitmap
 
-class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }) : Scene {
+class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }, private val characterName: String = "测试勇者", private val jobName: String = "战士", private val level: Int = 1) : Scene {
     private val start = RectF(390f, 390f, 570f, 450f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun update(deltaNanos: Long) = Unit
@@ -33,7 +33,7 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
         paint.textSize = 28f
         canvas.drawText("选择角色", 480f, 140f, paint)
         paint.textSize = 21f
-        canvas.drawText("测试勇者  ·  战士  ·  Lv.1", 480f, 260f, paint)
+        canvas.drawText("$characterName  ·  $jobName  ·  Lv.$level", 480f, 260f, paint)
         val startButton = frameFor("Prguse", 68)
         if (startButton != null) canvas.drawBitmap(startButton, null, start, paint)
         else {
