@@ -44,6 +44,7 @@ class WorldMovementTest {
                 assertTrue(world.login(session, "123456", "123456"))
                 val character = world.selectCharacter(session)!!
                 assertEquals(100, character.x)
+                assertNotNull(world.enterMap(session))
 
                 assertNotNull(world.move(session, 2, 101, 100, running = false))
                 session.lastMoveNanos = System.nanoTime() - 200_000_000L
@@ -83,6 +84,7 @@ class WorldMovementTest {
                 val session = world.session("path-test")
                 assertTrue(world.login(session, "123456", "123456"))
                 assertEquals(100, world.selectCharacter(session)!!.x)
+                assertNotNull(world.enterMap(session))
                 assertNull(world.move(session, 2, 102, 100, running = true))
                 assertNull(world.move(session, 1, 101, 99, running = true))
                 assertEquals(100, session.character?.x)
