@@ -81,6 +81,11 @@ class LoginFlow(
                 }
                 onNotice(notice)
             }
+            Protocol.Command.CHARACTER_LIST -> {
+                characterPreview = null
+                state = State.CHARACTER_SELECT
+                onState(state)
+            }
             Protocol.Command.SELECT_CHAR -> {
                 characterPreview = try {
                     val input = java.io.DataInputStream(frame.payload.inputStream())
@@ -133,6 +138,11 @@ class LoginFlow(
             }
             else -> Unit
         }
+    }
+
+    fun createCharacter(name: String, job: String) {
+        require(name.isNotBlank()) { "角色名称不能为空" }
+        sendAccountCommand(Protocol.Command.CREATE_CHAR, encodeStrings(name, job))
     }
 
     fun register(account: String, password: String) {
