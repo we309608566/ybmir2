@@ -15,7 +15,7 @@ class CollisionMap private constructor(
 
     companion object {
         private const val HEADER_BYTES = 52L
-        private const val TILE_BYTES = 10L
+        private const val TILE_BYTES = 12L
 
         fun load(file: File): CollisionMap? {
             if (!file.isFile) {
