@@ -122,6 +122,21 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 
 **重要布局风险：** 该 record 未声明 packed。不能仅将字段大小相加后就断言线上头长；Delphi 对齐规则、目标编译器和实际读写方式必须从 RunGate/M2Server 收发函数核验。头长/填充字节当前标记 `TODO_SOURCE_VERIFY`。
 
+
+## EDcode 6-bit 算法逐步核验（源码行级补充）
+
+本节依据固定提交中的实际文件 [GameOfMir/GameCenter/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/GameCenter/EDcode.pas)，不是根据协议名称推断。
+
+- Encode6BitBuf：每轮读取一个源字节；按当前剩余位数将其拆分为 6-bit 值；输出字符值为 6-bit 值加 $3C。每累计 3 个源字节输出 4 个编码字符；末尾不足整组时按剩余位数输出尾字符。
+- Decode6BitBuf：输入字符先减 $3C 得到 6-bit 值；通过 nBitPos、nMadeBit 和 Masks[2..6] 重组原始字节；遇到小于 $3C 的字符会将输出位置归零并退出当前解码。
+- EncodeMessage：先将 TDefaultMessage 原始内存复制到临时缓冲，再按 SizeOf(TDefaultMessage) 字节编码；不是把字段逐个转成文本。
+- DecodeMessage：解码后直接 Move 固定 SizeOf(TDefaultMessage) 字节到记录变量。
+- EncodeString：使用 Delphi string 的 Length 作为输入字节数，随后编码；具体字符集取决于该 Delphi 工程的字符串运行时/编译设置，不能未经验证就指定 UTF-8。
+- DecodeString：解码到固定缓冲区后用 StrPas 读取 NUL 终止字符串。
+- EncodeBuffer：只有 bufsize < BUFFERSIZE 才编码，否则返回空串。
+
+**移植约束：** Kotlin 实现必须以 ByteArray 为底层数据模型，显式复刻位运算、$3C 偏移、NUL 终止、长度限制和异常输入行为。不能用 Base64、标准 6-bit 字符集或 UTF-8 字符串处理替代。当前尚未建立 Delphi 与 Kotlin 的黄金向量，因此算法移植仍属于阶段 0 待完成项，不得标记为已通过。
+
 ## 阶段 0 尚未冻结的协议项
 
 - CM_IDPASSWORD、注册、改密等账号消息的完整编号和消息体。
