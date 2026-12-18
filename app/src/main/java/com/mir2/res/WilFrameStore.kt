@@ -6,6 +6,7 @@ import android.util.LruCache
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Exact-library WIL/WIX frame access with a bounded decoded bitmap cache. */
 class WilFrameStore(
@@ -20,6 +21,8 @@ class WilFrameStore(
     // Frame anchors are immutable WIL header data; cache them to avoid opening the WIL
     // file again on every render for the player and each visible foreground object.
     private val frameMetaCache = ConcurrentHashMap<String, WilFrameMeta>()
+    private val closed = AtomicBoolean(false)
+    private val lifecycleLock = Any()
     private val cache = object : LruCache<String, Bitmap>((cacheBytes / 1024).coerceAtLeast(1)) {
         override fun sizeOf(key: String, value: Bitmap): Int = ((value.allocationByteCount + 1023) / 1024).coerceAtLeast(1)
         // Do not recycle on eviction: the render thread may still hold a bitmap
@@ -28,6 +31,7 @@ class WilFrameStore(
     }
 
     fun frameByHandle(handle: Int): Bitmap? {
+        if (closed.get()) return null
         val libraryIndex = (handle ushr 24) and 0xff
         val frameIndex = handle and 0x00ffffff
         val libraryName = names.getOrNull(libraryIndex) ?: return null
@@ -35,6 +39,7 @@ class WilFrameStore(
     }
 
     fun frame(libraryName: String, frameIndex: Int): Bitmap? {
+        if (closed.get()) return null
         if (frameIndex < 0) {
             reportMissing(libraryName, frameIndex, "negative frame index")
             return null
@@ -63,7 +68,10 @@ class WilFrameStore(
                 reportMissing(libraryName, frameIndex, "frame decode returned no bitmap")
                 return null
             }
-            cache.put(key, bitmap)
+            synchronized(lifecycleLock) {
+                if (closed.get()) return null
+                cache.put(key, bitmap)
+            }
             return bitmap
         } catch (t: InterruptedException) {
             Thread.currentThread().interrupt()
@@ -127,6 +135,16 @@ class WilFrameStore(
 
     fun clearDecoded() = cache.evictAll()
     fun clear() = cache.evictAll()
+
+    /** Release cached references when the owning Activity replaces or destroys this store. */
+    fun close() {
+        synchronized(lifecycleLock) {
+            if (!closed.compareAndSet(false, true)) return
+            cache.evictAll()
+            frameMetaCache.clear()
+            reportedMissing.clear()
+        }
+    }
 
     companion object { private const val TAG = "Mir2WilFrameStore" }
 }
