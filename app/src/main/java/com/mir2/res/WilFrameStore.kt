@@ -11,7 +11,7 @@ class WilFrameStore(
 ) {
     private val byName = libraries.entries.associate { it.key.lowercase() to it.value }
     private val cache = object : LruCache<String, Bitmap>(cacheBytes.coerceAtLeast(1024)) {
-        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount / 1024.coerceAtLeast(1)
+        override fun sizeOf(key: String, value: Bitmap): Int = ((value.allocationByteCount + 1023) / 1024).coerceAtLeast(1)
         override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
             if (evicted && oldValue !== newValue && !oldValue.isRecycled) oldValue.recycle()
         }
