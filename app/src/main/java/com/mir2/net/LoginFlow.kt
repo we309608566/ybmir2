@@ -87,7 +87,7 @@ class LoginFlow(
             Protocol.Command.CHARACTER_LIST -> {
                 try {
                     val decoded = CharacterListCodec.decode(frame.payload)
-                    characterList = decoded.characters.map { CharacterPreview(it.name, it.job, it.level) }
+                    characterList = decoded.characters.map { CharacterPreview(it.name, it.job, it.level, it.gender) }
                     characterPreview = decoded.selected?.let { CharacterPreview(it.name, it.job, it.level) }
                 } catch (t: Throwable) {
                     Log.e(TAG, "Invalid CHARACTER_LIST payload bytes=${frame.payload.size}", t)
