@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.RandomAccessFile
 
 class WorldMovementTest {
     @Test
@@ -33,4 +34,42 @@ class WorldMovementTest {
             file.delete()
         }
     }
+    @Test
+    fun runningCannotSkipBlockedTilesOrCutBlockedDiagonalCorners() {
+        val dbFile = File.createTempFile("mir2-world-path", ".db")
+        val mapFile = File.createTempFile("mir2-world-path", ".map")
+        try {
+            val width = 103
+            val height = 101
+            RandomAccessFile(mapFile, "rw").use { raf ->
+                raf.write(width and 0xff)
+                raf.write((width ushr 8) and 0xff)
+                raf.write(height and 0xff)
+                raf.write((height ushr 8) and 0xff)
+                raf.write(ByteArray(48))
+                for (x in 0 until width) for (y in 0 until height) {
+                    val cell = ByteArray(12)
+                    if (x == 101 && y == 100) cell[1] = 0x80.toByte()
+                    raf.write(cell)
+                }
+            }
+            val db = Db(dbFile)
+            try {
+                val world = World(db, CollisionMap.load(mapFile))
+                val session = world.session("path-test")
+                assertTrue(world.login(session, "123456", "123456"))
+                assertEquals(100, world.selectCharacter(session)!!.x)
+                assertNull(world.move(session, 2, 102, 100, running = true))
+                assertNull(world.move(session, 1, 101, 99, running = true))
+                assertEquals(100, session.character?.x)
+                assertEquals(100, session.character?.y)
+            } finally {
+                db.close()
+            }
+        } finally {
+            dbFile.delete()
+            mapFile.delete()
+        }
+    }
+
 }
