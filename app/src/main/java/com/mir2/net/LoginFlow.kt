@@ -145,7 +145,10 @@ class LoginFlow(
                     parseMagicList(frame.payload)
                 } catch (t: Throwable) {
                     Log.e(TAG, "Invalid MAGIC_LIST payload bytes=${frame.payload.size}", t)
-                    emptyList()
+                    lastErrorMessage = "技能列表数据无效"
+                    state = State.ERROR
+                    onState(state)
+                    return
                 }
                 onMagicList(slots)
             }
