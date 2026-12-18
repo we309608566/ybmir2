@@ -300,7 +300,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     playerInfo = playerInfo,
                     initialX = spawn?.x ?: 100,
                     initialY = spawn?.y ?: 100,
-                    frameForHandle = { handle -> frameStore?.frameByHandle(handle) }
+                    frameForHandle = { handle -> frameStore?.frameByHandle(handle) },
+                    frameForLibrary = { library, index -> frameStore?.frame(library, index) },
+                    frameOffsetForLibrary = { library, index -> frameStore?.frameOffset(library, index) }
                 )
                 scenes.switchTo(gameScene!!)
             }
