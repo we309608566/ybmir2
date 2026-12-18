@@ -15,7 +15,13 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
         connection = DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}")
         connection.createStatement().use { statement ->
             statement.executeUpdate("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, password TEXT NOT NULL)")
-            statement.executeUpdate("CREATE TABLE IF NOT EXISTS characters (name TEXT PRIMARY KEY, account TEXT NOT NULL, job TEXT NOT NULL, level INTEGER NOT NULL, map_id INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL)")
+            statement.executeUpdate("CREATE TABLE IF NOT EXISTS characters (name TEXT PRIMARY KEY, account TEXT NOT NULL, job TEXT NOT NULL, level INTEGER NOT NULL, map_id INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, gender TEXT NOT NULL DEFAULT '男')")
+            val columns = statement.executeQuery("PRAGMA table_info(characters)").use { rs ->
+                buildSet { while (rs.next()) add(rs.getString("name")) }
+            }
+            if ("gender" !in columns) {
+                statement.executeUpdate("ALTER TABLE characters ADD COLUMN gender TEXT NOT NULL DEFAULT '男'")
+            }
             statement.executeUpdate("INSERT OR IGNORE INTO accounts(name,password) VALUES('123456','123456')")
             statement.executeUpdate("INSERT OR IGNORE INTO characters(name,account,job,level,map_id,x,y) VALUES('测试勇者','123456','战士',1,0,100,100)")
         }
@@ -101,8 +107,8 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
     }
 
     @Synchronized
-    fun createCharacter(account: String, name: String, job: String): Boolean {
-        if (name.length !in 2..12 || name.any { it.isWhitespace() } || job !in setOf("战士", "法师", "道士")) return false
+    fun createCharacter(account: String, name: String, job: String, gender: String = "男"): Boolean {
+        if (name.length !in 2..12 || name.any { it.isWhitespace() } || job !in setOf("战士", "法师", "道士") || gender !in setOf("男", "女")) return false
         connection.prepareStatement("SELECT COUNT(*) FROM characters WHERE account=?").use { ps ->
             ps.setString(1, account)
             ps.executeQuery().use { rs ->
@@ -111,11 +117,12 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
         }
         return try {
             connection.prepareStatement(
-                "INSERT INTO characters(name,account,job,level,map_id,x,y) VALUES(?,?,?,1,0,100,100)"
+                "INSERT INTO characters(name,account,job,level,map_id,x,y,gender) VALUES(?,?,?,1,0,100,100,?)"
             ).use { ps ->
                 ps.setString(1, name)
                 ps.setString(2, account)
                 ps.setString(3, job)
+                ps.setString(4, gender)
                 ps.executeUpdate() == 1
             }
         } catch (_: java.sql.SQLException) {
@@ -126,11 +133,11 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
     @Synchronized
     fun characters(account: String): List<Character> {
         val result = ArrayList<Character>()
-        connection.prepareStatement("SELECT name,job,level,map_id,x,y FROM characters WHERE account=? ORDER BY rowid").use { ps ->
+        connection.prepareStatement("SELECT name,job,level,map_id,x,y,gender FROM characters WHERE account=? ORDER BY rowid").use { ps ->
             ps.setString(1, account)
             ps.executeQuery().use { rs ->
                 while (rs.next()) {
-                    result += Character(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6))
+                    result += Character(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6), rs.getString(7))
                 }
             }
         }
@@ -178,5 +185,5 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
 
     override fun close() = connection.close()
 
-    data class Character(val name: String, val job: String, val level: Int, val mapId: Int, val x: Int, val y: Int)
+    data class Character(val name: String, val job: String, val level: Int, val mapId: Int, val x: Int, val y: Int, val gender: String = "男")
 }
