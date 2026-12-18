@@ -354,6 +354,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                         throw t
                     }
                 }
+                // Stop work that still references the previous map/frame store before
+                // swapping resource ownership. A cancelled preload must never warm an
+                // obsolete map window after a new resource bundle becomes active.
+                cancelMapFramePreload()
+                mapLoadGeneration++
+                mapLoadJob?.cancel()
+                mapLoadJob = null
                 val previousFrames = frameStore
                 assetStore = bundle.store
                 frameStore = bundle.frames
@@ -482,6 +489,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun loadServerMap(scene: SceneGame, mapId: Int, x: Int, y: Int) {
+        // A map transition invalidates any in-flight preload for the previous map.
+        // The new SceneGame requests its own visible window after the renderer attaches.
+        cancelMapFramePreload()
         mapLoadJob?.cancel()
         val generation = ++mapLoadGeneration
         val store = assetStore
@@ -544,6 +554,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 mapLoadGeneration++
                 mapLoadJob?.cancel()
                 mapLoadJob = null
+                cancelMapFramePreload()
                 playerInfo = null
                 gameScene = null
                 (scenes.activeScene() as? SceneLogin)?.showStatus("正在连接服务器…")
