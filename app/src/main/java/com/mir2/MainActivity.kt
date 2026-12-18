@@ -361,7 +361,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 mapEntries = bundle.mapEntries
                 mapRenderer = bundle.mapRenderer
                 mapRendererId = 0
-                gameScene?.updateMapRenderer(bundle.mapRenderer)
+                val activeGame = gameScene
+                if (activeGame != null && scenes.activeScene() === activeGame) {
+                    val spawn = loginFlow.mapPosition
+                    loadServerMap(activeGame, loginFlow.mapId, spawn?.x ?: 100, spawn?.y ?: 100)
+                }
             } catch (t: kotlinx.coroutines.CancellationException) {
                 throw t
             } catch (t: Throwable) {
