@@ -22,6 +22,7 @@ class MapSceneRenderer(
     private val frameFor: (layer: Int, frameId: Int, area: Int) -> Bitmap?
 ) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var animationCounter = 0
 
     fun draw(canvas: Canvas, cameraX: Float, cameraY: Float) {
         canvas.drawColor(android.graphics.Color.BLACK)
@@ -39,12 +40,13 @@ class MapSceneRenderer(
         val centerY = LOGICAL_HEIGHT / 2f
 
         // Preserve the original back / middle / front passes and Y-then-X painter order.
+        val animationFrame = animationCounter++
         for (layer in 0..2) {
             for (y in startY..endY) {
                 for (x in startX..endX) {
                     if (layer == 0 && (x % 2 != 0 || y % 2 != 0)) continue
                     val tile = map.tile(x, y) ?: continue
-                    val id = layerId(tile, layer)
+                    val id = layerId(tile, layer, animationFrame)
                     if (id < 0) continue
                     val screenX = centerX + (x - camX) * tileWidth
                     val screenY = centerY + (y - camY) * tileHeight
@@ -52,16 +54,34 @@ class MapSceneRenderer(
                         screenY < -tileHeight || screenY > LOGICAL_HEIGHT + tileHeight) continue
                     val bitmap = frameFor(layer, id, tile.area) ?: continue
                     val offset = frameOffset(layer, id, tile.area) ?: (0 to 0)
-                    canvas.drawBitmap(bitmap, screenX + offset.first, screenY + offset.second, paint)
+                    val drawY = if (layer == 2) screenY + tileHeight - bitmap.height + offset.second
+                        else screenY + offset.second
+                    paint.alpha = if (layer == 2 && (tile.animationFrame and 0x80) != 0) 160 else 255
+                    canvas.drawBitmap(bitmap, screenX + offset.first, drawY, paint)
+                    paint.alpha = 255
                 }
             }
         }
     }
 
-    private fun layerId(tile: SmTile, layer: Int): Int = when (layer) {
+    private fun layerId(tile: SmTile, layer: Int, animationFrame: Int): Int = when (layer) {
         0 -> (tile.background and 0x7fff) - 1
         1 -> tile.middle - 1
-        else -> (tile.foreground and 0x7fff) - 1
+        else -> {
+            var image = tile.foreground and 0x7fff
+            if (image <= 0) -1 else {
+                val animationCount = tile.animationFrame and 0x7f
+                if (animationCount > 0) {
+                    val tick = tile.animationTick
+                    val cycle = animationCount * (tick + 1)
+                    image += (animationFrame % cycle) / (tick + 1)
+                }
+                if ((tile.doorOffset and 0x80) != 0 && (tile.doorIndex and 0x7f) > 0) {
+                    image += tile.doorOffset and 0x7f
+                }
+                image - 1
+            }
+        }
     }
 
     companion object {
