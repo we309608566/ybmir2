@@ -39,6 +39,12 @@ class LoginFlow(
     fun connectionFailed(error: Throwable) {
         lastErrorMessage = error.message ?: "无法连接服务器"
         Log.e(TAG, "Gate connection unavailable", error)
+        // A transport loss invalidates server-authoritative world state. Do not
+        // leave the previous map/character selection looking active on reconnect.
+        mapPosition = null
+        mapId = 0
+        characterPreview = null
+        characterList = emptyList()
         state = State.ERROR
         onState(state)
     }
