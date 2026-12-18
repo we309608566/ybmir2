@@ -99,7 +99,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             onPlayerInfo = { info -> runOnUiThread { playerInfo = info; gameScene?.updatePlayerInfo(info) } },
             onMovement = { x, y -> runOnUiThread { gameScene?.applyServerPosition(x, y) } },
             onMovementError = { message -> runOnUiThread { gameScene?.showStatus(message) } },
-            onNotice = { message -> runOnUiThread { (scenes.activeScene() as? SceneLogin)?.showStatus(message) } }
+            onNotice = { message -> runOnUiThread {
+                when (val active = scenes.activeScene()) {
+                    is SceneLogin -> active.showStatus(message)
+                    is SceneSelectChar -> Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                }
+            } }
         )
         gateClient = gate
         loginFlow = flowRef
