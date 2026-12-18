@@ -671,6 +671,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun onDestroy() {
+        mapLoadGeneration++
+        mapLoadJob?.cancel()
+        mapLoadJob = null
         cancelMapFramePreload()
         resourceScope.cancel()
         frameStore?.close()
