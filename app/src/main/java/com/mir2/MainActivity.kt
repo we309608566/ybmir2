@@ -347,7 +347,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                                 val library = when (layer) {
                                     0 -> "Tiles"
                                     1 -> "SmTiles"
-                                    else -> if (area == 0) "Objects" else "Objects$area"
+                                    else -> if (area == 0) "Objects" else "Objects${area + 1}"
                                 }
                                 loadedFrames.frameOffset(library, frameId)
                             }
@@ -355,7 +355,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                             val library = when (layer) {
                                 0 -> "Tiles"
                                 1 -> "SmTiles"
-                                else -> if (area == 0) "Objects" else "Objects$area"
+                                else -> if (area == 0) "Objects" else "Objects${area + 1}"
                             }
                             loadedFrames.frame(library, frameId)
                         }.also {
@@ -405,7 +405,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 if ((tile.doorOffset and 0x80) != 0 && (tile.doorIndex and 0x7f) > 0) {
                     foreground += tile.doorOffset and 0x7f
                 }
-                val library = if (tile.area == 0) "Objects" else "Objects${tile.area}"
+                val library = if (tile.area == 0) "Objects" else "Objects${tile.area + 1}"
                 add(library, foreground - 1)
             }
         }
