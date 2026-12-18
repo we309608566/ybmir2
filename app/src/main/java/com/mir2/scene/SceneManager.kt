@@ -18,12 +18,12 @@ class SceneManager(initial: Scene) {
     fun switchTo(scene: Scene) {
         val previous = current
         if (previous === scene) return
-        current = scene
         previous.onExit()
+        current = scene
         scene.onEnter()
     }
-    fun activeScene(): Scene = current
-    fun update(deltaNanos: Long) = current.update(deltaNanos)
-    fun draw(canvas: android.graphics.Canvas) = current.draw(canvas)
-    fun onTap(x: Float, y: Float) = current.onTap(x, y)
+    @Synchronized fun activeScene(): Scene = current
+    @Synchronized fun update(deltaNanos: Long) = current.update(deltaNanos)
+    @Synchronized fun draw(canvas: android.graphics.Canvas) = current.draw(canvas)
+    @Synchronized fun onTap(x: Float, y: Float) = current.onTap(x, y)
 }
