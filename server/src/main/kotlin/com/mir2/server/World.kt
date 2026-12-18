@@ -97,8 +97,8 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
                     0 to -1, 1 to -1, 1 to 0, 1 to 1,
                     0 to 1, -1 to 1, -1 to 0, -1 to -1
                 )[direction]
-                if ((dx.sign() != 0 && dx.sign() != directionSigns.first) ||
-                    (dy.sign() != 0 && dy.sign() != directionSigns.second) ||
+                if ((dx.compareTo(0) != 0 && dx.sign() != directionSigns.first) ||
+                    (dy.compareTo(0) != 0 && dy.sign() != directionSigns.second) ||
                     (directionSigns.first == 0 && dx != 0) ||
                     (directionSigns.second == 0 && dy != 0)) return null
             }
