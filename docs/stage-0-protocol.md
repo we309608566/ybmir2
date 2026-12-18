@@ -854,3 +854,18 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 - 因此客户端登录阶段至少存在三层：LoginSrv 业务消息体、`#...!` 客户端消息帧、`%sockIndex/...$` LoginGate 会话转发封装。实现时必须分别处理，不能把整串当成一个普通字符串协议。
 
 **阶段 0 冻结状态：** 登录账号解析、成功服务器列表响应、注册数据双 record 拆分、改密字段分隔、选服路由响应和 LoginSrv→LoginGate 封装已从函数体核实；尚未核实的 record 精确布局、缓冲编码字节长度、SelGate 后续角色选择/创建/删除消息及客户端收到响应后的状态迁移仍保持待核验。
+
+
+## SelGate 角色网关外层转发（与 LoginGate 区分）
+
+来源：[SelGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/SelGate/Main.pas)，固定提交 `98711dad31567d9a7e272956f6c5a2487000848b`。
+
+- SelGate 对客户端开放角色网关监听端口，同时主动连接上游 LoginSrv；连接成功后重置会话数组并标记 Gate/Server 就绪。
+- 客户端数据由 `ServerSocketClientRead` 接收，按 Socket 索引定位会话；发现 `*` 流控标记时剥除标记并恢复该会话的发送可用状态，然后以 `%A<SocketHandle>/<payload>$` 转发到上游 LoginSrv。
+- 上游数据由 `ClientSocketRead` 放入消息队列；`DecodeTimerTimer` 以 `%` 和 `$` 提取完整控制帧，`+-<SocketHandle>` 表示关闭指定客户端连接，其他 `+...` 控制帧刷新心跳。
+- 普通上游响应先按第一个 `/` 拆出 SocketHandle，再映射到会话槽，进入该会话的发送队列。客户端发送仍由独立队列和 `SendUserMsg` 处理。
+- SelGate 每 2 秒向上游发送 `%--$`；超过 10 秒没有收到有效上游心跳会关闭上游连接并置超时状态。客户端连接空闲超时按配置项 `KeepConnectTimeOut` 判断。
+- 流控与 LoginGate 类似但属于 SelGate 自己的会话状态：累计发送计数达到 250 时在待发数据前插入 `*`，达到 512 时暂停发送 3 秒；收到客户端的 `*` 后恢复可发送状态。
+- `StartService` 同时启动上游 ClientSocket 和面向客户端的 ServerSocket；配置包含 ServerAddr/ServerPort 与 GateAddr/GatePort。SelGate 是转发网关，不负责账号数据库认证或角色数据裁决。
+
+**边界：** LoginGate 服务登录/选服前的账号连接转发；SelGate 是选服后角色连接转发。两者都复用 `%`、`$` 控制帧和 `*` 流控标记，但会话数组、Socket 连接和服务生命周期相互独立。
