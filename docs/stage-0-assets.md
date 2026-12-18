@@ -585,3 +585,40 @@
 - “进入游戏”分成角色选择请求、RunGate 连接、RunLogin 认证、收到 `SM_LOGON` 四步；只有最后一步才切换主游戏场景。
 - 地图数据坐标是 40 像素逻辑单元，不要与渲染用的 48×32 地图格尺寸混为一谈；两个常量承担不同语义。
 - 上述 MAP 结构和读取方式仍需用户本地十周年 `mir2/map` 样本核验，未声称已完成本地文件兼容性测试。
+
+
+## 地图通行判定、门状态与三层地图渲染顺序（追加）
+
+来源：固定 Delphi commit `98711dad31567d9a7e272956f6c5a2487000848b`，`GameOfMir/Client/MapUnit.pas`、`PlayScn.pas`。
+
+### 通行判定
+- 地图数组索引通过 `cx = worldX - m_nBlockLeft`、`cy = worldY - m_nBlockTop` 转为当前缓存窗口局部坐标。
+- `CanMove` 默认返回 False；局部坐标为负时直接返回。可通行条件是背景图索引 `wBkImg` 与前景图索引 `wFrImg` 的最高位（`$8000`）均为 0。
+- 若目标格标记了门（`btDoorIndex & $80`），还要求 `btDoorOffset & $80` 非零，即门处于打开状态。
+- `CanFly` 只检查前景图索引最高位，并同样检查门的打开标志；不检查背景图最高位。
+- `MarkCanWalk` 仅修改当前缓存格的 `wFrImg` 最高位：可走清位，不可走置位。
+- `GetDoor` 返回门索引低 7 位；非门返回 0。源码中它与 `IsDoorOpen` 未像 CanMove/OpenDoor 一样先检查局部坐标非负，Android 复刻应进行边界保护，避免越界读取；这是移植安全加固，不应改变有效坐标语义。
+- `OpenDoor` 按目标门索引，在局部坐标周围约 ±10 格范围内，将同编号门格的 `btDoorOffset` 最高位置 1。
+- `CloseDoor` 按目标门索引，在局部坐标 x/y 各自 -8..+10 的范围内，将同编号门格的 `btDoorOffset` 最高位清零。
+- 原函数对 OpenDoor/CloseDoor 的循环数组边界检查不完整；Android 必须安全裁剪到数组边界，同时保留门编号匹配和开关位语义。
+
+### 背景/中景渲染
+- `TPlayScene.DrawTileMap` 先清空地图缓存 Surface；若 `g_boDrawTileMap` 关闭则停止绘制。
+- 背景层读取 `wBkImg & $7FFF`，只在局部 i、j 均为偶数的格子绘制，索引减 1 后从 `g_WTilesImages` 取图，按 48×32 的 `UNITX/UNITY` 步进铺设。
+- 中景层读取 `wMidImg`，索引减 1 后从 `g_WSmTilesImages` 取图，按同一 48×32 步进绘制并启用透明混合。
+- 背景和中景的绘制窗口围绕 `Map.m_ClientRect` 扩展，局部缓存边界为 `LOGICALMAPUNIT*3`；不是把完整 MAP 文件一次性铺满屏幕。
+- 地图 Surface 再按主角 ShiftX/ShiftY 和固定偏移合成到对象 Surface。
+
+### 前景对象与排序
+- 前景图索引取 `wFrImg & $7FFF`，逐行 j、逐列 i 遍历，绘制坐标每格增加 48×32。
+- `btAniFrame` 最高位表示混合动画标记，低 7 位作为动画帧参数；`btAniTick` 参与动画周期计算。帧偏移为 `(m_nAniCount mod (ani + ani*anitick)) div (1+anitick)`。
+- 门打开时，若门编号低 7 位大于 0，额外把 `btDoorOffset` 低 7 位加入前景帧索引。
+- 前景索引最终减 1；`btArea` 作为对象资源分区传给 `GetObjs` / `GetObjsEx`。
+- 普通 48×32 对象与长宽不同的对象走不同绘制分支；混合动画使用 `GetObjsEx` 取得偏移和尺寸，再走 `DrawBlend`。长对象按其高度/返回偏移修正 Y，不能统一固定贴到格子左上角。
+- 前景逐行绘制时，在对应行依次插入地面事件、掉落物、角色、飞行效果；角色排序行由 `actor.m_nRy - blockTop - actor.m_nDownDrawLevel` 决定。
+- 地面魔法效果在前景对象循环前单独绘制；地图雾/光照在对象行绘制后叠加；主角、焦点角色和魔法目标随后按独立分支绘制。不可把所有对象按简单 Y 排序后一次性画完。
+
+### 坐标语义提醒
+- 地图世界逻辑坐标单位为 40（`LOGICALMAPUNIT`）；地图格渲染步进为 48×32（`UNITX/UNITY`）。它们不是同一套坐标单位。
+- `wBkImg`、`wMidImg`、`wFrImg` 的图像索引以 1 为起始，0 表示不绘制；Android 取帧时需要减 1，并保留最高位的通行标志语义。
+- 上述通行与渲染逻辑来自固定 Delphi 源码；具体资源分区、帧内容、动画效果和透明混合仍需本地十周年素材实测。
