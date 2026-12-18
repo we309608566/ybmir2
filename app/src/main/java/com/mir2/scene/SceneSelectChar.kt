@@ -27,7 +27,7 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
             "道士" -> 2
             else -> 0
         }
-        val character = frameFor("ChrSel", 60 + jobIndex * 40)
+        val character = if (hasCharacter) frameFor("ChrSel", 60 + jobIndex * 40) else null
         if (character != null) {
             val scale = minOf(160f / character.width, 220f / character.height)
             val width = character.width * scale
