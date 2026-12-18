@@ -8,8 +8,10 @@ data class SmTile(
     val background: Int,
     val middle: Int,
     val foreground: Int,
-    val door: Int,
-    val passability: Int,
+    val doorIndex: Int,
+    val doorOffset: Int,
+    val animationFrame: Int,
+    val animationTick: Int,
     val area: Int,
     val light: Int
 )
@@ -18,7 +20,10 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
     fun tile(x: Int, y: Int): SmTile? =
         if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
 
-    fun isWalkable(x: Int, y: Int): Boolean = tile(x, y)?.passability?.let { it != 0 } ?: false
+    /** MAP cells encode doors, not a general passability byte. Closed doors block movement. */
+    fun isWalkable(x: Int, y: Int): Boolean = tile(x, y)?.let { cell ->
+        (cell.doorIndex and 0x80) == 0 || (cell.doorOffset and 0x80) != 0
+    } ?: false
 }
 
 object MapReader {
@@ -40,21 +45,27 @@ object MapReader {
                 "Map tile data truncated file=${file.name} header=$headerBytes dimensions=${width}x$height"
             }
             raf.seek(headerBytes)
-            val tiles = Array(count) { SmTile(0, 0, 0, 0, 0, 0, 0) }
+            val tiles = Array(count) { SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0) }
             // The original map stream is column-major: all Y cells for X=0, then X=1, etc.
             for (x in 0 until width) {
                 for (y in 0 until height) {
                     val background = Wix.readU16LE(raf)
                     val middle = Wix.readU16LE(raf)
                     val foreground = Wix.readU16LE(raf)
-                    val door = raf.read()
-                    val passability = raf.read()
+                    val doorIndex = raf.read()
+                    val doorOffset = raf.read()
+                    val animationFrame = raf.read()
+                    val animationTick = raf.read()
                     val area = raf.read()
                     val light = raf.read()
-                    require(door >= 0 && passability >= 0 && area >= 0 && light >= 0) {
-                        "Unexpected EOF in SmTile file=${file.name} cell=($x,$y)"
+                    require(doorIndex >= 0 && doorOffset >= 0 && animationFrame >= 0 &&
+                        animationTick >= 0 && area >= 0 && light >= 0) {
+                        "Unexpected EOF in TMapInfo file=${file.name} cell=($x,$y)"
                     }
-                    tiles[y * width + x] = SmTile(background, middle, foreground, door, passability, area, light)
+                    tiles[y * width + x] = SmTile(
+                        background, middle, foreground, doorIndex, doorOffset,
+                        animationFrame, animationTick, area, light
+                    )
                 }
             }
             Log.i(TAG, "Loaded map tile data file=${file.name} dimensions=${width}x$height tiles=$count")
