@@ -47,6 +47,37 @@ object Protocol {
         require(length >= HEADER_SIZE) { "Invalid frame length: $length" }
         return Triple(length, u16(2), u16(4))
     }
+
+    /**
+     * Decode every complete frame from a write-mode receive buffer.
+     * Incomplete headers/payloads remain compacted for the next socket read.
+     */
+    fun readAvailable(buffer: ByteBuffer): List<Frame> {
+        val frames = ArrayList<Frame>()
+        buffer.flip()
+        try {
+            while (buffer.remaining() >= HEADER_SIZE) {
+                buffer.mark()
+                val header = ByteArray(HEADER_SIZE)
+                buffer.get(header)
+                val (length, commandId, sequence) = decodeHeader(header)
+                val payloadLength = length - HEADER_SIZE
+                if (buffer.remaining() < payloadLength) {
+                    buffer.reset()
+                    break
+                }
+                val payload = ByteArray(payloadLength)
+                buffer.get(payload)
+                val command = Command.fromId(commandId)
+                    ?: throw IllegalArgumentException("Unknown command id=$commandId")
+                frames += Frame(command, sequence, payload)
+            }
+        } finally {
+            buffer.compact()
+        }
+        require(buffer.hasRemaining()) { "Receive buffer exhausted by an incomplete frame" }
+        return frames
+    }
 }
 
 /** Shared movement payload layout used identically by Android client and JVM server. */
