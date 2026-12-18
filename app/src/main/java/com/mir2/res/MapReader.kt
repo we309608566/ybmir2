@@ -25,9 +25,17 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
         (cell.background and 0x8000) == 0 && (cell.foreground and 0x8000) == 0
     } ?: false
 
-    fun isDoorPassable(x: Int, y: Int): Boolean = tile(x, y)?.let { cell ->
-        (cell.doorIndex and 0x80) == 0 || (cell.doorOffset and 0x80) != 0
-    } ?: false
+    /** Original ArroundDoorOpened semantics: a closed door blocks its surrounding 3x3 cells. */
+    fun isDoorPassable(x: Int, y: Int): Boolean {
+        if (tile(x, y) == null) return false
+        for (doorY in (y - 1).coerceAtLeast(0)..(y + 1).coerceAtMost(height - 1)) {
+            for (doorX in (x - 1).coerceAtLeast(0)..(x + 1).coerceAtMost(width - 1)) {
+                val door = tile(doorX, doorY) ?: continue
+                if ((door.doorIndex and 0x80) != 0 && (door.doorOffset and 0x80) == 0) return false
+            }
+        }
+        return true
+    }
 
     fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorPassable(x, y)
 
