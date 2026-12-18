@@ -44,3 +44,33 @@ class MapWalkabilityTest {
     }
 
 }
+
+
+class NearestPassableTest {
+    @Test
+    fun findsNearestOpenCellAroundBlockedSpawn() {
+        val blocked = SmTile(0x8000, 0, 0, 0, 0, 0, 0, 0, 0)
+        val open = SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        val map = MapData(3, 3, arrayOf(
+            blocked, blocked, blocked,
+            blocked, blocked, blocked,
+            blocked, blocked, open
+        ))
+        assertEquals(MapPosition(2f, 2f), map.nearestPassable(1, 1, 2))
+    }
+
+    @Test
+    fun returnsNullWhenNoPassableCellWithinRadius() {
+        val blocked = SmTile(0x8000, 0, 0, 0, 0, 0, 0, 0, 0)
+        val map = MapData(3, 3, Array(9) { blocked })
+        assertEquals(null, map.nearestPassable(1, 1, 2))
+    }
+
+    @Test
+    fun treatsClosedDoorsAsBlockedSpawnCells() {
+        val closedDoor = SmTile(0, 0, 0, 0x80, 0, 0, 0, 0, 0)
+        val open = SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        val map = MapData(2, 1, arrayOf(closedDoor, open))
+        assertEquals(MapPosition(1f, 0f), map.nearestPassable(0, 0, 1))
+    }
+}
