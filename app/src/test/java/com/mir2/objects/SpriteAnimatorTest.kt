@@ -27,6 +27,32 @@ class SpriteAnimatorTest {
     }
 
     @Test
+    fun combatAndStateClipsStayInsideThe600FrameHumanAppearance() {
+        val clips = listOf(
+            HumanAnimation.HIT,
+            HumanAnimation.HEAVY_HIT,
+            HumanAnimation.BIG_HIT,
+            HumanAnimation.SPELL,
+            HumanAnimation.SIT,
+            HumanAnimation.STRUCK,
+            HumanAnimation.DIE
+        )
+        clips.forEach { clip ->
+            val lastDirectionLastFrame = animator.frame(
+                7,
+                clip,
+                0L,
+                (clip.frameCount - 1L) * clip.frameDurationMs
+            )
+            assertEquals(true, lastDirectionLastFrame < 600)
+            assertEquals(
+                clip.startFrame + 7 * clip.directionStride + clip.frameCount - 1,
+                lastDirectionLastFrame
+            )
+        }
+    }
+
+    @Test
     fun clampsDirectionAndTreatsEarlierClockAsZeroElapsed() {
         assertEquals(56, animator.frame(99, HumanAnimation.STAND, 500L, 100L))
         assertEquals(0, animator.frame(-1, HumanAnimation.STAND, 0L, 0L))
