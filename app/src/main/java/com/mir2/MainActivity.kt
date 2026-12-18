@@ -558,6 +558,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun onResume() {
         super.onResume()
         initializeResources()
+        // onPause cancels background decoding; explicitly request the active
+        // scene's visible window again even when the player has not moved.
+        gameScene?.resumeMapPreload()
         if (::surface.isInitialized && surface.holder.surface.isValid) startRenderLoop(surface.holder)
     }
 
