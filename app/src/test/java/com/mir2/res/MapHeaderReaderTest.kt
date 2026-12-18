@@ -7,6 +7,23 @@ import java.io.RandomAccessFile
 
 class MapHeaderReaderTest {
     @Test
+    fun mapCellsHonorBackgroundForegroundAndClosedDoorBlockingBits() {
+        val map = MapData(
+            4, 1,
+            arrayOf(
+                SmTile(0x8000, 0, 0, 0, 0, 0, 0, 0, 0),
+                SmTile(0, 0, 0x8000, 0, 0, 0, 0, 0, 0),
+                SmTile(0, 0, 0, 0x80, 0, 0, 0, 0, 0),
+                SmTile(0, 0, 0, 0x80, 0x80, 0, 0, 0, 0)
+            )
+        )
+        assertEquals(false, map.isWalkable(0, 0))
+        assertEquals(false, map.isWalkable(1, 0))
+        assertEquals(false, map.isWalkable(2, 0))
+        assertEquals(true, map.isWalkable(3, 0))
+    }
+
+    @Test
     fun readsWidthAndHeightFromFirstTwoLittleEndianWords() {
         val file = File.createTempFile("mir2-header", ".map")
         try {
