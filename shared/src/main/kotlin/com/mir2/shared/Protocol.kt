@@ -54,6 +54,13 @@ object MovementCodec {
     data class Request(val direction: Int, val x: Int, val y: Int, val running: Boolean)
     data class Position(val x: Int, val y: Int)
 
+    /** Direction sectors: 0=N, then clockwise through NE/E/SE/S/SW/W/NW. */
+    fun direction8(x: Float, y: Float): Int {
+        if (kotlin.math.hypot(x.toDouble(), y.toDouble()) <= 0.12) return -1
+        val angle = Math.toDegrees(kotlin.math.atan2(y.toDouble(), x.toDouble()))
+        return (((angle + 112.5 + 360.0) % 360.0) / 45.0).toInt() % 8
+    }
+
     fun encodeRequest(value: Request): ByteArray {
         require(value.direction in 0..7)
         require(value.x in Short.MIN_VALUE..Short.MAX_VALUE && value.y in Short.MIN_VALUE..Short.MAX_VALUE)
