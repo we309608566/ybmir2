@@ -388,6 +388,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         frames.preload("Hum", humanActionFrames)
     }
 
+    @Synchronized
+    private fun cancelMapFramePreload() {
+        mapPreloadJob?.cancel()
+        mapPreloadJob = null
+        lastMapPreloadKey = null
+    }
+
     /** Decode the next visible map window off the render thread as the player explores. */
     @Synchronized
     private fun scheduleMapFramePreload(centerX: Int, centerY: Int) {
@@ -513,7 +520,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     frameOffsetForLibrary = { library, index -> frameStore?.frameOffset(library, index) },
                     onMapPreloadRegion = { centerX, centerY ->
                         scheduleMapFramePreload(centerX, centerY)
-                    }
+                    },
+                    onMapPreloadCancel = { cancelMapFramePreload() }
                 )
                 scenes.switchTo(gameScene!!)
             }
