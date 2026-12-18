@@ -543,3 +543,45 @@
 - 普通模式的 500ms 间隔是源码明确行为；一键模式的 `$S` / `$R` 控制帧属于特定复用连接分支，不能当成普通客户端必发协议。
 - 开门动画和场景切换要由连接成功事件触发；不能在收到 `SM_SELECTSERVER_OK` 时提前直接切换角色选择。
 - 本节是源码路径核验，不代表 Android 网络层已实现，也不代表已在真实服务器上联机测试。
+
+
+## 选人查询时机、角色槽解析与首次进入地图（追加）
+
+来源：固定 Delphi commit `98711dad31567d9a7e272956f6c5a2487000848b`，`GameOfMir/Client/ClMain.pas`、`MapUnit.pas`、`IntroScn.pas`。
+
+### 选人查询时机
+- 普通连接流程：选人服务器 socket 的 `CSocketConnect` 分支触发登录门动画并启用 `SelChrWaitTimer`；计时器触发时先禁用自身，再调用 `SendQueryChr`。因此角色查询并非在 socket connect 回调里立即发出，而是在等待计时器到期后发送。
+- `SendQueryChr` 发送 `CM_QUERYCHR`，附加体为 `EncodeString(LoginId + '/' + IntToStr(Certification))`。
+- 一键模式的选服成功路径也启用同一个等待计时器；重新连接角色服务器的一键模式则将命令计时器切换为 1ms 后触发 `tcFastQueryChr`，最终同样调用 `SendQueryChr`。
+- 普通软断线重连：`tcReSelConnect` 先重置游戏变量、切回 `stSelectChr`、设置 `cnsReSelChr` 并重新连接选人服务器；重连成功后启动快速查询命令。Android 应区分首次选人等待与重连后的快速查询。
+
+### 角色列表解析
+- 收到 `SM_QUERYCHR` 后调用 `ClientGetReceiveChrs`，先清空两个角色槽，再解码 body。
+- 固定循环处理两个槽位，每个角色字段顺序为：名称、职业、发型、等级、性别，以 `/` 分隔。
+- 仅当名称、等级、性别均非空时才将角色加入槽位；名称首字符为 `*` 表示服务器记录的已选角色，解析时去掉星号。
+- 角色加入时填充 Name/Job/Hair/Level/Sex；槽位 0 有效则先占槽 0，否则占槽 1，最多两个角色。
+- 当前实现每轮解析后都会根据局部 `select` 值更新两个槽的冻结/选中状态；未发现星号时默认槽 0 解冻并选中，槽 1 冻结未选。
+- `ClearChrs` 默认初始化槽 0 为可解冻/选中、槽 1 为冻结/未选，并清空两个名字。收到角色列表后再按服务端结果覆盖状态。
+- 新建/删除成功响应都会重新调用 `SendQueryChr`，刷新列表；不是在客户端本地直接增删后即视为服务器状态。
+
+### 首次进入游戏与场景切换
+- 角色选择后 `SendSelChr` 设置 `CharName`，发送 `CM_SELCHR`，body 为编码后的 `LoginId/角色名`。
+- 收到 `SM_STARTPLAY` 后解析 RunGate 地址和端口，普通模式断开选人 socket、等待 500ms，再建立 RunGate 连接。
+- RunGate 连接成功后发送 `SendRunLogin`；其实际登录字符串格式为 `**<LoginId>/<CharName>/<Certification>/<CLIENT_VERSION_NUMBER>/<RUNLOGINCODE>`，整体再经 `EncodeString` 编码发送。
+- 真正进入游戏场景的触发点是收到 `SM_LOGON`，不是收到 `SM_STARTPLAY` 或 RunGate socket connect：客户端解码 `TMessageBodyWL`，向 PlayScene 入队 `SM_LOGON`，随后切换 `stPlayGame` 并请求背包物品列表。
+- 收到 `SM_NEWMAP` 时客户端清空地图标题并将坐标、黑暗等级、地图名转交给 PlayScene 的消息队列；地图切换期间若角色仍在移动，则暂存 `SM_CHANGEMAP`，待动作完成再清理掉落物/对象、重置角色地图设置并转交地图切换消息。
+
+### Delphi MAP 文件读取规则（继续核实）
+- `TMapHeader` 为 packed record：宽、高各 Word，标题 String[16]，日期 TDateTime，Reserved 23 字节；按字段大小计算总长 52 bytes。注释中 Reserved 的字节数写 20，与声明 23 不一致，读取代码实际使用 `SizeOf(TMapHeader)`，故 Android 必须以固定源码结构及样本验证，不可照抄注释。
+- `TMapInfo` 为 packed record：背景/中景/前景图索引各 Word，随后门索引、门偏移、动画帧、动画间隔、区域、光照各 Byte，总长 12 bytes。
+- 地图数据按 X 列存储，每列包含 Height 个 `TMapInfo`；读取某列局部 Y 段时 seek 到 `SizeOf(TMapHeader) + (SizeOf(TMapInfo)*Height*X) + (SizeOf(TMapInfo)*TopY)`。
+- `LoadMapArr` 按当前逻辑坐标周围约 3×3 个 `LOGICALMAPUNIT` 区域加载，`LOGICALMAPUNIT=40`；缓存数组先清零，再逐列 seek/read。
+- `UpdateMapPos` 将像素坐标除以 40 得到逻辑坐标，块左上角按 `max(0,(cell-1)*40)` 计算；坐标块变化时刷新 map array。
+- `LoadMap` 设置地图名、重置缓存坐标、关闭分段模式，再调用 `UpdateMapPos`。当前 `UpdateMapSeg` 为空，源码此路径没有实现分段地图读取。
+- 需继续核对：边界列/行读取长度、文件短读处理、地图头样本、三个图层索引的渲染语义、门/动画/区域/光照字段消费点，以及地图切换后的实际绘制时序。
+
+### 实现约束
+- 角色列表以服务端返回为权威；新建/删除成功后重新查询。
+- “进入游戏”分成角色选择请求、RunGate 连接、RunLogin 认证、收到 `SM_LOGON` 四步；只有最后一步才切换主游戏场景。
+- 地图数据坐标是 40 像素逻辑单元，不要与渲染用的 48×32 地图格尺寸混为一谈；两个常量承担不同语义。
+- 上述 MAP 结构和读取方式仍需用户本地十周年 `mir2/map` 样本核验，未声称已完成本地文件兼容性测试。
