@@ -8,7 +8,7 @@ import java.io.RandomAccessFile
 
 class CollisionMapTest {
     @Test
-    fun readsColumnMajorTenByteCellsAndClosedDoorFlags() {
+    fun readsColumnMajorTwelveByteCellsAndClosedDoorFlags() {
         val file = File.createTempFile("mir2-collision", ".map")
         try {
             RandomAccessFile(file, "rw").use { raf ->
@@ -18,7 +18,7 @@ class CollisionMapTest {
                     raf.write(ByteArray(6))
                     raf.write(0x80) // door present
                     raf.write(if (index == 2) 0 else 0x80) // one closed door, others open
-                    raf.write(byteArrayOf(0, 0, 0))
+                    raf.write(byteArrayOf(0, 0, 0, 0))
                 }
             }
             val map = CollisionMap.load(file)!!
