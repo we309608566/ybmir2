@@ -15,18 +15,13 @@ class CollisionMap private constructor(
         return terrainWalkable[y * width + x].toInt() != 0
     }
 
-    /** Original TEnvirnoment.ArroundDoorOpened: a closed door blocks its surrounding 3x3 area. */
-    fun isDoorAreaOpen(x: Int, y: Int): Boolean {
+    /** Original client TMap.CanMove: only a closed door on this exact cell blocks it. */
+    fun isDoorPassable(x: Int, y: Int): Boolean {
         if (x !in 0 until width || y !in 0 until height) return false
-        for (doorY in (y - 1).coerceAtLeast(0)..(y + 1).coerceAtMost(height - 1)) {
-            for (doorX in (x - 1).coerceAtLeast(0)..(x + 1).coerceAtMost(width - 1)) {
-                if (closedDoorCells[doorY * width + doorX].toInt() != 0) return false
-            }
-        }
-        return true
+        return closedDoorCells[y * width + x].toInt() == 0
     }
 
-    fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorAreaOpen(x, y)
+    fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorPassable(x, y)
 
     companion object {
         private const val HEADER_BYTES = 52L
