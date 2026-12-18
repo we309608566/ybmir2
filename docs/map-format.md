@@ -45,6 +45,10 @@ The runtime stores these cells in row-major memory after decoding the source col
 
 ## Collision semantics
 
-The 12-byte MAP cell does **not** contain a general-purpose walkability byte. The reference server's `Envir.pas` loader sets the runtime cell flag to 1 when `wBkImg & 0x8000` is nonzero and to 2 when `wFrImg & 0x8000` is nonzero. Its `CanWalk` method accepts a cell only when it is in bounds and that runtime flag is zero; it separately rejects occupied moving-object cells. The Android client and Kotlin server now apply both image high-bit blockers and the server checks active player occupancy. NPC/monster occupancy still requires the original server object layer.
+The reference client's `TMap.CanMove` checks the decoded map cell as follows:
 
-Door metadata is separate: `btDoorIndex & 0x80` creates a door object and the door's open state lives in a shared door-status object. `btDoorOffset` is not a substitute for the runtime terrain flag and must not be treated as a general walkability bit.
+1. The cell must be inside the loaded map window.
+2. The high bit of `wBkImg` and the high bit of `wFrImg` must both be clear.
+3. If `btDoorIndex & 0x80` indicates a door, `btDoorOffset & 0x80` must indicate that the door is open; otherwise the cell is blocked.
+
+The play-scene `CanWalk` and `CanWalkEx` methods additionally reject cells occupied by visible, alive, position-holding actors (with configuration-dependent exceptions). The Kotlin client/server currently implement the terrain and closed-door checks; dynamic actor occupancy remains a separate world-object task.
