@@ -25,11 +25,14 @@ object PicDecoder {
         try {
             val bytesPerPixel = bytesPerPixel(header.pixelFormat)
             val rowBytes = header.width * bytesPerPixel
-            val stride = if (header.pixelFormat == 4 || header.pixelFormat == 5) ((rowBytes + 3) / 4) * 4 else rowBytes
-            val expected = (stride.toLong() * header.height).also {
+            val paddedStride = ((rowBytes + 3) / 4) * 4
+            val minimumSize = (rowBytes.toLong() * header.height).also {
                 require(it in 1..(64L * 1024L * 1024L)) { "WZL decoded frame too large ${header.width}x${header.height}" }
             }.toInt()
-            val raw = readFramePayload(file, header, expected)
+            val maximumSize = (paddedStride.toLong() * header.height).also {
+                require(it <= 64L * 1024L * 1024L) { "WZL decoded frame too large ${header.width}x${header.height}" }
+            }.toInt()
+            val raw = readFramePayload(file, header, minimumSize, maximumSize)
             val pixels = decodePixels(header, raw)
             val bitmap = bitmapPool?.acquire(header.width, header.height, Bitmap.Config.ARGB_8888)
                 ?: Bitmap.createBitmap(header.width, header.height, Bitmap.Config.ARGB_8888)
@@ -41,15 +44,35 @@ object PicDecoder {
         }
     }
 
-    internal fun readFramePayload(file: File, header: WzlFrameHeader, expectedSize: Int): ByteArray {
+    internal fun readFramePayload(
+        file: File,
+        header: WzlFrameHeader,
+        minimumSize: Int,
+        maximumSize: Int
+    ): ByteArray {
+        require(minimumSize > 0 && maximumSize >= minimumSize)
         return RandomAccessFile(file, "r").use { raf ->
-            val rawSize = if (header.compressedSize == 0) expectedSize else header.compressedSize
-            require(rawSize >= 0 && header.payloadOffset + rawSize <= raf.length()) {
-                "WZL payload outside file ${file.name}"
+            if (header.compressedSize == 0) {
+                val available = header.payloadCapacity.takeIf { it > 0 } ?: maximumSize
+                val rawSize = when {
+                    available == minimumSize || available == maximumSize -> available
+                    available >= maximumSize -> maximumSize
+                    available >= minimumSize -> minimumSize
+                    else -> throw IllegalArgumentException(
+                        "WZL raw payload truncated expected=$minimumSize..$maximumSize actual=$available file=${file.name}"
+                    )
+                }
+                require(header.payloadOffset + rawSize <= raf.length()) { "WZL raw payload outside file ${file.name}" }
+                raf.seek(header.payloadOffset)
+                ByteArray(rawSize).also { raf.readFully(it) }
+            } else {
+                require(header.payloadOffset + header.compressedSize <= raf.length()) {
+                    "WZL compressed payload outside file ${file.name}"
+                }
+                raf.seek(header.payloadOffset)
+                val compressed = ByteArray(header.compressedSize).also { raf.readFully(it) }
+                decompressPayloadRange(compressed, minimumSize, maximumSize)
             }
-            raf.seek(header.payloadOffset)
-            val payload = ByteArray(rawSize).also { raf.readFully(it) }
-            if (header.compressedSize == 0) payload else decompressPayload(payload, expectedSize)
         }
     }
 
@@ -61,21 +84,24 @@ object PicDecoder {
         else -> throw IllegalArgumentException("Unsupported WZL pixel format=$pixelFormat")
     }
 
-    internal fun decompressPayload(compressed: ByteArray, expectedSize: Int): ByteArray {
-        require(expectedSize > 0)
+    internal fun decompressPayload(compressed: ByteArray, expectedSize: Int): ByteArray =
+        decompressPayloadRange(compressed, expectedSize, expectedSize)
+
+    internal fun decompressPayloadRange(compressed: ByteArray, minimumSize: Int, maximumSize: Int): ByteArray {
+        require(minimumSize > 0 && maximumSize >= minimumSize)
         val decoded = InflaterInputStream(ByteArrayInputStream(compressed)).use { input ->
-            val output = ByteArrayOutputStream(expectedSize)
+            val output = ByteArrayOutputStream(maximumSize)
             val buffer = ByteArray(8192)
             while (true) {
                 val n = input.read(buffer)
                 if (n < 0) break
                 output.write(buffer, 0, n)
-                require(output.size() <= expectedSize + 4096) { "WZL decompression exceeded frame bounds" }
+                require(output.size() <= maximumSize) { "WZL decompression exceeded frame bounds" }
             }
             output.toByteArray()
         }
-        require(decoded.size >= expectedSize) {
-            "WZL decompressed payload truncated expected=$expectedSize actual=${decoded.size}"
+        require(decoded.size in minimumSize..maximumSize) {
+            "WZL decompressed payload size outside range=$minimumSize..$maximumSize actual=${decoded.size}"
         }
         return decoded
     }
@@ -83,10 +109,16 @@ object PicDecoder {
     internal fun decodePixels(header: WzlFrameHeader, raw: ByteArray): IntArray {
         val bpp = bytesPerPixel(header.pixelFormat)
         val rowBytes = header.width * bpp
-        val stride = if (header.pixelFormat == 4 || header.pixelFormat == 5) ((rowBytes + 3) / 4) * 4 else rowBytes
-        val expected = stride.toLong() * header.height
-        require(header.width > 0 && header.height > 0 && expected <= raw.size.toLong()) {
+        val paddedStride = ((rowBytes + 3) / 4) * 4
+        val packedSize = rowBytes.toLong() * header.height
+        val paddedSize = paddedStride.toLong() * header.height
+        require(header.width > 0 && header.height > 0 && raw.size.toLong() in packedSize..paddedSize) {
             "Invalid WZL raw pixel buffer size=${raw.size} frame=${header.width}x${header.height}"
+        }
+        val stride = when (raw.size.toLong()) {
+            packedSize -> rowBytes
+            paddedSize -> paddedStride
+            else -> throw IllegalArgumentException("Unsupported WZL row stride size=${raw.size}")
         }
         val pixels = IntArray(header.width * header.height)
         for (row in 0 until header.height) {
