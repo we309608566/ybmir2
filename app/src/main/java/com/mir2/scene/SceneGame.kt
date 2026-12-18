@@ -214,6 +214,8 @@ class SceneGame(
         // Keep movement and animation clocks on the same bounded simulation
         // timeline. Otherwise a resumed app could move only 100ms but instantly
         // expire an attack/death animation using the full suspended duration.
+        // Shared helper is kept in this package so the frame clock and its
+        // boundary tests exercise the same rule.
         val movementDeltaNanos = boundedSimulationDeltaNanos(deltaNanos)
         mapRenderer?.advanceAnimation()
         pendingServerPosition.getAndSet(null)?.let { server ->
