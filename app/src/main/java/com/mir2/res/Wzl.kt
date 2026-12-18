@@ -12,7 +12,8 @@ data class WzlFrameHeader(
     val compressedSize: Int,
     val recordOffset: Long,
     val payloadOffset: Long,
-    val pixelFormat: Int = if (is16Bit) 5 else 4
+    val pixelFormat: Int = if (is16Bit) 5 else 4,
+    val payloadCapacity: Int = 0
 )
 
 data class WzlEntry(val index: Int, val dataOffset: Int, val header: WzlFrameHeader?)
@@ -50,7 +51,15 @@ object Wzl {
                     require(size in 0..MAX_COMPRESSED_BYTES && offset + FRAME_HEADER_BYTES + size <= raf.length()) {
                         "WZL compressed payload outside file index=$frameIndex size=$size file=${file.name}"
                     }
-                    WzlEntry(frameIndex, rawOffset, WzlFrameHeader(pixelFormat == 5, width, height, x, y, size, offset, offset + FRAME_HEADER_BYTES, pixelFormat))
+                    val nextOffset = index.offsets.asSequence().filter { it > rawOffset }.minOrNull()?.toLong() ?: raf.length()
+                    val payloadCapacity = (nextOffset - offset - FRAME_HEADER_BYTES).coerceAtLeast(0L)
+                    require(payloadCapacity <= MAX_COMPRESSED_BYTES) {
+                        "WZL frame region too large index=$frameIndex bytes=$payloadCapacity file=${file.name}"
+                    }
+                    WzlEntry(frameIndex, rawOffset, WzlFrameHeader(
+                        pixelFormat == 5, width, height, x, y, size, offset,
+                        offset + FRAME_HEADER_BYTES, pixelFormat, payloadCapacity.toInt()
+                    ))
                 }
             }
             return WzlLibrary(file, index, entries)
