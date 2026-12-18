@@ -214,15 +214,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                         MapSceneRenderer(
                             mapData,
                             backdrop = backdrop,
-                            frameOffset = { layer, frameId ->
-                                val preferred = when (layer) { 0 -> "Tiles"; 1 -> "SmTiles"; else -> "Objects" }
-                                loadedFrames.frameOffset(preferred, frameId)
-                                    ?: loadedFrames.frameOffset(when (layer) { 0 -> "SmTiles"; 1 -> "Tiles"; else -> "Objects2" }, frameId)
+                            frameOffset = { layer, frameId, area ->
+                                val library = when (layer) {
+                                    0 -> "Tiles"
+                                    1 -> "SmTiles"
+                                    else -> if (area == 0) "Objects" else "Objects$area"
+                                }
+                                loadedFrames.frameOffset(library, frameId)
                             }
-                        ) { layer, frameId ->
-                            val preferred = when (layer) { 0 -> "Tiles"; 1 -> "SmTiles"; else -> "Objects" }
-                            loadedFrames.frame(preferred, frameId)
-                                ?: loadedFrames.frame(when (layer) { 0 -> "SmTiles"; 1 -> "Tiles"; else -> "Objects2" }, frameId)
+                        ) { layer, frameId, area ->
+                            val library = when (layer) {
+                                0 -> "Tiles"
+                                1 -> "SmTiles"
+                                else -> if (area == 0) "Objects" else "Objects$area"
+                            }
+                            loadedFrames.frame(library, frameId)
                         }.also {
                             Log.i("Mir2", "Loaded map id=0 name=${bichMap.name} dimensions=${mapData.width}x${mapData.height}")
                         }
