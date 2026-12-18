@@ -43,6 +43,15 @@ internal object MapRenderGeometry {
         endY = (cameraY.toInt() + radiusY).coerceAtMost(mapHeight - 1)
     )
 
+    /** Match the renderer's outward alignment for 2x2 background tiles. */
+    fun backgroundScanBounds(mapWidth: Int, mapHeight: Int, foreground: MapScanBounds): MapScanBounds =
+        MapScanBounds(
+            startX = if (foreground.startX % 2 == 1) (foreground.startX - 1).coerceAtLeast(0) else foreground.startX,
+            endX = if (foreground.endX % 2 == 1) (foreground.endX + 1).coerceAtMost(mapWidth - 1) else foreground.endX,
+            startY = if (foreground.startY % 2 == 1) (foreground.startY - 1).coerceAtLeast(0) else foreground.startY,
+            endY = if (foreground.endY % 2 == 1) (foreground.endY + 1).coerceAtMost(mapHeight - 1) else foreground.endY
+        )
+
     fun cameraCenter(
         mapWidth: Int,
         mapHeight: Int,
