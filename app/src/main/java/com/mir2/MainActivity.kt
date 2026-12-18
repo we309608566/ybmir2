@@ -504,13 +504,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun routeTouch(event: MotionEvent): Boolean {
-        val (x, y) = canvas2D.toLogical(event.x, event.y, surface.width, surface.height)
         val game = gameScene
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val index = event.actionIndex
+                val screenX = event.getX(index)
+                val screenY = event.getY(index)
+                if (!canvas2D.containsScreenPoint(screenX, screenY, surface.width, surface.height)) {
+                    return true
+                }
+                val (x, y) = canvas2D.toLogical(event.x, event.y, surface.width, surface.height)
                 if (game != null && scenes.activeScene() === game) {
-                    val index = event.actionIndex
-                    val (px, py) = canvas2D.toLogical(event.getX(index), event.getY(index), surface.width, surface.height)
+                    val (px, py) = canvas2D.toLogical(screenX, screenY, surface.width, surface.height)
                     game.pointerDown(event.getPointerId(index), px, py)
                     return true
                 }
