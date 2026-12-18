@@ -155,6 +155,644 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 
 `RunGate/Main.pas:166-186` 已确认 `TMsgHeader` 逐字段赋值并以 `Move` 原样复制整个 record 到发送缓冲区，后接 `nLen` 字节 payload；`nLength` 赋值为 payload 长度，不包含头部。由于 record 未 packed，线上头部仍需通过 Delphi 编译器布局或收发两端的实际长度校验确认，不能仅凭字段总和定案。
 
+
+## LoginGate ↔ LoginSrv 文本控制帧（已核验部分）
+
+来源：[LoginGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/LoginGate/Main.pas)，客户端连接/读取/解码过程第 151-235、290-327、399-406、472-600 行，发送节流第 617-650 行；[LoginGate/GateShare.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/LoginGate/GateShare.pas) 第 39-70 行。
+
+- LoginGate 接受客户端连接后分配会话槽，记录 SocketHandle、客户端 IP 和连接计时；随后向上游 LoginSrv 发送 `%O<socketHandle>/<remoteIP>/<localIP># 阶段 0：Delphi 协议契约（初始核验版）
+
+## 固定证据来源
+
+Delphi 原始参考仓库：`lzxsz/MIR2`，commit `98711dad31567d9a7e272956f6c5a2487000848b`。
+
+- [Common/Grobal2.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/Grobal2.pas)
+- [Common/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/EDcode.pas)
+- [Client/ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas)
+- [RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas)
+
+本文件只记录当前能从原始 Delphi 文件直接确认的字段和编号。文本协议的字符编码、完整字段长度和校验细节尚未逐项核完，不擅自补齐。
+
+## 客户端/服务端共享消息记录
+
+来源：`Common/Grobal2.pas:497-504`
+
+| 字段 | Delphi 类型 | 字节数 | 记录内偏移 | 说明 |
+|---|---:|---:|---:|---|
+| Recog | Integer | 4 | 0 | 具体含义随消息类型变化 |
+| Ident | Word | 2 | 4 | 消息 ID |
+| Param | Word | 2 | 6 | 消息参数 |
+| Tag | Word | 2 | 8 | 消息参数 |
+| Series | Word | 2 | 10 | 消息参数 |
+| 合计 | | **12** | 0-11 | `TDefaultMessage` |
+
+字节序：Delphi 目标为 Windows/x86，当前源文件直接声明原生 Integer/Word 记录；按小端移植是平台兼容假设，仍需用 Delphi 实际发包/黄金样例确认，标记 `TODO_SOURCE_VERIFY`，不能只凭语言默认值冻结。
+
+## 已核实角色/登录消息编号
+
+来源：`Common/Grobal2.pas:114-118, 266-274`
+
+| 方向 | 符号 | 十进制 ID | 用途（源码注释） | 状态 |
+|---|---|---:|---|---|
+| Client → Select | CM_QUERYCHR | 100 | 查询人物 | 已确认 |
+| Client → Select | CM_NEWCHR | 101 | 新人物 | 已确认 |
+| Client → Select | CM_DELCHR | 102 | 删除人物 | 已确认 |
+| Client → Select | CM_SELCHR | 103 | 选择人物 | 已确认 |
+| Client → Login | CM_SELECTSERVER | 104 | 选择服务器 | 已确认 |
+| Client → Login | CM_IDPASSWORD | 2001 | 发送用户名/密码 | 已确认 |
+| Client → Login | CM_ADDNEWUSER | 2002 | 新建账号（符号及编号已确认；字段待核） | 已确认编号 |
+| Client → Login | CM_CHANGEPASSWORD | 2003 | 更改密码 | 已确认编号 |
+| Client → Login | CM_UPDATEUSER | 2004 | 更新账号 | 已确认编号 |
+| Server → Client | SM_QUERYCHR | 520 | 查询人物（2人窗口） | 已确认 |
+| Server → Client | SM_NEWCHR_SUCCESS | 521 | 创建人物成功 | 已确认 |
+| Server → Client | SM_NEWCHR_FAIL | 522 | 创建人物失败 | 已确认 |
+| Server → Client | SM_DELCHR_SUCCESS | 523 | 删除人物成功 | 已确认 |
+| Server → Client | SM_DELCHR_FAIL | 524 | 删除人物失败 | 已确认 |
+| Server → Client | SM_STARTPLAY | 525 | 开始游戏 | 已确认 |
+| Server → Client | SM_STARTFAIL | 526 | 进入游戏失败 | 已确认 |
+| Server → Client | SM_QUERYCHR_FAIL | 527 | 查询人物失败 | 已确认 |
+| Server → Client | SM_OUTOFCONNECTION | 528 | 连接已断开 | 已确认 |
+| Server → Client | SM_PASSOK_SELECTSERVER | 529 | 用户名/密码验证通过 | 已确认 |
+| Server → Client | SM_SELECTSERVER_OK | 530 | 服务器选择成功 | 已确认 |
+
+注意：账号登录命令 CM_IDPASSWORD=2001 已从 Grobal2.pas:170-174 核实；ClMain.pas:2827-2835 显示其消息体为 EncodeString(uid + '/' + passwd)。
+
+## 客户端发送方法核对
+
+来源：`Client/ClMain.pas`
+
+| 方法 | 行号 | 消息构造/附加内容 |
+|---|---:|---|
+| SendSocket | 2805-2813 | TCP 发送文本帧：`#` + 序列字符 + sendstr + `!` |
+| SendLogin | 2827-2835 | `CM_IDPASSWORD` + `EncodeString(uid + '/' + passwd)` |
+| SendSelectServer | 2856-2862 | `CM_SELECTSERVER` + `EncodeString(serverName)` |
+| SendNewChr | 2872-2878 | `CM_NEWCHR` + `EncodeString(uid/name/hair/job/sex)` |
+| SendQueryChr | 2880-2886 | `CM_QUERYCHR` + `EncodeString(LoginId + '/' + Certification)` |
+| SendSelChr | 2896-2903 | `CM_SELCHR` + `EncodeString(LoginId + '/' + characterName)` |
+| SendRunLogin | 2907 起 | 游戏服初始登录消息；完整函数体待逐行冻结 |
+
+## 消息长度与共享地图常量\n\n来源：`Common/Grobal2.pas:58-64`。`DEFBLOCKSIZE=16`、`BUFFERSIZE=10000`、`LOGICALMAPUNIT=40`、`UNITX=48`、`UNITY=32`。注意 `DEFBLOCKSIZE` 是协议代码中用于判定默认消息编码块长度的常量；真实消息记录本身是 12 字节，编码后字符串长度及尾部行为仍需结合 EDcode 函数和调用处黄金样例验证。\n\n## 6-bit 编解码入口
+
+来源：`Common/EDcode.pas:17-25`。
+
+已确认公开 API：
+- `EncodeMessage(TDefaultMessage): string`
+- `DecodeMessage(string): TDefaultMessage`
+- `EncodeString(string): string`
+- `DecodeString(string): string`
+- `EncodeBuffer(buffer, length): string`
+- `DecodeBuffer(string, buffer, length)`
+- `Encode6BitBuf` / `Decode6BitBuf`
+
+当前可见编码实现中输出字符加常量 `$3C`，解码端相应减去 `$3C`；源文件还存在编译条件分支（`NEWMODE` 等）和掩码表。最终采用哪一分支，必须继续核实项目编译定义/配置，不能直接把二手文档中的“OLDMODE”当作已冻结事实。
+
+## 编码封装行为（已确认入口）\n\n`EDcode.pas:228-234` 的 `DecodeMessage` 将输入字符串交给 `Decode6BitBuf`，再把 `SizeOf(TDefaultMessage)` 字节复制为消息记录。`EDcode.pas:249-254` 的 `DecodeString` 同样调用 `Decode6BitBuf`，并以 `StrPas` 取出结果；`EDcode.pas:304-309` 的 `EncodeString` 调用 `Encode6BitBuf` 后以 `StrPas` 生成字符串。解码目标缓冲区固定为 `BUFFERSIZE`。这些事实意味着字符串终止符和缓冲区长度属于兼容性边界，Kotlin 不能简单用 UTF-8 字符串替代原始字节。\n\n## TCP 文本帧
+
+客户端发送封装：`ClMain.pas:2805-2813`，形式为 `#<sequence><encoded payload>!`；同一函数维护序列字符，完整循环/异常策略需再核验。
+
+RunGate 的 `ProcessUserPacket` 负责累积接收数据、从 `#...!` 中取完整帧、检查序列号、提取消息块，并对至少包含 `DEFBLOCKSIZE` 数据的消息调用 `DecodeMessage`。相关处理在 [RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas) 的 `ProcessUserPacket` 函数内；本阶段后续补精确行范围。
+
+服务端向客户端帧格式是否始终省略序列号，需从 Gate 向客户端发送路径逐分支确认；此处不做全局断言。
+
+## Gate ↔ 服务进程内部协议
+
+确认原版至少存在独立 Gate 与服务进程，并通过各自 Socket 连接。内部消息包含不同文本/二进制协议，但当前尚未完成所有链路的原始函数核对。
+
+| 链路 | 原版工程 | 当前状态 |
+|---|---|---|
+| LoginGate ↔ LoginSrv | LoginGate / LoginSrv | 待核消息边界、命令、字段和心跳 |
+| SelGate ↔ DBServer | SelGate / DBServer | 待核角色请求、会话票据和响应字段 |
+| RunGate ↔ M2Server | RunGate / M2Server | 待核 TMsgHeader 传输、长度语义、校验与 GM_DATA |
+| M2Server ↔ DBServer | M2Server / DBServer | 待核存档/加载二进制结构和校验 |
+
+## RunGate ↔ M2Server 头部结构（记录声明已确认）
+
+来源：`Common/Grobal2.pas:1014-1020, 1035-1043`
+
+`TMsgHeader` 字段声明：
+
+| 字段 | Delphi 类型 | 顺序 |
+|---|---|---:|
+| dwCode | DWord | 1 |
+| nSocket | Integer | 2 |
+| wGSocketIdx | Word | 3 |
+| wIdent | Word | 4 |
+| wUserListIndex | Word | 5 |
+| nLength | Integer | 6 |
+
+GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4、GM_DATA=5、GM_SERVERUSERINDEX=6、GM_RECEIVE_OK=7（Grobal2.pas:1014-1020）。
+
+**重要布局风险：** 该 record 未声明 packed。不能仅将字段大小相加后就断言线上头长；Delphi 对齐规则、目标编译器和实际读写方式必须从 RunGate/M2Server 收发函数核验。头长/填充字节当前标记 `TODO_SOURCE_VERIFY`。
+
+
+## EDcode 6-bit 算法逐步核验（源码行级补充）
+
+本节依据固定提交中的实际文件 [GameOfMir/GameCenter/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/GameCenter/EDcode.pas)，不是根据协议名称推断。
+
+- Encode6BitBuf：每轮读取一个源字节；按当前剩余位数将其拆分为 6-bit 值；输出字符值为 6-bit 值加 $3C。每累计 3 个源字节输出 4 个编码字符；末尾不足整组时按剩余位数输出尾字符。
+- Decode6BitBuf：输入字符先减 $3C 得到 6-bit 值；通过 nBitPos、nMadeBit 和 Masks[2..6] 重组原始字节；遇到小于 $3C 的字符会将输出位置归零并退出当前解码。
+- EncodeMessage：先将 TDefaultMessage 原始内存复制到临时缓冲，再按 SizeOf(TDefaultMessage) 字节编码；不是把字段逐个转成文本。
+- DecodeMessage：解码后直接 Move 固定 SizeOf(TDefaultMessage) 字节到记录变量。
+- EncodeString：使用 Delphi string 的 Length 作为输入字节数，随后编码；具体字符集取决于该 Delphi 工程的字符串运行时/编译设置，不能未经验证就指定 UTF-8。
+- DecodeString：解码到固定缓冲区后用 StrPas 读取 NUL 终止字符串。
+- EncodeBuffer：只有 bufsize < BUFFERSIZE 才编码，否则返回空串。
+
+**移植约束：** Kotlin 实现必须以 ByteArray 为底层数据模型，显式复刻位运算、$3C 偏移、NUL 终止、长度限制和异常输入行为。不能用 Base64、标准 6-bit 字符集或 UTF-8 字符串处理替代。当前尚未建立 Delphi 与 Kotlin 的黄金向量，因此算法移植仍属于阶段 0 待完成项，不得标记为已通过。
+
+
+## RunGate 客户端帧解析与转发（已按函数体核验）
+
+来源：[RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas)，`SendServerMsg` 第 166-187 行，`ProcessUserPacket` 第 363-492 行。
+
+- `SendServerMsg` 将 `RUNGATECODE`、Socket 句柄、Gate socket 索引、消息标识、用户列表索引和数据长度写入 `TMsgHeader`；总发送长度为 `nLen + SizeOf(TMsgHeader)`，头后紧跟原始数据字节。
+- `ProcessUserPacket` 先按 Socket 索引范围、Socket 句柄一致性及错误计数校验会话；缓存上次未完成的文本片段，再与新收到片段拼接。
+- 完整帧通过 `ArrestStringEx(sMsg, '#', '!', sData)` 提取。帧数据首字符作为包序号；重复序号增加错误计数。首字符剥离后，正文长度至少为 `DEFBLOCKSIZE` 才进入消息处理。
+- 首次登录包（`boStartLogon`）作为完整 `#序号...!` 文本帧连同结尾 NUL 转发给 M2 侧；普通游戏包则先取前 `DEFBLOCKSIZE` 字节解码为 `TDefaultMessage`，剩余部分作为附加体。
+- 对 `CM_SAY` 附加体，Gate 解码字符串、执行聊天过滤，再重新编码；其余消息附加体保持编码文本并与原始消息记录合并转发。
+- 未提取完整帧的剩余文本保存在 `sSocData`，供下一次 Socket 读取继续拼接。超长缓存（超过 `MSGMAXLENGTH`）会被清空并将错误计数置为 99。
+
+**移植边界：** 这是 RunGate 面向客户端的帧解析/转发逻辑；不可把它与 Gate↔M2Server 的二进制 `TMsgHeader` 混为一层。包序号的取值范围、回绕规则和服务端响应帧组装还需继续追踪。
+
+## RunGate ↔ M2Server 二进制头实际写入点
+
+`RunGate/Main.pas:166-186` 已确认 `TMsgHeader` 逐字段赋值并以 `Move` 原样复制整个 record 到发送缓冲区，后接 `nLen` 字节 payload；`nLength` 赋值为 payload 长度，不包含头部。由于 record 未 packed，线上头部仍需通过 Delphi 编译器布局或收发两端的实际长度校验确认，不能仅凭字段总和定案。
+ 注册连接事件。
+- 客户端数据到达时，LoginGate 通过 `%A<socketHandle>/<payload># 阶段 0：Delphi 协议契约（初始核验版）
+
+## 固定证据来源
+
+Delphi 原始参考仓库：`lzxsz/MIR2`，commit `98711dad31567d9a7e272956f6c5a2487000848b`。
+
+- [Common/Grobal2.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/Grobal2.pas)
+- [Common/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/EDcode.pas)
+- [Client/ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas)
+- [RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas)
+
+本文件只记录当前能从原始 Delphi 文件直接确认的字段和编号。文本协议的字符编码、完整字段长度和校验细节尚未逐项核完，不擅自补齐。
+
+## 客户端/服务端共享消息记录
+
+来源：`Common/Grobal2.pas:497-504`
+
+| 字段 | Delphi 类型 | 字节数 | 记录内偏移 | 说明 |
+|---|---:|---:|---:|---|
+| Recog | Integer | 4 | 0 | 具体含义随消息类型变化 |
+| Ident | Word | 2 | 4 | 消息 ID |
+| Param | Word | 2 | 6 | 消息参数 |
+| Tag | Word | 2 | 8 | 消息参数 |
+| Series | Word | 2 | 10 | 消息参数 |
+| 合计 | | **12** | 0-11 | `TDefaultMessage` |
+
+字节序：Delphi 目标为 Windows/x86，当前源文件直接声明原生 Integer/Word 记录；按小端移植是平台兼容假设，仍需用 Delphi 实际发包/黄金样例确认，标记 `TODO_SOURCE_VERIFY`，不能只凭语言默认值冻结。
+
+## 已核实角色/登录消息编号
+
+来源：`Common/Grobal2.pas:114-118, 266-274`
+
+| 方向 | 符号 | 十进制 ID | 用途（源码注释） | 状态 |
+|---|---|---:|---|---|
+| Client → Select | CM_QUERYCHR | 100 | 查询人物 | 已确认 |
+| Client → Select | CM_NEWCHR | 101 | 新人物 | 已确认 |
+| Client → Select | CM_DELCHR | 102 | 删除人物 | 已确认 |
+| Client → Select | CM_SELCHR | 103 | 选择人物 | 已确认 |
+| Client → Login | CM_SELECTSERVER | 104 | 选择服务器 | 已确认 |
+| Client → Login | CM_IDPASSWORD | 2001 | 发送用户名/密码 | 已确认 |
+| Client → Login | CM_ADDNEWUSER | 2002 | 新建账号（符号及编号已确认；字段待核） | 已确认编号 |
+| Client → Login | CM_CHANGEPASSWORD | 2003 | 更改密码 | 已确认编号 |
+| Client → Login | CM_UPDATEUSER | 2004 | 更新账号 | 已确认编号 |
+| Server → Client | SM_QUERYCHR | 520 | 查询人物（2人窗口） | 已确认 |
+| Server → Client | SM_NEWCHR_SUCCESS | 521 | 创建人物成功 | 已确认 |
+| Server → Client | SM_NEWCHR_FAIL | 522 | 创建人物失败 | 已确认 |
+| Server → Client | SM_DELCHR_SUCCESS | 523 | 删除人物成功 | 已确认 |
+| Server → Client | SM_DELCHR_FAIL | 524 | 删除人物失败 | 已确认 |
+| Server → Client | SM_STARTPLAY | 525 | 开始游戏 | 已确认 |
+| Server → Client | SM_STARTFAIL | 526 | 进入游戏失败 | 已确认 |
+| Server → Client | SM_QUERYCHR_FAIL | 527 | 查询人物失败 | 已确认 |
+| Server → Client | SM_OUTOFCONNECTION | 528 | 连接已断开 | 已确认 |
+| Server → Client | SM_PASSOK_SELECTSERVER | 529 | 用户名/密码验证通过 | 已确认 |
+| Server → Client | SM_SELECTSERVER_OK | 530 | 服务器选择成功 | 已确认 |
+
+注意：账号登录命令 CM_IDPASSWORD=2001 已从 Grobal2.pas:170-174 核实；ClMain.pas:2827-2835 显示其消息体为 EncodeString(uid + '/' + passwd)。
+
+## 客户端发送方法核对
+
+来源：`Client/ClMain.pas`
+
+| 方法 | 行号 | 消息构造/附加内容 |
+|---|---:|---|
+| SendSocket | 2805-2813 | TCP 发送文本帧：`#` + 序列字符 + sendstr + `!` |
+| SendLogin | 2827-2835 | `CM_IDPASSWORD` + `EncodeString(uid + '/' + passwd)` |
+| SendSelectServer | 2856-2862 | `CM_SELECTSERVER` + `EncodeString(serverName)` |
+| SendNewChr | 2872-2878 | `CM_NEWCHR` + `EncodeString(uid/name/hair/job/sex)` |
+| SendQueryChr | 2880-2886 | `CM_QUERYCHR` + `EncodeString(LoginId + '/' + Certification)` |
+| SendSelChr | 2896-2903 | `CM_SELCHR` + `EncodeString(LoginId + '/' + characterName)` |
+| SendRunLogin | 2907 起 | 游戏服初始登录消息；完整函数体待逐行冻结 |
+
+## 消息长度与共享地图常量\n\n来源：`Common/Grobal2.pas:58-64`。`DEFBLOCKSIZE=16`、`BUFFERSIZE=10000`、`LOGICALMAPUNIT=40`、`UNITX=48`、`UNITY=32`。注意 `DEFBLOCKSIZE` 是协议代码中用于判定默认消息编码块长度的常量；真实消息记录本身是 12 字节，编码后字符串长度及尾部行为仍需结合 EDcode 函数和调用处黄金样例验证。\n\n## 6-bit 编解码入口
+
+来源：`Common/EDcode.pas:17-25`。
+
+已确认公开 API：
+- `EncodeMessage(TDefaultMessage): string`
+- `DecodeMessage(string): TDefaultMessage`
+- `EncodeString(string): string`
+- `DecodeString(string): string`
+- `EncodeBuffer(buffer, length): string`
+- `DecodeBuffer(string, buffer, length)`
+- `Encode6BitBuf` / `Decode6BitBuf`
+
+当前可见编码实现中输出字符加常量 `$3C`，解码端相应减去 `$3C`；源文件还存在编译条件分支（`NEWMODE` 等）和掩码表。最终采用哪一分支，必须继续核实项目编译定义/配置，不能直接把二手文档中的“OLDMODE”当作已冻结事实。
+
+## 编码封装行为（已确认入口）\n\n`EDcode.pas:228-234` 的 `DecodeMessage` 将输入字符串交给 `Decode6BitBuf`，再把 `SizeOf(TDefaultMessage)` 字节复制为消息记录。`EDcode.pas:249-254` 的 `DecodeString` 同样调用 `Decode6BitBuf`，并以 `StrPas` 取出结果；`EDcode.pas:304-309` 的 `EncodeString` 调用 `Encode6BitBuf` 后以 `StrPas` 生成字符串。解码目标缓冲区固定为 `BUFFERSIZE`。这些事实意味着字符串终止符和缓冲区长度属于兼容性边界，Kotlin 不能简单用 UTF-8 字符串替代原始字节。\n\n## TCP 文本帧
+
+客户端发送封装：`ClMain.pas:2805-2813`，形式为 `#<sequence><encoded payload>!`；同一函数维护序列字符，完整循环/异常策略需再核验。
+
+RunGate 的 `ProcessUserPacket` 负责累积接收数据、从 `#...!` 中取完整帧、检查序列号、提取消息块，并对至少包含 `DEFBLOCKSIZE` 数据的消息调用 `DecodeMessage`。相关处理在 [RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas) 的 `ProcessUserPacket` 函数内；本阶段后续补精确行范围。
+
+服务端向客户端帧格式是否始终省略序列号，需从 Gate 向客户端发送路径逐分支确认；此处不做全局断言。
+
+## Gate ↔ 服务进程内部协议
+
+确认原版至少存在独立 Gate 与服务进程，并通过各自 Socket 连接。内部消息包含不同文本/二进制协议，但当前尚未完成所有链路的原始函数核对。
+
+| 链路 | 原版工程 | 当前状态 |
+|---|---|---|
+| LoginGate ↔ LoginSrv | LoginGate / LoginSrv | 待核消息边界、命令、字段和心跳 |
+| SelGate ↔ DBServer | SelGate / DBServer | 待核角色请求、会话票据和响应字段 |
+| RunGate ↔ M2Server | RunGate / M2Server | 待核 TMsgHeader 传输、长度语义、校验与 GM_DATA |
+| M2Server ↔ DBServer | M2Server / DBServer | 待核存档/加载二进制结构和校验 |
+
+## RunGate ↔ M2Server 头部结构（记录声明已确认）
+
+来源：`Common/Grobal2.pas:1014-1020, 1035-1043`
+
+`TMsgHeader` 字段声明：
+
+| 字段 | Delphi 类型 | 顺序 |
+|---|---|---:|
+| dwCode | DWord | 1 |
+| nSocket | Integer | 2 |
+| wGSocketIdx | Word | 3 |
+| wIdent | Word | 4 |
+| wUserListIndex | Word | 5 |
+| nLength | Integer | 6 |
+
+GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4、GM_DATA=5、GM_SERVERUSERINDEX=6、GM_RECEIVE_OK=7（Grobal2.pas:1014-1020）。
+
+**重要布局风险：** 该 record 未声明 packed。不能仅将字段大小相加后就断言线上头长；Delphi 对齐规则、目标编译器和实际读写方式必须从 RunGate/M2Server 收发函数核验。头长/填充字节当前标记 `TODO_SOURCE_VERIFY`。
+
+
+## EDcode 6-bit 算法逐步核验（源码行级补充）
+
+本节依据固定提交中的实际文件 [GameOfMir/GameCenter/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/GameCenter/EDcode.pas)，不是根据协议名称推断。
+
+- Encode6BitBuf：每轮读取一个源字节；按当前剩余位数将其拆分为 6-bit 值；输出字符值为 6-bit 值加 $3C。每累计 3 个源字节输出 4 个编码字符；末尾不足整组时按剩余位数输出尾字符。
+- Decode6BitBuf：输入字符先减 $3C 得到 6-bit 值；通过 nBitPos、nMadeBit 和 Masks[2..6] 重组原始字节；遇到小于 $3C 的字符会将输出位置归零并退出当前解码。
+- EncodeMessage：先将 TDefaultMessage 原始内存复制到临时缓冲，再按 SizeOf(TDefaultMessage) 字节编码；不是把字段逐个转成文本。
+- DecodeMessage：解码后直接 Move 固定 SizeOf(TDefaultMessage) 字节到记录变量。
+- EncodeString：使用 Delphi string 的 Length 作为输入字节数，随后编码；具体字符集取决于该 Delphi 工程的字符串运行时/编译设置，不能未经验证就指定 UTF-8。
+- DecodeString：解码到固定缓冲区后用 StrPas 读取 NUL 终止字符串。
+- EncodeBuffer：只有 bufsize < BUFFERSIZE 才编码，否则返回空串。
+
+**移植约束：** Kotlin 实现必须以 ByteArray 为底层数据模型，显式复刻位运算、$3C 偏移、NUL 终止、长度限制和异常输入行为。不能用 Base64、标准 6-bit 字符集或 UTF-8 字符串处理替代。当前尚未建立 Delphi 与 Kotlin 的黄金向量，因此算法移植仍属于阶段 0 待完成项，不得标记为已通过。
+
+
+## RunGate 客户端帧解析与转发（已按函数体核验）
+
+来源：[RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas)，`SendServerMsg` 第 166-187 行，`ProcessUserPacket` 第 363-492 行。
+
+- `SendServerMsg` 将 `RUNGATECODE`、Socket 句柄、Gate socket 索引、消息标识、用户列表索引和数据长度写入 `TMsgHeader`；总发送长度为 `nLen + SizeOf(TMsgHeader)`，头后紧跟原始数据字节。
+- `ProcessUserPacket` 先按 Socket 索引范围、Socket 句柄一致性及错误计数校验会话；缓存上次未完成的文本片段，再与新收到片段拼接。
+- 完整帧通过 `ArrestStringEx(sMsg, '#', '!', sData)` 提取。帧数据首字符作为包序号；重复序号增加错误计数。首字符剥离后，正文长度至少为 `DEFBLOCKSIZE` 才进入消息处理。
+- 首次登录包（`boStartLogon`）作为完整 `#序号...!` 文本帧连同结尾 NUL 转发给 M2 侧；普通游戏包则先取前 `DEFBLOCKSIZE` 字节解码为 `TDefaultMessage`，剩余部分作为附加体。
+- 对 `CM_SAY` 附加体，Gate 解码字符串、执行聊天过滤，再重新编码；其余消息附加体保持编码文本并与原始消息记录合并转发。
+- 未提取完整帧的剩余文本保存在 `sSocData`，供下一次 Socket 读取继续拼接。超长缓存（超过 `MSGMAXLENGTH`）会被清空并将错误计数置为 99。
+
+**移植边界：** 这是 RunGate 面向客户端的帧解析/转发逻辑；不可把它与 Gate↔M2Server 的二进制 `TMsgHeader` 混为一层。包序号的取值范围、回绕规则和服务端响应帧组装还需继续追踪。
+
+## RunGate ↔ M2Server 二进制头实际写入点
+
+`RunGate/Main.pas:166-186` 已确认 `TMsgHeader` 逐字段赋值并以 `Move` 原样复制整个 record 到发送缓冲区，后接 `nLen` 字节 payload；`nLength` 赋值为 payload 长度，不包含头部。由于 record 未 packed，线上头部仍需通过 Delphi 编译器布局或收发两端的实际长度校验确认，不能仅凭字段总和定案。
+ 形式转发给 LoginSrv。若发现 `*` 流控标记，会先去掉标记并恢复该会话发送可用状态。
+- LoginSrv 回传的数据由 LoginGate 累积到字符串缓存，以 `%` 和 `# 阶段 0：Delphi 协议契约（初始核验版）
+
+## 固定证据来源
+
+Delphi 原始参考仓库：`lzxsz/MIR2`，commit `98711dad31567d9a7e272956f6c5a2487000848b`。
+
+- [Common/Grobal2.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/Grobal2.pas)
+- [Common/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/EDcode.pas)
+- [Client/ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas)
+- [RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas)
+
+本文件只记录当前能从原始 Delphi 文件直接确认的字段和编号。文本协议的字符编码、完整字段长度和校验细节尚未逐项核完，不擅自补齐。
+
+## 客户端/服务端共享消息记录
+
+来源：`Common/Grobal2.pas:497-504`
+
+| 字段 | Delphi 类型 | 字节数 | 记录内偏移 | 说明 |
+|---|---:|---:|---:|---|
+| Recog | Integer | 4 | 0 | 具体含义随消息类型变化 |
+| Ident | Word | 2 | 4 | 消息 ID |
+| Param | Word | 2 | 6 | 消息参数 |
+| Tag | Word | 2 | 8 | 消息参数 |
+| Series | Word | 2 | 10 | 消息参数 |
+| 合计 | | **12** | 0-11 | `TDefaultMessage` |
+
+字节序：Delphi 目标为 Windows/x86，当前源文件直接声明原生 Integer/Word 记录；按小端移植是平台兼容假设，仍需用 Delphi 实际发包/黄金样例确认，标记 `TODO_SOURCE_VERIFY`，不能只凭语言默认值冻结。
+
+## 已核实角色/登录消息编号
+
+来源：`Common/Grobal2.pas:114-118, 266-274`
+
+| 方向 | 符号 | 十进制 ID | 用途（源码注释） | 状态 |
+|---|---|---:|---|---|
+| Client → Select | CM_QUERYCHR | 100 | 查询人物 | 已确认 |
+| Client → Select | CM_NEWCHR | 101 | 新人物 | 已确认 |
+| Client → Select | CM_DELCHR | 102 | 删除人物 | 已确认 |
+| Client → Select | CM_SELCHR | 103 | 选择人物 | 已确认 |
+| Client → Login | CM_SELECTSERVER | 104 | 选择服务器 | 已确认 |
+| Client → Login | CM_IDPASSWORD | 2001 | 发送用户名/密码 | 已确认 |
+| Client → Login | CM_ADDNEWUSER | 2002 | 新建账号（符号及编号已确认；字段待核） | 已确认编号 |
+| Client → Login | CM_CHANGEPASSWORD | 2003 | 更改密码 | 已确认编号 |
+| Client → Login | CM_UPDATEUSER | 2004 | 更新账号 | 已确认编号 |
+| Server → Client | SM_QUERYCHR | 520 | 查询人物（2人窗口） | 已确认 |
+| Server → Client | SM_NEWCHR_SUCCESS | 521 | 创建人物成功 | 已确认 |
+| Server → Client | SM_NEWCHR_FAIL | 522 | 创建人物失败 | 已确认 |
+| Server → Client | SM_DELCHR_SUCCESS | 523 | 删除人物成功 | 已确认 |
+| Server → Client | SM_DELCHR_FAIL | 524 | 删除人物失败 | 已确认 |
+| Server → Client | SM_STARTPLAY | 525 | 开始游戏 | 已确认 |
+| Server → Client | SM_STARTFAIL | 526 | 进入游戏失败 | 已确认 |
+| Server → Client | SM_QUERYCHR_FAIL | 527 | 查询人物失败 | 已确认 |
+| Server → Client | SM_OUTOFCONNECTION | 528 | 连接已断开 | 已确认 |
+| Server → Client | SM_PASSOK_SELECTSERVER | 529 | 用户名/密码验证通过 | 已确认 |
+| Server → Client | SM_SELECTSERVER_OK | 530 | 服务器选择成功 | 已确认 |
+
+注意：账号登录命令 CM_IDPASSWORD=2001 已从 Grobal2.pas:170-174 核实；ClMain.pas:2827-2835 显示其消息体为 EncodeString(uid + '/' + passwd)。
+
+## 客户端发送方法核对
+
+来源：`Client/ClMain.pas`
+
+| 方法 | 行号 | 消息构造/附加内容 |
+|---|---:|---|
+| SendSocket | 2805-2813 | TCP 发送文本帧：`#` + 序列字符 + sendstr + `!` |
+| SendLogin | 2827-2835 | `CM_IDPASSWORD` + `EncodeString(uid + '/' + passwd)` |
+| SendSelectServer | 2856-2862 | `CM_SELECTSERVER` + `EncodeString(serverName)` |
+| SendNewChr | 2872-2878 | `CM_NEWCHR` + `EncodeString(uid/name/hair/job/sex)` |
+| SendQueryChr | 2880-2886 | `CM_QUERYCHR` + `EncodeString(LoginId + '/' + Certification)` |
+| SendSelChr | 2896-2903 | `CM_SELCHR` + `EncodeString(LoginId + '/' + characterName)` |
+| SendRunLogin | 2907 起 | 游戏服初始登录消息；完整函数体待逐行冻结 |
+
+## 消息长度与共享地图常量\n\n来源：`Common/Grobal2.pas:58-64`。`DEFBLOCKSIZE=16`、`BUFFERSIZE=10000`、`LOGICALMAPUNIT=40`、`UNITX=48`、`UNITY=32`。注意 `DEFBLOCKSIZE` 是协议代码中用于判定默认消息编码块长度的常量；真实消息记录本身是 12 字节，编码后字符串长度及尾部行为仍需结合 EDcode 函数和调用处黄金样例验证。\n\n## 6-bit 编解码入口
+
+来源：`Common/EDcode.pas:17-25`。
+
+已确认公开 API：
+- `EncodeMessage(TDefaultMessage): string`
+- `DecodeMessage(string): TDefaultMessage`
+- `EncodeString(string): string`
+- `DecodeString(string): string`
+- `EncodeBuffer(buffer, length): string`
+- `DecodeBuffer(string, buffer, length)`
+- `Encode6BitBuf` / `Decode6BitBuf`
+
+当前可见编码实现中输出字符加常量 `$3C`，解码端相应减去 `$3C`；源文件还存在编译条件分支（`NEWMODE` 等）和掩码表。最终采用哪一分支，必须继续核实项目编译定义/配置，不能直接把二手文档中的“OLDMODE”当作已冻结事实。
+
+## 编码封装行为（已确认入口）\n\n`EDcode.pas:228-234` 的 `DecodeMessage` 将输入字符串交给 `Decode6BitBuf`，再把 `SizeOf(TDefaultMessage)` 字节复制为消息记录。`EDcode.pas:249-254` 的 `DecodeString` 同样调用 `Decode6BitBuf`，并以 `StrPas` 取出结果；`EDcode.pas:304-309` 的 `EncodeString` 调用 `Encode6BitBuf` 后以 `StrPas` 生成字符串。解码目标缓冲区固定为 `BUFFERSIZE`。这些事实意味着字符串终止符和缓冲区长度属于兼容性边界，Kotlin 不能简单用 UTF-8 字符串替代原始字节。\n\n## TCP 文本帧
+
+客户端发送封装：`ClMain.pas:2805-2813`，形式为 `#<sequence><encoded payload>!`；同一函数维护序列字符，完整循环/异常策略需再核验。
+
+RunGate 的 `ProcessUserPacket` 负责累积接收数据、从 `#...!` 中取完整帧、检查序列号、提取消息块，并对至少包含 `DEFBLOCKSIZE` 数据的消息调用 `DecodeMessage`。相关处理在 [RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas) 的 `ProcessUserPacket` 函数内；本阶段后续补精确行范围。
+
+服务端向客户端帧格式是否始终省略序列号，需从 Gate 向客户端发送路径逐分支确认；此处不做全局断言。
+
+## Gate ↔ 服务进程内部协议
+
+确认原版至少存在独立 Gate 与服务进程，并通过各自 Socket 连接。内部消息包含不同文本/二进制协议，但当前尚未完成所有链路的原始函数核对。
+
+| 链路 | 原版工程 | 当前状态 |
+|---|---|---|
+| LoginGate ↔ LoginSrv | LoginGate / LoginSrv | 待核消息边界、命令、字段和心跳 |
+| SelGate ↔ DBServer | SelGate / DBServer | 待核角色请求、会话票据和响应字段 |
+| RunGate ↔ M2Server | RunGate / M2Server | 待核 TMsgHeader 传输、长度语义、校验与 GM_DATA |
+| M2Server ↔ DBServer | M2Server / DBServer | 待核存档/加载二进制结构和校验 |
+
+## RunGate ↔ M2Server 头部结构（记录声明已确认）
+
+来源：`Common/Grobal2.pas:1014-1020, 1035-1043`
+
+`TMsgHeader` 字段声明：
+
+| 字段 | Delphi 类型 | 顺序 |
+|---|---|---:|
+| dwCode | DWord | 1 |
+| nSocket | Integer | 2 |
+| wGSocketIdx | Word | 3 |
+| wIdent | Word | 4 |
+| wUserListIndex | Word | 5 |
+| nLength | Integer | 6 |
+
+GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4、GM_DATA=5、GM_SERVERUSERINDEX=6、GM_RECEIVE_OK=7（Grobal2.pas:1014-1020）。
+
+**重要布局风险：** 该 record 未声明 packed。不能仅将字段大小相加后就断言线上头长；Delphi 对齐规则、目标编译器和实际读写方式必须从 RunGate/M2Server 收发函数核验。头长/填充字节当前标记 `TODO_SOURCE_VERIFY`。
+
+
+## EDcode 6-bit 算法逐步核验（源码行级补充）
+
+本节依据固定提交中的实际文件 [GameOfMir/GameCenter/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/GameCenter/EDcode.pas)，不是根据协议名称推断。
+
+- Encode6BitBuf：每轮读取一个源字节；按当前剩余位数将其拆分为 6-bit 值；输出字符值为 6-bit 值加 $3C。每累计 3 个源字节输出 4 个编码字符；末尾不足整组时按剩余位数输出尾字符。
+- Decode6BitBuf：输入字符先减 $3C 得到 6-bit 值；通过 nBitPos、nMadeBit 和 Masks[2..6] 重组原始字节；遇到小于 $3C 的字符会将输出位置归零并退出当前解码。
+- EncodeMessage：先将 TDefaultMessage 原始内存复制到临时缓冲，再按 SizeOf(TDefaultMessage) 字节编码；不是把字段逐个转成文本。
+- DecodeMessage：解码后直接 Move 固定 SizeOf(TDefaultMessage) 字节到记录变量。
+- EncodeString：使用 Delphi string 的 Length 作为输入字节数，随后编码；具体字符集取决于该 Delphi 工程的字符串运行时/编译设置，不能未经验证就指定 UTF-8。
+- DecodeString：解码到固定缓冲区后用 StrPas 读取 NUL 终止字符串。
+- EncodeBuffer：只有 bufsize < BUFFERSIZE 才编码，否则返回空串。
+
+**移植约束：** Kotlin 实现必须以 ByteArray 为底层数据模型，显式复刻位运算、$3C 偏移、NUL 终止、长度限制和异常输入行为。不能用 Base64、标准 6-bit 字符集或 UTF-8 字符串处理替代。当前尚未建立 Delphi 与 Kotlin 的黄金向量，因此算法移植仍属于阶段 0 待完成项，不得标记为已通过。
+
+
+## RunGate 客户端帧解析与转发（已按函数体核验）
+
+来源：[RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas)，`SendServerMsg` 第 166-187 行，`ProcessUserPacket` 第 363-492 行。
+
+- `SendServerMsg` 将 `RUNGATECODE`、Socket 句柄、Gate socket 索引、消息标识、用户列表索引和数据长度写入 `TMsgHeader`；总发送长度为 `nLen + SizeOf(TMsgHeader)`，头后紧跟原始数据字节。
+- `ProcessUserPacket` 先按 Socket 索引范围、Socket 句柄一致性及错误计数校验会话；缓存上次未完成的文本片段，再与新收到片段拼接。
+- 完整帧通过 `ArrestStringEx(sMsg, '#', '!', sData)` 提取。帧数据首字符作为包序号；重复序号增加错误计数。首字符剥离后，正文长度至少为 `DEFBLOCKSIZE` 才进入消息处理。
+- 首次登录包（`boStartLogon`）作为完整 `#序号...!` 文本帧连同结尾 NUL 转发给 M2 侧；普通游戏包则先取前 `DEFBLOCKSIZE` 字节解码为 `TDefaultMessage`，剩余部分作为附加体。
+- 对 `CM_SAY` 附加体，Gate 解码字符串、执行聊天过滤，再重新编码；其余消息附加体保持编码文本并与原始消息记录合并转发。
+- 未提取完整帧的剩余文本保存在 `sSocData`，供下一次 Socket 读取继续拼接。超长缓存（超过 `MSGMAXLENGTH`）会被清空并将错误计数置为 99。
+
+**移植边界：** 这是 RunGate 面向客户端的帧解析/转发逻辑；不可把它与 Gate↔M2Server 的二进制 `TMsgHeader` 混为一层。包序号的取值范围、回绕规则和服务端响应帧组装还需继续追踪。
+
+## RunGate ↔ M2Server 二进制头实际写入点
+
+`RunGate/Main.pas:166-186` 已确认 `TMsgHeader` 逐字段赋值并以 `Move` 原样复制整个 record 到发送缓冲区，后接 `nLen` 字节 payload；`nLength` 赋值为 payload 长度，不包含头部。由于 record 未 packed，线上头部仍需通过 Delphi 编译器布局或收发两端的实际长度校验确认，不能仅凭字段总和定案。
+ 作为控制帧边界。`+` 开头的控制消息用于心跳/关闭：`+-<handle>` 关闭对应客户端；其他 `+...` 消息刷新上游心跳时间。
+- 普通上游消息按首个 `/` 拆出 SocketHandle，再按句柄找到会话，将 payload 入队后由 `SendUserMsg` 发给对应客户端。
+- LoginGate 每 2 秒发送 `%--# 阶段 0：Delphi 协议契约（初始核验版）
+
+## 固定证据来源
+
+Delphi 原始参考仓库：`lzxsz/MIR2`，commit `98711dad31567d9a7e272956f6c5a2487000848b`。
+
+- [Common/Grobal2.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/Grobal2.pas)
+- [Common/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/EDcode.pas)
+- [Client/ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas)
+- [RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas)
+
+本文件只记录当前能从原始 Delphi 文件直接确认的字段和编号。文本协议的字符编码、完整字段长度和校验细节尚未逐项核完，不擅自补齐。
+
+## 客户端/服务端共享消息记录
+
+来源：`Common/Grobal2.pas:497-504`
+
+| 字段 | Delphi 类型 | 字节数 | 记录内偏移 | 说明 |
+|---|---:|---:|---:|---|
+| Recog | Integer | 4 | 0 | 具体含义随消息类型变化 |
+| Ident | Word | 2 | 4 | 消息 ID |
+| Param | Word | 2 | 6 | 消息参数 |
+| Tag | Word | 2 | 8 | 消息参数 |
+| Series | Word | 2 | 10 | 消息参数 |
+| 合计 | | **12** | 0-11 | `TDefaultMessage` |
+
+字节序：Delphi 目标为 Windows/x86，当前源文件直接声明原生 Integer/Word 记录；按小端移植是平台兼容假设，仍需用 Delphi 实际发包/黄金样例确认，标记 `TODO_SOURCE_VERIFY`，不能只凭语言默认值冻结。
+
+## 已核实角色/登录消息编号
+
+来源：`Common/Grobal2.pas:114-118, 266-274`
+
+| 方向 | 符号 | 十进制 ID | 用途（源码注释） | 状态 |
+|---|---|---:|---|---|
+| Client → Select | CM_QUERYCHR | 100 | 查询人物 | 已确认 |
+| Client → Select | CM_NEWCHR | 101 | 新人物 | 已确认 |
+| Client → Select | CM_DELCHR | 102 | 删除人物 | 已确认 |
+| Client → Select | CM_SELCHR | 103 | 选择人物 | 已确认 |
+| Client → Login | CM_SELECTSERVER | 104 | 选择服务器 | 已确认 |
+| Client → Login | CM_IDPASSWORD | 2001 | 发送用户名/密码 | 已确认 |
+| Client → Login | CM_ADDNEWUSER | 2002 | 新建账号（符号及编号已确认；字段待核） | 已确认编号 |
+| Client → Login | CM_CHANGEPASSWORD | 2003 | 更改密码 | 已确认编号 |
+| Client → Login | CM_UPDATEUSER | 2004 | 更新账号 | 已确认编号 |
+| Server → Client | SM_QUERYCHR | 520 | 查询人物（2人窗口） | 已确认 |
+| Server → Client | SM_NEWCHR_SUCCESS | 521 | 创建人物成功 | 已确认 |
+| Server → Client | SM_NEWCHR_FAIL | 522 | 创建人物失败 | 已确认 |
+| Server → Client | SM_DELCHR_SUCCESS | 523 | 删除人物成功 | 已确认 |
+| Server → Client | SM_DELCHR_FAIL | 524 | 删除人物失败 | 已确认 |
+| Server → Client | SM_STARTPLAY | 525 | 开始游戏 | 已确认 |
+| Server → Client | SM_STARTFAIL | 526 | 进入游戏失败 | 已确认 |
+| Server → Client | SM_QUERYCHR_FAIL | 527 | 查询人物失败 | 已确认 |
+| Server → Client | SM_OUTOFCONNECTION | 528 | 连接已断开 | 已确认 |
+| Server → Client | SM_PASSOK_SELECTSERVER | 529 | 用户名/密码验证通过 | 已确认 |
+| Server → Client | SM_SELECTSERVER_OK | 530 | 服务器选择成功 | 已确认 |
+
+注意：账号登录命令 CM_IDPASSWORD=2001 已从 Grobal2.pas:170-174 核实；ClMain.pas:2827-2835 显示其消息体为 EncodeString(uid + '/' + passwd)。
+
+## 客户端发送方法核对
+
+来源：`Client/ClMain.pas`
+
+| 方法 | 行号 | 消息构造/附加内容 |
+|---|---:|---|
+| SendSocket | 2805-2813 | TCP 发送文本帧：`#` + 序列字符 + sendstr + `!` |
+| SendLogin | 2827-2835 | `CM_IDPASSWORD` + `EncodeString(uid + '/' + passwd)` |
+| SendSelectServer | 2856-2862 | `CM_SELECTSERVER` + `EncodeString(serverName)` |
+| SendNewChr | 2872-2878 | `CM_NEWCHR` + `EncodeString(uid/name/hair/job/sex)` |
+| SendQueryChr | 2880-2886 | `CM_QUERYCHR` + `EncodeString(LoginId + '/' + Certification)` |
+| SendSelChr | 2896-2903 | `CM_SELCHR` + `EncodeString(LoginId + '/' + characterName)` |
+| SendRunLogin | 2907 起 | 游戏服初始登录消息；完整函数体待逐行冻结 |
+
+## 消息长度与共享地图常量\n\n来源：`Common/Grobal2.pas:58-64`。`DEFBLOCKSIZE=16`、`BUFFERSIZE=10000`、`LOGICALMAPUNIT=40`、`UNITX=48`、`UNITY=32`。注意 `DEFBLOCKSIZE` 是协议代码中用于判定默认消息编码块长度的常量；真实消息记录本身是 12 字节，编码后字符串长度及尾部行为仍需结合 EDcode 函数和调用处黄金样例验证。\n\n## 6-bit 编解码入口
+
+来源：`Common/EDcode.pas:17-25`。
+
+已确认公开 API：
+- `EncodeMessage(TDefaultMessage): string`
+- `DecodeMessage(string): TDefaultMessage`
+- `EncodeString(string): string`
+- `DecodeString(string): string`
+- `EncodeBuffer(buffer, length): string`
+- `DecodeBuffer(string, buffer, length)`
+- `Encode6BitBuf` / `Decode6BitBuf`
+
+当前可见编码实现中输出字符加常量 `$3C`，解码端相应减去 `$3C`；源文件还存在编译条件分支（`NEWMODE` 等）和掩码表。最终采用哪一分支，必须继续核实项目编译定义/配置，不能直接把二手文档中的“OLDMODE”当作已冻结事实。
+
+## 编码封装行为（已确认入口）\n\n`EDcode.pas:228-234` 的 `DecodeMessage` 将输入字符串交给 `Decode6BitBuf`，再把 `SizeOf(TDefaultMessage)` 字节复制为消息记录。`EDcode.pas:249-254` 的 `DecodeString` 同样调用 `Decode6BitBuf`，并以 `StrPas` 取出结果；`EDcode.pas:304-309` 的 `EncodeString` 调用 `Encode6BitBuf` 后以 `StrPas` 生成字符串。解码目标缓冲区固定为 `BUFFERSIZE`。这些事实意味着字符串终止符和缓冲区长度属于兼容性边界，Kotlin 不能简单用 UTF-8 字符串替代原始字节。\n\n## TCP 文本帧
+
+客户端发送封装：`ClMain.pas:2805-2813`，形式为 `#<sequence><encoded payload>!`；同一函数维护序列字符，完整循环/异常策略需再核验。
+
+RunGate 的 `ProcessUserPacket` 负责累积接收数据、从 `#...!` 中取完整帧、检查序列号、提取消息块，并对至少包含 `DEFBLOCKSIZE` 数据的消息调用 `DecodeMessage`。相关处理在 [RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas) 的 `ProcessUserPacket` 函数内；本阶段后续补精确行范围。
+
+服务端向客户端帧格式是否始终省略序列号，需从 Gate 向客户端发送路径逐分支确认；此处不做全局断言。
+
+## Gate ↔ 服务进程内部协议
+
+确认原版至少存在独立 Gate 与服务进程，并通过各自 Socket 连接。内部消息包含不同文本/二进制协议，但当前尚未完成所有链路的原始函数核对。
+
+| 链路 | 原版工程 | 当前状态 |
+|---|---|---|
+| LoginGate ↔ LoginSrv | LoginGate / LoginSrv | 待核消息边界、命令、字段和心跳 |
+| SelGate ↔ DBServer | SelGate / DBServer | 待核角色请求、会话票据和响应字段 |
+| RunGate ↔ M2Server | RunGate / M2Server | 待核 TMsgHeader 传输、长度语义、校验与 GM_DATA |
+| M2Server ↔ DBServer | M2Server / DBServer | 待核存档/加载二进制结构和校验 |
+
+## RunGate ↔ M2Server 头部结构（记录声明已确认）
+
+来源：`Common/Grobal2.pas:1014-1020, 1035-1043`
+
+`TMsgHeader` 字段声明：
+
+| 字段 | Delphi 类型 | 顺序 |
+|---|---|---:|
+| dwCode | DWord | 1 |
+| nSocket | Integer | 2 |
+| wGSocketIdx | Word | 3 |
+| wIdent | Word | 4 |
+| wUserListIndex | Word | 5 |
+| nLength | Integer | 6 |
+
+GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4、GM_DATA=5、GM_SERVERUSERINDEX=6、GM_RECEIVE_OK=7（Grobal2.pas:1014-1020）。
+
+**重要布局风险：** 该 record 未声明 packed。不能仅将字段大小相加后就断言线上头长；Delphi 对齐规则、目标编译器和实际读写方式必须从 RunGate/M2Server 收发函数核验。头长/填充字节当前标记 `TODO_SOURCE_VERIFY`。
+
+
+## EDcode 6-bit 算法逐步核验（源码行级补充）
+
+本节依据固定提交中的实际文件 [GameOfMir/GameCenter/EDcode.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/GameCenter/EDcode.pas)，不是根据协议名称推断。
+
+- Encode6BitBuf：每轮读取一个源字节；按当前剩余位数将其拆分为 6-bit 值；输出字符值为 6-bit 值加 $3C。每累计 3 个源字节输出 4 个编码字符；末尾不足整组时按剩余位数输出尾字符。
+- Decode6BitBuf：输入字符先减 $3C 得到 6-bit 值；通过 nBitPos、nMadeBit 和 Masks[2..6] 重组原始字节；遇到小于 $3C 的字符会将输出位置归零并退出当前解码。
+- EncodeMessage：先将 TDefaultMessage 原始内存复制到临时缓冲，再按 SizeOf(TDefaultMessage) 字节编码；不是把字段逐个转成文本。
+- DecodeMessage：解码后直接 Move 固定 SizeOf(TDefaultMessage) 字节到记录变量。
+- EncodeString：使用 Delphi string 的 Length 作为输入字节数，随后编码；具体字符集取决于该 Delphi 工程的字符串运行时/编译设置，不能未经验证就指定 UTF-8。
+- DecodeString：解码到固定缓冲区后用 StrPas 读取 NUL 终止字符串。
+- EncodeBuffer：只有 bufsize < BUFFERSIZE 才编码，否则返回空串。
+
+**移植约束：** Kotlin 实现必须以 ByteArray 为底层数据模型，显式复刻位运算、$3C 偏移、NUL 终止、长度限制和异常输入行为。不能用 Base64、标准 6-bit 字符集或 UTF-8 字符串处理替代。当前尚未建立 Delphi 与 Kotlin 的黄金向量，因此算法移植仍属于阶段 0 待完成项，不得标记为已通过。
+
+
+## RunGate 客户端帧解析与转发（已按函数体核验）
+
+来源：[RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas)，`SendServerMsg` 第 166-187 行，`ProcessUserPacket` 第 363-492 行。
+
+- `SendServerMsg` 将 `RUNGATECODE`、Socket 句柄、Gate socket 索引、消息标识、用户列表索引和数据长度写入 `TMsgHeader`；总发送长度为 `nLen + SizeOf(TMsgHeader)`，头后紧跟原始数据字节。
+- `ProcessUserPacket` 先按 Socket 索引范围、Socket 句柄一致性及错误计数校验会话；缓存上次未完成的文本片段，再与新收到片段拼接。
+- 完整帧通过 `ArrestStringEx(sMsg, '#', '!', sData)` 提取。帧数据首字符作为包序号；重复序号增加错误计数。首字符剥离后，正文长度至少为 `DEFBLOCKSIZE` 才进入消息处理。
+- 首次登录包（`boStartLogon`）作为完整 `#序号...!` 文本帧连同结尾 NUL 转发给 M2 侧；普通游戏包则先取前 `DEFBLOCKSIZE` 字节解码为 `TDefaultMessage`，剩余部分作为附加体。
+- 对 `CM_SAY` 附加体，Gate 解码字符串、执行聊天过滤，再重新编码；其余消息附加体保持编码文本并与原始消息记录合并转发。
+- 未提取完整帧的剩余文本保存在 `sSocData`，供下一次 Socket 读取继续拼接。超长缓存（超过 `MSGMAXLENGTH`）会被清空并将错误计数置为 99。
+
+**移植边界：** 这是 RunGate 面向客户端的帧解析/转发逻辑；不可把它与 Gate↔M2Server 的二进制 `TMsgHeader` 混为一层。包序号的取值范围、回绕规则和服务端响应帧组装还需继续追踪。
+
+## RunGate ↔ M2Server 二进制头实际写入点
+
+`RunGate/Main.pas:166-186` 已确认 `TMsgHeader` 逐字段赋值并以 `Move` 原样复制整个 record 到发送缓冲区，后接 `nLen` 字节 payload；`nLength` 赋值为 payload 长度，不包含头部。由于 record 未 packed，线上头部仍需通过 Delphi 编译器布局或收发两端的实际长度校验确认，不能仅凭字段总和定案。
+ 心跳；超过 10 秒未收到有效上游心跳则关闭上游连接并置超时状态。未连接时按 1 秒间隔重连（该代码注释保留了旧的 30 秒值，但实际条件是 1000ms）。
+- 客户端会话连接检查默认 `dwKeepConnectTimeOut=60*1000`；SendUserMsg 在累计发送长度达到 250 后插入 `*` 流控标记，达到 512 后暂停发送 3 秒。该阈值属于 LoginGate 当前实现行为，不等同于客户端协议包最大长度。
+
+**当前冻结范围：** 以上仅冻结 LoginGate 外层控制帧的可见结构和定时行为。账号认证请求/响应的业务 payload 字段仍需追踪 LoginSrv 的解析函数，不能把 `%A` 外层封装误认为账号协议本身。
+
 ## 阶段 0 尚未冻结的协议项
 
 - CM_IDPASSWORD、注册、改密等账号消息的完整编号和消息体。
