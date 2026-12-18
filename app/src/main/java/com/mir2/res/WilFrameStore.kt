@@ -97,6 +97,7 @@ class WilFrameStore(
     }
 
     fun frameOffset(libraryName: String, frameIndex: Int): Pair<Int, Int>? {
+        if (closed.get()) return null
         val library = byName[libraryName.lowercase()] ?: run {
             reportMissing(libraryName, frameIndex, "WIL library not opened for frame metadata")
             return null
@@ -126,7 +127,7 @@ class WilFrameStore(
     ): Int {
         var loaded = 0
         for (index in frameIndices.distinct()) {
-            if (!shouldContinue()) break
+            if (closed.get() || !shouldContinue()) break
             if (frame(libraryName, index) != null) loaded++
         }
         Log.i(TAG, "Preloaded WIL frames library=$libraryName loaded=$loaded")
