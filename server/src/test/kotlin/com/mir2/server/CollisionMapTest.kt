@@ -54,7 +54,9 @@ class CollisionMapTest {
             val map = CollisionMap.load(file)!!
             assertTrue(map.isWalkable(1, 1)) // CanWalk terrain flag is clear
             assertFalse(map.isDoorPassable(1, 1))
-            assertTrue(map.isDoorPassable(2, 2)) // ordinary movement checks only the target cell
+            assertTrue(map.isDoorPassable(2, 2)) // ordinary cell-local door test
+            assertFalse(map.isDoorAreaOpen(2, 2)) // ArroundDoorOpened excludes the surrounding 3x3
+            assertTrue(map.isDoorAreaOpen(3, 3)) // open door does not block its area
             assertTrue(map.isDoorPassable(3, 3)) // open door does not block
             assertTrue(map.isDoorPassable(3, 2))
             assertFalse(map.isWalkable(-1, 0))
