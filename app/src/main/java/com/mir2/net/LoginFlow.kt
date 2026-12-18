@@ -210,11 +210,6 @@ class LoginFlow(
         gate.send(Protocol.Command.SELECT_SERVER, ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(serverId).array())
     }
 
-    fun selectCharacter(name: String = "测试勇者") {
-        val bytes = name.toByteArray(Charsets.UTF_8)
-        gate.send(Protocol.Command.SELECT_CHAR, ByteBuffer.allocate(2 + bytes.size).order(ByteOrder.BIG_ENDIAN).putShort(bytes.size.toShort()).put(bytes).array())
-    }
-
     fun enterMap() { gate.send(Protocol.Command.ENTER_MAP) }
 
     fun walk(direction: Int, targetX: Int, targetY: Int, running: Boolean) {
