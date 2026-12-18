@@ -109,18 +109,23 @@ class LoginFlow(
                         return bytes.toString(Charsets.UTF_8)
                     }
                     val preview = CharacterPreview(readText(), readText(), readText().toInt(), readText())
+                    require(preview.name.isNotBlank() && preview.level >= 0) { "Invalid selected character fields" }
                     require(input.available() == 0) { "Trailing bytes in SELECT_CHAR payload" }
                     preview
                 } catch (t: Throwable) {
                     Log.e(TAG, "Invalid SELECT_CHAR payload bytes=${frame.payload.size}", t)
                     null
                 }
-                characterPreview?.let { preview ->
+                val preview = characterPreview
+                if (preview == null) {
+                    lastErrorMessage = "角色选择响应数据无效"
+                    state = State.ERROR
+                } else {
                     val index = characterList.indexOfFirst { it.name == preview.name }
                     characterList = if (index >= 0) characterList.toMutableList().also { it[index] = preview }
                         else characterList + preview
+                    state = State.CHARACTER_SELECT
                 }
-                state = State.CHARACTER_SELECT
                 onState(state)
             }
             Protocol.Command.MAP_INFO -> {
