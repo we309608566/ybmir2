@@ -433,10 +433,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         // Use the exact same camera clamp and foreground scan bounds as rendering.
         // At map edges the camera stays centered on the viewport, not on the player;
         // basing preload bounds directly on the player would leave visible cells cold.
-        val (cameraX, cameraY) = MapSceneRenderer.cameraCenter(
+        val (cameraX, cameraY) = com.mir2.scene.MapRenderGeometry.cameraCenter(
             map.width, map.height, centerX.toFloat(), centerY.toFloat()
         )
-        val bounds = MapSceneRenderer.foregroundScanBounds(map.width, map.height, cameraX, cameraY)
+        val bounds = com.mir2.scene.MapRenderGeometry.foregroundScanBounds(map.width, map.height, cameraX, cameraY)
         val startX = bounds.startX
         val endX = bounds.endX
         val startY = bounds.startY
