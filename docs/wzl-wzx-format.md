@@ -16,7 +16,7 @@ The current parser reads a 48-byte little-endian index header:
 | 44 | 4 | Version flag |
 | 48 | count × 4 | Signed little-endian frame offsets |
 
-An offset of zero denotes an empty frame. Every nonzero offset is checked against the paired WZL file before the frame is exposed.
+An offset of zero denotes an empty frame. Nonzero offsets are validated against the paired WZL file. The next greater nonzero offset bounds the current frame's payload region.
 
 ## WZL frame record
 
@@ -24,22 +24,30 @@ Each nonempty frame uses a 16-byte record at its WZX offset:
 
 | Relative offset | Size | Meaning |
 |---:|---:|---|
-| 0 | 1 | Pixel mode flag; value 5 selects 16-bit RGB565, otherwise indexed 8-bit |
-| 1 | 3 | Reserved bytes |
-| 4 | 2 | Width, signed little-endian |
-| 6 | 2 | Height, signed little-endian |
-| 8 | 2 | X drawing offset |
-| 10 | 2 | Y drawing offset |
-| 12 | 4 | Compressed payload byte count |
-| 16 | variable | Zlib-compressed pixel bytes |
+| 0 | 1 | Pixel-format code |
+| 1 | 3 | Reserved/format flags not yet fully identified |
+| 4 | 2 | Width, little-endian |
+| 6 | 2 | Height, little-endian |
+| 8 | 2 | X drawing offset, little-endian |
+| 10 | 2 | Y drawing offset, little-endian |
+| 12 | 4 | Payload byte count |
+| 16 | variable | Pixel payload |
 
-The decoder validates dimensions, payload bounds, decompressed size, and row stride. Rows are stored bottom-up and each source row is padded to a 4-byte boundary. Indexed frames use the 256-entry WZL palette; 16-bit frames use RGB565 conversion. X/Y frame offsets are retained and applied by the map renderer.
+Recognized pixel-format codes are 4 (indexed 8-bit), 5 (RGB565), 6 (BGR24 or RGB565 with packed 4-bit alpha, distinguished by decoded payload size), and 7 (BGRA32). A nonzero payload byte count is treated as zlib-compressed data. A zero byte count means raw pixel bytes; the next WZX offset bounds the available data.
+
+Rows are decoded bottom-up. Tightly packed and four-byte-aligned row layouts are accepted. Indexed color zero is transparent, and frame X/Y offsets are retained for sprite placement.
 
 ## Runtime behavior
 
-- WZL and WZX files are discovered recursively under the local `data/` and `map/` folders.
+- WZL/WZX pairs are discovered recursively under the local `data/` and `map/` folders.
 - The companion index must be in the same directory and have the same base filename.
-- Missing pairs, invalid offsets, malformed frame headers, and decompression failures are logged; no synthetic 1×1 image is substituted.
-- `.wix` files are identified for diagnostics only; the primary WZL path requires `.wzx`.
+- Missing pairs, invalid offsets, malformed frame headers, out-of-range payloads, and decompression failures are logged.
+- `.wix` files are diagnostic-only; the primary resource path requires `.wzx`.
 
 The parser does not modify, repack, or copy the user's local resource files.
+
+## Validation status
+
+Synthetic tests cover the supported frame modes and payload layouts. Rendering against the actual `/sdcard/mir2/data` and `/sdcard/mir2/map` resources on the target Android device is still required before calling the assets fully validated.
+
+For the implementation's current assumptions and known ambiguities, see [wzl-format.md](wzl-format.md).
