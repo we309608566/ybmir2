@@ -35,6 +35,11 @@ class MapWalkabilityTest {
         )
         assertFalse(map.canTraverse(0, 0, 2, 0))
         assertTrue(map.canTraverse(0, 0, 0, 0))
+        val closedDoorStart = MapData(2, 1, arrayOf(
+            SmTile(0, 0, 0, 0x80, 0, 0, 0, 0, 0),
+            SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        ))
+        assertTrue(closedDoorStart.canTraverse(0, 0, 1, 0))
     }
 
 }
