@@ -61,7 +61,10 @@ class WilFrameStore(
         cache.get(key)?.let { return it }
 
         val created = FutureTask<Bitmap?> { Wil.decode(library, frameIndex) }
-        val existing = inFlightDecodes.putIfAbsent(key, created)
+        val existing = synchronized(lifecycleLock) {
+            if (closed.get()) return null
+            inFlightDecodes.putIfAbsent(key, created)
+        }
         val task = existing ?: created
         if (existing == null) task.run()
         try {
