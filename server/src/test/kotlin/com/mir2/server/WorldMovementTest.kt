@@ -20,11 +20,12 @@ class WorldMovementTest {
                 val character = world.selectCharacter(session)!!
                 assertEquals(100, character.x)
 
-                assertNotNull(world.move(session, 101, 100, running = false))
+                assertNotNull(world.move(session, 2, 101, 100, running = false))
                 session.lastMoveNanos = System.nanoTime() - 200_000_000L
-                assertNull(world.move(session, 102, 100, running = false))
-                assertNotNull(world.move(session, 102, 100, running = true))
-                assertNull(world.move(session, 256, 100, running = true))
+                assertNull(world.move(session, 2, 102, 100, running = false))
+                assertNotNull(world.move(session, 2, 102, 100, running = true))
+                assertNull(world.move(session, 2, 256, 100, running = true))
+                assertNull(world.move(session, 4, 103, 100, running = true))
             } finally {
                 db.close()
             }
