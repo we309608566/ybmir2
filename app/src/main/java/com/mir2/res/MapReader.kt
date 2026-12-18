@@ -26,6 +26,34 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
         val blockedForeground = (cell.foreground and 0x8000) != 0
         !blockedBackground && !blockedForeground
     } ?: false
+
+    fun canTraverse(fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
+        if (tile(fromX, fromY) == null || tile(toX, toY) == null) return false
+        var x = fromX
+        var y = fromY
+        val dx = kotlin.math.abs(toX - fromX)
+        val dy = kotlin.math.abs(toY - fromY)
+        val stepX = if (fromX < toX) 1 else -1
+        val stepY = if (fromY < toY) 1 else -1
+        var error = dx - dy
+        while (x != toX || y != toY) {
+            val oldX = x
+            val oldY = y
+            val doubledError = error * 2
+            if (doubledError > -dy) {
+                error -= dy
+                x += stepX
+            }
+            if (doubledError < dx) {
+                error += dx
+                y += stepY
+            }
+            if (x != oldX && y != oldY &&
+                (!isWalkable(x, oldY) || !isWalkable(oldX, y))) return false
+            if (!isWalkable(x, y)) return false
+        }
+        return true
+    }
 }
 
 object MapReader {
