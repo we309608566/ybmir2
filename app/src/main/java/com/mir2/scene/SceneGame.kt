@@ -216,12 +216,22 @@ class SceneGame(
         mapRenderer?.advanceAnimation()
         pendingServerPosition.getAndSet(null)?.let { server ->
             val map = mapRenderer?.map
-            val target = if (map != null) map.nearestPassable(server.x, server.y) else
-                com.mir2.res.MapPosition(server.x.toFloat().coerceIn(0f, 255f), server.y.toFloat().coerceIn(0f, 255f))
+            // A server acknowledgement is an exact world coordinate, not a spawn
+            // request: never silently relocate it to a nearby tile. Doing so makes
+            // the client's send baseline diverge from the server's authoritative
+            // position and can produce repeated correction oscillation.
+            val target = if (map != null) {
+                if (map.isPassable(server.x, server.y)) {
+                    com.mir2.res.MapPosition(server.x.toFloat(), server.y.toFloat())
+                } else null
+            } else if (server.x in 0..255 && server.y in 0..255) {
+                com.mir2.res.MapPosition(server.x.toFloat(), server.y.toFloat())
+            } else null
             if (target == null) {
                 statusText = "服务器位置不可通行，已忽略异常坐标"
                 return@let
             }
+            statusText = ""
             val targetX = target.x
             val targetY = target.y
             val dx = targetX - playerX
@@ -241,8 +251,10 @@ class SceneGame(
                 playerX = corrected.x
                 playerY = corrected.y
             }
-            lastSentX = targetX.toInt()
-            lastSentY = targetY.toInt()
+            // Keep the next movement packet relative to the position actually
+            // rendered after collision resolution, not the un-applied target.
+            lastSentX = playerX.toInt()
+            lastSentY = playerY.toInt()
             requestMapPreload()
         }
         val elapsedMs = safeDeltaNanos / 1_000_000L
