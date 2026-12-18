@@ -46,6 +46,8 @@ class SceneGame(
     @Volatile var playerY = initialY.toFloat().coerceIn(0f, (mapRenderer?.map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
         private set
     private var movementSendAccumulator = 0L
+    private var lastSentX = initialX
+    private var lastSentY = initialY
     @Volatile private var runTogglePointerId: Int? = null
     @Volatile private var playerName = playerInfo?.name ?: "测试勇者"
     @Volatile private var playerHp = playerInfo?.hp ?: 100
@@ -62,6 +64,8 @@ class SceneGame(
         val map = mapRenderer?.map
         playerX = x.toFloat().coerceIn(0f, (map?.width?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
         playerY = y.toFloat().coerceIn(0f, (map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
+        lastSentX = playerX.toInt()
+        lastSentY = playerY.toInt()
     }
 
     fun updatePlayerInfo(info: com.mir2.net.PlayerInfo) {
@@ -86,12 +90,27 @@ class SceneGame(
 
     fun pointerUp(pointerId: Int) {
         if (runTogglePointerId == pointerId) runTogglePointerId = null
+        val wasPressed = joystick.isPressed
         joystick.pointerUp(pointerId)
+        if (wasPressed && !joystick.isPressed) flushPendingMovement()
     }
 
     fun pointerUp() {
         runTogglePointerId = null
+        val wasPressed = joystick.isPressed
         joystick.pointerUp()
+        if (wasPressed) flushPendingMovement()
+    }
+
+    private fun flushPendingMovement() {
+        val targetX = playerX.toInt()
+        val targetY = playerY.toInt()
+        if (targetX != lastSentX || targetY != lastSentY) {
+            onMove(facingDirection, targetX, targetY, walkRun.isRunning)
+            lastSentX = targetX
+            lastSentY = targetY
+        }
+        movementSendAccumulator = 0L
     }
 
     override fun update(deltaNanos: Long) {
@@ -113,7 +132,13 @@ class SceneGame(
         val sendInterval = if (walkRun.isRunning) 175_000_000L else 350_000_000L
         if (movementSendAccumulator >= sendInterval) {
             movementSendAccumulator %= sendInterval
-            onMove(v.direction8, playerX.toInt(), playerY.toInt(), walkRun.isRunning)
+            val targetX = playerX.toInt()
+            val targetY = playerY.toInt()
+            if (targetX != lastSentX || targetY != lastSentY) {
+                onMove(v.direction8, targetX, targetY, walkRun.isRunning)
+                lastSentX = targetX
+                lastSentY = targetY
+            }
         }
     }
 
