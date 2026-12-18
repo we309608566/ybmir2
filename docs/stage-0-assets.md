@@ -735,3 +735,60 @@
 - 分开维护 100ms 角色动作推进、50ms 地图动画推进和网络收发时钟；这些时钟不能互相替代。
 - 跑步目标必须同时检查方向下一格和终点格的地图/角色占位；骑马跑步使用独立步长函数。
 - 以上是固定 Delphi 源码核验，不代表 Android 对应代码已实现或素材样本已通过验收。
+
+
+## Delphi 素材文件名常量与客户端移动消息触发条件（追加）
+
+来源：固定 Delphi commit `98711dad31567d9a7e272956f6c5a2487000848b`，`GameOfMir/Client/Share.pas`、`MShare.pas`、`PlayScn.pas`、`ClMain.pas`。
+
+### 已从 Share.pas 确认的原版相对文件路径
+
+以下路径是 Delphi 源码常量，不代表这些文件已经存在于当前仓库或用户本地目录。项目仍统一映射到用户指定的 `mir2/` 根目录；原版路径大小写和分支条件必须保留在清单中。
+
+| 用途 | Delphi 常量 | 原版相对路径 |
+|---|---|---|
+| 主 UI | `MAINIMAGEFILE` | `Data/Prguse.wil`（CUSTOMLIBFILE=0）；自定义库分支为 `Graphics/FrmMain/Main.wil` |
+| 主 UI 2/3 | `MAINIMAGEFILE2/3` | `Data/Prguse2.wil`、`Data/Prguse3.wil`（自定义库分支对应 Main2/Main3.wil） |
+| 角色选择 | `CHRSELIMAGEFILE` | `Data/ChrSel.wil` |
+| 小地图图像 | `MINMAPIMAGEFILE` | `Data/mmap.wil` |
+| 地面图块 | `TITLESIMAGEFILE` | `Data/Tiles.wil` |
+| 小图块 | `SMLTITLESIMAGEFILE` | `Data/SmTiles.wil` |
+| 人物翅膀/特效 | `HUMWINGIMAGESFILE` | `Data/HumEffect.wil` |
+| 魔法图标 | `MAGICONIMAGESFILE` | `Data/MagIcon.wil` |
+| 人物 | `HUMIMGIMAGESFILE` | `Data/Hum.wil` |
+| 头发 | `HAIRIMGIMAGESFILE` | `Data/Hair.wil` |
+| 武器 | `WEAPONIMAGESFILE` | `Data/Weapon.wil` |
+| NPC | `NPCIMAGESFILE` | `Data/Npc.wil` |
+| 魔法效果 | `MAGICIMAGESFILE/2` | `Data/Magic.wil`、`Data/Magic2.wil` |
+| 事件特效 | `EVENTEFFECTIMAGESFILE` | `Data/Event.wil`（自定义库分支目录为 Graphics/Effect） |
+| 背包物品 | `BAGITEMIMAGESFILE` | `Data/Items.wil` |
+| 状态物品 | `STATEITEMIMAGESFILE` | `Data/StateItem.wil` |
+| 地面物品 | `DNITEMIMAGESFILE` | `Data/DnItems.wil` |
+| 地图对象分区 0 | `OBJECTIMAGEFILE` | `Data/Objects.wil` |
+| 地图对象分区 1..14 | `OBJECTIMAGEFILE1` | `Data/Objects%d.wil`，参数为 area+1 |
+| 怪物普通分区 | `MONIMAGEFILE` | `Data/Mon%d.wil`，参数为分区+1 |
+| 特殊怪物 | `DRAGONIMAGEFILE` / `EFFECTIMAGEFILE` | `Data/Dragon.wil` / `Data/Effect.wil` |
+| 扩展怪物 | `MONIMAGEFILEEX` | `Graphics/Monster/%d.wil` |
+| 怪物动作 | `MONPMFILE` | `Graphics/Monster/%d.pm` |
+| 最近邻调色板索引 | `NEARESTPALETTEINDEXFILE` | `Data/npal.idx` |
+| 地图目录 | `MAPDIR` | `Map/` |
+
+- 主 UI 和事件特效路径受 `CUSTOMLIBFILE` 编译条件影响；不能把其中一个分支的路径写死为所有客户端唯一值。
+- 上述常量确认了资源清单的路径命名依据，但未证明用户本地十周年素材与该固定 Delphi commit 的资源版本完全一致。文件是否存在、WIL/WIX 配对、SHA-256 和帧数量仍待本地扫描。
+- 源码扩展怪物使用 `Graphics/Monster`，与大部分传统资源位于 `Data/` 不同；项目根目录映射必须保留这一区别，不要把全部文件扁平化。
+
+### 客户端发送移动消息的条件（源码边界）
+
+- `ProcessActionMessages` 只有在主角对象存在、目标坐标有效、`CanNextAction` 与 `ServerAcceptNextAction` 同时成立时才进入目标移动处理。
+- 行走分支先检查 `IsUnLockAction(CM_WALK,dir)` 与角色可行走次数，再计算下一格并调用 `PlayScene.CanWalk`；若不可走，会检查门动作，并可能尝试偏转方向格；仍不能移动则发送转向或清除目标。
+- 普通跑步只有满足跑步准备状态（`g_boCanStartRun` 或 `g_nRunReadyCount>=1`）、可跑次数大于 0、目标距离至少 2 格且动作解锁，才会计算跑步目标。
+- 骑马跑步要求已骑乘、目标距离至少 3 格、可跑次数大于 0、`CM_HORSERUN` 动作解锁；目标格通过 `PlayScene.CanRun` 后才调用 `UpdateMsg(CM_HORSERUN,...)`。
+- 普通跑步/骑马跑步的目标格检查失败时，代码把动作改为 `caWalk` 并重新进入行走分支；不能将跑步失败理解为直接停止或强制走到终点。
+- 成功提交行走/跑步消息后更新 `g_dwLastMoveTick`。该时间戳是客户端最近一次发出移动动作的记录，不等同于服务端速度上限或服务端认可时间。
+- `CanNextAction`、`ServerAcceptNextAction`、`IsUnLockAction` 是移动发送前的关键门控；下一步应继续追踪它们的定义与服务端对 `CM_WALK/CM_RUN/CM_HORSERUN` 的处理，不能仅从客户端分支推断速度数值。
+
+### 本轮未作出的结论
+
+- 没有把客户端约 100ms 动作 tick 写成服务器移动间隔。
+- 没有推断服务端速度上限、反外挂阈值或位置回包算法。
+- 没有声称本地十周年资源文件已经存在或完成哈希验证。
