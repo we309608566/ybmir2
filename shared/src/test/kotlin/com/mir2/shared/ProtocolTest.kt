@@ -73,6 +73,14 @@ class MovementCodecTest {
     }
 
     @Test
+    fun joystickRejectsNonFiniteDirectionVectors() {
+        assertEquals(-1, MovementCodec.direction8(Float.NaN, 1f))
+        assertEquals(-1, MovementCodec.direction8(1f, Float.NaN))
+        assertEquals(-1, MovementCodec.direction8(Float.POSITIVE_INFINITY, 0f))
+        assertEquals(-1, MovementCodec.direction8(0f, Float.NEGATIVE_INFINITY))
+    }
+
+    @Test
     fun joystickMapsAllEightDirectionsClockwiseFromNorth() {
         assertEquals(0, MovementCodec.direction8(0f, -1f))
         assertEquals(1, MovementCodec.direction8(1f, -1f))
