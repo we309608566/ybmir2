@@ -76,12 +76,15 @@ class SceneGame(
     private var movementSendAccumulator = 0L
     private enum class PlayerAnimation { STAND, WALK, RUN }
     private val playerAnimator = SpriteAnimator()
-    private var animationClockMs = 0L
+    @Volatile private var animationClockMs = 0L
     private var animationStartTimeMs = 0L
     private var playerAnimation = PlayerAnimation.STAND
-    @Volatile private var oneShotAnimation: com.mir2.objects.AnimationClip? = null
-    @Volatile private var oneShotAnimationStartMs = 0L
-    @Volatile private var playerDead = false
+    private data class ActionState(
+        val dead: Boolean = false,
+        val clip: com.mir2.objects.AnimationClip? = null,
+        val startedAtMs: Long = 0L
+    )
+    private val actionState = AtomicReference(ActionState())
     private val pendingServerPosition = AtomicReference<MovementCodec.Position?>(null)
     private var lastSentX = initialX
     private var lastSentY = initialY
@@ -97,11 +100,11 @@ class SceneGame(
     fun showStatus(value: String) { statusText = value }
 
     /** Starts a one-shot original human action; movement animation resumes when it ends. */
-    @Synchronized
     fun playHumanAction(clip: com.mir2.objects.AnimationClip) {
-        if (playerDead) return
-        oneShotAnimation = clip
-        oneShotAnimationStartMs = animationClockMs
+        val startedAt = animationClockMs
+        actionState.updateAndGet { current ->
+            if (current.dead) current else ActionState(dead = false, clip = clip, startedAtMs = startedAt)
+        }
     }
 
     fun playAttack() = playHumanAction(HumanAnimation.HIT)
@@ -111,19 +114,12 @@ class SceneGame(
     fun playSitDown() = playHumanAction(HumanAnimation.SIT)
     fun playStruck() = playHumanAction(HumanAnimation.STRUCK)
 
-    @Synchronized
     fun playDeath() {
-        playerDead = true
-        oneShotAnimation = HumanAnimation.DIE
-        oneShotAnimationStartMs = animationClockMs
+        actionState.set(ActionState(dead = true, clip = HumanAnimation.DIE, startedAtMs = animationClockMs))
     }
 
-    @Synchronized
     fun playAlive() {
-        playerDead = false
-        oneShotAnimation = null
-        playerAnimation = PlayerAnimation.STAND
-        animationStartTimeMs = animationClockMs
+        actionState.set(ActionState())
     }
 
     /** Network callbacks enqueue authoritative coordinates; the logic loop applies them. */
@@ -209,16 +205,17 @@ class SceneGame(
         val elapsedMs = safeDeltaNanos / 1_000_000L
         animationClockMs = if (Long.MAX_VALUE - animationClockMs < elapsedMs) Long.MAX_VALUE
             else animationClockMs + elapsedMs
-        val action = oneShotAnimation
-        if (action != null && !playerDead) {
-            val elapsed = (animationClockMs - oneShotAnimationStartMs).coerceAtLeast(0L)
+        val currentAction = actionState.get()
+        val action = currentAction.clip
+        if (action != null && !currentAction.dead) {
+            val elapsed = (animationClockMs - currentAction.startedAtMs).coerceAtLeast(0L)
             if (elapsed >= action.frameCount.toLong() * action.frameDurationMs) {
-                oneShotAnimation = null
+                actionState.compareAndSet(currentAction, currentAction.copy(clip = null))
             }
         }
         val v = joystick.vector
         if (v.active) facingDirection = v.direction8
-        if (playerDead) {
+        if (actionState.get().dead) {
             movementSendAccumulator = 0L
             return
         }
@@ -269,9 +266,10 @@ class SceneGame(
 
     override fun draw(canvas: Canvas) {
         val activeMapRenderer = mapRenderer
-        val actionClip = oneShotAnimation
+        val actionSnapshot = actionState.get()
+        val actionClip = actionSnapshot.clip
         val humFrame = if (actionClip != null) {
-            playerAnimator.frameOnce(facingDirection, actionClip, oneShotAnimationStartMs, animationClockMs)
+            playerAnimator.frameOnce(facingDirection, actionClip, actionSnapshot.startedAtMs, animationClockMs)
         } else {
             val animationClip = when (playerAnimation) {
                 PlayerAnimation.STAND -> HumanAnimation.STAND
