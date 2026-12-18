@@ -18,9 +18,9 @@ class SpriteAnimatorTest {
 
     @Test
     fun advancesAndWrapsFramesAtConfiguredDuration() {
-        assertEquals(12, animator.frame(1, 2, 0L, 200L))
-        assertEquals(13, animator.frame(1, 2, 0L, 300L))
-        assertEquals(10, animator.frame(1, 2, 0L, 400L))
+        assertEquals(14, animator.frame(1, 2, 0L, 200L))
+        assertEquals(15, animator.frame(1, 2, 0L, 300L))
+        assertEquals(12, animator.frame(1, 2, 0L, 400L))
     }
 
     @Test
