@@ -2,11 +2,29 @@ package com.mir2.res
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.util.zip.DeflaterOutputStream
 
 class PicDecoderTest {
+    @Test
+    fun rejectsRawFramePayloadThatWouldOverlapTheNextIndexedFrame() {
+        val file = java.io.File.createTempFile("mir2-frame-boundary", ".wzl")
+        try {
+            file.writeBytes(ByteArray(64))
+            val header = WzlFrameHeader(
+                false, 2, 2, 0, 0, 0, 0, 16,
+                payloadCapacity = 4
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                PicDecoder.readFramePayload(file, header, expectedSize = 8)
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test
     fun decompressesZlibFramePayload() {
         val expected = byteArrayOf(1, 2, 3, 4, 0, 0, 0, 0)
