@@ -27,11 +27,11 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
 }
 
 object MapReader {
-    private const val TILE_BYTES = 10
+    private const val TILE_BYTES = 12
 
     /**
      * headerBytes and map dimensions are supplied by the verified MapInfo/original header reader.
-     * The tile parser itself always advances by exactly ten bytes.
+     * The tile parser itself always advances by exactly twelve bytes.
      */
     fun readTiles(file: File, width: Int, height: Int, headerBytes: Long): MapData {
         require(file.isFile) { "Map file missing: ${file.absolutePath}" }
