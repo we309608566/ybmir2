@@ -9,6 +9,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 data class PlayerInfo(val name: String, val job: String, val level: Int, val hp: Int, val maxHp: Int, val mp: Int, val maxMp: Int)
+data class CharacterPreview(val name: String, val job: String, val level: Int)
 
 class LoginFlow(
     private val gate: GateClient,
@@ -27,6 +28,8 @@ class LoginFlow(
     @Volatile var mapPosition: MovementCodec.Position? = null
         private set
     @Volatile var mapId: Int = 0
+        private set
+    @Volatile var characterPreview: CharacterPreview? = null
         private set
 
     fun connectionFailed(error: Throwable) {
@@ -65,7 +68,23 @@ class LoginFlow(
     fun onFrame(frame: Protocol.Frame) {
         when (frame.command) {
             Protocol.Command.LOGIN_OK -> { state = State.SERVER_SELECT; onState(state) }
-            Protocol.Command.SELECT_CHAR -> { state = State.CHARACTER_SELECT; onState(state) }
+            Protocol.Command.SELECT_CHAR -> {
+                characterPreview = try {
+                    val input = java.io.DataInputStream(frame.payload.inputStream())
+                    fun readText(): String {
+                        val length = input.readUnsignedShort()
+                        val bytes = ByteArray(length)
+                        input.readFully(bytes)
+                        return bytes.toString(Charsets.UTF_8)
+                    }
+                    CharacterPreview(readText(), readText(), readText().toInt())
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Invalid SELECT_CHAR payload bytes=${frame.payload.size}", t)
+                    null
+                }
+                state = State.CHARACTER_SELECT
+                onState(state)
+            }
             Protocol.Command.MAP_INFO -> {
                 if (frame.payload.size != 12) {
                     lastErrorMessage = "地图信息长度错误"
