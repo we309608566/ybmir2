@@ -6,7 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Bitmap
 
-class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }, private val characterName: String = "测试勇者", private val jobName: String = "战士", private val level: Int = 1, private val hasCharacter: Boolean = true, private val onCreate: () -> Unit = {}) : Scene {
+class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }, private val characterName: String = "测试勇者", private val jobName: String = "战士", private val level: Int = 1, private val hasCharacter: Boolean = true, private val onCreate: () -> Unit = {}, private val onDelete: (String) -> Unit = {}) : Scene {
     private val start = RectF(390f, 390f, 570f, 450f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun update(deltaNanos: Long) = Unit
@@ -54,6 +54,17 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
             paint.textSize = 20f
             canvas.drawText("尚无角色，请先创建角色", 480f, 380f, paint)
         }
+        if (hasCharacter) {
+            val deleteButton = frameFor("Prguse", 70)
+            if (deleteButton != null) canvas.drawBitmap(deleteButton, null, delete, paint)
+            else {
+                paint.color = Color.rgb(88, 62, 36)
+                canvas.drawRoundRect(delete, 8f, 8f, paint)
+                paint.color = Color.WHITE
+                paint.textSize = 18f
+                canvas.drawText("删除角色", delete.centerX(), delete.centerY() + 6f, paint)
+            }
+        }
         val createButton = frameFor("Prguse", 69)
         if (createButton != null) canvas.drawBitmap(createButton, null, create, paint)
         else {
@@ -66,6 +77,7 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
     }
     override fun onTap(x: Float, y: Float): Boolean {
         if (create.contains(x, y)) { onCreate(); return true }
+        if (hasCharacter && delete.contains(x, y)) { onDelete(characterName); return true }
         if (!hasCharacter || !start.contains(x, y)) return false
         onStart()
         return true
