@@ -20,6 +20,14 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
             canvas.drawBitmap(background, null, RectF((960f - width) / 2f, (540f - height) / 2f,
                 (960f + width) / 2f, (540f + height) / 2f), paint)
         }
+        val character = frameFor("ChrSel", 60)
+        if (character != null) {
+            val scale = minOf(160f / character.width, 220f / character.height)
+            val width = character.width * scale
+            val height = character.height * scale
+            canvas.drawBitmap(character, null, RectF(225f - width / 2f, 300f - height / 2f,
+                225f + width / 2f, 300f + height / 2f), paint)
+        }
         paint.color = Color.rgb(205, 183, 136)
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = 28f
