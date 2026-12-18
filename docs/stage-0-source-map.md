@@ -76,6 +76,6 @@
 | M2Server `RunSock.pas` / `ExecGateMsg` | `server/gate-run` → `server/game` | GM_OPEN/GM_CLOSE/GM_DATA/流控控制分派；认证前 GM_DATA 走认证，认证后将 DefaultMessage 与附加体交给 UserEngine | [RunSock.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/M2Server/RunSock.pas): 788-882 | 源码已核实 |
 | Client `ClMain.pas` / `DecodeMessagePacket` | `client/net` + `client/state` | SM_NEWMAP 解码地图名并转发地图坐标/暗度；SM_LOGON 解码 TMessageBodyWL、通知场景建立自身角色并切入游戏场景、请求背包 | [ClMain.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/ClMain.pas): 3835-3870 | 源码已核实 |
 | Client `PlayScn.pas` / `TPlayScene.SendMsg` | `client/scene` + `client/world` | SM_NEWMAP/SM_CHANGEMAP 调用 Map.LoadMap；SM_LOGON 创建/定位自身 Actor | [PlayScn.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/PlayScn.pas): 2260-2310 | 源码已核实 |
-| Client `MapUnit.pas` / `LoadMapArr` | `client/assets/map` | MAP 头后按 X 列读取，每列长度为 TMapInfo 大小乘地图高度；围绕玩家坐标加载局部窗口 | [MapUnit.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MapUnit.pas): 31-47、139-187、248-245 | 源码已核实；真实 MAP 样本验证待完成 |
+| Client `MapUnit.pas` / `LoadMapArr` | `client/assets/map` | MAP 头后按 X 列读取，每列长度为 TMapInfo 大小乘地图高度；围绕玩家坐标加载局部窗口 | [MapUnit.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MapUnit.pas): 31-47、139-187、约 278 起（LoadMap/CanMove，需按完整源码行号复核） | 源码已核实；真实 MAP 样本验证待完成 |
 
 **参考仓库纪律修正：**此前文件中曾残留 `pyq0109/mirgo` 的辅助索引说明。该仓库不属于当前允许的两个参考仓库，已从本文件的参考依据中移除；后续研究不再使用。
