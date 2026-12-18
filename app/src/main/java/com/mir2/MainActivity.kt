@@ -103,6 +103,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 when (val active = scenes.activeScene()) {
                     is SceneLogin -> active.showStatus(message)
                     is SceneSelectChar -> Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                    else -> Unit
                 }
             } }
         )
