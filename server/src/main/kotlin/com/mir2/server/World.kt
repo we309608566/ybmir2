@@ -137,6 +137,7 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
     }
 
     fun move(session: Session, direction: Int, x: Int, y: Int, running: Boolean): Db.Character? {
+        if (!session.inGame) return null
         val character = session.character ?: return null
         val maxX = (collisionMap?.width?.minus(1) ?: 255).coerceAtLeast(0)
         val maxY = (collisionMap?.height?.minus(1) ?: 255).coerceAtLeast(0)
