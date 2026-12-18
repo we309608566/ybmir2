@@ -62,7 +62,7 @@ class WorldMovementTest {
         }
     }
     @Test
-    fun movementRespectsServerClosedDoorRadiusAroundTheDoorTile() {
+    fun ordinaryMovementUsesCellLocalDoorChecksNotGateRadius() {
         val dbFile = File.createTempFile("mir2-door-radius", ".db")
         val mapFile = File.createTempFile("mir2-door-radius", ".map")
         try {
@@ -89,8 +89,8 @@ class WorldMovementTest {
                 assertTrue(world.login(session, "123456", "123456"))
                 assertNotNull(world.selectCharacter(session))
                 assertNotNull(world.enterMap(session))
-                assertNull(world.move(session, 2, 101, 100, running = false))
-                assertEquals(100, session.character?.x)
+                assertNotNull(world.move(session, 2, 101, 100, running = false))
+                assertEquals(101, session.character?.x)
                 assertEquals(100, session.character?.y)
             }
         } finally {
