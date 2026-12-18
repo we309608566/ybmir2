@@ -548,6 +548,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceCreated(holder: SurfaceHolder) = startRenderLoop(holder)
 
     private fun startRenderLoop(holder: SurfaceHolder) {
+        if (loop?.isTerminated() == true) loop = null
         if (loop != null || !holder.surface.isValid) return
         mapRenderer?.let { gameScene?.updateMapRenderer(it) }
         loop = Loop(holder, update = { delta -> scenes.update(delta) }) { canvas ->
@@ -560,8 +561,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         gameScene?.cancelInput()
         cancelMapFramePreload()
-        loop?.stop()
-        loop = null
+        stopRenderLoop()
+    }
+
+    private fun stopRenderLoop() {
+        val active = loop ?: return
+        active.stop()
+        // Keep ownership while a worker is still blocked in SurfaceHolder; a new
+        // Loop must not compete for the same surface until both old threads exit.
+        if (active.isTerminated()) loop = null
     }
 
     private fun routeTouch(event: MotionEvent): Boolean {
@@ -609,8 +617,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun onPause() {
         gameScene?.cancelInput()
         cancelMapFramePreload()
-        loop?.stop()
-        loop = null
+        stopRenderLoop()
         // Keep the authenticated socket alive across short app backgrounding;
         // the final Activity teardown closes it in onDestroy().
         super.onPause()
