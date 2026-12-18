@@ -16,7 +16,9 @@ class SceneGame(
     playerInfo: com.mir2.net.PlayerInfo? = null,
     initialX: Int = 100,
     initialY: Int = 100,
-    frameForHandle: (Int) -> android.graphics.Bitmap? = { null }
+    frameForHandle: (Int) -> android.graphics.Bitmap? = { null },
+    private val frameForLibrary: (String, Int) -> android.graphics.Bitmap? = { _, _ -> null },
+    private val frameOffsetForLibrary: (String, Int) -> Pair<Int, Int>? = { _, _ -> null }
 ) : Scene {
     @Volatile private var mapRenderer: MapSceneRenderer? = mapRenderer
     @Volatile private var miniMap: MiniMap? = mapRenderer?.map?.let { MiniMap(it) }
@@ -127,8 +129,16 @@ class SceneGame(
         objectLayer.draw(canvas) { target, payload -> (payload as? Drawable)?.draw(target) }
         doorLayer.draw(canvas) { _, _ -> }
         bodyLayer.draw(canvas)
-        paint.color = Color.rgb(220, 195, 150)
-        canvas.drawCircle(480f, 270f, 13f, paint)
+        val playerSprite = frameForLibrary("Hum", 0)
+        if (playerSprite != null) {
+            val offset = frameOffsetForLibrary("Hum", 0) ?: (0 to 0)
+            val left = 480f - playerSprite.width / 2f + offset.first
+            val top = 270f + 16f - playerSprite.height + offset.second
+            canvas.drawBitmap(playerSprite, left, top, paint)
+        } else {
+            paint.color = Color.rgb(220, 195, 150)
+            canvas.drawCircle(480f, 270f, 13f, paint)
+        }
         effectLayer.draw(canvas)
         weatherLayer.draw(canvas, System.nanoTime())
         paint.textSize = 15f
