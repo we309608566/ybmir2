@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import kotlin.math.hypot
+import com.mir2.shared.MovementCodec
 
 /**
  * Touch joystick and walk/run toggle for the in-game HUD.
@@ -18,12 +19,7 @@ class HudJoystick(
 ) {
     data class Vector(val x: Float, val y: Float) {
         val active: Boolean get() = hypot(x, y) > 0.12f
-        val direction8: Int
-            get() {
-                if (!active) return -1
-                val angle = Math.toDegrees(kotlin.math.atan2(y.toDouble(), x.toDouble()))
-                return (((angle + 90.0 + 360.0 + 22.5) % 360.0) / 45.0).toInt() % 8
-            }
+        val direction8: Int get() = MovementCodec.direction8(x, y)
     }
 
     private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
