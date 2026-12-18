@@ -5,12 +5,12 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 
-data class CharacterSummary(val name: String, val job: String, val level: Int)
+data class CharacterSummary(val name: String, val job: String, val level: Int, val gender: String = "男")
 data class CharacterList(val characters: List<CharacterSummary>, val selectedIndex: Int) {
     val selected: CharacterSummary? get() = characters.getOrNull(selectedIndex)
 }
 
-/** Shared account character-list payload: count, selected index, then UTF-8 name/job/level fields. */
+/** Shared account character-list payload: count, selected index, then UTF-8 name/job/level/gender fields. */
 object CharacterListCodec {
     fun encode(characters: List<CharacterSummary>, selectedIndex: Int): ByteArray {
         require(characters.size <= 3) { "At most three character slots are supported" }
@@ -23,6 +23,7 @@ object CharacterListCodec {
                 writeString(out, character.name)
                 writeString(out, character.job)
                 writeString(out, character.level.toString())
+                writeString(out, character.gender)
             }
         }
         return bytes.toByteArray()
@@ -35,7 +36,7 @@ object CharacterListCodec {
             require(count <= 3) { "Character list exceeds account limit: $count" }
             val characters = ArrayList<CharacterSummary>(count)
             repeat(count) {
-                characters += CharacterSummary(readString(input), readString(input), readString(input).toInt())
+                characters += CharacterSummary(readString(input), readString(input), readString(input).toInt(), readString(input))
             }
             require(input.available() == 0) { "Trailing bytes in character-list payload" }
             val selectedIndex = if (selectedWire == 0xffff) -1 else selectedWire
