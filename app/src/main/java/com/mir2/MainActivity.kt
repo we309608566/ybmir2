@@ -384,6 +384,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     /** Decode the next visible map window off the render thread as the player explores. */
+    @Synchronized
     private fun scheduleMapFramePreload(centerX: Int, centerY: Int) {
         val frames = frameStore ?: return
         val map = mapRenderer?.map ?: return
@@ -399,6 +400,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 throw t
             } catch (t: Throwable) {
                 Log.e("Mir2", "Map frame window preload failed center=($centerX,$centerY)", t)
+                synchronized(this@MainActivity) {
+                    // Permit retry if this is still the current request.
+                    if (lastMapPreloadKey == key) lastMapPreloadKey = null
+                }
             }
         }
     }
