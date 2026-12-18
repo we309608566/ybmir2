@@ -11,6 +11,7 @@ class WilFrameMetaTest {
         val file = File.createTempFile("mir2-frame-meta", ".wil")
         file.deleteOnExit()
         RandomAccessFile(file, "rw").use { raf ->
+            if (offset > 0) raf.write(ByteArray(offset))
             raf.writeShortLE(width)
             raf.writeShortLE(height)
             raf.writeShortLE(hotX)
