@@ -16,7 +16,7 @@ data class SmTile(
     val light: Int
 )
 
-data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
+data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>, val cellBytes: Int = 12) {
     fun tile(x: Int, y: Int): SmTile? =
         if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
 
@@ -64,7 +64,7 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
 }
 
 object MapReader {
-    private const val TILE_BYTES = 12
+    private const val MIN_TILE_BYTES = 12
 
     /**
      * headerBytes and map dimensions are supplied by the verified MapInfo/original header reader.
@@ -77,8 +77,19 @@ object MapReader {
         }
         val count = width * height
         RandomAccessFile(file, "r").use { raf ->
-            val requiredEnd = headerBytes + count.toLong() * TILE_BYTES
-            require(headerBytes >= 0 && requiredEnd <= raf.length()) {
+            require(headerBytes >= 0 && headerBytes <= raf.length()) {
+                "Invalid map header offset file=${file.name} header=$headerBytes"
+            }
+            val payloadBytes = raf.length() - headerBytes
+            require(payloadBytes % count.toLong() == 0L) {
+                "Map payload is not evenly divisible by cell count file=${file.name} bytes=$payloadBytes cells=$count"
+            }
+            val cellBytes = (payloadBytes / count).toInt()
+            require(cellBytes in MIN_TILE_BYTES..64) {
+                "Unsupported MAP cell size=$cellBytes file=${file.name}; expected at least $MIN_TILE_BYTES bytes"
+            }
+            val requiredEnd = headerBytes + count.toLong() * cellBytes
+            require(requiredEnd == raf.length()) {
                 "Map tile data truncated file=${file.name} header=$headerBytes dimensions=${width}x$height"
             }
             raf.seek(headerBytes)
@@ -103,10 +114,11 @@ object MapReader {
                         background, middle, foreground, doorIndex, doorOffset,
                         animationFrame, animationTick, area, light
                     )
+                    if (cellBytes > MIN_TILE_BYTES) raf.seek(raf.filePointer + cellBytes - MIN_TILE_BYTES)
                 }
             }
-            Log.i(TAG, "Loaded map tile data file=${file.name} dimensions=${width}x$height tiles=$count")
-            return MapData(width, height, tiles)
+            Log.i(TAG, "Loaded map tile data file=${file.name} dimensions=${width}x$height tiles=$count cellBytes=$cellBytes")
+            return MapData(width, height, tiles, cellBytes)
         }
     }
 
