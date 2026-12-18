@@ -163,7 +163,11 @@ class LoginFlow(
         }.toByteArray()
 
     private fun sendAccountCommand(command: Protocol.Command, payload: ByteArray) {
-        onNotice(if (command == Protocol.Command.REGISTER) "正在注册账号…" else "正在修改密码…")
+        onNotice(when (command) {
+            Protocol.Command.REGISTER -> "正在注册账号…"
+            Protocol.Command.CREATE_CHAR -> "正在创建角色…"
+            else -> "正在修改密码…"
+        })
         gate.connect {
             try {
                 gate.send(command, payload)
