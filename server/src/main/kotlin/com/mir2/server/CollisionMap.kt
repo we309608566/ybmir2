@@ -31,9 +31,8 @@ class CollisionMap private constructor(
                     "Collision map tile data truncated: ${file.name}"
                 }
                 val pass = ByteArray(width * height)
-                // Original TMapInfo loading sets chFlag=1 for wBkImg $8000 and
-                // chFlag=2 for wFrImg $8000. CanWalk rejects any nonzero chFlag.
-                // DoorIndex/DoorOffset are visual/door metadata and are not terrain blockers here.
+                // Original TMap.CanMove rejects blocked background/foreground flags,
+                // then rejects a door tile when the door is present but not open.
                 // Source map records are column-major; runtime collision queries are row-major.
                 for (x in 0 until width) {
                     for (y in 0 until height) {
@@ -43,7 +42,15 @@ class CollisionMap private constructor(
                         val background = readU16LE(raf)
                         raf.seek(recordOffset + 4L)
                         val foreground = readU16LE(raf)
-                        val blocked = (background and 0x8000) != 0 || (foreground and 0x8000) != 0
+                        raf.seek(recordOffset + 6L)
+                        val doorIndex = raf.read()
+                        val doorOffset = raf.read()
+                        require(doorIndex >= 0 && doorOffset >= 0) {
+                            "Collision metadata EOF at cell=($x,$y) file=${file.name}"
+                        }
+                        val terrainBlocked = (background and 0x8000) != 0 || (foreground and 0x8000) != 0
+                        val closedDoor = (doorIndex and 0x80) != 0 && (doorOffset and 0x80) == 0
+                        val blocked = terrainBlocked || closedDoor
                         pass[y * width + x] = if (blocked) 0 else 1
                     }
                 }
