@@ -15,6 +15,7 @@ class Loop(
     @Volatile private var logicThread: Thread? = null
     @Volatile private var renderThread: Thread? = null
 
+    @Synchronized
     fun start() {
         if (!running.compareAndSet(false, true)) return
         val runGeneration = generation.incrementAndGet()
@@ -22,6 +23,7 @@ class Loop(
         renderThread = Thread({ runRender(runGeneration) }, "mir2-render-loop").also { it.start() }
     }
 
+    @Synchronized
     fun stop() {
         running.set(false)
         generation.incrementAndGet()
