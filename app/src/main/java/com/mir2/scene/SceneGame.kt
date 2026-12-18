@@ -50,8 +50,12 @@ class SceneGame(
     @Volatile private var playerMaxHp = playerInfo?.maxHp ?: 100
     @Volatile private var playerMp = playerInfo?.mp ?: 50
     @Volatile private var playerMaxMp = playerInfo?.maxMp ?: 50
+    @Volatile private var statusText: String = ""
+
+    fun showStatus(value: String) { statusText = value }
 
     fun applyServerPosition(x: Int, y: Int) {
+        statusText = ""
         val map = mapRenderer?.map
         playerX = x.toFloat().coerceIn(0f, (map?.width?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
         playerY = y.toFloat().coerceIn(0f, (map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
@@ -129,6 +133,13 @@ class SceneGame(
         weatherLayer.draw(canvas, System.nanoTime())
         paint.textSize = 15f
         canvas.drawText("$playerName  HP $playerHp/$playerMaxHp  MP $playerMp/$playerMaxMp", 18f, 26f, paint)
+        if (statusText.isNotEmpty()) {
+            paint.color = Color.rgb(235, 145, 95)
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = 16f
+            canvas.drawText(statusText, 480f, 52f, paint)
+            paint.textAlign = Paint.Align.LEFT
+        }
         joystick.draw(canvas)
         walkRun.draw(canvas)
         skillBar.draw(canvas)
