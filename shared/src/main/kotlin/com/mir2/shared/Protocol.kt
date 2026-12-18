@@ -131,10 +131,12 @@ object MovementCodec {
         val direction = buffer.get().toInt() and 0xff
         val x = buffer.short.toInt()
         val y = buffer.short.toInt()
-        val running = buffer.get().toInt() != 0
-        buffer.short
+        val runningFlag = buffer.get().toInt() and 0xff
+        val reserved = buffer.short.toInt() and 0xffff
         require(direction in 0..7) { "Invalid movement direction=$direction" }
-        return Request(direction, x, y, running)
+        require(runningFlag in 0..1) { "Invalid movement running flag=$runningFlag" }
+        require(reserved == 0) { "Invalid movement reserved field=$reserved" }
+        return Request(direction, x, y, runningFlag == 1)
     }
 
     fun encodePosition(value: Position): ByteArray =
