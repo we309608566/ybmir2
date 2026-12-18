@@ -62,6 +62,18 @@ class SpriteAnimatorTest {
     }
 
     @Test
+    fun clipDurationSaturatesInsteadOfOverflowing() {
+        val clip = AnimationClip(
+            startFrame = 0,
+            frameCount = Int.MAX_VALUE,
+            frameDurationMs = Long.MAX_VALUE,
+            directionStride = Int.MAX_VALUE
+        )
+        assertEquals(Long.MAX_VALUE, clip.durationMs)
+        assertEquals(720L, HumanAnimation.DIE.durationMs)
+    }
+
+    @Test
     fun elapsedTimeDoesNotOverflowForExtremeClockValues() {
         assertEquals(
             205,
