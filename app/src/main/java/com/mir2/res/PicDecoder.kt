@@ -26,13 +26,18 @@ object PicDecoder {
             val bytesPerPixel = bytesPerPixel(header.pixelFormat)
             val rowBytes = header.width * bytesPerPixel
             val paddedStride = ((rowBytes + 3) / 4) * 4
-            val minimumSize = (rowBytes.toLong() * header.height).also {
-                require(it in 1..(64L * 1024L * 1024L)) { "WZL decoded frame too large ${header.width}x${header.height}" }
-            }.toInt()
-            val maximumSize = (paddedStride.toLong() * header.height).also {
-                require(it <= 64L * 1024L * 1024L) { "WZL decoded frame too large ${header.width}x${header.height}" }
-            }.toInt()
-            val raw = readFramePayload(file, header, minimumSize, maximumSize)
+            val packedSize = (rowBytes.toLong() * header.height).toInt()
+            val paddedSize = (paddedStride.toLong() * header.height).toInt()
+            val alpha4Size = if (header.pixelFormat == 6 && header.width % 2 == 0) {
+                (header.width.toLong() * header.height * 2L + header.width / 2L * header.height).toInt()
+            } else null
+            val validSizes = setOfNotNull(packedSize, paddedSize, alpha4Size)
+            val minimumSize = validSizes.minOrNull() ?: error("No valid WZL payload size")
+            val maximumSize = validSizes.maxOrNull() ?: error("No valid WZL payload size")
+            require(maximumSize <= 64 * 1024 * 1024) {
+                "WZL decoded frame too large ${header.width}x${header.height}"
+            }
+            val raw = readFramePayload(file, header, minimumSize, maximumSize, validSizes)
             val pixels = decodePixels(header, raw)
             val bitmap = bitmapPool?.acquire(header.width, header.height, Bitmap.Config.ARGB_8888)
                 ?: Bitmap.createBitmap(header.width, header.height, Bitmap.Config.ARGB_8888)
@@ -48,18 +53,18 @@ object PicDecoder {
         file: File,
         header: WzlFrameHeader,
         minimumSize: Int,
-        maximumSize: Int
+        maximumSize: Int,
+        validSizes: Set<Int> = setOf(minimumSize, maximumSize)
     ): ByteArray {
         require(minimumSize > 0 && maximumSize >= minimumSize)
         return RandomAccessFile(file, "r").use { raf ->
             if (header.compressedSize == 0) {
                 val available = if (header.payloadCapacity >= 0) header.payloadCapacity else maximumSize
                 val rawSize = when {
-                    available == minimumSize || available == maximumSize -> available
+                    available in validSizes -> available
                     available >= maximumSize -> maximumSize
-                    available >= minimumSize -> minimumSize
                     else -> throw IllegalArgumentException(
-                        "WZL raw payload truncated expected=$minimumSize..$maximumSize actual=$available file=${file.name}"
+                        "WZL raw payload size is not a supported packed/padded layout expected=$validSizes actual=$available file=${file.name}"
                     )
                 }
                 require(header.payloadOffset + rawSize <= raf.length()) { "WZL raw payload outside file ${file.name}" }
@@ -115,13 +120,18 @@ object PicDecoder {
         val paddedStride = ((rowBytes + 3) / 4) * 4
         val packedSize = rowBytes.toLong() * header.height
         val paddedSize = paddedStride.toLong() * header.height
-        require(header.width > 0 && header.height > 0 && raw.size.toLong() in packedSize..paddedSize) {
+        val alpha4Size = if (header.pixelFormat == 6 && header.width % 2 == 0) {
+            header.width.toLong() * header.height * 2L + header.width / 2L * header.height
+        } else -1L
+        require(header.width > 0 && header.height > 0 &&
+            (raw.size.toLong() == packedSize || raw.size.toLong() == paddedSize || raw.size.toLong() == alpha4Size)) {
             "Invalid WZL raw pixel buffer size=${raw.size} frame=${header.width}x${header.height}"
         }
+        val alpha4Bit = raw.size.toLong() == alpha4Size
         val stride = when (raw.size.toLong()) {
             packedSize -> rowBytes
             paddedSize -> paddedStride
-            else -> throw IllegalArgumentException("Unsupported WZL row stride size=${raw.size}")
+            else -> rowBytes
         }
         val pixels = IntArray(header.width * header.height)
         for (row in 0 until header.height) {
@@ -139,11 +149,24 @@ object PicDecoder {
                         (0xFF000000.toInt() or (red shl 16) or (green shl 8) or blue)
                     }
                     6 -> {
-                        val at = rowStart + x * 3
-                        val blue = raw[at].toInt() and 0xff
-                        val green = raw[at + 1].toInt() and 0xff
-                        val red = raw[at + 2].toInt() and 0xff
-                        (0xFF000000.toInt() or (red shl 16) or (green shl 8) or blue)
+                        if (alpha4Bit) {
+                            val pixelIndex = row * header.width + x
+                            val at = pixelIndex * 2
+                            val value = (raw[at].toInt() and 0xff) or ((raw[at + 1].toInt() and 0xff) shl 8)
+                            val red = (value and 0xF800) ushr 8
+                            val green = (value and 0x07E0) ushr 3
+                            val blue = (value and 0x001F) shl 3
+                            val alphaAt = header.width * header.height * 2 + row * (header.width / 2) + x / 2
+                            val alphaByte = raw[alphaAt].toInt() and 0xff
+                            val alpha = if (x % 2 == 0) (alphaByte ushr 4) * 17 else (alphaByte and 0x0f) * 17
+                            (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+                        } else {
+                            val at = rowStart + x * 3
+                            val blue = raw[at].toInt() and 0xff
+                            val green = raw[at + 1].toInt() and 0xff
+                            val red = raw[at + 2].toInt() and 0xff
+                            (0xFF000000.toInt() or (red shl 16) or (green shl 8) or blue)
+                        }
                     }
                     7 -> {
                         val at = rowStart + x * 4
