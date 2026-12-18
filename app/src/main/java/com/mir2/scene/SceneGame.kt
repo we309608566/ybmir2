@@ -20,10 +20,26 @@ class SceneGame(
     initialY: Int = 100,
     frameForHandle: (Int) -> android.graphics.Bitmap? = { null },
     private val frameForLibrary: (String, Int) -> android.graphics.Bitmap? = { _, _ -> null },
-    private val frameOffsetForLibrary: (String, Int) -> Pair<Int, Int>? = { _, _ -> null }
+    private val frameOffsetForLibrary: (String, Int) -> Pair<Int, Int>? = { _, _ -> null },
+    private val onMapPreloadRegion: (centerX: Int, centerY: Int) -> Unit = { _, _ -> }
 ) : Scene {
     @Volatile private var mapRenderer: MapSceneRenderer? = mapRenderer
     @Volatile private var miniMap: MiniMap? = mapRenderer?.map?.let { MiniMap(it) }
+    private var lastPreloadRegion: Pair<Int, Int>? = null
+
+    private fun requestMapPreload() {
+        val map = mapRenderer?.map ?: return
+        val regionX = playerX.toInt().coerceAtLeast(0) / 6
+        val regionY = playerY.toInt().coerceAtLeast(0) / 6
+        val region = regionX to regionY
+        if (lastPreloadRegion == region) return
+        lastPreloadRegion = region
+        onMapPreloadRegion(
+            (regionX * 6 + 3).coerceAtMost(map.width - 1),
+            (regionY * 6 + 3).coerceAtMost(map.height - 1)
+        )
+    }
+
     fun updateMapRenderer(value: MapSceneRenderer?) {
         mapRenderer = value
         miniMap = value?.map?.let { MiniMap(it) }
@@ -31,6 +47,7 @@ class SceneGame(
             playerX = playerX.coerceIn(0f, (map.width - 1).coerceAtLeast(0).toFloat())
             playerY = playerY.coerceIn(0f, (map.height - 1).coerceAtLeast(0).toFloat())
         }
+        requestMapPreload()
     }
 
     val joystick = HudJoystick()
@@ -47,6 +64,10 @@ class SceneGame(
         private set
     @Volatile var playerY = initialY.toFloat().coerceIn(0f, (mapRenderer?.map?.height?.minus(1) ?: 255).coerceAtLeast(0).toFloat())
         private set
+
+    init {
+        requestMapPreload()
+    }
     private var movementSendAccumulator = 0L
     private val pendingServerPosition = AtomicReference<MovementCodec.Position?>(null)
     private var lastSentX = initialX
@@ -157,6 +178,7 @@ class SceneGame(
             val resolved = map.resolveMovement(playerX, playerY, nextX, nextY)
             playerX = resolved.x
             playerY = resolved.y
+            requestMapPreload()
         }
         movementSendAccumulator += deltaNanos
         val sendInterval = if (walkRun.isRunning) 175_000_000L else 350_000_000L
