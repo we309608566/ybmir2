@@ -1045,3 +1045,12 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 5. `EncodeMessage/DecodeMessage` 必须以原始记录内存布局作为测试输入；需先从 `Common/Grobal2.pas` 核实 `TDefaultMessage` 字段顺序、大小和 Delphi 对齐。
 6. `EncodeString/DecodeString` 的 ASCII 向量可先落地；非 ASCII 字符集黄金向量需等待 Delphi 运行环境或明确编译配置。
 
+### TDefaultMessage 记录布局补充核验
+
+来源：[Common/Grobal2.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Common/Grobal2.pas)，固定 commit。
+
+- `TDefaultMessage` 声明为普通 Delphi `record`，字段顺序是 `Recog: Integer`、`Ident: Word`、`Param: Word`、`Tag: Word`、`Series: Word`；没有 `packed` 修饰。
+- 在该 Win32 客户端的 Delphi 常规对齐下，字段偏移依次为 0、4、6、8、10，总长度 12 bytes；这与 `DEFBLOCKSIZE=16` 不同。网关协议中常见的 16 字节消息块门槛不能误当作 `SizeOf(TDefaultMessage)`。最终 Kotlin `encodeMessage/decodeMessage` 固定复制/解析 12 bytes，Gate 的 16-byte 检查须按各自代码路径保留。
+- `EncodeMessage` 使用 `SizeOf(TDefaultMessage)`，因此消息头编码原始长度为 12 bytes；OLD 6-bit 编码后应为 16 个字符（12 bytes 每 3 bytes 编 4 chars）。该长度关系是源代码算法推导值。
+- 以上偏移按 Win32 Delphi 默认 record 对齐推导；实现前应以目标 Delphi 编译器或现成抓包再确认，不应把 Android/JVM 结构体内存布局直接当协议布局。
+
