@@ -32,7 +32,9 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
     fun isPassable(x: Int, y: Int): Boolean = isWalkable(x, y) && isDoorPassable(x, y)
 
     fun canTraverse(fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
-        if (!isPassable(fromX, fromY) || !isPassable(toX, toY)) return false
+        if (tile(fromX, fromY) == null || tile(toX, toY) == null) return false
+        if (fromX == toX && fromY == toY) return true
+        if (!isPassable(toX, toY)) return false
         var x = fromX
         var y = fromY
         val dx = kotlin.math.abs(toX - fromX)
