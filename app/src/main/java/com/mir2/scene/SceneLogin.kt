@@ -79,7 +79,7 @@ class SceneLogin(private val onLogin: () -> Unit, private val onSettings: () -> 
         if (statusText.isNotEmpty()) {
             paint.color = Color.rgb(220, 105, 85)
             paint.textSize = 17f
-            canvas.drawText(statusText, 480f, 435f, paint)
+            canvas.drawText(statusText, 480f, 337f, paint)
         }
         paint.textAlign = Paint.Align.LEFT
     }
