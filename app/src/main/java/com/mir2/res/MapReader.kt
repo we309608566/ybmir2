@@ -20,7 +20,7 @@ data class MapData(val width: Int, val height: Int, val tiles: Array<SmTile>) {
     fun tile(x: Int, y: Int): SmTile? =
         if (x in 0 until width && y in 0 until height) tiles[y * width + x] else null
 
-    /** MAP cells encode doors, not a general passability byte. Closed doors block movement. */
+    /** MAP passability uses the 0x8000 background/foreground block flags plus closed-door state. */
     fun isWalkable(x: Int, y: Int): Boolean = tile(x, y)?.let { cell ->
         val blockedBackground = (cell.background and 0x8000) != 0
         val blockedForeground = (cell.foreground and 0x8000) != 0
