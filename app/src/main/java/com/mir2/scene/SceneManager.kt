@@ -12,6 +12,8 @@ sealed interface Scene {
 
 class SceneManager(initial: Scene) {
     @Volatile private var current: Scene = initial
+
+    init { initial.onEnter() }
     @Synchronized
     fun switchTo(scene: Scene) {
         val previous = current
