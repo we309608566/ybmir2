@@ -278,10 +278,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             LoginFlow.State.SERVER_SELECT -> scenes.switchTo(SceneSelect { loginFlow.selectServer(1) })
             LoginFlow.State.CHARACTER_SELECT -> scenes.switchTo(SceneSelectChar { loginFlow.enterMap() })
             LoginFlow.State.IN_GAME -> {
+                val spawn = loginFlow.mapPosition
                 gameScene = SceneGame(
                     onMove = { direction, x, y, running -> loginFlow.walk(direction, x, y, running) },
                     mapRenderer = mapRenderer,
                     playerInfo = playerInfo,
+                    initialX = spawn?.x ?: 100,
+                    initialY = spawn?.y ?: 100,
                     frameForHandle = { handle -> frameStore?.frameByHandle(handle) }
                 )
                 scenes.switchTo(gameScene!!)
