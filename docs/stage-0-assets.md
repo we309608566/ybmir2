@@ -39,6 +39,20 @@
 - `LoadMap` 更新当前地图与地图窗口位置。
 - 地图文件头总长度、格子数组读入顺序、地图目录和地图名映射尚未从读取函数完整核实，均为 `TODO_SOURCE_VERIFY`。
 
+
+## MAP 二进制布局与分段读取（源码函数体核验）
+
+来源：[Client/MapUnit.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/Client/MapUnit.pas)，`TMapHeader/TMapInfo` 第 30-48 行，`LoadMapInfo` 第 123-140 行，`LoadMapArr` 第 148-188 行。
+
+- `TMapHeader` 是 packed record。字段实际字节数按 Delphi ShortString 计算：`Word(2) + Word(2) + String[16](17) + TDateTime(8) + Reserved[0..22](23) = 52` 字节。源码注释写 Reserved 20 字节与声明数组 23 字节不一致；应以声明和 Delphi 编译布局为依据，并用真实地图样本复核。
+- `TMapInfo` 是 packed record：三个 Word 图像索引（背景/中层/前景）共 6 字节，加 `btDoorIndex`、`btDoorOffset`、`btAniFrame`、`btAniTick`、`btArea`、`btLight` 六个 Byte，共 12 字节。
+- `LoadMapInfo` 只读取 `SizeOf(TMapHeader)`，从头部取 `wWidth` 与 `wHeight`。
+- `LoadMapArr` 先清空地图缓存；地图路径由 `m_sMapBase + m_sCurrentMap + '.map'` 组成；当前窗口边界以 `LOGICALMAPUNIT` 计算，X 范围为 `(nCurrX-1)*40` 到 `(nCurrX+2)*40`，Y 范围同样按 40 格计算。
+- 每个 X 列的字节长度为 `SizeOf(TMapInfo) * Header.wHeight`；读取偏移为 `SizeOf(TMapHeader) + X * columnByteLength + Y * SizeOf(TMapInfo)`。这证明文件数组按 X 列连续存储，每列内部按 Y 连续存储（column-major），不是常见的逐行 row-major。
+- 每次按当前区域逐列 `FileSeek`，再读取连续的 Y 片段到 `m_MArr`。当前源码函数的边界裁剪细节（例如右边界、空窗口和短读处理）仍需单独测试，不能把它当作健壮的文件校验器。
+
+**MAP 初步冻结值：** header 52 bytes、tile record 12 bytes、列优先存储、每列长度 `height * 12`、格距常量 `LOGICALMAPUNIT=40`。这些是源码声明/读取公式推导值；进入 Kotlin 实现前仍需至少用一个真实 `.map` 文件验证宽高、文件长度与若干已知格子偏移。
+
 ## 启动资源扫描输出要求
 
 后续客户端/服务端启动时生成资源摘要，至少包含：
