@@ -143,10 +143,11 @@ class MapSceneRenderer(
                 sortX = screenX + tileWidth / 2f,
                 stableOrder = stableOrder,
                 bitmap = bitmap,
-                drawX = if (bitmap != null) screenX + (tileWidth - bitmap.width) / 2f + player.offsetX
-                    else screenX + tileWidth / 2f,
-                drawY = if (bitmap != null) screenY + tileHeight - bitmap.height + player.offsetY
-                    else screenY + tileHeight / 2f,
+                // WIL HotX/HotY are the actor's draw origin offsets. The original
+                // client draws the frame at actor screen position + hotspot; do not
+                // additionally center or bottom-align the bitmap by its dimensions.
+                drawX = screenX + player.offsetX,
+                drawY = screenY + player.offsetY,
                 alpha = 255,
                 additiveBlend = false
             )
