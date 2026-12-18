@@ -42,12 +42,16 @@ class World(private val db: Db, private val collisionMap: CollisionMap? = null) 
 
     fun session(id: String) = sessions.computeIfAbsent(id) { Session() }
     fun login(session: Session, account: String, password: String): Boolean {
+        session.account = null
+        session.character = null
+        session.lastMoveNanos = 0L
         if (!db.authenticate(account, password)) return false
         session.account = account
         return true
     }
     fun selectCharacter(session: Session): Db.Character? {
         val account = session.account ?: return null
+        session.lastMoveNanos = 0L
         return db.character(account).also { session.character = it }
     }
     fun move(session: Session, x: Int, y: Int, running: Boolean): Db.Character? {
