@@ -1,5 +1,6 @@
 package com.mir2.res
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -72,5 +73,15 @@ class NearestPassableTest {
         val open = SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
         val map = MapData(2, 1, arrayOf(closedDoor, open))
         assertEquals(MapPosition(1f, 0f), map.nearestPassable(0, 0, 1))
+    }
+
+    @Test
+    fun rejectsCoordinatesOutsideMapInsteadOfClampingToEdge() {
+        val open = SmTile(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        val map = MapData(2, 2, Array(4) { open })
+        assertEquals(null, map.nearestPassable(-1, 0, 1))
+        assertEquals(null, map.nearestPassable(2, 1, 1))
+        assertEquals(null, map.nearestPassable(0, -1, 1))
+        assertEquals(null, map.nearestPassable(0, 2, 1))
     }
 }
