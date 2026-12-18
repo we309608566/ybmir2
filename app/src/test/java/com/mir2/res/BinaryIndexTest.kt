@@ -33,14 +33,14 @@ class BinaryIndexTest {
         try {
             RandomAccessFile(file, "rw").use { raf ->
                 raf.write(ByteArray(40) { if (it == 0) 'M'.code.toByte() else 0 })
+                writeIntLE(raf, 0x004bc37c)
                 writeIntLE(raf, 2)
-                writeIntLE(raf, 0)
                 writeIntLE(raf, 16)
                 writeIntLE(raf, 40)
             }
             val index = Wzx.read(file)
             assertEquals(2, index.size)
-            assertEquals(0, index.versionFlag)
+            assertEquals(0x004bc37c, index.versionFlag)
             assertEquals(16, index[0])
             assertEquals(40, index[1])
         } finally { file.delete() }
