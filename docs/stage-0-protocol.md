@@ -137,6 +137,24 @@ GM 命令编号：GM_OPEN=1、GM_CLOSE=2、GM_CHECKSERVER=3、GM_CHECKCLIENT=4�
 
 **移植约束：** Kotlin 实现必须以 ByteArray 为底层数据模型，显式复刻位运算、$3C 偏移、NUL 终止、长度限制和异常输入行为。不能用 Base64、标准 6-bit 字符集或 UTF-8 字符串处理替代。当前尚未建立 Delphi 与 Kotlin 的黄金向量，因此算法移植仍属于阶段 0 待完成项，不得标记为已通过。
 
+
+## RunGate 客户端帧解析与转发（已按函数体核验）
+
+来源：[RunGate/Main.pas](https://github.com/lzxsz/MIR2/blob/98711dad31567d9a7e272956f6c5a2487000848b/GameOfMir/RunGate/Main.pas)，`SendServerMsg` 第 166-187 行，`ProcessUserPacket` 第 363-492 行。
+
+- `SendServerMsg` 将 `RUNGATECODE`、Socket 句柄、Gate socket 索引、消息标识、用户列表索引和数据长度写入 `TMsgHeader`；总发送长度为 `nLen + SizeOf(TMsgHeader)`，头后紧跟原始数据字节。
+- `ProcessUserPacket` 先按 Socket 索引范围、Socket 句柄一致性及错误计数校验会话；缓存上次未完成的文本片段，再与新收到片段拼接。
+- 完整帧通过 `ArrestStringEx(sMsg, '#', '!', sData)` 提取。帧数据首字符作为包序号；重复序号增加错误计数。首字符剥离后，正文长度至少为 `DEFBLOCKSIZE` 才进入消息处理。
+- 首次登录包（`boStartLogon`）作为完整 `#序号...!` 文本帧连同结尾 NUL 转发给 M2 侧；普通游戏包则先取前 `DEFBLOCKSIZE` 字节解码为 `TDefaultMessage`，剩余部分作为附加体。
+- 对 `CM_SAY` 附加体，Gate 解码字符串、执行聊天过滤，再重新编码；其余消息附加体保持编码文本并与原始消息记录合并转发。
+- 未提取完整帧的剩余文本保存在 `sSocData`，供下一次 Socket 读取继续拼接。超长缓存（超过 `MSGMAXLENGTH`）会被清空并将错误计数置为 99。
+
+**移植边界：** 这是 RunGate 面向客户端的帧解析/转发逻辑；不可把它与 Gate↔M2Server 的二进制 `TMsgHeader` 混为一层。包序号的取值范围、回绕规则和服务端响应帧组装还需继续追踪。
+
+## RunGate ↔ M2Server 二进制头实际写入点
+
+`RunGate/Main.pas:166-186` 已确认 `TMsgHeader` 逐字段赋值并以 `Move` 原样复制整个 record 到发送缓冲区，后接 `nLen` 字节 payload；`nLength` 赋值为 payload 长度，不包含头部。由于 record 未 packed，线上头部仍需通过 Delphi 编译器布局或收发两端的实际长度校验确认，不能仅凭字段总和定案。
+
 ## 阶段 0 尚未冻结的协议项
 
 - CM_IDPASSWORD、注册、改密等账号消息的完整编号和消息体。
