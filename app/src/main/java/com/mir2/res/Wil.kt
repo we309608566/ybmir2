@@ -136,7 +136,7 @@ object Wil {
                     setPixels(pixels, 0, width, 0, 0, width, height)
                 }
             }
-        } catch (t: Throwable) {
+        } catch (t: Exception) {
             Log.e(TAG, "WIL decode failed file=${library.file.name} frame=$frameIndex", t)
             null
         }
@@ -183,7 +183,7 @@ object Wil {
                 if (width !in 1..MAX_DIMENSION || height !in 1..MAX_DIMENSION) null
                 else WilFrameMeta(frameIndex, offset, width, height, hotX, hotY)
             }
-        } catch (_: Throwable) { null }
+        } catch (_: Exception) { null }
     }
 
     private fun argb(alpha: Int, red: Int, green: Int, blue: Int): Int =
