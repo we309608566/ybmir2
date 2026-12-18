@@ -26,11 +26,15 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
         canvas.drawText("选择角色", 480f, 140f, paint)
         paint.textSize = 21f
         canvas.drawText("测试勇者  ·  战士  ·  Lv.1", 480f, 260f, paint)
-        paint.color = Color.rgb(88, 62, 36)
-        canvas.drawRoundRect(start, 8f, 8f, paint)
-        paint.color = Color.WHITE
-        paint.textSize = 20f
-        canvas.drawText("开始游戏", start.centerX(), start.centerY() + 7f, paint)
+        val startButton = frameFor("Prguse", 68)
+        if (startButton != null) canvas.drawBitmap(startButton, null, start, paint)
+        else {
+            paint.color = Color.rgb(88, 62, 36)
+            canvas.drawRoundRect(start, 8f, 8f, paint)
+            paint.color = Color.WHITE
+            paint.textSize = 20f
+            canvas.drawText("开始游戏", start.centerX(), start.centerY() + 7f, paint)
+        }
     }
     override fun onTap(x: Float, y: Float): Boolean {
         if (!start.contains(x, y)) return false
