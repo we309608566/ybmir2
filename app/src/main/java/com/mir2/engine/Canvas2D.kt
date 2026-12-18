@@ -19,8 +19,20 @@ class Canvas2D {
         canvas.restore()
     }
 
-    fun toLogical(x: Float, y: Float, viewWidth: Int, viewHeight: Int): Pair<Float, Float> {
+    fun containsScreenPoint(x: Float, y: Float, viewWidth: Int, viewHeight: Int): Boolean {
+        if (viewWidth <= 0 || viewHeight <= 0 || !x.isFinite() || !y.isFinite()) return false
         val scale = minOf(viewWidth / LOGICAL_WIDTH, viewHeight / LOGICAL_HEIGHT)
+        if (scale <= 0f || !scale.isFinite()) return false
+        val offsetX = (viewWidth - LOGICAL_WIDTH * scale) / 2f
+        val offsetY = (viewHeight - LOGICAL_HEIGHT * scale) / 2f
+        return x >= offsetX && x < offsetX + LOGICAL_WIDTH * scale &&
+            y >= offsetY && y < offsetY + LOGICAL_HEIGHT * scale
+    }
+
+    fun toLogical(x: Float, y: Float, viewWidth: Int, viewHeight: Int): Pair<Float, Float> {
+        require(viewWidth > 0 && viewHeight > 0) { "Surface dimensions must be positive" }
+        val scale = minOf(viewWidth / LOGICAL_WIDTH, viewHeight / LOGICAL_HEIGHT)
+        require(scale > 0f && scale.isFinite()) { "Invalid canvas scale: $scale" }
         val offsetX = (viewWidth - LOGICAL_WIDTH * scale) / 2f
         val offsetY = (viewHeight - LOGICAL_HEIGHT * scale) / 2f
         return ((x - offsetX) / scale) to ((y - offsetY) / scale)
