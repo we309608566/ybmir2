@@ -37,7 +37,7 @@ class GateClient(
         synchronized(lifecycleLock) {
             connectCallbacks.add(onConnected)
             if (!open.compareAndSet(false, true)) {
-                if (connected) dispatchConnectCallbacks()
+                if (connected) dispatchConnectCallbacks(generation.get())
                 return
             }
             connectionGeneration = generation.incrementAndGet()
@@ -81,7 +81,7 @@ class GateClient(
                                 }
                                 connected = true
                             }
-                            dispatchConnectCallbacks()
+                            dispatchConnectCallbacks(connectionGeneration)
                         }
 
                         while (open.get() && generation.get() == connectionGeneration) {
@@ -186,8 +186,9 @@ class GateClient(
         }
     }
 
-    private fun dispatchConnectCallbacks() {
+    private fun dispatchConnectCallbacks(expectedGeneration: Long) {
         synchronized(lifecycleLock) {
+            if (!open.get() || generation.get() != expectedGeneration || !connected) return
             while (true) {
                 val callback = connectCallbacks.poll() ?: break
                 callback()
