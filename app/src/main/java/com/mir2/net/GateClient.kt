@@ -38,6 +38,7 @@ class GateClient(
             }
         }
         Thread({
+            var connectionError: Throwable? = null
             try {
                 Selector.open().use { sel ->
                     selector = sel
@@ -104,7 +105,7 @@ class GateClient(
             } catch (t: Throwable) {
                 if (open.get()) {
                     Log.e(TAG, "Gate connection failed host=$host port=$port", t)
-                    onError(t)
+                    connectionError = t
                 }
             } finally {
                 synchronized(lifecycleLock) {
@@ -119,6 +120,7 @@ class GateClient(
                     outbound.clear()
                 }
             }
+            connectionError?.let(onError)
         }, "mir2-gate-client").start()
     }
 
