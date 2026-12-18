@@ -16,6 +16,7 @@ The Android scene layer now asks the local WZL frame store for the original UI f
 | Character-create panel | `Prguse` | 73 | Modal drawn over character-select scene |
 | Warrior / mage / taoist | `Prguse` | 74 / 75 / 76 | Class selection |
 | Male / female | `Prguse` | 77 / 78 | Gender selection |
+| Create-character confirm | `Prguse` | 81 | Confirms the selected class and gender before entering the name |
 | Character-delete button | `Prguse` | 70 | Opens deletion confirmation |
 | Default character preview | `ChrSel` | 60 | Preview only; selected character appearance still needs server appearance fields |
 | In-game controlled actor | `Hum` | 0–7 | Provisional eight-way idle-facing frames; full walk/run action animation still requires appearance and action-table data |
