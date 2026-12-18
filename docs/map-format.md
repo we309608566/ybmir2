@@ -45,4 +45,6 @@ The runtime stores these cells in row-major memory after decoding the source col
 
 ## Collision semantics
 
-The 12-byte MAP cell does **not** contain a general-purpose walkability byte. The server must not interpret animation tick or area bytes as passability. The implemented collision layer currently blocks cells that contain a closed door (door-present high bit set and door-open high bit clear). Full terrain/object blocking requires the original server's movement/collision rules or its separate blocking data and remains a distinct follow-up task.
+The 12-byte MAP cell does **not** contain a general-purpose walkability byte. The reference server's `Envir.pas` loader sets the runtime cell flag to 1 when `wBkImg & 0x8000` is nonzero and to 2 when `wFrImg & 0x8000` is nonzero. Its `CanWalk` method accepts a cell only when it is in bounds and that runtime flag is zero; it separately rejects occupied moving-object cells. The Android client and Kotlin server now apply both image high-bit blockers and the server checks active player occupancy. NPC/monster occupancy still requires the original server object layer.
+
+Door metadata is separate: `btDoorIndex & 0x80` creates a door object and the door's open state lives in a shared door-status object. `btDoorOffset` is not a substitute for the runtime terrain flag and must not be treated as a general walkability bit.
