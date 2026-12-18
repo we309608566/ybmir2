@@ -5,6 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.RandomAccessFile
 import java.util.zip.DeflaterOutputStream
 
 class PicDecoderTest {
@@ -65,4 +67,37 @@ class PicDecoderTest {
         val pixels = PicDecoder.decodePixels(header, byteArrayOf(0x00, 0xF8.toByte(), 0, 0))
         assertEquals(0xFFF80000.toInt(), pixels.single())
     }
+    @Test
+    fun decodesTransparentPaletteIndexZeroAndPackedRows() {
+        val header = WzlFrameHeader(false, 2, 1, 0, 0, 0, 0, 16)
+        val pixels = PicDecoder.decodePixels(header, byteArrayOf(0, 1))
+        assertEquals(0, pixels[0])
+        assertEquals(0xFF800000.toInt(), pixels[1])
+    }
+
+    @Test
+    fun readsRawUncompressedPayloadFromFrameRegion() {
+        val file = File.createTempFile("mir2-raw-frame", ".wzl")
+        val raw = byteArrayOf(1, 2, 3, 4)
+        try {
+            RandomAccessFile(file, "rw").use { raf ->
+                raf.seek(16)
+                raf.write(raw)
+            }
+            val header = WzlFrameHeader(false, 2, 1, 0, 0, 0, 0, 16, payloadCapacity = 4)
+            assertArrayEquals(raw, PicDecoder.readFramePayload(file, header, 2, 4))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun acceptsPackedRowsInCompressedPayloads() {
+        val packed = byteArrayOf(5, 6)
+        val compressed = ByteArrayOutputStream().also { output ->
+            DeflaterOutputStream(output).use { it.write(packed) }
+        }.toByteArray()
+        assertArrayEquals(packed, PicDecoder.decompressPayloadRange(compressed, 2, 4))
+    }
+
 }
