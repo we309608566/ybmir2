@@ -89,12 +89,14 @@ class LoginFlow(
                     val decoded = CharacterListCodec.decode(frame.payload)
                     characterList = decoded.characters.map { CharacterPreview(it.name, it.job, it.level, it.gender) }
                     characterPreview = decoded.selected?.let { CharacterPreview(it.name, it.job, it.level, it.gender) }
+                    state = State.CHARACTER_SELECT
                 } catch (t: Throwable) {
                     Log.e(TAG, "Invalid CHARACTER_LIST payload bytes=${frame.payload.size}", t)
                     characterList = emptyList()
                     characterPreview = null
+                    lastErrorMessage = "角色列表数据无效"
+                    state = State.ERROR
                 }
-                state = State.CHARACTER_SELECT
                 onState(state)
             }
             Protocol.Command.SELECT_CHAR -> {
@@ -106,7 +108,9 @@ class LoginFlow(
                         input.readFully(bytes)
                         return bytes.toString(Charsets.UTF_8)
                     }
-                    CharacterPreview(readText(), readText(), readText().toInt(), readText())
+                    val preview = CharacterPreview(readText(), readText(), readText().toInt(), readText())
+                    require(input.available() == 0) { "Trailing bytes in SELECT_CHAR payload" }
+                    preview
                 } catch (t: Throwable) {
                     Log.e(TAG, "Invalid SELECT_CHAR payload bytes=${frame.payload.size}", t)
                     null
@@ -131,7 +135,17 @@ class LoginFlow(
                 }
                 onState(state)
             }
-            Protocol.Command.PLAYER_LIST -> { parsePlayerInfo(frame.payload)?.let(onPlayerInfo); state = State.IN_GAME; onState(state) }
+            Protocol.Command.PLAYER_LIST -> {
+                val info = parsePlayerInfo(frame.payload)
+                if (info != null) {
+                    onPlayerInfo(info)
+                    state = State.IN_GAME
+                } else {
+                    lastErrorMessage = "玩家初始数据无效"
+                    state = State.ERROR
+                }
+                onState(state)
+            }
             Protocol.Command.MAGIC_LIST -> {
                 val slots = try {
                     parseMagicList(frame.payload)
@@ -235,7 +249,15 @@ class LoginFlow(
         return try {
             val input = java.io.DataInputStream(payload.inputStream())
             fun readText(): String { val length = input.readUnsignedShort(); val bytes = ByteArray(length); input.readFully(bytes); return bytes.toString(Charsets.UTF_8) }
-            PlayerInfo(readText(), readText(), readText().toInt(), readText().toInt(), readText().toInt(), readText().toInt(), readText().toInt())
+            val info = PlayerInfo(
+                readText(), readText(), readText().toInt(), readText().toInt(),
+                readText().toInt(), readText().toInt(), readText().toInt()
+            )
+            require(input.available() == 0) { "Trailing bytes in PLAYER_LIST payload" }
+            require(info.level >= 0 && info.hp >= 0 && info.maxHp >= 0 && info.mp >= 0 && info.maxMp >= 0) {
+                "Negative player status value"
+            }
+            info
         } catch (t: Throwable) {
             Log.e(TAG, "Invalid PLAYER_LIST payload bytes=${payload.size}", t)
             null
