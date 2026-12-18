@@ -34,7 +34,7 @@ class Db(file: File = File("mir2-server.db")) : AutoCloseable {
     @Synchronized
     fun changePassword(account: String, oldPassword: String, newPassword: String): Boolean {
         if (newPassword.isBlank() || newPassword.length > 64) return false
-        connection.prepareStatement("UPDATE accounts SET password=? WHERE name=? AND password=?").use { ps ->
+        return connection.prepareStatement("UPDATE accounts SET password=? WHERE name=? AND password=?").use { ps ->
             ps.setString(1, newPassword)
             ps.setString(2, account)
             ps.setString(3, oldPassword)
