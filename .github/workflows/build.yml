@@ -1,8 +1,6 @@
 name: Kotlin Android and server build
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
