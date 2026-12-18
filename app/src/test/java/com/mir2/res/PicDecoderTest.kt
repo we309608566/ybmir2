@@ -37,7 +37,7 @@ class PicDecoderTest {
     @Test
     fun paletteIndexZeroRemainsTransparent() {
         val header = WzlFrameHeader(false, 1, 1, 0, 0, 1, 0, 16)
-        assertEquals(0xFF000000.toInt(), PicDecoder.decodePixels(header, byteArrayOf(0))[0])
+        assertEquals(0, PicDecoder.decodePixels(header, byteArrayOf(0))[0])
     }
 
     @Test
