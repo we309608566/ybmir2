@@ -30,9 +30,27 @@ object HumanAnimation {
 }
 
 class SpriteAnimator {
-    fun frame(direction: Int, clip: AnimationClip, actionStartTimeMs: Long, nowMs: Long): Int {
+    fun frame(direction: Int, clip: AnimationClip, actionStartTimeMs: Long, nowMs: Long): Int =
+        frameAtElapsed(direction, clip, elapsedMs(actionStartTimeMs, nowMs) / clip.frameDurationMs % clip.frameCount)
+
+    /** Non-looping action frame; holds the final frame after the action completes. */
+    fun frameOnce(direction: Int, clip: AnimationClip, actionStartTimeMs: Long, nowMs: Long): Int {
+        val elapsedFrames = (elapsedMs(actionStartTimeMs, nowMs) / clip.frameDurationMs)
+            .coerceAtMost((clip.frameCount - 1).toLong())
+        return frameAtElapsed(direction, clip, elapsedFrames)
+    }
+
+    private fun elapsedMs(startMs: Long, nowMs: Long): Long {
+        if (nowMs <= startMs) return 0L
+        return try {
+            Math.subtractExact(nowMs, startMs)
+        } catch (_: ArithmeticException) {
+            Long.MAX_VALUE
+        }
+    }
+
+    private fun frameAtElapsed(direction: Int, clip: AnimationClip, elapsedFrames: Long): Int {
         val dir = direction.coerceIn(0, 7)
-        val elapsedFrames = ((nowMs - actionStartTimeMs).coerceAtLeast(0L) / clip.frameDurationMs) % clip.frameCount
         return Math.addExact(
             Math.addExact(clip.startFrame, Math.multiplyExact(dir, clip.directionStride)),
             elapsedFrames.toInt()
