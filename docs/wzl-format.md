@@ -4,7 +4,7 @@ This document records the current Kotlin decoder contract. It is explicit about 
 
 ## WZX index
 
-- 48-byte header: 40-byte title, 32-bit little-endian frame count, 32-bit little-endian version field.
+- 48-byte header: 40-byte title, 32-bit little-endian format/version word at offset 40, then 32-bit little-endian frame count at offset 44.
 - Followed by count 32-bit little-endian WZL offsets.
 - Offset zero denotes an empty frame.
 - The next greater non-zero offset bounds a frame's payload region; this is also used to read raw, uncompressed frames safely.
