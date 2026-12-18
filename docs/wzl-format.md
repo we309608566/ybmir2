@@ -30,7 +30,7 @@ The current decoder recognizes these pixel-format codes:
 |---:|---|
 | 4 | 8-bit palette index |
 | 5 | 16-bit RGB565 |
-| 6 | 24-bit BGR, or RGB565 plus packed 4-bit alpha |
+| 6 | 24-bit BGR, or even-width RGB565 plus packed 4-bit alpha |
 | 7 | 32-bit BGRA |
 
 A non-zero payload size is treated as a zlib stream. A zero payload size means the frame pixels are stored raw and the next WZX offset bounds the available bytes.
