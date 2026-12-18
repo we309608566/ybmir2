@@ -18,8 +18,8 @@ class SpriteAnimatorTest {
     @Test
     fun walkAndRunUseTheirOriginalFrameRangesAndTiming() {
         assertEquals(64, animator.frame(0, HumanAnimation.WALK, 0L, 0L))
-        assertEquals(70, animator.frame(1, HumanAnimation.WALK, 0L, 0L))
-        assertEquals(125, animator.frame(7, HumanAnimation.WALK, 0L, 0L))
+        assertEquals(72, animator.frame(1, HumanAnimation.WALK, 0L, 0L))
+        assertEquals(120, animator.frame(7, HumanAnimation.WALK, 0L, 0L))
         assertEquals(128, animator.frame(0, HumanAnimation.RUN, 0L, 0L))
         assertEquals(184, animator.frame(7, HumanAnimation.RUN, 0L, 0L))
         assertEquals(65, animator.frame(0, HumanAnimation.WALK, 0L, 90L))
