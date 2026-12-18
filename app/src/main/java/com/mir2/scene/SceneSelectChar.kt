@@ -157,7 +157,7 @@ class SceneSelectChar(
         paint.color = Color.rgb(236, 215, 174)
         paint.textSize = 16f
         canvas.drawText(if (female) "女" else "男", 480f, 405f, paint)
-        val createArt = frameFor("Prguse", 69)
+        val createArt = frameFor("Prguse", 81)
         if (createArt != null) canvas.drawBitmap(createArt, null, confirmCreate, paint)
         else {
             paint.color = Color.rgb(88, 62, 36)
