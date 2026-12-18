@@ -12,6 +12,8 @@ import java.nio.channels.SocketChannel
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.CancellationException
 
 class GateClient(
     private val host: String = "10.0.2.2",
@@ -21,6 +23,7 @@ class GateClient(
 ) : Closeable {
     private val open = AtomicBoolean(false)
     private val sequence = AtomicInteger(1)
+    private val generation = AtomicLong(0)
     private val outbound = ConcurrentLinkedQueue<ByteBuffer>()
     private val connectCallbacks = ConcurrentLinkedQueue<() -> Unit>()
     private val lifecycleLock = Any()
@@ -30,20 +33,32 @@ class GateClient(
     @Volatile private var selectionKey: SelectionKey? = null
 
     fun connect(onConnected: () -> Unit = {}) {
+        var connectionGeneration = 0L
         synchronized(lifecycleLock) {
             connectCallbacks.add(onConnected)
             if (!open.compareAndSet(false, true)) {
                 if (connected) dispatchConnectCallbacks()
                 return
             }
+            connectionGeneration = generation.incrementAndGet()
         }
         Thread({
             var connectionError: Throwable? = null
             try {
                 Selector.open().use { sel ->
-                    selector = sel
+                    synchronized(lifecycleLock) {
+                        if (!open.get() || generation.get() != connectionGeneration) {
+                            throw CancellationException("Gate connection superseded")
+                        }
+                        selector = sel
+                    }
                     SocketChannel.open().use { socket ->
-                        channel = socket
+                        synchronized(lifecycleLock) {
+                            if (!open.get() || generation.get() != connectionGeneration) {
+                                throw CancellationException("Gate connection superseded")
+                            }
+                            channel = socket
+                        }
                         socket.configureBlocking(false)
                         socket.socket().tcpNoDelay = true
                         val connectStartedNanos = System.nanoTime()
@@ -109,18 +124,20 @@ class GateClient(
                 }
             } finally {
                 synchronized(lifecycleLock) {
-                    connected = false
-                    connectCallbacks.clear()
-                    open.set(false)
-                    try { channel?.close() } catch (_: Throwable) { }
-                    try { selector?.close() } catch (_: Throwable) { }
-                    channel = null
-                    selector = null
-                    selectionKey = null
-                    outbound.clear()
+                    if (generation.get() == connectionGeneration) {
+                        connected = false
+                        connectCallbacks.clear()
+                        open.set(false)
+                        try { channel?.close() } catch (_: Throwable) { }
+                        try { selector?.close() } catch (_: Throwable) { }
+                        channel = null
+                        selector = null
+                        selectionKey = null
+                        outbound.clear()
+                    }
                 }
             }
-            connectionError?.let(onError)
+            if (generation.get() == connectionGeneration) connectionError?.let(onError)
         }, "mir2-gate-client").start()
     }
 
@@ -140,6 +157,7 @@ class GateClient(
 
     override fun close() {
         synchronized(lifecycleLock) {
+            generation.incrementAndGet()
             open.set(false)
             connected = false
             connectCallbacks.clear()
