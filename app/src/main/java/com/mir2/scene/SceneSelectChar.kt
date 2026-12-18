@@ -6,7 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Bitmap
 
-class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }, private val characterName: String = "测试勇者", private val jobName: String = "战士", private val level: Int = 1) : Scene {
+class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (String, Int) -> Bitmap? = { _, _ -> null }, private val characterName: String = "测试勇者", private val jobName: String = "战士", private val level: Int = 1, private val hasCharacter: Boolean = true, private val onCreate: () -> Unit = {}) : Scene {
     private val start = RectF(390f, 390f, 570f, 450f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun update(deltaNanos: Long) = Unit
@@ -39,18 +39,34 @@ class SceneSelectChar(private val onStart: () -> Unit, private val frameFor: (St
         canvas.drawText("选择角色", 480f, 140f, paint)
         paint.textSize = 21f
         canvas.drawText("$characterName  ·  $jobName  ·  Lv.$level", 480f, 260f, paint)
-        val startButton = frameFor("Prguse", 68)
-        if (startButton != null) canvas.drawBitmap(startButton, null, start, paint)
+        if (hasCharacter) {
+            val startButton = frameFor("Prguse", 68)
+            if (startButton != null) canvas.drawBitmap(startButton, null, start, paint)
+            else {
+                paint.color = Color.rgb(88, 62, 36)
+                canvas.drawRoundRect(start, 8f, 8f, paint)
+                paint.color = Color.WHITE
+                paint.textSize = 20f
+                canvas.drawText("开始游戏", start.centerX(), start.centerY() + 7f, paint)
+            }
+        } else {
+            paint.color = Color.rgb(235, 190, 115)
+            paint.textSize = 20f
+            canvas.drawText("尚无角色，请先创建角色", 480f, 380f, paint)
+        }
+        val createButton = frameFor("Prguse", 69)
+        if (createButton != null) canvas.drawBitmap(createButton, null, create, paint)
         else {
             paint.color = Color.rgb(88, 62, 36)
-            canvas.drawRoundRect(start, 8f, 8f, paint)
+            canvas.drawRoundRect(create, 8f, 8f, paint)
             paint.color = Color.WHITE
-            paint.textSize = 20f
-            canvas.drawText("开始游戏", start.centerX(), start.centerY() + 7f, paint)
+            paint.textSize = 18f
+            canvas.drawText("创建角色", create.centerX(), create.centerY() + 6f, paint)
         }
     }
     override fun onTap(x: Float, y: Float): Boolean {
-        if (!start.contains(x, y)) return false
+        if (create.contains(x, y)) { onCreate(); return true }
+        if (!hasCharacter || !start.contains(x, y)) return false
         onStart()
         return true
     }
