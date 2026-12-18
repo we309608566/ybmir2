@@ -29,7 +29,7 @@
 - `Initialize` 打开图像库并读取 `TWMImageHeader`。
 - `LoadIndex` 负责读取配套索引。
 - `LoadDxImage` 和 `LoadBmpImage` 负责按偏移读取图像帧。
-- 这些入口已从源文件确认，但头结构字段、偏移计算、像素格式、透明规则和版本分支仍需按完整函数体逐字段核验，不能仅凭二手格式说明编码。
+- 头结构字段、索引偏移、8-bit 调色板像素、透明色键和新旧版本分支已按完整函数体逐字段核验；详见下文“WIL/WIX 二进制读取：逐字段源码核验”。真实十周年文件的头版本、偏移有效性与 stride 分支仍待样本验证。
 - 当前阶段不得默认使用 WZL/WZX，也不得启用自动探测的其他格式分支；如原始源码或用户指定资源实证冲突，先停下来列证据，不做静默兼容。
 
 ## MAP 读取契约状态\n\n- `MapUnit.pas:31-37` 声明 `TMapHeader` 为 packed record：宽、高各 Word，标题 `String[16]`，更新日期 `TDateTime`，保留字节数组 `[0..22]`。声明字段的实际总字节数需按 Delphi ShortString 布局核算并与真实 MAP 样例核对；源码注释中 Reserved 的字节注释与数组边界存在不一致，不能仅按注释断言文件头长度。\n- `MapUnit.pas:38-47` 的 `TMapInfo` 是 packed record；地图单元字段按原声明逐字节移植。
