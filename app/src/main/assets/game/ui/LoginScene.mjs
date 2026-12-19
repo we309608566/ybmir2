@@ -43,8 +43,6 @@ const CHGPW_FIELDS = [
 export class LoginScene extends Scene {
     constructor(manager) {
         super(manager);
-        this.prg = getLib('prguse');
-        this.chr = getLib('chrsel');
         this._urls = new Map();     // Prguse 图 URL 缓存
         this._bgTex = null;         // ChrSel[22] 背景
         this._bgLoading = false;
@@ -52,10 +50,15 @@ export class LoginScene extends Scene {
         this._edits = [];           // 当前窗口的输入框（回车跳转）
     }
 
-    // WIL 纹理 → img URL（缓存）
+    get prg() { return getLib('prguse'); }
+    get chr() { return getLib('chrsel'); }
+
+    // WIL 纹理 → img URL（缓存）；素材暂不可用时返回 null，不中断登录界面。
     async _url(idx) {
         if (this._urls.has(idx)) return this._urls.get(idx);
-        const tex = await this.prg.getTexture(idx);
+        const lib = this.prg;
+        if (!lib) return null;
+        const tex = await lib.getTexture(idx);
         if (!tex) return null;
         const url = tex.canvas.toDataURL
             ? tex.canvas.toDataURL('image/png')
@@ -70,7 +73,13 @@ export class LoginScene extends Scene {
         this.root = document.createElement('div');
         this.root.style.cssText = 'position:absolute;inset:0;pointer-events:auto;';
         gui.appendChild(this.root);
-        this.showLogin();
+        this.showLogin().catch(e => {
+            console.error('[LoginScene.showLogin]', e);
+            const msg = document.createElement('div');
+            msg.textContent = '登录界面初始化异常：' + (e?.message || String(e));
+            msg.style.cssText = 'position:absolute;left:20px;right:20px;top:20px;color:#ff8b80;font:14px sans-serif;';
+            this.root?.appendChild(msg);
+        });
     }
 
     onExit() {
@@ -97,20 +106,28 @@ export class LoginScene extends Scene {
     // 原版机制：窗口背景图已画按钮「正常态」；透明热区接收点击，按下才显示 img（按下态）、抬起恢复
     async _btn(parent, idx, left, top, onClick) {
         const url = await this._url(idx);
-        if (!url) return null;
         const hot = document.createElement('div');
         hot.style.cssText = `position:absolute;left:${left}px;top:${top}px;cursor:pointer;`;
-        const el = document.createElement('img');
-        el.src = url;
-        el.draggable = false;
-        el.style.cssText = 'visibility:hidden;display:block;';
-        el.addEventListener('load', () => {
-            hot.style.width = el.naturalWidth + 'px';
-            hot.style.height = el.naturalHeight + 'px';
-        });
-        hot.appendChild(el);
-        hot.addEventListener('mousedown', () => { el.style.visibility = 'visible'; });
-        const restore = () => { el.style.visibility = 'hidden'; };
+        let el;
+        if (url) {
+            el = document.createElement('img');
+            el.src = url;
+            el.draggable = false;
+            el.style.cssText = 'visibility:hidden;display:block;';
+            el.addEventListener('load', () => {
+                hot.style.width = el.naturalWidth + 'px';
+                hot.style.height = el.naturalHeight + 'px';
+            });
+            hot.appendChild(el);
+        } else {
+            const labels = { 62: '登录', 61: '注册', 53: '修改密码', 52: '返回', 64: '关闭' };
+            hot.textContent = labels[idx] || '确定';
+            hot.style.cssText += 'min-width:64px;min-height:26px;padding:5px 10px;'
+                + 'color:#e8d5a5;background:linear-gradient(#66543b,#30251b);'
+                + 'border:1px solid #9a8056;border-radius:3px;text-align:center;font:12px sans-serif;';
+        }
+        hot.addEventListener('mousedown', () => { if (el) el.style.visibility = 'visible'; });
+        const restore = () => { if (el) el.style.visibility = 'hidden'; };
         hot.addEventListener('mouseup', restore);
         hot.addEventListener('mouseleave', restore);
         hot.addEventListener('click', onClick);
@@ -297,8 +314,21 @@ export class LoginScene extends Scene {
         if (this._bgTex) {
             ctx.drawImage(this._bgTex.canvas, 0, 0);
         } else if (!this._bgLoading) {
-            this._bgLoading = true;
-            this.chr.getTexture(22).then((t) => { this._bgTex = t; });
+            const lib = this.chr;
+            if (lib) {
+                this._bgLoading = true;
+                lib.getTexture(22).then(t => {
+                    if (t) this._bgTex = t;
+                    this._bgLoading = false;
+                }).catch(e => {
+                    this._bgLoading = false;
+                    console.warn('[LoginScene] 背景素材加载失败', e);
+                });
+            } else {
+                // 资源清单未就绪时保留可见底色；后续帧会再次尝试。
+                ctx.fillStyle = '#17130f';
+                ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+            }
         }
     }
 }
