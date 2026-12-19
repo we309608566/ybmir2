@@ -527,41 +527,40 @@
      */
     function loadSettings() {
       try {
-        // 原生 App 优先从 Android 持久授权记录恢复目录 URI。
+        // 原生 App 优先恢复 Android SAF 授权目录；普通配置只保存地址和显示名称。
+        let nativeConfig = {};
         if (window.AndroidBridge && typeof AndroidBridge.getSavedDirectories === 'function') {
           const nativeText = AndroidBridge.getSavedDirectories();
-          if (nativeText) {
-            const nativeConfig = JSON.parse(nativeText);
-            if (nativeConfig.client && nativeConfig.client.displayName) {
-              elements.mir2Directory.value = nativeConfig.client.displayName;
-              appendLog('已恢复客户端目录系统授权：' + nativeConfig.client.displayName);
-            }
-            if (nativeConfig.server && nativeConfig.server.displayName) {
-              elements.mirserverDirectory.value = nativeConfig.server.displayName;
-              appendLog('已恢复服务端目录系统授权：' + nativeConfig.server.displayName);
-            }
-          }
+          if (nativeText) nativeConfig = JSON.parse(nativeText);
         }
+
         const savedText = localStorage.getItem(STORAGE_KEY);
         if (!savedText) {
           elements.serverAddress.value = '127.0.0.1';
           elements.mir2Directory.value = 'mir2';
           elements.mirserverDirectory.value = 'mir2/mirserver';
           appendLog('未发现已保存配置，已加载默认目录：客户端 mir2；服务端 mir2/mirserver。');
-          return;
+        } else {
+          const config = JSON.parse(savedText);
+          elements.serverAddress.value = config.serverAddress || '127.0.0.1';
+          elements.mir2Directory.value = config.mir2Directory || 'mir2';
+          elements.mirserverDirectory.value = config.mirserverDirectory || 'mir2/mirserver';
+          appendLog('已从本地存储恢复控制台配置。');
         }
 
-        const config = JSON.parse(savedText);
-        elements.serverAddress.value = config.serverAddress || '127.0.0.1';
-        elements.mir2Directory.value = config.mir2Directory || 'mir2';
-        elements.mirserverDirectory.value = config.mirserverDirectory || 'mir2/mirserver';
-
-        appendLog('已从本地存储恢复控制台配置。');
+        // SAF 授权记录优先级高于普通文本配置，防止旧名称覆盖真实授权目录。
+        if (nativeConfig.client && nativeConfig.client.displayName) {
+          elements.mir2Directory.value = nativeConfig.client.displayName;
+          appendLog('已恢复客户端目录系统授权：' + nativeConfig.client.displayName);
+        }
+        if (nativeConfig.server && nativeConfig.server.displayName) {
+          elements.mirserverDirectory.value = nativeConfig.server.displayName;
+          appendLog('已恢复服务端目录系统授权：' + nativeConfig.server.displayName);
+        }
       } catch (error) {
         appendLog('读取本地配置失败：' + error.message, 'ERROR');
       }
     }
-
     /**
      * 保存按钮点击时，把当前表单值序列化为 JSON 并写入 localStorage。
      */
