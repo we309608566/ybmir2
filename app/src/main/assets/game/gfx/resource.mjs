@@ -1,42 +1,36 @@
-// 资源清单：从服务端 resources.json 加载图片库 / 地图 URL 映射
-// 对应旧代码 WIL 文件路径（Data\*.wil / Map\*.map）
+// 资源清单：从服务端 resources.json 加载图片库 / 地图 URL 映射。
+let _images = {};
+let _maps = {};
+let _wavs = {};
+let _loaded = false;
 
-let _images = null;   // { key: { x: wix路径, l: wil路径 } }
-let _maps = null;     // { mapId: map路径 }
-let _wavs = null;     // { soundId: wav路径 }
-
-function resourceBase() { return window.MIR2_SERVER_HTTP_BASE || ''; }
+function resourceBase() { return (window.MIR2_SERVER_HTTP_BASE || '').replace(/\/$/, ''); }
 
 export async function loadResources() {
-    const resp = await fetch(resourceBase() + '/resources/resources.json');
-    if (!resp.ok) throw new Error('加载 resources.json 失败');
+    const base = resourceBase();
+    if (!base) throw new Error('未配置资源服务器地址（MIR2_SERVER_HTTP_BASE）');
+    const resp = await fetch(base + '/resources/resources.json', { cache: 'no-store' });
+    if (!resp.ok) throw new Error('加载 resources.json 失败：HTTP ' + resp.status);
     const data = await resp.json();
     _images = data.images || {};
     _maps = data.maps || {};
     _wavs = data.wavs || {};
+    _loaded = true;
     return data;
 }
 
-// 取图片库 URL（key 如 'tiles'/'hum'/'mon1'）
+export function resourcesLoaded() { return _loaded; }
 export function imageUrls(key) {
     const img = _images?.[key];
     if (!img) return null;
-    return { wil: `${resourceBase()}/resources/${img.l}`, wix: `${resourceBase()}/resources/${img.x}` };
+    return { wil: resourceBase() + '/resources/' + img.l, wix: resourceBase() + '/resources/' + img.x };
 }
-
-// 取地图文件 URL
 export function mapUrl(mapId) {
     const m = _maps?.[mapId];
-    return m ? `${resourceBase()}/resources/${m}` : null;
+    return m ? resourceBase() + '/resources/' + m : null;
 }
-
-// 取音频 URL（soundId 如 '001'/'1'/'100'，对应旧 SoundUtil 的音效索引）
 export function wavUrl(soundId) {
     const w = _wavs?.[String(soundId)];
-    return w ? `${resourceBase()}/resources/${w}` : null;
+    return w ? resourceBase() + '/resources/' + w : null;
 }
-
-// 音频总数
-export function wavCount() {
-    return _wavs ? Object.keys(_wavs).length : 0;
-}
+export function wavCount() { return Object.keys(_wavs).length; }
