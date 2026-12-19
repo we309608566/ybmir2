@@ -29,7 +29,10 @@ async function init() {
     // 先加载资源索引（图片/地图/音频 URL）
     await loadResources();
 
-    const conn = new Connection('/ws');
+    const nativeHttp = window.AndroidBridge?.getServerHttpBaseUrl?.() || '';
+    const nativeWs = window.AndroidBridge?.getServerWsUrl?.() || '';
+    window.MIR2_SERVER_HTTP_BASE = nativeHttp;
+    const conn = new Connection(nativeWs || '/ws');
     try {
         await conn.connect();
     } catch (e) {
