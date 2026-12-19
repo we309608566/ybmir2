@@ -730,13 +730,13 @@
     function dumpFirst64Bytes(arrayBuffer) {
       const bytes = new Uint8Array(arrayBuffer, 0, Math.min(64, arrayBuffer.byteLength));
       if (bytes.length === 0) {
-        appendWilLog('[HEX] <空文件>', 'HEX');
+        appendWilLog('<空文件>', 'HEX');
         return;
       }
       for (let offset = 0; offset < bytes.length; offset += 16) {
         const row = Array.from(bytes.subarray(offset, Math.min(offset + 16, bytes.length)),
           value => value.toString(16).padStart(2, '0').toUpperCase()).join(' ');
-        appendWilLog('[HEX] ' + row, 'HEX');
+        appendWilLog(row, 'HEX');
       }
     }
 
