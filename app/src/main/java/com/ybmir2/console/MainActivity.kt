@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
     private fun handleGrantedDirectory(uri: Uri, purpose: String) {
         try {
             // 保留系统授予的读取权限，应用重启后仍可尝试恢复该目录。
-            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
             contentResolver.takePersistableUriPermission(uri, flags)
 
             val tree = DocumentFile.fromTreeUri(this, uri)
