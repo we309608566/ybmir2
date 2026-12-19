@@ -5,8 +5,10 @@ let _images = null;   // { key: { x: wix路径, l: wil路径 } }
 let _maps = null;     // { mapId: map路径 }
 let _wavs = null;     // { soundId: wav路径 }
 
+function resourceBase() { return window.MIR2_SERVER_HTTP_BASE || ''; }
+
 export async function loadResources() {
-    const resp = await fetch('/resources/resources.json');
+    const resp = await fetch(resourceBase() + '/resources/resources.json');
     if (!resp.ok) throw new Error('加载 resources.json 失败');
     const data = await resp.json();
     _images = data.images || {};
@@ -19,19 +21,19 @@ export async function loadResources() {
 export function imageUrls(key) {
     const img = _images?.[key];
     if (!img) return null;
-    return { wil: `/resources/${img.l}`, wix: `/resources/${img.x}` };
+    return { wil: `${resourceBase()}/resources/${img.l}`, wix: `${resourceBase()}/resources/${img.x}` };
 }
 
 // 取地图文件 URL
 export function mapUrl(mapId) {
     const m = _maps?.[mapId];
-    return m ? `/resources/${m}` : null;
+    return m ? `${resourceBase()}/resources/${m}` : null;
 }
 
 // 取音频 URL（soundId 如 '001'/'1'/'100'，对应旧 SoundUtil 的音效索引）
 export function wavUrl(soundId) {
     const w = _wavs?.[String(soundId)];
-    return w ? `/resources/${w}` : null;
+    return w ? `${resourceBase()}/resources/${w}` : null;
 }
 
 // 音频总数
