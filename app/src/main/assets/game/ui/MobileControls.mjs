@@ -102,11 +102,13 @@ export class MobileControls {
   _placeQuickSlots() {
     const c=MOBILE_LAYOUT.quickSlots, cells=this.scene.quickCellEls||[];
     cells.forEach((entry,i)=>{
-      const cell=entry.cell;
+      const cell=entry.cell || entry;
       cell.style.left=(c.x+i*(c.slotWidth+c.gap))+'px';
       cell.style.top=c.y+'px';
       cell.style.width=c.slotWidth+'px';
       cell.style.height=c.slotHeight+'px';
+      cell.style.minWidth=c.slotWidth+'px';
+      cell.style.minHeight=c.slotHeight+'px';
       cell.style.border='1px solid rgba(190,165,120,.45)';
       cell.style.borderRadius='3px';
       cell.style.background='rgba(20,19,17,.42)';
