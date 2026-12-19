@@ -249,7 +249,7 @@
       <div class="form-group">
         <label for="mir2Directory">客户端素材目录 mir2</label>
         <div class="directory-row">
-          <input id="mir2Directory" type="text" value="" readonly placeholder="尚未选择目录">
+          <input id="mir2Directory" type="text" value="mir2" readonly placeholder="mir2">
           <button class="action-button choose-button" id="chooseMir2" type="button">选择文件夹</button>
         </div>
         <p class="hint">选择包含客户端 data、map、wav 等资源的 mir2 根目录。</p>
@@ -258,7 +258,7 @@
       <div class="form-group">
         <label for="mirserverDirectory">服务端资源目录 mirserver</label>
         <div class="directory-row">
-          <input id="mirserverDirectory" type="text" value="" readonly placeholder="尚未选择目录">
+          <input id="mirserverDirectory" type="text" value="mir2/mirserver" readonly placeholder="mir2/mirserver">
           <button class="action-button choose-button" id="chooseMirserver" type="button">选择文件夹</button>
         </div>
         <p class="hint">选择服务端资源根目录。浏览器只记录目录名称，不会上传文件。</p>
@@ -419,7 +419,7 @@
      * fileList.length 就是浏览器本次选择并暴露给页面的文件总数。
      * 只把目录名称显示在输入框中，不读取文件内容，也不上传文件。
      */
-    function handleDirectorySelection(fileList, targetInput, expectedName) {
+    function handleDirectorySelection(fileList, targetInput, directoryLabel) {
       if (!fileList || fileList.length === 0) {
         appendLog('未选择文件，目录配置保持不变。', 'WARN');
         return;
@@ -433,12 +433,17 @@
         return;
       }
 
+      // 选择成功后，输入框显示浏览器提供的实际目录名称。
+      // 浏览器通常只提供所选目录的根名称，不会暴露设备上的绝对路径。
       targetInput.value = directoryName;
-      appendLog('已选择目录: ' + directoryName + ', 包含文件数: ' + fileCount);
+      appendLog(directoryLabel + '目录已确认为: ' + directoryName +
+        ' (包含文件数: ' + fileCount + ')');
 
+      // 名称与建议目录不同只提示用户，不阻止其使用自定义目录。
+      const expectedName = directoryLabel === '客户端' ? 'mir2' : 'mirserver';
       if (directoryName !== expectedName) {
-        appendLog('提示：当前目录名称为 ' + directoryName +
-          '，建议确认是否选择了正确的资源根目录。', 'WARN');
+        appendLog('提示：所选' + directoryLabel + '目录名称为 ' + directoryName +
+          '，请确认它是否为正确的资源目录。', 'WARN');
       }
     }
 
@@ -456,7 +461,7 @@
       handleDirectorySelection(
         event.target.files,
         elements.mir2Directory,
-        'mir2'
+        '客户端'
       );
       // 清空 input 的 value，使用户再次选择同一目录时也能触发 change。
       event.target.value = '';
@@ -466,7 +471,7 @@
       handleDirectorySelection(
         event.target.files,
         elements.mirserverDirectory,
-        'mirserver'
+        '服务端'
       );
       event.target.value = '';
     });
@@ -484,14 +489,17 @@
       try {
         const savedText = localStorage.getItem(STORAGE_KEY);
         if (!savedText) {
-          appendLog('未发现已保存配置，使用默认服务器地址。');
+          elements.serverAddress.value = '127.0.0.1';
+          elements.mir2Directory.value = 'mir2';
+          elements.mirserverDirectory.value = 'mir2/mirserver';
+          appendLog('未发现已保存配置，已加载默认目录：客户端 mir2；服务端 mir2/mirserver。');
           return;
         }
 
         const config = JSON.parse(savedText);
         elements.serverAddress.value = config.serverAddress || '127.0.0.1';
-        elements.mir2Directory.value = config.mir2Directory || '';
-        elements.mirserverDirectory.value = config.mirserverDirectory || '';
+        elements.mir2Directory.value = config.mir2Directory || 'mir2';
+        elements.mirserverDirectory.value = config.mirserverDirectory || 'mir2/mirserver';
 
         appendLog('已从本地存储恢复控制台配置。');
       } catch (error) {
@@ -534,8 +542,8 @@
       }
 
       elements.serverAddress.value = '127.0.0.1';
-      elements.mir2Directory.value = '';
-      elements.mirserverDirectory.value = '';
+      elements.mir2Directory.value = 'mir2';
+      elements.mirserverDirectory.value = 'mir2/mirserver';
       elements.mir2Picker.value = '';
       elements.mirserverPicker.value = '';
 
