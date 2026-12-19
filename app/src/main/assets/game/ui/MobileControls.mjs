@@ -111,8 +111,12 @@ export class MobileControls {
       cell.style.borderRadius='3px';
       cell.style.background='rgba(20,19,17,.42)';
       cell.style.boxSizing='border-box';
-      cell.style.touchAction='manipulation';
+      cell.style.touchAction='none';
       cell.style.zIndex='2';
+      if (!cell.dataset.mobileUseBound) {
+        cell.dataset.mobileUseBound='1';
+        cell.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();this.scene._useQuickSlot(i);},{passive:false});
+      }
     });
   }
 
