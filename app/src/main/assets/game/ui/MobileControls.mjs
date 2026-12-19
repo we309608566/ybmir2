@@ -1,5 +1,7 @@
 // Mobile touch HUD for the MIR2 client.
 // Keeps original game actions and logical canvas coordinates separate from visual controls.
+import { MOBILE_LAYOUT } from './MobileLayout.mjs';
+
 const PASSIVE_SKILLS = new Set([3, 4, 7, 12]);
 
 export class MobileControls {
@@ -8,7 +10,7 @@ export class MobileControls {
         this.root = null;
         this.joyPointer = null;
         this.run = false;
-        this.joyCenter = { x: 94, y: 500 };
+        this.joyCenter = { x: MOBILE_LAYOUT.joystick.left + MOBILE_LAYOUT.joystick.visualSize / 2, y: MOBILE_LAYOUT.joystick.top + MOBILE_LAYOUT.joystick.visualSize / 2 };
     }
 
     mount() {
@@ -47,20 +49,20 @@ export class MobileControls {
             pointer-events:auto; touch-action:none; -webkit-tap-highlight-color:transparent;
           }
           .mir2-mobile-hud .m-btn:active { filter:brightness(1.35); transform:scale(.96); }
-          .mir2-mobile-hud .m-small { width:43px;height:43px;font-size:12px; }
-          .mir2-mobile-hud .m-medium { width:54px;height:54px;font-size:13px; }
-          .mir2-mobile-hud .m-large { width:68px;height:68px;font-size:15px;border-width:3px; }
+          .mir2-mobile-hud .m-small { width:48px;height:48px;font-size:12px; }
+          .mir2-mobile-hud .m-medium { width:58px;height:58px;font-size:13px; }
+          .mir2-mobile-hud .m-large { width:72px;height:72px;font-size:15px;border-width:3px; }
           .mir2-mobile-hud .m-caption {
             position:absolute; color:#e8d2a3; font-size:10px; white-space:nowrap;
             text-shadow:1px 1px 2px #000; pointer-events:none;
           }
           .mir2-mobile-hud .m-joy {
-            position:absolute;left:46px;top:452px;width:96px;height:96px;border-radius:50%;
+            position:absolute;border-radius:50%;
             border:2px solid #9b7947;background:radial-gradient(circle,#59452d99,#21170fbb);
             box-shadow:inset 0 0 0 4px #21170f99,0 2px 8px #000a;pointer-events:auto;touch-action:none;
           }
           .mir2-mobile-hud .m-knob {
-            position:absolute;left:27px;top:27px;width:40px;height:40px;border-radius:50%;
+            position:absolute;left:calc(50% - 22px);top:calc(50% - 22px);width:40px;height:40px;border-radius:50%;
             border:2px solid #c7a36a;background:radial-gradient(circle at 35% 25%,#a68a5c,#49331d 72%);
             box-shadow:inset 0 0 0 2px #382615,0 2px 5px #000a;pointer-events:none;
           }`;
@@ -87,6 +89,9 @@ export class MobileControls {
     _buildJoystick() {
         const joy = document.createElement('div');
         joy.className = 'm-joy';
+        const jl = MOBILE_LAYOUT.joystick;
+        joy.style.left = jl.left + 'px'; joy.style.top = jl.top + 'px';
+        joy.style.width = jl.visualSize + 'px'; joy.style.height = jl.visualSize + 'px';
         const knob = document.createElement('div');
         knob.className = 'm-knob';
         joy.appendChild(knob);
@@ -136,20 +141,21 @@ export class MobileControls {
     }
 
     _buildRunButton() {
-        const b = this._button('跑步', 154, 515, 'm-small', () => {
+        const b = this._button('跑步', MOBILE_LAYOUT.runToggle.left, MOBILE_LAYOUT.runToggle.top, 'm-small', () => {
             this.run = !this.run;
             b.textContent = this.run ? '跑步✓' : '走路';
             if (this.scene._holding) this.scene._mouseRun = this.run;
         }, '切换走路 / 跑步');
         b.style.borderRadius = '12px';
-        b.style.width = '54px';
-        b.style.height = '36px';
+        b.style.width = MOBILE_LAYOUT.runToggle.visualWidth + 'px';
+        b.style.height = MOBILE_LAYOUT.runToggle.visualHeight + 'px';
         b.style.fontSize = '11px';
     }
 
     _buildPotionRow() {
         const wrap = document.createElement('div');
-        wrap.style.cssText = 'position:absolute;left:222px;top:548px;display:flex;gap:5px;pointer-events:none;';
+        const p = MOBILE_LAYOUT.potions;
+        wrap.style.cssText = `position:absolute;left:${p.left}px;top:${p.top}px;display:flex;gap:${p.gap}px;pointer-events:none;`;
         for (let i = 0; i < 6; i++) {
             const b = document.createElement('button');
             b.type = 'button'; b.className = 'm-btn m-small'; b.textContent = String(i + 1);
@@ -167,7 +173,8 @@ export class MobileControls {
 
     _buildSkillRow() {
         const wrap = document.createElement('div');
-        wrap.style.cssText = 'position:absolute;right:112px;top:490px;display:flex;gap:5px;pointer-events:none;';
+        const sk = MOBILE_LAYOUT.skills;
+        wrap.style.cssText = `position:absolute;right:${sk.right}px;top:${sk.top}px;display:flex;gap:${sk.gap}px;pointer-events:none;`;
         for (let i = 0; i < 4; i++) {
             const b = document.createElement('button');
             b.type = 'button'; b.className = 'm-btn m-small'; b.textContent = '技' + (i + 1);
@@ -185,7 +192,7 @@ export class MobileControls {
     }
 
     _buildCombatButtons() {
-        this._button('攻击', 710, 530, 'm-large', () => {
+        this._button('攻击', MOBILE_LAYOUT.attack.left, MOBILE_LAYOUT.attack.top, 'm-large', () => {
             const s = this.scene;
             if (!s.self) return;
             const candidates = [...s.entities.values()].filter(e =>
@@ -203,7 +210,7 @@ export class MobileControls {
                 s._dirAttack(s.self.dir || 0);
             }
         }, '攻击最近目标');
-        this._button('拾取', 645, 550, 'm-medium', () => {
+        this._button('拾取', MOBILE_LAYOUT.pickup.left, MOBILE_LAYOUT.pickup.top, 'm-medium', () => {
             const s = this.scene;
             if (!s.self) return;
             let best = null, distance = Infinity;
