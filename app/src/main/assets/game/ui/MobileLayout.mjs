@@ -1,10 +1,10 @@
-// Logical 800x600 mobile HUD layout. Visual position and touch target are independent.
+// Mobile HUD positions in the existing 800x600 logical coordinate space.
+// Slot visuals and hit boxes are independent; item actions remain the original PlayScene handlers.
 export const MOBILE_LAYOUT = Object.freeze({
   canvas: { width: 800, height: 600 },
-  joystick: { anchor: 'bottom-left', left: 46, top: 452, visualSize: 96, touchPadding: 8 },
-  runToggle: { anchor: 'bottom-left', left: 154, top: 515, visualWidth: 54, visualHeight: 36, hitWidth: 60, hitHeight: 48 },
-  potions: { anchor: 'bottom-left', left: 222, top: 548, slots: 6, visualSize: 48, hitSize: 52, gap: 5 },
-  skills: { anchor: 'bottom-right', right: 112, top: 490, slots: 4, visualSize: 48, hitSize: 52, gap: 5 },
-  attack: { anchor: 'bottom-right', left: 710, top: 530, visualSize: 68, hitSize: 72 },
-  pickup: { anchor: 'bottom-right', left: 645, top: 550, visualSize: 54, hitSize: 58 }
+  joystick: { anchor: 'left-center', left: 42, top: 350, size: 88, travel: 28 },
+  run: { anchor: 'left-center', x: 137, y: 411, w: 42, h: 30 },
+  quickSlots: { anchor: 'bottom-center', x: 268, y: 458, slotWidth: 36, slotHeight: 34, gap: 5, count: 6 },
+  skills: { anchor: 'bottom-right', x: 558, y: 510, size: 38, gap: 5, count: 4 },
+  actions: { attackX: 744, attackY: 510, attackSize: 52, pickX: 700, pickY: 550, pickSize: 34 }
 });
