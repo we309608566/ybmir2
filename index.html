@@ -1005,7 +1005,14 @@
             appendWilLog('性能测试模式：文件共有 ' + parsed.count + ' 张，仅预览前 5 张。', 'WARN');
           }
         } catch (error) {
-          appendWilLog('解析失败：' + error.message, 'ERROR');
+          // 文件头数量异常时，按需求输出不带额外前缀的标准错误行，
+          // 这样日志区会准确显示：
+          // [ERROR] 无法识别的文件头格式，count 异常: XXX
+          if (String(error.message).startsWith('无法识别的文件头格式，count 异常:')) {
+            appendWilLog(error.message, 'ERROR');
+          } else {
+            appendWilLog('解析失败：' + error.message, 'ERROR');
+          }
           const message = document.createElement('div');
           message.className = 'wil-empty';
           message.textContent = '无法按当前 RGB565 索引格式解析：' + error.message;
