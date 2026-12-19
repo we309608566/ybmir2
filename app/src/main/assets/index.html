@@ -261,7 +261,7 @@
       <div class="subtitle">MIR2 ANDROID ENGINE CONSOLE</div>
     </header>
 
-    <!-- 三个主功能页签 -->
+    <!-- 四个主功能页签 -->
     <nav class="tabs" aria-label="控制台导航">
       <button class="tab-button active" type="button" data-tab="client">客户端设置</button>
       <button class="tab-button" type="button" data-tab="m2">M2服务端</button>
@@ -875,7 +875,7 @@
         meta.className = 'wil-image-meta';
         meta.textContent =
           '#' + image.index + ' · ' + image.width + '×' + image.height +
-          '<br>Offset: ' + image.offset;
+          ' · Offset: ' + image.offset;
 
         card.append(canvas, meta);
         wilPreviewElement.appendChild(card);
