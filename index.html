@@ -223,6 +223,7 @@
       pointer-events: none;
     }
     /* ==================== WIL 素材预览区域 ==================== */
+    .parser-version { margin: 10px 0 16px; color: #ff3030; font-size: 25px; font-weight: 900; letter-spacing: 2px; text-align: center; text-shadow: 0 0 10px rgba(255,0,0,.45); }
     .wil-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
     .wil-file-name { min-width: 0; flex: 1 1 150px; color: #c8bda5; font-size: 12px; overflow-wrap: anywhere; }
     #wilLog {
@@ -353,27 +354,28 @@
 
     <!-- WIL 素材预览：本页仅在本地浏览器内读取文件，不会上传资源。 -->
     <section class="panel" id="panel-assets">
-      <h2 class="section-title">WIL 素材预览</h2>
+      <h2 class="section-title">素材预览</h2>
+      <div class="parser-version">PARSER v3.0</div>
       <div class="wil-toolbar">
-        <button class="action-button choose-button" id="chooseWil" type="button">选择 WIL 文件</button>
+        <button class="action-button choose-button" id="chooseWil" type="button">选择 WIL / WZL / WZX 文件</button>
         <span class="wil-file-name" id="wilFileName">尚未选择文件</span>
-        <input class="hidden-picker" id="wilPicker" type="file" accept=".wil" aria-label="选择 WIL 文件">
+        <input class="hidden-picker" id="wilPicker" type="file" accept=".wil,.wzl,.wzx" aria-label="选择 WIL、WZL 或 WZX 文件">
       </div>
 
       <div class="form-group">
         <label>解析调试日志</label>
         <div id="wilLog" role="log" aria-live="polite" aria-label="WIL 解析日志">
-          <div>[INFO] 等待选择 WIL 文件。</div>
+          <div>[INFO] PARSER v3.0 已就绪。选择 .wil、.wzl 或 .wzx 后将优先输出前 64 字节 HEX。</div>
         </div>
       </div>
 
       <div class="form-group">
         <label>图片展示区（最多预览前 5 张）</label>
         <div id="wilPreview">
-          <div class="wil-empty">选择一个符合当前解析布局的 .wil 文件后，图片会显示在这里。</div>
+          <div class="wil-empty">选择 .wil 或 .wzl 文件后，若命中可识别布局将尝试预览前 5 张；.wzx 只解析索引。</div>
         </div>
       </div>
-      <p class="hint">当前按 WILI 魔数/旧版无魔数探测文件头，随后按 16 字节索引项读取前 5 张，并按 RGB565 测试布局绘制。注意：成熟参考实现 pyq0109/mirgo 使用 5 字节标识、36 字节标题、调色板元数据及配套 WIX 偏移表；本页简化布局仍需用真实十周年文件验证，不能据此认定完整格式已破解。文件仅在本机浏览器内存处理，不会上传。</p>
+      <p class="hint">诊断优先模式：无论选择 .wil、.wzl 还是 .wzx，首先输出文件前 64 字节 HEX（每行 16 字节），然后按扩展名和魔数分支探测。WZX 按 44 字节头、count@44、偏移表@48 解析；WILI 与旧版分支按本轮指定的 16 字节索引项尝试 RGB565 预览。真实 WZL/WZX 变体仍需用原始素材验证。文件只在本机浏览器内存处理，不会上传。</p>
     </section>
 
     <footer>东夷蛮荒 · MIR2 Android Engine Console</footer>
@@ -692,239 +694,208 @@
 
 
     /* =========================================================
-       六、WIL 文件解析与 RGB565 图片绘制
+       六、PARSER v3.0：诊断优先的 WIL / WZL / WZX 解析
        ========================================================= */
 
-    // WIL 调试日志单独显示在素材页，不与控制台运行日志混在一起。
     const wilLogElement = document.getElementById('wilLog');
     const wilPreviewElement = document.getElementById('wilPreview');
     const wilPickerElement = document.getElementById('wilPicker');
     const wilFileNameElement = document.getElementById('wilFileName');
 
-    /**
-     * 向素材解析日志追加文本。
-     * 使用 textContent，避免文件名或错误信息被当成 HTML 解释。
-     */
+    /** 追加带等级的解析日志；所有文件内容均作为纯文本写入，避免 HTML 注入。 */
     function appendWilLog(message, level = 'INFO') {
       const line = document.createElement('div');
       line.textContent = '[' + level + '] ' + message;
       if (level === 'ERROR') line.style.color = '#ff6969';
       if (level === 'WARN') line.style.color = '#ffd34e';
+      if (level === 'HEX') line.style.color = '#76d7ff';
       wilLogElement.appendChild(line);
-      // 日志区只保留最近 150 行，避免反复选择文件后无限增长。
-      while (wilLogElement.children.length > 150) {
+      while (wilLogElement.children.length > 250) {
         wilLogElement.removeChild(wilLogElement.firstChild);
       }
       wilLogElement.scrollTop = wilLogElement.scrollHeight;
     }
 
-    /** 清空素材日志和图片预览区域。 */
+    /** 清空上一次诊断内容与图片卡片。 */
     function resetWilPreview() {
       wilLogElement.replaceChildren();
       wilPreviewElement.replaceChildren();
     }
 
     /**
-     * 输出文件头前 32 字节的十六进制转储。
-     * 只读取已由用户选入浏览器的文件内存，不会上传文件。
-     * 使用两位大写十六进制，并以空格分隔，方便对照十周年客户端头部。
+     * 诊断优先：把文件开头最多 64 字节按原始顺序格式化为大写 HEX。
+     * 每行固定 16 字节，行首使用 [HEX]，不足 64 字节的短文件也会
+     * 输出实际存在的全部字节。此函数必须在任何魔数/count 解析之前调用。
      */
-    function formatWilHeaderHex(arrayBuffer, maxBytes = 32) {
-      const bytes = new Uint8Array(arrayBuffer, 0, Math.min(arrayBuffer.byteLength, maxBytes));
-      return Array.from(bytes, (value) => value.toString(16).padStart(2, '0').toUpperCase()).join(' ');
-    }
-
-    /**
-     * WILParser：按本轮指定的 WILI/旧版头探测规则读取 16 字节索引项，
-     * 并按当前网页测试约定将 RGB565 像素转为 RGBA。
-     *
-     * 注意：这里实现的是用户指定的 8/4 字节简化索引布局。
-     * 已核对的成熟参考仓库 pyq0109/mirgo 的 internal/wil/wil.go
-     * 实际读取的是 5 字节标识、36 字节标题、图片数/调色板元数据，
-     * 并通过配套 WIX 读取偏移；其图片数据还有调色板 8bpp 与 16bpp 分支。
-     * 因此不能把本网页的 WILI+16 字节表布局宣称为已由该参考仓库验证的
-     * 十周年完整标准格式。此解析器当前用于检验用户提供的文件头假设。
-     */
-    class WILParser {
-      static parse(arrayBuffer, maxImages = 5) {
-        if (!(arrayBuffer instanceof ArrayBuffer)) {
-          throw new TypeError('输入不是有效的 ArrayBuffer。');
-        }
-
-        const byteLength = arrayBuffer.byteLength;
-        if (byteLength < 4) {
-          throw new Error('文件不足 4 字节，无法读取文件头。');
-        }
-
-        const view = new DataView(arrayBuffer);
-        const firstValue = view.getUint32(0, true);
-        const WILI_MAGIC = 0x494C4957;
-
-        let count;
-        let headerSize;
-        let magicDetected = false;
-
-        // 魔数优先：文件字节 57 49 4C 49 即 ASCII "WILI"。
-        // DataView 按小端读取时，其数值为 0x494C4957。
-        // 命中后前 4 字节仅是文件标识，必须从偏移 4 读取 count。
-        if (firstValue === WILI_MAGIC) {
-          if (byteLength < 8) {
-            throw new Error('检测到 WILI 魔数，但文件不足 8 字节，无法读取图片数量。');
-          }
-          magicDetected = true;
-          count = view.getUint32(4, true);
-          headerSize = 8;
-        } else if (firstValue < 1000000) {
-          // 未命中魔数且开头整数小于 1,000,000，按旧版无魔数头处理。
-          // 旧版 count 位于偏移 0，索引表紧接在偏移 4。
-          count = firstValue;
-          headerSize = 4;
-        } else {
-          // 第一个整数既不是 WILI，也不是合理数量，禁止继续猜测索引位置。
-          throw new Error('无法识别的文件头格式，count 异常: ' + firstValue);
-        }
-
-        // 统一校验数量上限。使用安全整数运算，防止恶意文件造成溢出或超大循环。
-        if (!Number.isSafeInteger(count) || count > 1000000) {
-          throw new Error('无法识别的文件头格式，count 异常: ' + count);
-        }
-
-        // 每个索引项固定 16 字节。带魔数头需要 8 + count*16；
-        // 旧版头需要 4 + count*16。此处用实际 headerSize 计算，
-        // 避免旧版格式被错误地多算 4 字节。
-        const indexTableBytes = count * 16;
-        const indexTableEnd = headerSize + indexTableBytes;
-        if (!Number.isSafeInteger(indexTableEnd) || indexTableEnd > byteLength) {
-          throw new Error(
-            '索引表长度超出文件范围：count=' + count +
-            '，索引表结束偏移=' + indexTableEnd +
-            '，文件总大小=' + byteLength + ' 字节。'
-          );
-        }
-
-        if (magicDetected) {
-          appendWilLog('检测到十周年 WILI 格式，图片总数: ' + count);
-        } else {
-          appendWilLog('检测到旧版无魔数格式，图片总数: ' + count, 'WARN');
-        }
-        appendWilLog('索引表起始偏移: ' + headerSize + '；索引表长度: ' +
-          indexTableBytes + ' 字节；索引表结束偏移: ' + indexTableEnd + '。');
-
-        const parseCount = Math.min(count, Math.max(0, maxImages));
-        const images = [];
-
-        for (let i = 0; i < parseCount; i++) {
-          const indexOffset = headerSize + i * 16;
-
-          // 16 字节索引项：Offset(4)、Size(4)、Width(2)、Height(2)、PX(2)、PY(2)。
-          const offset = view.getInt32(indexOffset, true);
-          const size = view.getInt32(indexOffset + 4, true);
-          const width = view.getInt16(indexOffset + 8, true);
-          const height = view.getInt16(indexOffset + 10, true);
-          const px = view.getInt16(indexOffset + 12, true);
-          const py = view.getInt16(indexOffset + 14, true);
-
-          if (offset < indexTableEnd || size < 0 || width <= 0 || height <= 0) {
-            throw new Error(
-              '第 ' + i + ' 张图片索引无效：Offset=' + offset +
-              '，Size=' + size + '，Width=' + width + '，Height=' + height + '。'
-            );
-          }
-
-          // RGB565 每像素 2 字节；尺寸与索引声明长度都必须落在文件范围内。
-          const pixelBytes = width * height * 2;
-          if (!Number.isSafeInteger(pixelBytes) || pixelBytes > size) {
-            throw new Error(
-              '第 ' + i + ' 张图片尺寸需要 ' + pixelBytes +
-              ' 字节，但索引 Size 只有 ' + size + ' 字节。'
-            );
-          }
-          if (offset + pixelBytes > byteLength || offset + size > byteLength) {
-            throw new Error(
-              '第 ' + i + ' 张图片像素区超出文件末尾：Offset=' +
-              offset + '，Size=' + size + '，文件长度=' + byteLength + '。'
-            );
-          }
-
-          const rgba = new Uint8ClampedArray(width * height * 4);
-          for (let pixelIndex = 0; pixelIndex < width * height; pixelIndex++) {
-            const pixel = view.getUint16(offset + pixelIndex * 2, true);
-            const rgbaOffset = pixelIndex * 4;
-
-            // 当前预览约定 0x0000 为透明色，其余 RGB565 转换成 8 位 RGBA。
-            if (pixel === 0) {
-              rgba[rgbaOffset + 3] = 0;
-            } else {
-              const red5 = (pixel >> 11) & 0x1F;
-              const green6 = (pixel >> 5) & 0x3F;
-              const blue5 = pixel & 0x1F;
-              rgba[rgbaOffset] = (red5 << 3) | (red5 >> 2);
-              rgba[rgbaOffset + 1] = (green6 << 2) | (green6 >> 4);
-              rgba[rgbaOffset + 2] = (blue5 << 3) | (blue5 >> 2);
-              rgba[rgbaOffset + 3] = 255;
-            }
-          }
-
-          images.push({ index: i, offset, size, width, height, px, py, rgba });
-        }
-
-        return {
-          count, magicDetected, headerSize,
-          indexTableBytes, dataStart: indexTableEnd, images
-        };
+    function dumpFirst64Bytes(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer, 0, Math.min(64, arrayBuffer.byteLength));
+      if (bytes.length === 0) {
+        appendWilLog('[HEX] <空文件>', 'HEX');
+        return;
+      }
+      for (let offset = 0; offset < bytes.length; offset += 16) {
+        const row = Array.from(bytes.subarray(offset, Math.min(offset + 16, bytes.length)),
+          value => value.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+        appendWilLog('[HEX] ' + row, 'HEX');
       }
     }
 
+    /** 将 RGB565 像素解码为 RGBA；0x0000 暂按透明像素处理。 */
+    function decodeRgb565(view, pixelOffset, width, height) {
+      const rgba = new Uint8ClampedArray(width * height * 4);
+      for (let p = 0; p < width * height; p++) {
+        const value = view.getUint16(pixelOffset + p * 2, true);
+        const d = p * 4;
+        if (value === 0) {
+          rgba[d + 3] = 0;
+          continue;
+        }
+        const r5 = (value >>> 11) & 31;
+        const g6 = (value >>> 5) & 63;
+        const b5 = value & 31;
+        rgba[d] = (r5 << 3) | (r5 >>> 2);
+        rgba[d + 1] = (g6 << 2) | (g6 >>> 4);
+        rgba[d + 2] = (b5 << 3) | (b5 >>> 2);
+        rgba[d + 3] = 255;
+      }
+      return rgba;
+    }
+
     /**
-     * 把解析得到的 RGBA 数组绘制到 Canvas。
-     * Canvas 的内部像素尺寸与原图一致，CSS 只限制显示宽度，
-     * 因而不会改变解析数据本身。
+     * 解析 WZX：前 44 字节为头，count 位于偏移 44，偏移表从 48 开始。
+     * 此分支只检查索引表完整性，不把 WZX 偏移误当作像素数据。
      */
+    function parseWzx(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      if (arrayBuffer.byteLength < 48) {
+        throw new Error('WZX 文件不足 48 字节，无法读取 count@44。');
+      }
+      const count = view.getUint32(44, true);
+      if (count < 1 || count > 1000000) {
+        throw new Error('WZX count 超出允许范围：' + count);
+      }
+      const tableEnd = 48 + count * 4;
+      if (!Number.isSafeInteger(tableEnd) || tableEnd > arrayBuffer.byteLength) {
+        throw new Error('WZX 偏移表越界：count=' + count + '，需要结束偏移=' +
+          tableEnd + '，文件长度=' + arrayBuffer.byteLength);
+      }
+      const offsets = [];
+      for (let i = 0; i < Math.min(count, 5); i++) {
+        offsets.push(view.getUint32(48 + i * 4, true));
+      }
+      appendWilLog('wzx索引解析成功，图片数=' + count + '，需配合同名.wzl读取像素');
+      offsets.forEach((offset, i) => appendWilLog('WZX 索引 #' + i + '：WZL 偏移=' + offset));
+      return { type: 'WZX', count, offsets, images: [] };
+    }
+
+    /**
+     * WILI / 旧版无魔数解析：按需求中的 16 字节索引项读取前 5 张。
+     * 索引项为 offset(int32)、size(int32)、width/height/px/py(int16)。
+     * 图片像素从 offset 开始按 RGB565 读取。遇到单张图片越界只跳过该图，
+     * 不影响后续索引诊断。
+     */
+    function parseWilVariant(arrayBuffer, maxImages = 5) {
+      const view = new DataView(arrayBuffer);
+      if (arrayBuffer.byteLength < 4) throw new Error('文件不足 4 字节，无法读取魔数/count。');
+
+      const first = view.getUint32(0, true);
+      const isWili = first === 0x494C4957;
+      let count;
+      let indexStart;
+
+      if (isWili) {
+        if (arrayBuffer.byteLength < 8) throw new Error('命中 WILI，但文件不足 8 字节，无法读取 count@4。');
+        count = view.getUint32(4, true);
+        indexStart = 8;
+        appendWilLog('命中 WILI 变体，count=' + count);
+      } else if (first >= 1 && first <= 100000) {
+        count = first;
+        indexStart = 4;
+        appendWilLog('命中旧版无魔数格式，count=' + count, 'WARN');
+      } else {
+        appendWilLog('未知格式，请查看上方HEX', 'ERROR');
+        return { type: 'UNKNOWN', count: 0, images: [] };
+      }
+
+      if (!Number.isSafeInteger(count) || count < 1 || count > 1000000) {
+        throw new Error('图片数量异常：' + count);
+      }
+      const tableEnd = indexStart + count * 16;
+      if (!Number.isSafeInteger(tableEnd) || tableEnd > arrayBuffer.byteLength) {
+        throw new Error('16 字节索引表越界：count=' + count +
+          '，需要结束偏移=' + tableEnd + '，文件长度=' + arrayBuffer.byteLength);
+      }
+
+      const images = [];
+      const inspectCount = Math.min(count, maxImages);
+      for (let i = 0; i < inspectCount; i++) {
+        const p = indexStart + i * 16;
+        const offset = view.getInt32(p, true);
+        const size = view.getInt32(p + 4, true);
+        const width = view.getInt16(p + 8, true);
+        const height = view.getInt16(p + 10, true);
+        const px = view.getInt16(p + 12, true);
+        const py = view.getInt16(p + 14, true);
+
+        if (offset < 0 || size < 0 || width <= 0 || height <= 0 ||
+            width > 8192 || height > 8192) {
+          appendWilLog('图片 #' + i + ' 索引字段无效，跳过：offset=' + offset +
+            ' size=' + size + ' width=' + width + ' height=' + height, 'WARN');
+          continue;
+        }
+        const pixelBytes = width * height * 2;
+        if (!Number.isSafeInteger(pixelBytes) || pixelBytes > size ||
+            offset > arrayBuffer.byteLength || offset + pixelBytes > arrayBuffer.byteLength ||
+            offset + size > arrayBuffer.byteLength) {
+          appendWilLog('图片 #' + i + ' 偏移或像素区越界，跳过：offset=' + offset +
+            ' size=' + size + ' 需要像素字节=' + pixelBytes +
+            ' 文件长度=' + arrayBuffer.byteLength, 'WARN');
+          continue;
+        }
+
+        images.push({
+          index: i, offset, size, width, height, px, py,
+          rgba: decodeRgb565(view, offset, width, height)
+        });
+      }
+      return { type: isWili ? 'WILI' : 'LEGACY', count, indexStart, tableEnd, images };
+    }
+
+    /** 将解析成功的 RGBA 数据画到 Canvas，保留原始像素尺寸。 */
     function renderWilImages(parsed) {
       wilPreviewElement.replaceChildren();
-
-      if (parsed.images.length === 0) {
+      if (!parsed.images || parsed.images.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'wil-empty';
-        empty.textContent = '文件头有效，但没有可预览的图片索引项。';
+        empty.textContent = parsed.type === 'WZX'
+          ? 'WZX 索引已读取；需要配套同名 WZL 才能解码像素。'
+          : '没有可绘制的有效图片；请查看诊断日志。';
         wilPreviewElement.appendChild(empty);
         return;
       }
 
-      parsed.images.forEach((image) => {
+      parsed.images.forEach(image => {
         const card = document.createElement('div');
         card.className = 'wil-image-card';
-
         const canvas = document.createElement('canvas');
         canvas.width = image.width;
         canvas.height = image.height;
-
         const context = canvas.getContext('2d');
-        if (!context) {
-          throw new Error('浏览器无法创建 2D Canvas 上下文。');
-        }
-
-        // ImageData 接收 RGBA 顺序的 8 位数组；putImageData 将像素写入画布。
-        const imageData = new ImageData(image.rgba, image.width, image.height);
-        context.putImageData(imageData, 0, 0);
+        if (!context) throw new Error('浏览器无法创建 Canvas 2D 上下文。');
+        context.putImageData(new ImageData(image.rgba, image.width, image.height), 0, 0);
 
         const meta = document.createElement('div');
         meta.className = 'wil-image-meta';
-        meta.textContent =
-          '#' + image.index + ' · ' + image.width + '×' + image.height +
-          ' · Offset: ' + image.offset;
-
+        meta.textContent = '#' + image.index + ' · ' + image.width + '×' + image.height +
+          ' · Offset=' + image.offset + ' · Hot=' + image.px + ',' + image.py;
         card.append(canvas, meta);
         wilPreviewElement.appendChild(card);
       });
     }
 
-    // 由可见按钮触发文件选择；保留 input 的真实点击手势，兼容手机浏览器。
-    document.getElementById('chooseWil').addEventListener('click', () => {
-      wilPickerElement.click();
-    });
+    document.getElementById('chooseWil').addEventListener('click', () => wilPickerElement.click());
 
-    wilPickerElement.addEventListener('change', (event) => {
+    wilPickerElement.addEventListener('change', async event => {
       const file = event.target.files && event.target.files[0];
       if (!file) {
         appendWilLog('用户未选择文件。', 'WARN');
@@ -933,72 +904,47 @@
 
       resetWilPreview();
       wilFileNameElement.textContent = file.name;
-      appendWilLog('已选择文件：' + file.name + '，大小：' + file.size + ' 字节。');
+      try {
+        // 先将选中文件读入内存；读取完成后的第一项操作必须是 64 字节 HEX 转储。
+        const buffer = await file.arrayBuffer();
+        dumpFirst64Bytes(buffer);
 
-      // FileReader 在浏览器本地读取用户明确选择的文件，不会上传到服务器。
-      const reader = new FileReader();
+        // HEX 已输出，以下才允许判断扩展名、魔数、count 和索引表。
+        const extension = (file.name.split('.').pop() || '').toLowerCase();
+        appendWilLog('文件=' + file.name + '，大小=' + file.size + ' 字节。');
 
-      reader.onerror = () => {
-        appendWilLog('读取文件失败：' + (reader.error ? reader.error.message : '未知错误'), 'ERROR');
-      };
-
-      reader.onload = () => {
-        try {
-          if (!(reader.result instanceof ArrayBuffer)) {
-            throw new Error('FileReader 未返回 ArrayBuffer。');
-          }
-
-          appendWilLog('文件读取成功，ArrayBuffer 长度：' + reader.result.byteLength + ' 字节。');
-
-          // 只解析前 5 张图片，控制手机浏览器的 CPU 和内存开销。
-          const parsed = WILParser.parse(reader.result, 5);
-
-          appendWilLog('文件头解析完成；count=' + parsed.count +
-            '；头部长度=' + parsed.headerSize + ' 字节。');
-          appendWilLog('索引表长度: ' + parsed.indexTableBytes +
-            ' 字节；像素数据区起始位置: ' + parsed.dataStart + '。');
-
-          parsed.images.forEach((image) => {
-            appendWilLog(
-              '图片 #' + image.index + '：' + image.width + ' x ' +
-              image.height + '，Offset=' + image.offset +
-              '，Size=' + image.size + '，PX=' + image.px + '，PY=' + image.py
-            );
-          });
-
-          renderWilImages(parsed);
-          appendWilLog('预览完成：成功绘制 ' + parsed.images.length + ' 张图片。');
-          if (parsed.count > 5) {
-            appendWilLog('性能测试模式：文件共有 ' + parsed.count + ' 张，仅预览前 5 张。', 'WARN');
-          }
-        } catch (error) {
-          const errorText = String(error.message || error);
-          if (errorText.startsWith('无法识别的文件头格式，count 异常:')) {
-            appendWilLog(errorText, 'ERROR');
-          } else {
-            appendWilLog('解析失败：' + errorText, 'ERROR');
-          }
-
-          // 当 count 超限、索引表长度超过文件大小，或文件头无法识别时，
-          // 必须输出前 32 字节 Hex Dump。十六进制转储保留原始字节顺序，
-          // 便于人工确认 WILI 魔数、计数位置及是否存在额外头部字段。
-          if (
-            errorText.startsWith('无法识别的文件头格式，count 异常:') ||
-            errorText.startsWith('索引表长度超出文件范围：')
-          ) {
-            appendWilLog('Header Hex: ' + formatWilHeaderHex(reader.result), 'DEBUG');
-          }
-          const message = document.createElement('div');
-          message.className = 'wil-empty';
-          message.textContent = '无法按当前 RGB565 索引格式解析：' + error.message;
-          wilPreviewElement.replaceChildren(message);
+        let parsed;
+        if (extension === 'wzx') {
+          parsed = parseWzx(buffer);
+        } else if (extension === 'wil' || extension === 'wzl') {
+          parsed = parseWilVariant(buffer, 5);
+        } else {
+          appendWilLog('未知格式，请查看上方HEX', 'ERROR');
+          parsed = { type: 'UNKNOWN', count: 0, images: [] };
         }
-      };
 
-      reader.readAsArrayBuffer(file);
-
-      // 清空控件值，以便用户再次选择同一个文件时仍触发 change。
-      event.target.value = '';
+        if (parsed.type === 'UNKNOWN') {
+          wilPreviewElement.innerHTML = '<div class="wil-empty">未知格式，请查看上方 HEX 转储。</div>';
+          return;
+        }
+        if (parsed.type !== 'WZX') {
+          appendWilLog('索引解析结束：count=' + parsed.count +
+            '，有效预览图片=' + parsed.images.length + '。');
+        }
+        renderWilImages(parsed);
+        if (parsed.images && parsed.images.length > 0) {
+          appendWilLog('Canvas 绘制完成：' + parsed.images.length + ' 张。');
+        }
+      } catch (error) {
+        appendWilLog(error && error.message ? error.message : String(error), 'ERROR');
+        const empty = document.createElement('div');
+        empty.className = 'wil-empty';
+        empty.textContent = '解析停止，请根据上方 HEX 与错误日志检查文件结构。';
+        wilPreviewElement.replaceChildren(empty);
+      } finally {
+        // 清空选择器值，使用户可以再次选择同一个文件触发 change。
+        event.target.value = '';
+      }
     });
 
     /* =========================================================
