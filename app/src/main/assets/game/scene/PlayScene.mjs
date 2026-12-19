@@ -5,6 +5,7 @@ import { Scene } from './Scene.mjs';
 import { MapActor } from '../map/MapActor.mjs';
 import { ActorSprite } from '../actor/ActorSprite.mjs';
 import { getLib } from '../image/Images.mjs';
+import { MobileControls } from '../ui/MobileControls.mjs';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, MAPSURFACEHEIGHT } from '../core/config.mjs';
 
 // 8 方向映射（与服务器 Direction 一致）
@@ -218,6 +219,8 @@ export class PlayScene extends Scene {
         }
 
         this._buildHud();
+        this.mobileControls = new MobileControls(this);
+        this.mobileControls.mount();
         this._miniMapIndex = this.snapshot.miniMapIndex;
         this._loadMiniMapTexture(this._miniMapIndex);   // 小地图底图（mmap.wil）
         this._setDayBright(this.snapshot.dayBright);   // 昼夜时段图标
@@ -243,6 +246,8 @@ export class PlayScene extends Scene {
     //   聊天记录 (208, 470) 374×108（9 行 × 12px）；聊天输入框 (208, 581) 387×12
     //   地图名 (8, 580)
     async _buildHud() {
+        if (this.mobileControls) this.mobileControls.unmount();
+        this.mobileControls = null;
         const gui = this.manager.winManager.container;
         gui.innerHTML = '';
 
