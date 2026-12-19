@@ -52,6 +52,21 @@
       letter-spacing: 2px;
     }
 
+    .web-test-notice {
+      display: grid; gap: 7px; margin-top: 14px; padding: 12px;
+      text-align: left; border: 1px solid #76551d; border-radius: 7px;
+      background: rgba(48, 30, 8, .48); color: #d9c69a;
+      font-size: 12px; line-height: 1.65;
+    }
+    .web-test-notice strong { color: var(--gold); font-size: 13px; }
+    .web-test-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .web-test-actions button {
+      min-height: 34px; padding: 6px 12px; border: 1px solid #9a742a;
+      border-radius: 5px; background: #38240b; color: #ffe4a3;
+      font-size: 12px; font-weight: 700;
+    }
+    .web-test-actions small { color: #a88f63; font-size: 11px; }
+
     /* ==================== 顶部 Tab 导航 ==================== */
     .tabs {
       display: grid;
@@ -258,7 +273,12 @@
   <main class="app">
     <header>
       <h1>东夷蛮荒 控制台 v0.0.1</h1>
-      <div class="subtitle">MIR2 ANDROID ENGINE CONSOLE</div>
+      <div class="subtitle">MIR2 ANDROID ENGINE CONSOLE · WEB TEST</div>
+      <div class="web-test-notice" role="status">
+        <strong>网页热更新测试模式</strong>
+        <span>界面、浏览器本地文件读取、素材预览和日志可直接在手机浏览器验证；网页代码更新后刷新本页即可测试，无需重新安装 APK。</span>
+        <span class="web-test-actions"><button type="button" id="refreshWebTest">刷新测试页面</button><small>本模式不提供 Android SAF 持久授权或原生 OpenGL ES 验证。</small></span>
+      </div>
     </header>
 
     <!-- 四个主功能页签 -->
@@ -318,7 +338,7 @@
       </div>
       <div class="placeholder">
         <strong>服务管理（待开发）</strong><br>
-        当前页面仅作为控制台 UI 原型，不会启动或停止真实 M2 服务进程。
+        网页测试模式下此页仅展示配置 UI，不会启动或停止真实 M2 服务进程。
       </div>
     </section>
 
@@ -353,7 +373,7 @@
           <div class="wil-empty">选择一个符合当前解析布局的 .wil 文件后，图片会显示在这里。</div>
         </div>
       </div>
-      <p class="hint">当前解析模式：4 字节数量头 + 16 字节索引项 + RGB565 像素。只解析前 5 个索引项；文件仅在本机内存中处理。</p>
+      <p class="hint">当前预览器是临时 RGB565 测试解析布局（4 字节数量头 + 16 字节索引项），不是十周年 WZX/WZL 正式解析器。只预览前 5 项；文件仅在本机浏览器内存处理，不会上传。</p>
     </section>
 
     <footer>东夷蛮荒 · MIR2 Android Engine Console</footer>
@@ -438,6 +458,11 @@
 
     elements.tabs.forEach((button) => {
       button.addEventListener('click', () => switchTab(button.dataset.tab));
+    });
+
+    // 网页测试版刷新：重新载入当前部署页面，不清除已保存的本地配置。
+    document.getElementById('refreshWebTest').addEventListener('click', () => {
+      window.location.reload();
     });
 
     /* =========================================================
@@ -963,7 +988,7 @@
       loadSettings();
       appendLog(window.AndroidBridge
         ? '东夷蛮荒原生 Android 控制台已启动。'
-        : '当前运行于普通浏览器，目录授权能力受浏览器限制。');
+        : '网页测试模式已启动：可直接选择本机文件进行浏览器端测试；原生目录授权与 OpenGL ES 需在 Android 端验证。');
       appendLog('客户端与服务端目录授权由 Android 系统文件夹选择器管理。');
     });
   </script>
