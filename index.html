@@ -373,7 +373,7 @@
           <div class="wil-empty">选择一个符合当前解析布局的 .wil 文件后，图片会显示在这里。</div>
         </div>
       </div>
-      <p class="hint">当前为 WIL 文件头兼容测试：支持 WILI 魔数 + 4 字节数量，或旧版无魔数 4 字节数量；随后按 16 字节索引项读取前 5 张。像素区暂按 RGB565 测试布局绘制，并不代表已覆盖所有 WIL 变体。文件仅在本机浏览器内存处理，不会上传。</p>
+      <p class="hint">当前按 WILI 魔数/旧版无魔数探测文件头，随后按 16 字节索引项读取前 5 张，并按 RGB565 测试布局绘制。注意：成熟参考实现 pyq0109/mirgo 使用 5 字节标识、36 字节标题、调色板元数据及配套 WIX 偏移表；本页简化布局仍需用真实十周年文件验证，不能据此认定完整格式已破解。文件仅在本机浏览器内存处理，不会上传。</p>
     </section>
 
     <footer>东夷蛮荒 · MIR2 Android Engine Console</footer>
@@ -725,33 +725,27 @@
     }
 
     /**
-     * WILParser：解析本阶段约定的 WIL 文件头、16 字节索引表与 RGB565 测试像素。
+     * 输出文件头前 32 字节的十六进制转储。
+     * 只读取已由用户选入浏览器的文件内存，不会上传文件。
+     * 使用两位大写十六进制，并以空格分隔，方便对照十周年客户端头部。
+     */
+    function formatWilHeaderHex(arrayBuffer, maxBytes = 32) {
+      const bytes = new Uint8Array(arrayBuffer, 0, Math.min(arrayBuffer.byteLength, maxBytes));
+      return Array.from(bytes, (value) => value.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+    }
+
+    /**
+     * WILParser：按本轮指定的 WILI/旧版头探测规则读取 16 字节索引项，
+     * 并按当前网页测试约定将 RGB565 像素转为 RGBA。
      *
-     * 支持两种文件头：
-     * A. 带魔数格式：
-     *    偏移 0：4 字节 WILI 魔数（小端数值 0x494C4957）
-     *    偏移 4：4 字节图片总数 count
-     *    偏移 8：count 个 16 字节索引项
-     * B. 旧版无魔数格式：
-     *    偏移 0：4 字节图片总数 count
-     *    偏移 4：count 个 16 字节索引项
-     *
-     * 每个索引项 16 字节：
-     *   +0 Int32 Offset：像素数据在整个文件中的绝对起始位置
-     *   +4 Int32 Size：像素数据长度（字节）
-     *   +8 Int16 Width：图片宽度
-     *   +10 Int16 Height：图片高度
-     *   +12 Int16 PX：绘制 X 偏移
-     *   +14 Int16 PY：绘制 Y 偏移
-     *
-     * 重要：WILI 只用于识别本任务要求的文件头分支；RGB565 仍是当前测试绘制假设，
-     * 并不意味着所有官方 WIL 资源都采用此像素编码。
+     * 注意：这里实现的是用户指定的 8/4 字节简化索引布局。
+     * 已核对的成熟参考仓库 pyq0109/mirgo 的 internal/wil/wil.go
+     * 实际读取的是 5 字节标识、36 字节标题、图片数/调色板元数据，
+     * 并通过配套 WIX 读取偏移；其图片数据还有调色板 8bpp 与 16bpp 分支。
+     * 因此不能把本网页的 WILI+16 字节表布局宣称为已由该参考仓库验证的
+     * 十周年完整标准格式。此解析器当前用于检验用户提供的文件头假设。
      */
     class WILParser {
-      /**
-       * 接收 ArrayBuffer，识别魔数/旧版头，读取索引表并解析最多 maxImages 张图。
-       * 遇到无法识别的数量（大于 1,000,000）时抛出明确错误，调用处会写入日志并停止。
-       */
       static parse(arrayBuffer, maxImages = 5) {
         if (!(arrayBuffer instanceof ArrayBuffer)) {
           throw new TypeError('输入不是有效的 ArrayBuffer。');
@@ -762,11 +756,7 @@
           throw new Error('文件不足 4 字节，无法读取文件头。');
         }
 
-        // DataView 可按指定字节序读取二进制整数，不受手机 CPU 字节序影响。
         const view = new DataView(arrayBuffer);
-
-        // 第一步：先读取文件开头 4 字节。这里使用无符号小端整数，
-        // 便于与 0x494C4957 进行精确比较，也能把异常的大数识别出来。
         const firstValue = view.getUint32(0, true);
         const WILI_MAGIC = 0x494C4957;
 
@@ -774,61 +764,59 @@
         let headerSize;
         let magicDetected = false;
 
-        // 第二步：魔数优先判断。
-        // 0x494C4957 按小端字节排列时，文件中的四个字节是：
-        // 57 49 4C 49，即 ASCII 字符串 "WILI"。
-        // 命中后，开头这 4 字节是标识，不是图片数量；
-        // 因此必须跳过它，并从偏移 4 再读取真正的 count。
+        // 魔数优先：文件字节 57 49 4C 49 即 ASCII "WILI"。
+        // DataView 按小端读取时，其数值为 0x494C4957。
+        // 命中后前 4 字节仅是文件标识，必须从偏移 4 读取 count。
         if (firstValue === WILI_MAGIC) {
-          magicDetected = true;
           if (byteLength < 8) {
-            throw new Error('检测到 WILI 魔数，但文件不足 8 字节，无法读取后续图片数量。');
+            throw new Error('检测到 WILI 魔数，但文件不足 8 字节，无法读取图片数量。');
           }
-
-          // WILI 魔数后的下一个 4 字节才是真正的图片总数。
+          magicDetected = true;
           count = view.getUint32(4, true);
           headerSize = 8;
-          appendWilLog('检测到 WILI 魔数（0x494C4957 / "WILI"），已跳过前 4 字节标识。');
         } else if (firstValue < 1000000) {
-          // 兼容旧版无魔数文件：若开头 4 字节本身是合理数量，
-          // 就把它直接作为 count，索引表从偏移 4 开始。
+          // 未命中魔数且开头整数小于 1,000,000，按旧版无魔数头处理。
+          // 旧版 count 位于偏移 0，索引表紧接在偏移 4。
           count = firstValue;
           headerSize = 4;
-          appendWilLog('未检测到 WILI 魔数，按旧版无魔数文件头处理。', 'WARN');
         } else {
-          // 既不是 WILI 魔数，也不是合理数量，不能继续把它当作 count。
+          // 第一个整数既不是 WILI，也不是合理数量，禁止继续猜测索引位置。
           throw new Error('无法识别的文件头格式，count 异常: ' + firstValue);
         }
 
-        // 第三步：对最终 count 再做统一范围检查。
-        // 本阶段将 1,000,000 作为合理图片数量上限，超过即停止解析。
-        if (count > 1000000) {
+        // 统一校验数量上限。使用安全整数运算，防止恶意文件造成溢出或超大循环。
+        if (!Number.isSafeInteger(count) || count > 1000000) {
           throw new Error('无法识别的文件头格式，count 异常: ' + count);
         }
 
-        appendWilLog('最终确定的 count：' + count + '；文件头长度：' + headerSize + ' 字节。');
-
-        // 每个索引项固定 16 字节。根据头部类型计算索引表末尾，
-        // 避免带 WILI 魔数时仍从错误的偏移 4 读取索引数据。
+        // 每个索引项固定 16 字节。带魔数头需要 8 + count*16；
+        // 旧版头需要 4 + count*16。此处用实际 headerSize 计算，
+        // 避免旧版格式被错误地多算 4 字节。
         const indexTableBytes = count * 16;
-        const dataStart = headerSize + indexTableBytes;
-
-        if (!Number.isSafeInteger(indexTableBytes) || dataStart > byteLength) {
+        const indexTableEnd = headerSize + indexTableBytes;
+        if (!Number.isSafeInteger(indexTableEnd) || indexTableEnd > byteLength) {
           throw new Error(
             '索引表长度超出文件范围：count=' + count +
-            '，需要至少 ' + dataStart + ' 字节，实际只有 ' + byteLength + ' 字节。'
+            '，索引表结束偏移=' + indexTableEnd +
+            '，文件总大小=' + byteLength + ' 字节。'
           );
         }
+
+        if (magicDetected) {
+          appendWilLog('检测到十周年 WILI 格式，图片总数: ' + count);
+        } else {
+          appendWilLog('检测到旧版无魔数格式，图片总数: ' + count, 'WARN');
+        }
+        appendWilLog('索引表起始偏移: ' + headerSize + '；索引表长度: ' +
+          indexTableBytes + ' 字节；索引表结束偏移: ' + indexTableEnd + '。');
 
         const parseCount = Math.min(count, Math.max(0, maxImages));
         const images = [];
 
         for (let i = 0; i < parseCount; i++) {
-          // 第 i 张图片索引项起点 = 文件头长度 + i * 16。
           const indexOffset = headerSize + i * 16;
 
-          // 每项依次读取 Offset、Size、Width、Height、PX、PY。
-          // 所有多字节字段均显式使用 true，确保按小端序读取。
+          // 16 字节索引项：Offset(4)、Size(4)、Width(2)、Height(2)、PX(2)、PY(2)。
           const offset = view.getInt32(indexOffset, true);
           const size = view.getInt32(indexOffset + 4, true);
           const width = view.getInt16(indexOffset + 8, true);
@@ -836,14 +824,14 @@
           const px = view.getInt16(indexOffset + 12, true);
           const py = view.getInt16(indexOffset + 14, true);
 
-          if (offset < dataStart || size < 0 || width <= 0 || height <= 0) {
+          if (offset < indexTableEnd || size < 0 || width <= 0 || height <= 0) {
             throw new Error(
               '第 ' + i + ' 张图片索引无效：Offset=' + offset +
               '，Size=' + size + '，Width=' + width + '，Height=' + height + '。'
             );
           }
 
-          // 当前测试像素格式按 RGB565 处理，每像素 2 字节。
+          // RGB565 每像素 2 字节；尺寸与索引声明长度都必须落在文件范围内。
           const pixelBytes = width * height * 2;
           if (!Number.isSafeInteger(pixelBytes) || pixelBytes > size) {
             throw new Error(
@@ -851,8 +839,6 @@
               ' 字节，但索引 Size 只有 ' + size + ' 字节。'
             );
           }
-
-          // Offset 为文件内绝对偏移；同时验证数据区和索引声明的 Size 均不越界。
           if (offset + pixelBytes > byteLength || offset + size > byteLength) {
             throw new Error(
               '第 ' + i + ' 张图片像素区超出文件末尾：Offset=' +
@@ -861,48 +847,30 @@
           }
 
           const rgba = new Uint8ClampedArray(width * height * 4);
-
-          // 逐像素解码 RGB565 测试数据，生成 Canvas 可用的 RGBA 数组。
           for (let pixelIndex = 0; pixelIndex < width * height; pixelIndex++) {
-            const pixelByteOffset = offset + pixelIndex * 2;
-            const pixel = view.getUint16(pixelByteOffset, true);
+            const pixel = view.getUint16(offset + pixelIndex * 2, true);
             const rgbaOffset = pixelIndex * 4;
 
-            if (pixel === 0x0000) {
-              // 当前测试约定 0x0000 为透明色。
-              rgba[rgbaOffset] = 0;
-              rgba[rgbaOffset + 1] = 0;
-              rgba[rgbaOffset + 2] = 0;
+            // 当前预览约定 0x0000 为透明色，其余 RGB565 转换成 8 位 RGBA。
+            if (pixel === 0) {
               rgba[rgbaOffset + 3] = 0;
             } else {
               const red5 = (pixel >> 11) & 0x1F;
               const green6 = (pixel >> 5) & 0x3F;
               const blue5 = pixel & 0x1F;
-
-              // 将 5/6/5 位颜色分量扩展到 8 位通道。
-              const red8 = (red5 << 3) | (red5 >> 2);
-              const green8 = (green6 << 2) | (green6 >> 4);
-              const blue8 = (blue5 << 3) | (blue5 >> 2);
-
-              rgba[rgbaOffset] = red8;
-              rgba[rgbaOffset + 1] = green8;
-              rgba[rgbaOffset + 2] = blue8;
+              rgba[rgbaOffset] = (red5 << 3) | (red5 >> 2);
+              rgba[rgbaOffset + 1] = (green6 << 2) | (green6 >> 4);
+              rgba[rgbaOffset + 2] = (blue5 << 3) | (blue5 >> 2);
               rgba[rgbaOffset + 3] = 255;
             }
           }
 
-          images.push({
-            index: i, offset, size, width, height, px, py, rgba
-          });
+          images.push({ index: i, offset, size, width, height, px, py, rgba });
         }
 
         return {
-          count,
-          magicDetected,
-          headerSize,
-          indexTableBytes,
-          dataStart,
-          images
+          count, magicDetected, headerSize,
+          indexTableBytes, dataStart: indexTableEnd, images
         };
       }
     }
@@ -985,9 +953,8 @@
           // 只解析前 5 张图片，控制手机浏览器的 CPU 和内存开销。
           const parsed = WILParser.parse(reader.result, 5);
 
-          appendWilLog('文件头读取成功，图片总数 count: ' + parsed.count);
-          appendWilLog('文件头类型: ' + (parsed.magicDetected ? 'WILI 魔数格式' : '旧版无魔数格式') +
-            '；头部长度: ' + parsed.headerSize + ' 字节。');
+          appendWilLog('文件头解析完成；count=' + parsed.count +
+            '；头部长度=' + parsed.headerSize + ' 字节。');
           appendWilLog('索引表长度: ' + parsed.indexTableBytes +
             ' 字节；像素数据区起始位置: ' + parsed.dataStart + '。');
 
@@ -1005,13 +972,21 @@
             appendWilLog('性能测试模式：文件共有 ' + parsed.count + ' 张，仅预览前 5 张。', 'WARN');
           }
         } catch (error) {
-          // 文件头数量异常时，按需求输出不带额外前缀的标准错误行，
-          // 这样日志区会准确显示：
-          // [ERROR] 无法识别的文件头格式，count 异常: XXX
-          if (String(error.message).startsWith('无法识别的文件头格式，count 异常:')) {
-            appendWilLog(error.message, 'ERROR');
+          const errorText = String(error.message || error);
+          if (errorText.startsWith('无法识别的文件头格式，count 异常:')) {
+            appendWilLog(errorText, 'ERROR');
           } else {
-            appendWilLog('解析失败：' + error.message, 'ERROR');
+            appendWilLog('解析失败：' + errorText, 'ERROR');
+          }
+
+          // 当 count 超限、索引表长度超过文件大小，或文件头无法识别时，
+          // 必须输出前 32 字节 Hex Dump。十六进制转储保留原始字节顺序，
+          // 便于人工确认 WILI 魔数、计数位置及是否存在额外头部字段。
+          if (
+            errorText.startsWith('无法识别的文件头格式，count 异常:') ||
+            errorText.startsWith('索引表长度超出文件范围：')
+          ) {
+            appendWilLog('Header Hex: ' + formatWilHeaderHex(reader.result), 'DEBUG');
           }
           const message = document.createElement('div');
           message.className = 'wil-empty';
