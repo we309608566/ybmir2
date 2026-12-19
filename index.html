@@ -252,7 +252,7 @@
           <input id="mir2Directory" type="text" value="mir2" readonly placeholder="mir2">
           <button class="action-button choose-button" id="chooseMir2" type="button">选择文件夹</button>
         </div>
-        <p class="hint">选择包含客户端 data、map、wav 等资源的 mir2 根目录。</p>
+        <p class="hint">点击后由 Android 系统文件夹选择器申请授权。建议选择包含 data、map、wav 的 mir2 根目录。</p>
       </div>
 
       <div class="form-group">
@@ -261,7 +261,7 @@
           <input id="mirserverDirectory" type="text" value="mir2/mirserver" readonly placeholder="mir2/mirserver">
           <button class="action-button choose-button" id="chooseMirserver" type="button">选择文件夹</button>
         </div>
-        <p class="hint">选择服务端资源根目录。浏览器只记录目录名称，不会上传文件。</p>
+        <p class="hint">选择服务端资源根目录。授权后应用可读取该目录内容，不会上传文件。</p>
       </div>
 
       <div class="button-row">
@@ -449,12 +449,52 @@
 
     // 可见按钮只负责触发对应隐藏 input 的点击。
     document.getElementById('chooseMir2').addEventListener('click', () => {
-      elements.mir2Picker.click();
+      if (window.AndroidBridge && typeof AndroidBridge.chooseDirectory === 'function') {
+        AndroidBridge.chooseDirectory('client');
+      } else {
+        elements.mir2Picker.click();
+      }
     });
 
     document.getElementById('chooseMirserver').addEventListener('click', () => {
-      elements.mirserverPicker.click();
+      if (window.AndroidBridge && typeof AndroidBridge.chooseDirectory === 'function') {
+        AndroidBridge.chooseDirectory('server');
+      } else {
+        elements.mirserverPicker.click();
+      }
     });
+
+    /**
+     * Android 原生 SAF 目录选择结果回调。
+     * 原生层已经取得并持久化系统授权；网页只负责显示检查结果。
+     */
+    window.onNativeDirectoryResult = function (result) {
+      if (!result) return;
+      if (!result.success) {
+        appendLog((result.label || '目录') + '授权失败：' + (result.message || '用户取消或系统拒绝。'), 'WARN');
+        return;
+      }
+
+      const target = result.purpose === 'client'
+        ? elements.mir2Directory
+        : elements.mirserverDirectory;
+      target.value = result.displayName || (result.purpose === 'client' ? 'mir2' : 'mirserver');
+
+      if (result.purpose === 'client') {
+        const required = ['data', 'map', 'wav'];
+        const found = (result.children || []).map(name => String(name).toLowerCase());
+        const missing = required.filter(name => !found.includes(name));
+        if (missing.length) {
+          appendLog('客户端目录已授权，但缺少子目录：' + missing.join('、') + '。请确认选择的是 mir2 根目录。', 'WARN');
+        } else {
+          appendLog('客户端目录授权成功，data、map、wav 目录检查通过。');
+        }
+      } else {
+        appendLog('服务端目录授权成功，可读取根目录内容；检测到 ' +
+          (result.childCount || 0) + ' 个直接子项。');
+      }
+      appendLog((result.label || '目录') + '已取得 Android 持久读取授权。');
+    };
 
     // change 事件在用户完成目录选择后触发。
     elements.mir2Picker.addEventListener('change', (event) => {
@@ -487,6 +527,21 @@
      */
     function loadSettings() {
       try {
+        // 原生 App 优先从 Android 持久授权记录恢复目录 URI。
+        if (window.AndroidBridge && typeof AndroidBridge.getSavedDirectories === 'function') {
+          const nativeText = AndroidBridge.getSavedDirectories();
+          if (nativeText) {
+            const nativeConfig = JSON.parse(nativeText);
+            if (nativeConfig.client && nativeConfig.client.displayName) {
+              elements.mir2Directory.value = nativeConfig.client.displayName;
+              appendLog('已恢复客户端目录系统授权：' + nativeConfig.client.displayName);
+            }
+            if (nativeConfig.server && nativeConfig.server.displayName) {
+              elements.mirserverDirectory.value = nativeConfig.server.displayName;
+              appendLog('已恢复服务端目录系统授权：' + nativeConfig.server.displayName);
+            }
+          }
+        }
         const savedText = localStorage.getItem(STORAGE_KEY);
         if (!savedText) {
           elements.serverAddress.value = '127.0.0.1';
@@ -537,6 +592,9 @@
 
       try {
         localStorage.removeItem(STORAGE_KEY);
+        if (window.AndroidBridge && typeof AndroidBridge.clearSavedDirectories === 'function') {
+          AndroidBridge.clearSavedDirectories();
+        }
       } catch (error) {
         appendLog('清除本地配置时发生错误：' + error.message, 'ERROR');
       }
@@ -562,8 +620,10 @@
     // DOMContentLoaded 确保所有页面元素都已创建，再读取配置并写入启动日志。
     document.addEventListener('DOMContentLoaded', () => {
       loadSettings();
-      appendLog('东夷蛮荒控制台已启动，当前为前端配置原型。');
-      appendLog('提示：目录选择结果仅在本次页面会话中可用于统计文件数量。');
+      appendLog(window.AndroidBridge
+        ? '东夷蛮荒原生 Android 控制台已启动。'
+        : '当前运行于普通浏览器，目录授权能力受浏览器限制。');
+      appendLog('客户端与服务端目录授权由 Android 系统文件夹选择器管理。');
     });
   </script>
 </body>
