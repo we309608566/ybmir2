@@ -1,4 +1,4 @@
-name: Deploy MIR2 Console Preview
+name: Deploy MIR2 Web Test
 
 on:
   push:
@@ -27,13 +27,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate web test page
+        run: |
+          test -s index.html
+          grep -q 'WEB TEST' index.html
+          grep -q 'refreshWebTest' index.html
+
+      - name: Prepare isolated web artifact
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          touch _site/.nojekyll
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
 
       - name: Deploy website
         id: deployment
