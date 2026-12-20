@@ -26,8 +26,8 @@ class Mir2JoystickComponent extends JoystickComponent {
         );
 
   /// 八方向枚举来自 Flame；方向向量取自 relativeDelta，不创建 Vector2。
-  double get inputX => relativeDelta.x;
-  double get inputY => relativeDelta.y;
+  double get inputX => delta.x / knobRadius;
+  double get inputY => delta.y / knobRadius;
 
   bool get isRunning => isDragged && intensity >= 0.95;
 }
