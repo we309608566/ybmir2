@@ -1,9 +1,9 @@
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
+import 'package:flame/components.dart';
 import 'package:flutter/painting.dart';
 
-import '../core/map_parser.dart';
 import 'renderers/game_painter.dart';
 import 'texture_cache.dart';
 import 'world_data.dart';
@@ -91,7 +91,7 @@ class Ybmir2Game extends Game {
   }
 
   @override
-  void onGameResize(ui.Vector2 size) {
+  void onGameResize(Vector2 size) {
     super.onGameResize(size);
     _viewportWidth = size.x;
     _viewportHeight = size.y;
@@ -101,6 +101,7 @@ class Ybmir2Game extends Game {
   void setCamera(double x, double y) {
     cameraX = x;
     cameraY = y;
+    if (_loaded) _painter.updateCamera(x, y);
   }
 
   @override
