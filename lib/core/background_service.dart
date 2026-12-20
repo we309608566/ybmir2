@@ -39,7 +39,7 @@ class YbMir2BackgroundService {
           showNotification: false,
           playSound: false,
         ),
-        foregroundTaskOptions: ForegroundTaskOptions(
+        foregroundTaskOptions: const ForegroundTaskOptions(
           interval: 5000,
           isOnceEvent: false,
           autoRunOnBoot: false,
