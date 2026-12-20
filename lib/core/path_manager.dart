@@ -37,10 +37,10 @@ class PathManager {
     final normalized = configuredPath.replaceAll('\\', '/');
     final lower = normalized.toLowerCase();
     if (lower.endsWith('/myserver')) {
-      final sibling = normalized.substring(0, normalized.length - 8) + 'MirServer';
+      final sibling = '${normalized.substring(0, normalized.length - 8)}MirServer';
       if (await Directory(sibling).exists()) return sibling;
     } else if (lower.endsWith('/mirserver')) {
-      final sibling = normalized.substring(0, normalized.length - 9) + 'myserver';
+      final sibling = '${normalized.substring(0, normalized.length - 9)}myserver';
       if (await Directory(sibling).exists()) return sibling;
     }
     return configuredPath;
