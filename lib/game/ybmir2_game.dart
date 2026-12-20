@@ -38,6 +38,7 @@ class YbMir2Game extends FlameGame<World> {
   GamePainter? _painter;
   Mir2JoystickComponent? _joystick;
   AttackButton? _attackButton;
+  _WorldCanvasComponent? _worldCanvas;
 
   double cameraX = 0;
   double cameraY = 0;
@@ -87,9 +88,11 @@ class YbMir2Game extends FlameGame<World> {
       maxDrawCommands: maxDrawCommands,
     );
 
+    _worldCanvas = _WorldCanvasComponent(this);
     _joystick = Mir2JoystickComponent();
     _attackButton = AttackButton(onAttack: _triggerPlayerAttack);
-    // HUD 控件挂在 Camera viewport，跟随屏幕边缘而不是地图相机移动。
+    // 世界绘制器与 HUD 都挂在 viewport：负优先级先画地图，之后画摇杆和按钮。
+    camera.viewport.add(_worldCanvas!);
     camera.viewport.add(_joystick!);
     camera.viewport.add(_attackButton!);
     _loaded = true;
@@ -227,11 +230,14 @@ class YbMir2Game extends FlameGame<World> {
 
   @override
   void render(Canvas canvas) {
-    if (_loaded && _viewportWidth > 0 && _viewportHeight > 0) {
-      _painter!.paint(canvas, _viewportSize);
-    }
-    // HUD 组件在世界画面之后绘制，确保摇杆和攻击按钮始终位于最上层。
+    // 世界绘制和 HUD 均由 Camera viewport 的组件优先级排序完成。
     super.render(canvas);
+  }
+
+  void _paintWorld(Canvas canvas) {
+    if (_loaded && _viewportWidth > 0 && _viewportHeight > 0) {
+      _painter?.paint(canvas, _viewportSize);
+    }
   }
 
   @override
@@ -293,8 +299,22 @@ class YbMir2Game extends FlameGame<World> {
     _painter = null;
     _joystick = null;
     _attackButton = null;
+    _worldCanvas = null;
     worldData = null;
     _loaded = false;
     super.onRemove();
+  }
+}
+
+
+/// 只负责调用单一 GamePainter；作为 viewport 子组件，priority=-100 确保先于 HUD。
+class _WorldCanvasComponent extends Component {
+  _WorldCanvasComponent(this.owner) : super(priority: -100);
+
+  final YbMir2Game owner;
+
+  @override
+  void render(Canvas canvas) {
+    owner._paintWorld(canvas);
   }
 }
