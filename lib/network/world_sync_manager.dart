@@ -97,9 +97,11 @@ class WorldSyncManager {
   int _certification = 0;
   int _clientVersionNumber = 0;
   int _runLoginCode = 0;
+  int? _localServerActorId;
   bool _credentialsReady = false;
   bool _manualDisconnect = false;
 
+  int? get localServerActorId => _localServerActorId;
   int get remoteActorCount => _actorsById.length;
   int get interpolationCount => _interpolators.length;
 
@@ -348,6 +350,7 @@ class WorldSyncManager {
         break;
       case 50: // SM_LOGON: game-server login accepted; header is id/x/y/dir.
         if (_route == _LegacyRoute.gameGate) {
+          _localServerActorId = packet.recog;
           localPlayer.worldPos.setValues(
             packet.param * legacyTileWidth,
             packet.tag * legacyTileHeight,
@@ -402,7 +405,7 @@ class WorldSyncManager {
       packetId == 13; // SM_RUN
 
   void _applySnapshot(ActorSnapshot snapshot) {
-    if (snapshot.actorId == localPlayer.actorId) {
+    if (snapshot.actorId == (_localServerActorId ?? localPlayer.actorId)) {
       localPlayer.worldPos.setFrom(snapshot.position);
       if (snapshot.direction != null) localPlayer.dir = snapshot.direction!;
       if (snapshot.isWalking != null) {
