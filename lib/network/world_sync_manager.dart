@@ -373,11 +373,13 @@ class WorldSyncManager {
         final actor = packet.recog == (_localServerActorId ?? localPlayer.actorId)
             ? localPlayer
             : _actorsById[packet.recog];
-        actor?.state.setActive(
-          ActorStatus.attack,
-          true,
-          duration: actor.attackSpeed,
-        );
+        if (actor != null) {
+          actor.state.setActive(
+            ActorStatus.attack,
+            true,
+            duration: actor.attackSpeed,
+          );
+        }
         break;
       case 501:
       case 502:
