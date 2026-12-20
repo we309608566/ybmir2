@@ -100,10 +100,10 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => OriginalLoginPage(
+          builder: (loginContext) => OriginalLoginPage(
             prguseWil: pair.wil.path,
             prguseWix: pair.wix.path,
-            onLogin: () => Navigator.of(context).push(
+            onLogin: () => Navigator.of(loginContext).push(
               MaterialPageRoute<void>(
                 builder: (context) => CharacterSelectPage(
                   onEnterGame: () => Navigator.of(context).push(
