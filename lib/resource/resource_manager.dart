@@ -395,7 +395,7 @@ Map<String, Object?> _readWilMetadata(String requestedPath) {
       return <String, Object?>{'ok': false, 'error': 'WIX/WIL frame count mismatch: $indexCount/$count'};
     }
     // Classic WIX without VerFlag rewinds the four bytes read as that field.
-    final offsetsStart = countOffset + 4 + (!isIIndex && version == 0 ? 4 : 0);
+    final offsetsStart = countOffset + 4 + (!isIIndex && version == 1 ? 0 : 4);
     final offsetsLength = count * 4;
     if (offsetsStart + offsetsLength > wixLength) return <String, Object?>{'ok': false, 'error': 'WIX offsets truncated'};
     final offsetBytes = _readAt(wix, offsetsStart, offsetsLength);
