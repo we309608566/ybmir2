@@ -1,5 +1,6 @@
 import 'package:flame/components.dart';
 import 'package:flame/sprite.dart';
+import 'package:flutter/painting.dart';
 
 import '../texture_cache.dart';
 
