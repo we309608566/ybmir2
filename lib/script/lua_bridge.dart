@@ -18,6 +18,7 @@ class LuaBridge {
   ReceivePort? _receivePort;
   Isolate? _isolate;
   SendPort? _commandPort;
+  Future<void>? _startingWorker;
   int _nextRequestId = 1;
   int _localPlayerId = 0;
   int loadedProtocolVersion = defaultProtocolVersion;
@@ -90,8 +91,12 @@ class LuaBridge {
     }
   }
 
-  Future<void> _ensureWorker() async {
-    if (_isolate != null && _commandPort != null) return;
+  Future<void> _ensureWorker() {
+    if (_isolate != null && _commandPort != null) return Future<void>.value();
+    return _startingWorker ??= _startWorker().whenComplete(() { _startingWorker = null; });
+  }
+
+  Future<void> _startWorker() async {
     final receive = ReceivePort();
     final ready = Completer<SendPort>();
     _receivePort = receive;
