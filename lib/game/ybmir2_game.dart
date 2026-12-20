@@ -30,6 +30,7 @@ class Ybmir2Game extends Game {
   double cameraY = 0;
   double _viewportWidth = 0;
   double _viewportHeight = 0;
+  ui.Size _viewportSize = ui.Size.zero;
   bool _loaded = false;
 
   late final GamePainter _painter = GamePainter(
@@ -47,10 +48,10 @@ class Ybmir2Game extends Game {
   @override
   Future<void> onLoad() async {
     final map = world.map;
-    final minX = (cameraX - 16).floor().clamp(0, map.width - 1);
-    final maxX = (cameraX + 16).ceil().clamp(0, map.width - 1);
-    final minY = (cameraY - 12).floor().clamp(0, map.height - 1);
-    final maxY = (cameraY + 12).ceil().clamp(0, map.height - 1);
+    final minX = (cameraX - 16).floor().clamp(0, map.width - 1).toInt();
+    final maxX = (cameraX + 16).ceil().clamp(0, map.width - 1).toInt();
+    final minY = (cameraY - 12).floor().clamp(0, map.height - 1).toInt();
+    final maxY = (cameraY + 12).ceil().clamp(0, map.height - 1).toInt();
 
     // 初始化阶段允许集合分配；异步解码由 WilParser 的后台 Isolate 执行。
     final required = <int>{};
@@ -87,7 +88,7 @@ class Ybmir2Game extends Game {
   @override
   void render(ui.Canvas canvas) {
     if (!_loaded || _viewportWidth <= 0 || _viewportHeight <= 0) return;
-    _painter.paint(canvas, ui.Size(_viewportWidth, _viewportHeight));
+    _painter.paint(canvas, _viewportSize);
   }
 
   @override
@@ -95,6 +96,7 @@ class Ybmir2Game extends Game {
     super.onGameResize(size);
     _viewportWidth = size.x;
     _viewportHeight = size.y;
+    _viewportSize = ui.Size(size.x, size.y);
   }
 
   /// 相机跟随目标。由输入/控制层调用，不在 render 中创建对象。
