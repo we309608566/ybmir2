@@ -125,7 +125,7 @@ void _networkIsolateMain(SendPort mainPort) {
 
   void scheduleReconnect() {
     if (disposed || !autoReconnect || reconnectTimer != null) return;
-    final seconds = (1 << retryAttempt.clamp(0, 5)).clamp(1, 30).toInt();
+    final seconds = (1 << retryAttempt.clamp(0, 5).toInt()).clamp(1, 30).toInt();
     retryAttempt = (retryAttempt + 1).clamp(0, 5).toInt();
     emitState('disconnected');
     reconnectTimer = Timer(Duration(seconds: seconds), () {
