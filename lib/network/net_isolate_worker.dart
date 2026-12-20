@@ -115,6 +115,10 @@ void _networkIsolateMain(SendPort mainPort) {
   final input = <int>[];
   Timer? reconnectTimer;
 
+  late Future<void> Function() connectSocket;
+  late void Function() dropSocket;
+  late void Function(List<int>) consumeBytes;
+
   void emitState(String state) {
     mainPort.send(<String, Object>{'type': 'state', 'value': state});
   }
@@ -125,16 +129,18 @@ void _networkIsolateMain(SendPort mainPort) {
 
   void scheduleReconnect() {
     if (disposed || !autoReconnect || reconnectTimer != null) return;
-    final seconds = (1 << retryAttempt.clamp(0, 5).toInt()).clamp(1, 30).toInt();
+    final seconds = (1 << retryAttempt.clamp(0, 5).toInt())
+        .clamp(1, 30)
+        .toInt();
     retryAttempt = (retryAttempt + 1).clamp(0, 5).toInt();
     emitState('disconnected');
     reconnectTimer = Timer(Duration(seconds: seconds), () {
       reconnectTimer = null;
-      _connect();
+      connectSocket();
     });
   }
 
-  void _dropSocket() {
+  void dropSocketImpl() {
     final old = socket;
     socket = null;
     input.clear();
@@ -142,7 +148,7 @@ void _networkIsolateMain(SendPort mainPort) {
     if (!disposed) scheduleReconnect();
   }
 
-  void _consume(List<int> bytes) {
+  void consumeBytesImpl(List<int> bytes) {
     for (final byte in bytes) {
       if (byte == 0x2a) {
         socket?.add(const <int>[0x2a]);
@@ -152,7 +158,7 @@ void _networkIsolateMain(SendPort mainPort) {
     }
     if (input.length > 64 * 1024) {
       warn('Protocol receive buffer exceeded 64 KiB; dropping connection');
-      _dropSocket();
+      dropSocket();
       return;
     }
 
@@ -195,7 +201,7 @@ void _networkIsolateMain(SendPort mainPort) {
     }
   }
 
-  Future<void> _connect() async {
+  Future<void> connectSocketImpl() async {
     if (disposed || connecting || socket != null || host.isEmpty || port == 0) {
       return;
     }
@@ -216,12 +222,12 @@ void _networkIsolateMain(SendPort mainPort) {
       input.clear();
       emitState('connected');
       connected.listen(
-        _consume,
+        consumeBytes,
         onError: (Object error, StackTrace stack) {
           warn('TCP receive error: $error');
-          _dropSocket();
+          dropSocket();
         },
-        onDone: _dropSocket,
+        onDone: dropSocket,
         cancelOnError: true,
       );
     } catch (error) {
@@ -244,9 +250,13 @@ void _networkIsolateMain(SendPort mainPort) {
       if (sendSequence > 9) sendSequence = 1;
     } catch (error) {
       warn('TCP send failed: $error');
-      _dropSocket();
+      dropSocket();
     }
   }
+
+  dropSocket = dropSocketImpl;
+  consumeBytes = consumeBytesImpl;
+  connectSocket = connectSocketImpl;
 
   commands.listen((dynamic command) {
     if (command is! Map) return;
@@ -258,7 +268,7 @@ void _networkIsolateMain(SendPort mainPort) {
         disposed = false;
         reconnectTimer?.cancel();
         reconnectTimer = null;
-        _connect();
+        connectSocket();
         break;
       case 'send':
         sendText(command['payload'] as String);
@@ -267,7 +277,7 @@ void _networkIsolateMain(SendPort mainPort) {
         autoReconnect = false;
         reconnectTimer?.cancel();
         reconnectTimer = null;
-        _dropSocket();
+        dropSocket();
         emitState('disconnected');
         break;
       case 'dispose':
