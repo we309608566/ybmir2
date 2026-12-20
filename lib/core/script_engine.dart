@@ -74,9 +74,7 @@ class ScriptEngine {
     final baseTop = state.getTop();
 
     try {
-      if (!state.isFunction(state.getGlobal(funcName).index == -1 ? -1 : -1)) {
-        // getGlobal 已将函数压栈；下面的 isFunction 检查保持明确。
-      }
+      state.getGlobal(funcName);
       if (!state.isFunction(-1)) {
         throw ScriptEngineException('Lua 函数不存在：$funcName');
       }
@@ -167,7 +165,7 @@ class ScriptEngine {
   }
 
   void dispose() {
-    _state?.close();
+    // LuaDardoPlus 的 LuaState 生命周期由 Dart GC 回收；此处释放引用。
     _state = null;
     _initialized = false;
   }
