@@ -22,9 +22,10 @@ void main() {
       expect(state.isAttack, isTrue);
       expect(state.animationPriority, ActorStatus.attack);
       state.tick(0.6);
+      expect(state.isAttack, isFalse);
       expect(state.attackTimer, 0);
       expect(state.hurtTimer, closeTo(0.4, 0.0001));
-      expect(state.animationPriority, ActorStatus.attack);
+      expect(state.animationPriority, ActorStatus.hurt);
     });
   });
 
