@@ -10,7 +10,6 @@ typedef LuaHostEventCallback = void Function(Map<Object?, Object?> event);
 class LuaBridge {
   LuaBridge._();
   static final LuaBridge instance = LuaBridge._();
-  static const int defaultProtocolVersion = 1;
   static const Duration defaultScriptTimeout = Duration(milliseconds: 50);
   final LuaScriptLoader loader = LuaScriptLoader();
   final GameLogger _logger = GameLogger.instance;
@@ -21,7 +20,7 @@ class LuaBridge {
   Future<void>? _startingWorker;
   int _nextRequestId = 1;
   int _localPlayerId = 0;
-  int loadedProtocolVersion = defaultProtocolVersion;
+  int loadedProtocolVersion = 0; // zero means no versioned client script has loaded
   Duration scriptTimeout = defaultScriptTimeout;
   LuaHostEventCallback? onHostEvent;
   bool get isRunning => _isolate != null;
