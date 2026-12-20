@@ -107,8 +107,8 @@ class GamePainter extends CustomPainter {
         _appendCommand(
           sortKey: y * 1024 + 512,
           imageIndex: imageIndex,
-          worldX: x * tileWidth,
-          worldY: y * tileHeight,
+          worldX: (x * tileWidth).toDouble(),
+          worldY: (y * tileHeight).toDouble(),
           px: info.px,
           py: info.py,
           entityIndex: -1,
