@@ -12,12 +12,13 @@ import 'package:ybmir2/network/packet_priority.dart';
 void main() {
   late Directory root;
   final permission = PermissionManager.instance;
+  String clientPath() => root.path + '/scripts/client';
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('ybmir2_lua_test_');
     permission.gameRootPath = root.path;
     permission.hasAllFileAccessPermission = true;
-    await Directory('\${root.path}/scripts/client').create(recursive: true);
+    await Directory(clientPath()).create(recursive: true);
   });
 
   tearDown(() async {
@@ -27,10 +28,9 @@ void main() {
     if (await root.exists()) await root.delete(recursive: true);
   });
 
-  test('loader lazily resolves declared dependencies and invalidates dependents', () async {
-    final client = Directory('\${root.path}/scripts/client');
-    await File('\${client.path}/common.lua').writeAsString('return true');
-    await File('\${client.path}/panel.lua').writeAsString(
+  test('loader resolves declared dependencies and invalidates dependents', () async {
+    await File(clientPath() + '/common.lua').writeAsString('return true');
+    await File(clientPath() + '/panel.lua').writeAsString(
       '-- @depends common\n-- @protocol-version 7\nfunction onOpen() end',
     );
     final loader = LuaScriptLoader(permissionManager: permission);
@@ -38,15 +38,14 @@ void main() {
     expect(first.map((item) => item.name).toList(), <String>['common', 'panel']);
     expect(first.last.protocolVersion, 7);
     expect(loader.scriptDep['panel'], <String>['common']);
-    await File('\${client.path}/common.lua').writeAsString('return false');
+    await File(clientPath() + '/common.lua').writeAsString('return false');
     loader.invalidate('common');
     final second = await loader.loadTree('panel');
     expect(second.first.source, 'return false');
   });
 
-  test('Lua VM runs in isolate and only emits allow-listed presentation events', () async {
-    final client = Directory('\${root.path}/scripts/client');
-    await File('\${client.path}/notice.lua').writeAsString('''
+  test('Lua VM runs in isolate and emits only allow-listed presentation events', () async {
+    await File(clientPath() + '/notice.lua').writeAsString('''
 function onNotice(title, body)
   sendClientNotify(title, body)
   playSoundEvent("ui.notice")
@@ -63,16 +62,15 @@ end
     expect(LuaApiRegister.allowedFunctions, isNot(contains('sendPacket')));
   });
 
-  test('syntax errors return failure without killing the host process', () async {
-    final client = Directory('\${root.path}/scripts/client');
-    await File('\${client.path}/broken.lua').writeAsString('function (');
+  test('syntax errors do not kill the host process', () async {
+    await File(clientPath() + '/broken.lua').writeAsString('function (');
     final bridge = LuaBridge.instance..scriptTimeout = const Duration(seconds: 2);
     await bridge.initialize();
     expect(await bridge.runScript('broken'), isFalse);
     expect(bridge.isRunning, isTrue);
   });
 
-  test('server protocol mismatch is rejected before Lua callback dispatch', () async {
+  test('server protocol mismatch is rejected before callback dispatch', () async {
     final bridge = LuaBridge.instance..loadedProtocolVersion = 3;
     final dispatcher = ScriptEventDispatcher(bridge: bridge);
     dispatcher.packetDecoder = (GamePacket packet) => const ScriptEvent(
