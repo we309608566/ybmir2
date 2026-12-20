@@ -53,7 +53,7 @@ class TileBatchLayer extends Component {
       for (final item in items) {
         transforms.add(ui.RSTransform.fromComponents(
           rotation: 0,
-          scale: 1,
+          scale: item.size.width / item.sourceRect.width,
           anchorX: 0,
           anchorY: 0,
           translateX: item.destination.dx,
