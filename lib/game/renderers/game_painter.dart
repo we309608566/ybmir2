@@ -25,14 +25,15 @@ class GamePainter extends CustomPainter {
     this.tileHeight = 32,
     this.maxDrawCommands = 8192,
     Listenable? repaint,
-  }) : super(repaint: repaint), sortIndices = List<int>.filled(maxDrawCommands, 0, growable: false),
+  }), sortIndices = List<int>.filled(maxDrawCommands, 0, growable: false),
         _sortKeys = Int32List(maxDrawCommands),
         _imageIndices = Int32List(maxDrawCommands),
         _worldXs = Float64List(maxDrawCommands),
         _worldYs = Float64List(maxDrawCommands),
         _pxOffsets = Int16List(maxDrawCommands),
         _pyOffsets = Int16List(maxDrawCommands),
-        _entityIndices = Int32List(maxDrawCommands);
+        _entityIndices = Int32List(maxDrawCommands),
+        super(repaint: repaint);
 
   final WorldData world;
   final TextureCache textures;
