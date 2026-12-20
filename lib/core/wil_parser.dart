@@ -34,6 +34,9 @@ class WilParser {
   final int _colorCount;
   final int _version;
   final Map<int, Future<ui.Image?>> _cache = {};
+  final Map<int, ui.Offset> _hotspots = {};
+
+  ui.Offset hotspot(int index) => _hotspots[index] ?? ui.Offset.zero;
 
   int get imageCount => _offsets.length;
 
@@ -138,7 +141,11 @@ class WilParser {
     cursor += 2;
     final height = data.getInt16(cursor, Endian.little);
     cursor += 2;
-    cursor += 4; // HotX/HotY 元数据；当前场景暂不使用锚点偏移。
+    final hotX = data.getInt16(cursor, Endian.little);
+    cursor += 2;
+    final hotY = data.getInt16(cursor, Endian.little);
+    cursor += 2;
+    _hotspots[index] = ui.Offset(hotX.toDouble(), hotY.toDouble());
     if (_version == 0) cursor += 4;
     if (width <= 0 || height <= 0 || width > 4096 || height > 4096) return null;
 
@@ -197,5 +204,6 @@ class WilParser {
       future.then((image) => image?.dispose());
     }
     _cache.clear();
+    _hotspots.clear();
   }
 }
