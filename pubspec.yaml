@@ -1,0 +1,22 @@
+name: yzmir2
+description: A classic Mir2 mobile client built with Flutter and Flame.
+publish_to: 'none'
+version: 0.0.1+1
+
+environment:
+  sdk: '>=3.1.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flame: ^1.10.0
+  shared_preferences: ^2.2.2
+  file_picker: ^6.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+
+flutter:
+  uses-material-design: true
