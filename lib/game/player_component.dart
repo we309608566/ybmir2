@@ -1,5 +1,6 @@
+import 'dart:ui';
+
 import 'package:flame/components.dart';
-import 'package:flutter/painting.dart';
 
 /// 本地玩家渲染组件。
 ///
@@ -28,9 +29,6 @@ class PlayerComponent extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.x, size.y),
-      _paint,
-    );
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.x, size.y), _paint);
   }
 }
