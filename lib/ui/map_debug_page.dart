@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/map_parser.dart';
 import '../core/path_manager.dart';
+import '../game/components/map_component.dart';
 import 'map_render_page.dart';
 
 /// Delphi 原版 .MAP 文件结构诊断页面。
@@ -104,6 +105,14 @@ class _MapDebugPageState extends State<MapDebugPage> {
                   ),
                 ),
               const SizedBox(height: 6),
+              ValueListenableBuilder<String>(
+                valueListenable: MapComponent.perfLine,
+                builder: (_, line, __) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: SelectableText(line, style: const TextStyle(
+                    color: _gold, fontSize: 11, fontFamily: 'monospace')),
+                ),
+              ),
               const Text(
                 'Delphi 地图结构与素材渲染诊断日志',
                 style: TextStyle(color: _gold, fontWeight: FontWeight.bold),

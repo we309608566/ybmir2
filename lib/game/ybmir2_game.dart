@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/texture_cache.dart';
 import 'components/map_component.dart';
 import 'npc_component.dart';
 import 'player_component.dart';
@@ -38,10 +39,12 @@ class YbMir2Game extends FlameGame {
     );
 
     // MirGo actor resource manager loads Hum.wil. Index 0 is the initial placeholder frame.
-    final image = await map.hum!.image(0);
+    final image = await TextureCache.instance.getOrLoad(
+      'Hum.wil#0', () => map.hum!.decodeImage(0));
     if (image == null) {
       throw StateError('Hum.wil[0] 无法解码，不能用色块替代玩家形象');
     }
+    TextureCache.instance.pin('Hum.wil#0');
     debugPrint('[PLAYER] source=Hum.wil[0] size=${image.width}x${image.height}');
     playerComponent = PlayerComponent(image: image, position: start);
     await world.add(playerComponent!);

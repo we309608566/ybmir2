@@ -33,7 +33,6 @@ class WilParser {
   final Uint8List _palette;
   final int _colorCount;
   final int _version;
-  final Map<int, Future<ui.Image?>> _cache = {};
   final Map<int, ui.Offset> _hotspots = {};
 
   ui.Offset hotspot(int index) => _hotspots[index] ?? ui.Offset.zero;
@@ -127,9 +126,10 @@ class WilParser {
     return WilParser._(wilPath, bytes, offsets, palette, colorCount, version);
   }
 
-  Future<ui.Image?> image(int index) {
+  /// 只负责解码，不持有图片缓存；图片生命周期统一交给 TextureCache。
+  Future<ui.Image?> decodeImage(int index) {
     if (index < 0 || index >= imageCount) return Future.value(null);
-    return _cache.putIfAbsent(index, () => _decode(index));
+    return _decode(index);
   }
 
   Future<ui.Image?> _decode(int index) async {
@@ -200,10 +200,7 @@ class WilParser {
   }
 
   void clearCache() {
-    for (final future in _cache.values) {
-      future.then((image) => image?.dispose());
-    }
-    _cache.clear();
+    // ui.Image 由 TextureCache 独占管理；解析器只清理元数据，不能越权 dispose。
     _hotspots.clear();
   }
 }

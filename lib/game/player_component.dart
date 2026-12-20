@@ -23,6 +23,8 @@ class PlayerComponent extends SpriteComponent {
 
   void moveTowardTarget(double dt) {
     final factor = (dt * 5.0).clamp(0.0, 1.0).toDouble();
-    position += (targetPosition - position) * factor;
+    // 标量更新避免每帧创建 Vector2 临时对象；不重建玩家或地图组件。
+    position.x += (targetPosition.x - position.x) * factor;
+    position.y += (targetPosition.y - position.y) * factor;
   }
 }
