@@ -7,7 +7,7 @@ import 'core/vfs.dart';
 import 'game/debug_panel.dart';
 import 'game/ybmir2_game.dart';
 import 'ui/character_select_page.dart';
-import 'ui/original_ui_system.dart';
+import 'ui/login_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -106,7 +106,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (loginContext) => OriginalLoginPage(
+          builder: (loginContext) => LoginPage(
             prguseWil: pair.wil.path,
             prguseWix: pair.wix.path,
             onLogin: () => Navigator.of(loginContext).push(
