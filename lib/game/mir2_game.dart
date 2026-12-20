@@ -1,17 +1,66 @@
+import 'package:flame/events.dart';
 import 'package:flame/game.dart';
+import 'package:vector_math/vector_math_64.dart';
 
+import '../input/game_input_manager.dart';
 import '../render/scene_renderer.dart';
 
-/// Flame game host. CameraComponent, viewport, lifecycle and world transforms
-/// remain owned by Flame; rendering is delegated to SceneRenderer.
-class YbMir2Game extends FlameGame {
-  YbMir2Game({required this.sceneRenderer});
+/// Flame game host with a fixed-screen HUD and a 20 TPS input/gameplay step.
+class YbMir2Game extends FlameGame with TapCallbacks, DragCallbacks {
+  YbMir2Game({
+    required this.sceneRenderer,
+    GameInputManager? inputManager,
+  }) : inputManager = inputManager ?? GameInputManager.instance;
 
   final SceneRenderer sceneRenderer;
+  final GameInputManager inputManager;
+  late final InputHud _inputHud;
+  double _logicAccumulator = 0;
+  static const double _logicStepSeconds = 1.0 / 20.0;
+  final Vector2 _eventPosition = Vector2.zero();
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
     await world.add(sceneRenderer);
+    _inputHud = InputHud(inputManager);
+    camera.viewport.add(_inputHud);
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _logicAccumulator += dt;
+    while (_logicAccumulator >= _logicStepSeconds) {
+      inputManager.tick();
+      _logicAccumulator -= _logicStepSeconds;
+    }
+  }
+
+  @override
+  void onTapDown(TapDownEvent event) {
+    _eventPosition.setFrom(event.canvasPosition);
+    inputManager.onTapDown(_eventPosition);
+  }
+
+  @override
+  void onTapUp(TapUpEvent event) {
+    inputManager.onTapUp();
+  }
+
+  @override
+  void onTapCancel(TapCancelEvent event) {
+    inputManager.onTapUp();
+  }
+
+  @override
+  void onDragUpdate(DragUpdateEvent event) {
+    _eventPosition.setFrom(event.canvasPosition);
+    inputManager.onTapMove(_eventPosition);
+  }
+
+  @override
+  void onDragEnd(DragEndEvent event) {
+    inputManager.onTapUp();
   }
 }
