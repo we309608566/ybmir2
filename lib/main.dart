@@ -44,6 +44,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   bool _checking = true;
   bool _granted = false;
   bool _navigating = false;
+  bool _initialRequestDone = false;
   String _message = '正在检查资源访问权限…';
 
   @override
@@ -65,7 +66,11 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   }
 
   Future<void> _check() async {
-    final granted = await Mir2PermissionHandler.hasAccess();
+    var granted = await Mir2PermissionHandler.hasAccess();
+    if (!granted && !_initialRequestDone) {
+      _initialRequestDone = true;
+      granted = await Mir2PermissionHandler.requestAccess();
+    }
     if (!mounted) return;
     setState(() {
       _granted = granted;
@@ -78,6 +83,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   }
 
   Future<void> _request() async {
+    _initialRequestDone = true;
     setState(() {
       _checking = true;
       _message = '正在打开 Android 文件访问授权…';
