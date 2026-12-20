@@ -58,7 +58,7 @@ class GamePainter extends CustomPainter {
   int _commandCount = 0;
 
   static final Paint _imagePaint = Paint()
-    ..filterQuality = FilterQuality.low
+    ..filterQuality = FilterQuality.none
     ..isAntiAlias = false;
 
   void updateCamera(double x, double y) {
@@ -92,31 +92,8 @@ class GamePainter extends CustomPainter {
     _drawMapLayer(canvas, minX, maxX, minY, maxY, 0);
     _drawMapLayer(canvas, minX, maxX, minY, maxY, 1);
 
-    // 收集可见 Front Tile。命令缓冲区与排序索引均已预分配。
+    // Layer 1：只收集视口内实体，按 y * 1024 + z 原地排序。
     _commandCount = 0;
-    for (var x = minX; x <= maxX; x++) {
-      final columnStart = x * map.height;
-      for (var y = minY; y <= maxY; y++) {
-        final tileIndex = columnStart + y;
-        final imageIndex = map.frontImageAt(tileIndex);
-        if (imageIndex < 0) continue;
-
-        final info = _tiles.infoAt(imageIndex);
-        if (info == null || _tiles.imageAt(imageIndex) == null) continue;
-
-        _appendCommand(
-          sortKey: y * 1024 + 512,
-          imageIndex: imageIndex,
-          worldX: (x * tileWidth).toDouble(),
-          worldY: (y * tileHeight).toDouble(),
-          px: info.px,
-          py: info.py,
-          entityIndex: -1,
-        );
-      }
-    }
-
-    // 收集视口内实体索引；不创建实体副本，也不对实体列表排序。
     final entities = world.entities;
     for (var entityIndex = 0; entityIndex < entities.length; entityIndex++) {
       final entity = entities[entityIndex];
@@ -144,7 +121,7 @@ class GamePainter extends CustomPainter {
 
     _sortIndicesInPlace();
 
-    // 按排序后的命令索引绘制。px/py 是 WIL HotX/HotY 锚点偏移。
+    // 按 Y-Sort 顺序绘制玩家、NPC、怪物。
     for (var order = 0; order < _commandCount; order++) {
       final commandIndex = sortIndices[order];
       final image = textures.imageAt(_imageIndices[commandIndex]);
@@ -152,12 +129,31 @@ class GamePainter extends CustomPainter {
 
       final dx = _worldXs[commandIndex] - _pxOffsets[commandIndex];
       final dy = _worldYs[commandIndex] - _pyOffsets[commandIndex];
-
       canvas.save();
       canvas.translate(dx, dy);
       canvas.drawImage(image, Offset.zero, _imagePaint);
       canvas.restore();
+    }
 
+    // Layer 2：前景层最后绘制，树冠/屋檐等可正确遮挡实体。
+    for (var x = minX; x <= maxX; x++) {
+      final columnStart = x * map.height;
+      for (var y = minY; y <= maxY; y++) {
+        final tileIndex = columnStart + y;
+        final imageIndex = map.frontImageAt(tileIndex);
+        if (imageIndex < 0) continue;
+
+        final image = _tiles.imageAt(imageIndex);
+        final info = _tiles.infoAt(imageIndex);
+        if (image == null || info == null) continue;
+
+        final dx = x * tileWidth - info.px;
+        final dy = y * tileHeight - info.py;
+        canvas.save();
+        canvas.translate(dx.toDouble(), dy.toDouble());
+        canvas.drawImage(image, Offset.zero, _imagePaint);
+        canvas.restore();
+      }
     }
 
     final activeEffects = effects;
