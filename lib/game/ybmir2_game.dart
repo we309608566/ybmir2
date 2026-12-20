@@ -44,9 +44,9 @@ class YbMir2Game extends FlameGame {
   }
 
   @override
-  void onGameResize(Vector2 canvasSize) {
-    super.onGameResize(canvasSize);
-    _gridBackground?.size = canvasSize.clone();
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    _gridBackground?.size = size.clone();
   }
 
   /// Flame 每帧调用 update。玩家移动在主 Isolate 中进行 lerp。
