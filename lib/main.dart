@@ -1,19 +1,20 @@
 import 'dart:async';
 import 'dart:isolate';
 
-// Flutter 3.50 marks the compatibility Material library as deprecated;
-// keep it for the current cross-version widget API until the UI migration.
-// ignore: deprecated_member_use
+import 'package:flame/game.dart';
+import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
+import 'core/background_service.dart';
 import 'core/server_isolate.dart';
+import 'game/ybmir2_game.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const YbMir2App());
 }
 
-/// 应用入口：传奇暗色主题与控制台页面。
+/// 应用入口：保留 Phase 0.1 控制台，并增加 Phase 0.2 Flame 游戏页。
 class YbMir2App extends StatelessWidget {
   const YbMir2App({super.key});
 
@@ -22,7 +23,7 @@ class YbMir2App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ybmir2 控制台',
+      title: 'ybmir2',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
@@ -48,7 +49,7 @@ class YbMir2App extends StatelessWidget {
             textStyle: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
+              letterSpacing: 1.1,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
@@ -62,10 +63,11 @@ class YbMir2App extends StatelessWidget {
   }
 }
 
-/// 主 Isolate 控制台。
+/// Phase 0.1 控制台。
 ///
-/// ReceivePort 是主线程接收后台消息的入口。将它的 SendPort
-/// 传给 Isolate.spawn 后，后台即可向主线程发送日志。
+/// 对应原版传奇机制：服务端启动状态与世界循环日志面板。
+/// 此页保留原有 Isolate.spawn 演示；进入游戏前会停止控制台演示实例，
+/// 避免与 GamePage 同时启动两份 NPC 世界模拟。
 class ServerConsolePage extends StatefulWidget {
   const ServerConsolePage({super.key});
 
@@ -75,14 +77,9 @@ class ServerConsolePage extends StatefulWidget {
 
 class _ServerConsolePageState extends State<ServerConsolePage> {
   ReceivePort? _receivePort;
-  ReceivePort? _errorPort;
-  ReceivePort? _exitPort;
-
   StreamSubscription<dynamic>? _messageSubscription;
-  StreamSubscription<dynamic>? _errorSubscription;
-  StreamSubscription<dynamic>? _exitSubscription;
-
   Isolate? _serverIsolate;
+
   final List<String> _logs = <String>[];
   final ScrollController _scrollController = ScrollController();
 
@@ -94,137 +91,105 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
 
   void _appendLog(String message) {
     if (!mounted) return;
-
     setState(() {
       _logs.add(message);
-      // 限制日志数量，避免长时间运行导致内存持续增长。
-      if (_logs.length > 500) {
-        _logs.removeRange(0, _logs.length - 500);
+      if (_logs.length > 300) {
+        _logs.removeRange(0, _logs.length - 300);
       }
     });
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
       _scrollController.animateTo(
         _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 180),
+        duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,
       );
     });
   }
 
+  void _handleConsoleMessage(dynamic message) {
+    if (message is Map) {
+      if (message['type'] == 'HEARTBEAT') {
+        _appendLog(
+          '[M2-Server] 心跳: ${message['count']} | 在线: ${message['online']}',
+        );
+      } else if (message['type'] == 'LOG') {
+        _appendLog(message['message'].toString());
+      }
+      return;
+    }
+    _appendLog(message.toString());
+  }
+
   Future<void> _startServer() async {
-    // spawn 等待期间禁止重复点击，避免启动多个后台实例。
     if (_isStarting || _isRunning) return;
 
     setState(() => _isStarting = true);
-    _appendLog('[Console] 正在启动 M2 服务端 Isolate...');
-
-    final receivePort = ReceivePort();
-    final errorPort = ReceivePort();
-    final exitPort = ReceivePort();
-
-    _receivePort = receivePort;
-    _errorPort = errorPort;
-    _exitPort = exitPort;
-
-    // 先建立监听，再启动后台，避免错过后台启动时发送的第一条日志。
-    _messageSubscription = receivePort.listen((dynamic message) {
-      _appendLog(message.toString());
-    });
-    _errorSubscription = errorPort.listen((dynamic error) {
-      _appendLog('[M2-Server][ERROR] $error');
-    });
-    _exitSubscription = exitPort.listen((dynamic _) {
-      if (!mounted) return;
-      if (_isRunning) {
-        _appendLog('[M2-Server] 后台 Isolate 已退出');
-        setState(() {
-          _isRunning = false;
-          _serverIsolate = null;
-        });
-      }
-    });
+    final port = ReceivePort();
+    _receivePort = port;
+    _messageSubscription = port.listen(_handleConsoleMessage);
 
     try {
-      // ReceivePort / SendPort 握手：
-      // 主线程创建 ReceivePort，并把 receivePort.sendPort 传入 spawn。
-      // 后台通过该 SendPort.send(日志)；主线程的 listen 收到消息后，
-      // 才在 UI Isolate 内调用 setState。两个 Isolate 不共享 UI 状态。
       final isolate = await Isolate.spawn<SendPort>(
         serverEntry,
-        receivePort.sendPort,
-        debugName: 'ybmir2-M2-Server',
-        onError: errorPort.sendPort,
-        onExit: exitPort.sendPort,
+        port.sendPort,
+        debugName: 'ybmir2-console-server',
       );
-
       if (!mounted) {
-        // 页面若在 spawn 等待期间销毁，回收刚创建的后台 Isolate。
         isolate.kill(priority: Isolate.immediate);
-        await _closePorts();
         return;
       }
-
       _serverIsolate = isolate;
       setState(() {
         _isStarting = false;
         _isRunning = true;
       });
-      _appendLog('[Console] M2 服务端运行中');
+      _appendLog('[Console] Phase 0.1 世界循环已启动');
     } catch (error) {
-      await _closePorts();
+      await _closeConsoleRuntime();
       if (!mounted) return;
       setState(() {
         _isStarting = false;
         _isRunning = false;
       });
-      _appendLog('[ERROR] 服务端启动失败: $error');
+      _appendLog('[ERROR] 启动失败：$error');
     }
   }
 
-  Future<void> _closePorts() async {
+  Future<void> _closeConsoleRuntime() async {
+    _serverIsolate?.kill(priority: Isolate.immediate);
+    _serverIsolate = null;
     await _messageSubscription?.cancel();
-    await _errorSubscription?.cancel();
-    await _exitSubscription?.cancel();
-
     _messageSubscription = null;
-    _errorSubscription = null;
-    _exitSubscription = null;
-
     _receivePort?.close();
-    _errorPort?.close();
-    _exitPort?.close();
-
     _receivePort = null;
-    _errorPort = null;
-    _exitPort = null;
   }
 
   Future<void> _stopServer() async {
-    if (_serverIsolate == null && !_isStarting) return;
-
-    _serverIsolate?.kill(priority: Isolate.immediate);
-    _serverIsolate = null;
-    await _closePorts();
-
+    await _closeConsoleRuntime();
     if (!mounted) return;
     setState(() {
       _isStarting = false;
       _isRunning = false;
     });
-    _appendLog('[M2-Server] 服务端已停止');
+    _appendLog('[Console] 世界循环已停止');
+  }
+
+  Future<void> _openGame() async {
+    if (_isRunning || _isStarting) {
+      await _stopServer();
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const GamePage()),
+    );
   }
 
   @override
   void dispose() {
     _serverIsolate?.kill(priority: Isolate.immediate);
     _messageSubscription?.cancel();
-    _errorSubscription?.cancel();
-    _exitSubscription?.cancel();
     _receivePort?.close();
-    _errorPort?.close();
-    _exitPort?.close();
     _scrollController.dispose();
     super.dispose();
   }
@@ -268,7 +233,7 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'M2 服务端状态',
+                            'M2 世界循环状态',
                             style: TextStyle(
                               color: _gold,
                               fontWeight: FontWeight.bold,
@@ -287,15 +252,12 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
                       ),
                     ),
                     if (_isRunning)
-                      const Icon(
-                        Icons.circle,
-                        color: Colors.greenAccent,
-                        size: 12,
-                      ),
+                      const Icon(Icons.circle,
+                          color: Colors.greenAccent, size: 12),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               ElevatedButton.icon(
                 onPressed: _isStarting
                     ? null
@@ -305,9 +267,15 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
                   _isStarting
                       ? '正在启动'
                       : _isRunning
-                          ? '停止服务端'
-                          : '启动服务端',
+                          ? '停止世界循环'
+                          : '启动世界循环',
                 ),
+              ),
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                onPressed: _openGame,
+                icon: const Icon(Icons.sports_esports),
+                label: const Text('进入 Phase 0.2 游戏画面'),
               ),
               const SizedBox(height: 18),
               const Text(
@@ -337,26 +305,253 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
                           controller: _scrollController,
                           padding: const EdgeInsets.all(12),
                           itemCount: _logs.length,
-                          itemBuilder: (context, index) {
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 7),
-                              child: Text(
-                                _logs[index],
-                                style: const TextStyle(
-                                  color: _gold,
-                                  fontSize: 12,
-                                  height: 1.4,
-                                  fontFamily: 'monospace',
-                                ),
+                          itemBuilder: (context, index) => Padding(
+                            padding: const EdgeInsets.only(bottom: 7),
+                            child: Text(
+                              _logs[index],
+                              style: const TextStyle(
+                                color: _gold,
+                                fontSize: 12,
+                                height: 1.4,
+                                fontFamily: 'monospace',
                               ),
-                            );
-                          },
+                            ),
+                          ),
                         ),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Phase 0.2 游戏页面：拥有后台 Isolate、ReceivePort 与 Flame Game 实例。
+///
+/// 核心桥接规则：后台只发送基础类型 Map；心跳写入 ValueNotifier；
+/// NPC 坐标由主 Isolate 收到后调用 game.updateNpcPosition()。
+class GamePage extends StatefulWidget {
+  const GamePage({super.key});
+
+  @override
+  State<GamePage> createState() => _GamePageState();
+}
+
+class _GamePageState extends State<GamePage> with WidgetsBindingObserver {
+  final YbMir2Game _game = YbMir2Game();
+  final ValueNotifier<int> _heartbeat = ValueNotifier<int>(0);
+  final YbMir2BackgroundService _backgroundService =
+      YbMir2BackgroundService.instance;
+
+  ReceivePort? _receivePort;
+  StreamSubscription<dynamic>? _messageSubscription;
+  Isolate? _serverIsolate;
+
+  String? _runtimeError;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    // GamePage 初始化时先建立主线程接收端，再启动后台世界 Isolate。
+    final receivePort = ReceivePort();
+    _receivePort = receivePort;
+    _messageSubscription = receivePort.listen(_handleServerMessage);
+
+    unawaited(_startRuntime());
+  }
+
+  Future<void> _startRuntime() async {
+    try {
+      final isolate = await Isolate.spawn<SendPort>(
+        serverEntry,
+        _receivePort!.sendPort,
+        debugName: 'ybmir2-game-world-server',
+      );
+
+      if (!mounted) {
+        isolate.kill(priority: Isolate.immediate);
+        return;
+      }
+      _serverIsolate = isolate;
+
+      // 启动 Android 前台服务；它负责提升进程优先级并持有 CPU 唤醒锁。
+      try {
+        await _backgroundService.start();
+      } catch (error) {
+        if (mounted) {
+          setState(() {
+            _runtimeError = '前台服务启动失败：$error';
+          });
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _runtimeError = '世界 Isolate 启动失败：$error';
+        });
+      }
+    }
+  }
+
+  /// 主线程消息分发：不把后台对象传给 Flame，只解析基础类型。
+  void _handleServerMessage(dynamic message) {
+    if (message is! Map) return;
+
+    switch (message['type']) {
+      case 'HEARTBEAT':
+        final count = message['count'];
+        if (count is num) {
+          _heartbeat.value = count.toInt();
+        }
+        break;
+      case 'NPC_POS':
+        final x = message['x'];
+        final y = message['y'];
+        if (x is num && y is num) {
+          // Flame Game 运行在主 Isolate，坐标更新在这里完成。
+          _game.updateNpcPosition(x.toDouble(), y.toDouble());
+        }
+        break;
+      case 'LOG':
+        debugPrint(message['message'].toString());
+        break;
+    }
+  }
+
+  /// 点击屏幕任意位置，将屏幕局部坐标交给 Flame Game 设置玩家目标点。
+  void _handleMapTap(TapDownDetails details) {
+    _game.movePlayerTo(
+      Vector2(details.localPosition.dx, details.localPosition.dy),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 屏幕锁仅在前台游戏时启用；切后台时关闭屏幕常亮。
+    // 前台服务的 allowWakeLock 仍负责后台 CPU 部分唤醒锁。
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_backgroundService.setScreenAwake(true));
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_backgroundService.setScreenAwake(false));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+
+    _serverIsolate?.kill(priority: Isolate.immediate);
+    _serverIsolate = null;
+
+    _messageSubscription?.cancel();
+    _messageSubscription = null;
+    _receivePort?.close();
+    _receivePort = null;
+
+    _heartbeat.dispose();
+
+    // 离开游戏页面即代表用户主动结束本阶段后台游戏服务。
+    unawaited(_backgroundService.stop());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF1A0B0B),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // GestureDetector 在游戏画布范围内接收任意位置点击。
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: _handleMapTap,
+            child: GameWidget<YbMir2Game>(game: _game),
+          ),
+
+          Positioned(
+            left: 10,
+            top: 10,
+            child: SafeArea(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xCC241210),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: const Color(0xFF79552A)),
+                ),
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back, size: 16),
+                  label: const Text('返回控制台'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFD4AF37),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          Positioned(
+            right: 10,
+            top: 10,
+            child: SafeArea(
+              child: ValueListenableBuilder<int>(
+                valueListenable: _heartbeat,
+                builder: (context, count, _) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xCC100909),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: const Color(0xFF79552A)),
+                    ),
+                    child: Text(
+                      '[M2-Server] 心跳: $count | 在线: 0',
+                      style: const TextStyle(
+                        color: Color(0xFFD4AF37),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+
+          if (_runtimeError != null)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 18,
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xDD5B1717),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    _runtimeError!,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
