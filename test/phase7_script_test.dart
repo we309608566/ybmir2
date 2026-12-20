@@ -29,7 +29,7 @@ void main() {
   });
 
   test('loader resolves declared dependencies and invalidates dependents', () async {
-    await File(clientPath() + '/common.lua').writeAsString('return true');
+    await File(clientPath() + '/common.lua').writeAsString('-- @protocol-version 7\nreturn true');
     await File(clientPath() + '/panel.lua').writeAsString(
       '-- @depends common\n-- @protocol-version 7\nfunction onOpen() end',
     );
@@ -48,7 +48,7 @@ void main() {
     await File(clientPath() + '/notice.lua').writeAsString('''
 assert(io == nil and os == nil and package == nil and debug == nil)
 assert(getLocalPlayerId() == 42)
-function onNotice(title, body)
+-- @protocol-version 7\nfunction onNotice(title, body)
   sendClientNotify(title, body)
   playSoundEvent("ui.notice")
   logInfo("notice callback")
@@ -65,7 +65,7 @@ end
   });
 
   test('syntax errors do not kill the host process', () async {
-    await File(clientPath() + '/broken.lua').writeAsString('function (');
+    await File(clientPath() + '/broken.lua').writeAsString('-- @protocol-version 7\nfunction (');
     final bridge = LuaBridge.instance..scriptTimeout = const Duration(seconds: 2);
     await bridge.initialize();
     expect(await bridge.runScript('broken'), isFalse);
