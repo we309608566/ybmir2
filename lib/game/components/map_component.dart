@@ -182,19 +182,17 @@ class MapComponent extends Component {
       final tile = m.tileAt(cx, cy);
       final id = (tile.wBkImg & 0x7fff) - 1;
       _request(tileFile, id);
-      final image = _get(tileFile, id);
-      debugPrint('[MAP] center=($cx,$cy) idx=${cx * m.header.wHeight + cy} '
-          'Back=0x${tile.wBkImg.toRadixString(16).padLeft(4, '0').toUpperCase()} '
-          'source=Tiles.wil[$id] size=${image?.width ?? 0}x${image?.height ?? 0}');
+      unawaited(tileFile.image(id).then((image) {
+        debugPrint('[MAP] center=($cx,$cy) idx=${cx * m.header.wHeight + cy} '
+            'Back=0x${tile.wBkImg.toRadixString(16).padLeft(4, '0').toUpperCase()} '
+            'source=Tiles.wil[$id] size=${image?.width ?? 0}x${image?.height ?? 0}');
+      }));
     }
     _renderLogFrame++;
   }
 
   @override
   void onRemove() {
-    for (final image in _decoded.values) {
-      image.dispose();
-    }
     _decoded.clear();
     tiles?.clearCache();
     smTiles?.clearCache();
