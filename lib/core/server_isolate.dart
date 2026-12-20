@@ -1,25 +1,52 @@
 import 'dart:async';
 import 'dart:isolate';
 
-/// ybmir2 后台 M2 服务端 Isolate。
+/// ybmir2 的后台世界逻辑 Isolate。
 ///
-/// Phase 0.1 只模拟服务端主循环：接收主线程的 SendPort，
-/// 每秒执行一次 Game Tick，并把日志发送回 UI 主 Isolate。
-/// 后台 Isolate 不得直接操作 Flutter Widget 或调用 setState。
+/// 对应原版传奇机制：
+/// - HEARTBEAT：模拟 M2 服务端世界循环心跳。
+/// - NPC_POS：模拟服务端向客户端广播 NPC 实体坐标。
+///
+/// Isolate 之间只传递 Map、String、int、double 等可传输基础数据，
+/// 不传递 Flame Component、Widget 或其他 UI 对象。
+@pragma('vm:entry-point')
 void serverEntry(SendPort mainSendPort) {
-  var tickCount = 0;
+  var heartbeatCount = 0;
+  var npcX = 100.0;
+  var patrolDirection = 1.0;
+  const npcY = 200.0;
+  const patrolSpeed = 50.0; // 每秒移动 50 个逻辑像素。
 
-  // 主 Isolate 将 ReceivePort.sendPort 作为 spawn 参数传入。
-  // 后台持有这个 SendPort，就能向主线程发送消息。
-  mainSendPort.send('[M2-Server] 服务端 Isolate 已启动');
+  mainSendPort.send(<String, Object>{
+    'type': 'LOG',
+    'message': '[M2-Server] 世界 Isolate 已启动',
+  });
 
-  // 模拟 M2 核心循环。计时器运行在后台 Isolate，不阻塞 UI。
+  // 后台 Isolate 的模拟 M2 Tick。真实服务端接入后，这里替换为世界逻辑。
   Timer.periodic(const Duration(seconds: 1), (timer) {
-    tickCount++;
-    const onlinePlayers = 0; // 当前阶段尚未接入真实玩家管理。
+    heartbeatCount++;
 
-    mainSendPort.send(
-      '[M2-Server] Tick $tickCount: 世界状态正常, 在线人数: $onlinePlayers',
-    );
+    npcX += patrolSpeed * patrolDirection;
+    if (npcX >= 300.0) {
+      npcX = 300.0;
+      patrolDirection = -1.0;
+    } else if (npcX <= 100.0) {
+      npcX = 100.0;
+      patrolDirection = 1.0;
+    }
+
+    // 消息一：心跳计数。
+    mainSendPort.send(<String, Object>{
+      'type': 'HEARTBEAT',
+      'count': heartbeatCount,
+      'online': 0,
+    });
+
+    // 消息二：NPC 坐标广播。主线程收到后再更新 Flame 组件。
+    mainSendPort.send(<String, Object>{
+      'type': 'NPC_POS',
+      'x': npcX,
+      'y': npcY,
+    });
   });
 }
