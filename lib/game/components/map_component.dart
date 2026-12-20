@@ -164,13 +164,21 @@ class MapComponent extends Component {
         _request(loader, id);
         final image = _get(loader, id);
         if (image == null) continue;
-        final destY = y * tileHeight + tileHeight - image.height;
+        final isBlend = tile.alphaBlend;
+        final hotspot = loader.hotspot(id);
+        final destX = isBlend ? x * tileWidth + hotspot.dx - 2 : x * tileWidth;
+        final destY = isBlend
+            ? y * tileHeight + hotspot.dy - 68
+            : y * tileHeight + tileHeight - image.height;
+        final paint = ui.Paint()
+          ..filterQuality = ui.FilterQuality.none
+          ..blendMode = isBlend ? ui.BlendMode.plus : ui.BlendMode.srcOver;
         canvas.drawImageRect(
           image,
           ui.Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-          ui.Rect.fromLTWH(x * tileWidth, destY.toDouble(),
+          ui.Rect.fromLTWH(destX, destY,
               image.width.toDouble(), image.height.toDouble()),
-          ui.Paint()..filterQuality = ui.FilterQuality.none,
+          paint,
         );
       }
     }
