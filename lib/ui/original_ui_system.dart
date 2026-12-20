@@ -106,7 +106,9 @@ class OriginalUIRenderer extends CustomPainter {
       revision != oldDelegate.revision ||
       assets.background != oldDelegate.assets.background ||
       assets.loginButton != oldDelegate.assets.loginButton ||
-      assets.exitButton != oldDelegate.assets.exitButton;
+      assets.exitButton != oldDelegate.assets.exitButton ||
+      assets.loginBounds != oldDelegate.assets.loginBounds ||
+      assets.exitBounds != oldDelegate.assets.exitBounds;
 }
 
 /// 原版登录页：WIL 负责背景和按钮，Flutter 原生输入控件仅覆盖账号/密码热区。
@@ -149,7 +151,9 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       );
       final cache = TextureCache(parser);
       final background = widget.assets.background;
-      final backgroundInfo = background >= 0 && background < parser.imageCount
+      final backgroundInfo = background >= 0 &&
+              background < parser.imageCount &&
+              parser.offsets[background] != 0
           ? parser.getImageInfo(background)
           : null;
       final designSize = backgroundInfo == null
@@ -159,7 +163,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
         widget.assets.background,
         widget.assets.loginButton,
         widget.assets.exitButton,
-      }..removeWhere((index) => index < 0 || index >= parser.imageCount);
+      }..removeWhere((index) => index < 0 || index >= parser.imageCount || parser.offsets[index] == 0);
       for (final index in indices) {
         await cache.preload(index);
       }
