@@ -10,7 +10,7 @@ import 'player_component.dart';
 
 /// Phase 2.2 实物地图场景：Delphi .map + MirGo 核实的 WIL/WIX 资源映射。
 class YbMir2Game extends FlameGame {
-  YbMir2Game({required this.clientAssets});
+  YbMir2Game({this.clientAssets = '/storage/emulated/0/mir2'});
 
   final String clientAssets;
   MapComponent? mapComponent;
@@ -37,9 +37,8 @@ class YbMir2Game extends FlameGame {
       (startY + 1) * MapComponent.tileHeight,
     );
 
-    // 当前仅以 Hum.wil[0] 作为真实素材占位帧；动作/方向状态机留待后续阶段。
-    final hum = map.hum!;
-    final image = await hum.image(0);
+    // MirGo actor resource manager loads Hum.wil. Index 0 is the initial placeholder frame.
+    final image = await map.hum!.image(0);
     if (image == null) {
       throw StateError('Hum.wil[0] 无法解码，不能用色块替代玩家形象');
     }
@@ -56,28 +55,21 @@ class YbMir2Game extends FlameGame {
     playerComponent?.moveTowardTarget(dt);
   }
 
-  /// 保留既有 Isolate 消息桥接接口；本阶段尚未接入 NPC 实体素材。
   void updateNpcPosition(double x, double y) {
     npcComponent?.position.setValues(x, y);
   }
 
-  /// 将屏幕点击转换为相机中心周围的世界坐标，再吸附到地图格中心。
   void movePlayerTo(Vector2 screenPoint) {
     final player = playerComponent;
     final map = mapComponent?.map;
     if (player == null || map == null) return;
-
     final zoom = camera.viewfinder.zoom;
     final worldPoint = camera.viewfinder.position +
-        Vector2(
-          (screenPoint.x - size.x / 2) / zoom,
-          (screenPoint.y - size.y / 2) / zoom,
-        );
+        Vector2((screenPoint.x - size.x / 2) / zoom,
+            (screenPoint.y - size.y / 2) / zoom);
     final x = (worldPoint.x / MapComponent.tileWidth).floor();
     final y = (worldPoint.y / MapComponent.tileHeight).floor();
-    if (x < 0 || x >= map.header.wWidth || y < 0 || y >= map.header.wHeight) {
-      return;
-    }
+    if (x < 0 || x >= map.header.wWidth || y < 0 || y >= map.header.wHeight) return;
     player.setMoveTarget(Vector2(
       x * MapComponent.tileWidth + MapComponent.tileWidth / 2,
       (y + 1) * MapComponent.tileHeight,
