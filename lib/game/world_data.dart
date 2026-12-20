@@ -21,6 +21,8 @@ class EntityData {
     this.hp = 0,
     this.maxHp = 0,
     this.isPlayer = false,
+    this.isNpc = false,
+    this.npcId = 0,
   });
 
   /// 地图格坐标，允许小数；渲染时转换为 48x32 世界像素。
@@ -33,6 +35,8 @@ class EntityData {
   int hp;
   int maxHp;
   bool isPlayer;
+  bool isNpc;
+  int npcId;
 
   int animationFrame = 0;
   double animationElapsed = 0;
