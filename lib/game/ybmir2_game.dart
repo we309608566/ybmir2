@@ -281,7 +281,6 @@ class YbMir2Game extends FlameGame<World> {
     _viewportWidth = size.x;
     _viewportHeight = size.y;
     _viewportSize = Size(size.x, size.y);
-    _updateNpcHotspot();
   }
 
   void setCamera(double x, double y) {
@@ -299,6 +298,7 @@ class YbMir2Game extends FlameGame<World> {
     if (currentWorld == null) return;
     currentWorld.entities.add(entity);
     currentWorld.revision++;
+    frameNotifier.notifyListeners();
   }
 
   void removeEntity(EntityData entity) {
@@ -306,6 +306,7 @@ class YbMir2Game extends FlameGame<World> {
     if (currentWorld == null) return;
     currentWorld.entities.remove(entity);
     currentWorld.revision++;
+    frameNotifier.notifyListeners();
   }
 
   Future<void> _talkToNpc(int npcId) async {
@@ -365,21 +366,9 @@ class YbMir2Game extends FlameGame<World> {
     frameNotifier.dispose();
     scriptEngine?.dispose();
     scriptEngine = null;
-    _worldCanvas = null;
     worldData = null;
     _loaded = false;
     super.onRemove();
   }
 }
 
-/// 仅负责调用单一 GamePainter；不承载任何游戏实体数据。
-class _WorldCanvasComponent extends Component {
-  _WorldCanvasComponent(this.owner) : super(priority: -100);
-
-  final YbMir2Game owner;
-
-  @override
-  void render(Canvas canvas) {
-    owner._paintWorld(canvas);
-  }
-}
