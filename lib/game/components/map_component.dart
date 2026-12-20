@@ -163,8 +163,9 @@ class MapComponent extends Component {
       for (var y = minY - (minY % 2); y <= maxY; y += 2) {
         final tile = m.tileAt(x, y);
         final id = (tile.wBkImg & 0x7fff) - 1;
-        if (id >= 0) _draw(canvas, tileFile, id,
-            x * tileWidth, y * tileHeight);
+        if (id >= 0) {
+          _draw(canvas, tileFile, id, x * tileWidth, y * tileHeight);
+        }
       }
     }
 
@@ -173,8 +174,9 @@ class MapComponent extends Component {
       for (var y = minY; y <= maxY; y++) {
         final tile = m.tileAt(x, y);
         final id = (tile.wMidImg & 0x7fff) - 1;
-        if (id >= 0) _draw(canvas, smTiles, id,
-            x * tileWidth, y * tileHeight);
+        if (id >= 0) {
+          _draw(canvas, smTiles, id, x * tileWidth, y * tileHeight);
+        }
       }
     }
 
@@ -198,7 +200,9 @@ class MapComponent extends Component {
         var id = baseId;
         final frames = tile.animationFrameCount;
         if (frames > 0) id += (_animationClock ~/ (1 + tile.btAniTick)) % frames;
-        if (tile.doorOpen && tile.doorId != 0) id += tile.btDoorOffset & 0x7f;
+        if (tile.doorOpen && tile.doorId != 0) {
+          id += tile.btDoorOffset & 0x7f;
+        }
         _request(loader, id);
         final image = _image(loader, id);
         if (image == null) {
