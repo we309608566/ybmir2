@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:flame/game.dart';
-import 'package:flame/components.dart';
+// Flutter 3.16 使用 Material 库；保留该兼容 API 以支持项目目标版本。
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'core/background_service.dart';
