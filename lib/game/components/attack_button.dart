@@ -34,12 +34,10 @@ class AttackButton extends PositionComponent with TapCallbacks {
   void render(Canvas canvas) {
     final image = textures.imageAt(spriteIndex);
     if (image == null) return;
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      Rect.fromLTWH(0, 0, size.x, size.y),
-      _paint,
-    );
+    canvas.save();
+    canvas.scale(size.x / image.width, size.y / image.height);
+    canvas.drawImage(image, Offset.zero, _paint);
+    canvas.restore();
   }
 
   @override
