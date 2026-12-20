@@ -55,9 +55,9 @@ class YbMir2Game extends FlameGame {
     await world.add(playerComponent!);
 
     await _addYSortTestTrees(map, start);
-    debugPrint('[YSORT] enabled: shared World children sorted by foot/root Y priority');
+    debugPrint('[YSORT] enabled: player and test props share the same World');
     debugPrint('[YSORT] test props=${_depthTestTrees.length}; '
-        'Objects.wil candidate indexes=99,100,101 (zero-based; confirm visual identity in game)');
+        'Objects.wil candidate indexes=99,100,101 (zero-based; visual identity still needs device confirmation)');
 
     camera.follow(playerComponent!);
     camera.viewfinder.position = start;
@@ -102,6 +102,7 @@ class YbMir2Game extends FlameGame {
   }
 
   /// screenPoint 是 GameWidget 内屏幕坐标；换算为相机中心对应的世界坐标。
+  /// 点击回调只计算目标点并交给 PlayerComponent，不直接修改玩家 position。
   void movePlayerTo(Vector2 screenPoint) {
     final player = playerComponent;
     final map = mapComponent?.map;
@@ -125,6 +126,8 @@ class YbMir2Game extends FlameGame {
       x * MapComponent.tileWidth + MapComponent.tileWidth / 2,
       (y + 1) * MapComponent.tileHeight,
     );
-    player.moveTo(target);
+
+    // 只设置 targetPosition；实际位移统一在 PlayerComponent.update(dt) 内完成。
+    player.setTargetPosition(target);
   }
 }
