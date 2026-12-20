@@ -184,7 +184,9 @@ class _GamePageState extends State<GamePage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          GameWidget(game: _game),
+          // GameWidget 仅驱动 Flame update；render() 被覆盖为空。
+          IgnorePointer(child: GameWidget(game: _game)),
+          Positioned.fill(child: CustomPaint(painter: _game.painter)),
           const Positioned(
             left: 10,
             top: 10,
