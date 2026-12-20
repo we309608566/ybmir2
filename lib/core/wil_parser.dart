@@ -121,7 +121,7 @@ class WilParser {
       (i) => wixData.getInt32(wixCursor + i * 4, Endian.little),
       growable: false,
     );
-    return WilParser(wilPath, bytes, offsets, palette, colorCount, version);
+    return WilParser._(wilPath, bytes, offsets, palette, colorCount, version);
   }
 
   Future<ui.Image?> image(int index) {
@@ -138,10 +138,7 @@ class WilParser {
     cursor += 2;
     final height = data.getInt16(cursor, Endian.little);
     cursor += 2;
-    final hotX = data.getInt16(cursor, Endian.little);
-    cursor += 2;
-    final hotY = data.getInt16(cursor, Endian.little);
-    cursor += 2;
+    cursor += 4; // HotX/HotY 元数据；当前场景暂不使用锚点偏移。
     if (_version == 0) cursor += 4;
     if (width <= 0 || height <= 0 || width > 4096 || height > 4096) return null;
 
