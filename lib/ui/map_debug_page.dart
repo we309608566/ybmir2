@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/map_parser.dart';
 import '../core/path_manager.dart';
+import 'map_render_page.dart';
 
 /// Delphi 原版 .MAP 文件结构诊断页面。
 /// 本页面只解析文件，不进行 Flame 绘制。
@@ -76,6 +77,14 @@ class _MapDebugPageState extends State<MapDebugPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ElevatedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const MapRenderPage()),
+                ),
+                icon: const Icon(Icons.sports_esports),
+                label: const Text('进入游戏渲染'),
+              ),
+              const SizedBox(height: 6),
+              ElevatedButton.icon(
                 onPressed: _busy ? null : _parseMap,
                 icon: _busy
                     ? const SizedBox(
@@ -96,7 +105,7 @@ class _MapDebugPageState extends State<MapDebugPage> {
                 ),
               const SizedBox(height: 6),
               const Text(
-                'Delphi packed record 诊断日志（仅解析，不绘制）',
+                'Delphi 地图结构与素材渲染诊断日志',
                 style: TextStyle(color: _gold, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
