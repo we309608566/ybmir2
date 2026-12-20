@@ -28,6 +28,8 @@ class GameInputManager {
   void attach(PlayerActor target) {
     player = target;
     hierarchy
+      ..remove(joystick, TouchLayer.uiButton)
+      ..remove(attackButton, TouchLayer.uiButton)
       ..add(joystick, TouchLayer.uiButton)
       ..add(attackButton, TouchLayer.uiButton);
   }
