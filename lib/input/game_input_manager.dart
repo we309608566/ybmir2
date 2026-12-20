@@ -19,6 +19,7 @@ class GameInputManager {
   final TouchHierarchy hierarchy = TouchHierarchy();
   final VirtualJoystick joystick = VirtualJoystick();
   final AttackButton attackButton = AttackButton();
+  final DebugToggleButton debugButton = DebugToggleButton();
   final Vector2 _pointerPosition = Vector2.zero();
   HotZone? _capturedZone;
   bool _worldTapPending = false;
@@ -30,13 +31,16 @@ class GameInputManager {
     hierarchy
       ..remove(joystick, TouchLayer.uiButton)
       ..remove(attackButton, TouchLayer.uiButton)
+      ..remove(debugButton, TouchLayer.uiButton)
       ..add(joystick, TouchLayer.uiButton)
-      ..add(attackButton, TouchLayer.uiButton);
+      ..add(attackButton, TouchLayer.uiButton)
+      ..add(debugButton, TouchLayer.uiButton);
   }
 
   void layout(double width, double height) {
     joystick.layout(width, height);
     attackButton.layout(width, height);
+    debugButton.layout(width, height);
   }
 
   void onTapDown(Vector2 position) {
@@ -50,6 +54,7 @@ class GameInputManager {
     _capturedZone = zone;
     if (identical(zone, joystick)) joystick.pointerDown(_pointerPosition);
     if (identical(zone, attackButton)) attackButton.pointerDown();
+    if (identical(zone, debugButton)) queueDebugToggle();
   }
 
   void onTapMove(Vector2 position) {
@@ -87,6 +92,7 @@ class GameInputManager {
   void renderHud(ui.Canvas canvas) {
     joystick.render(canvas);
     attackButton.render(canvas);
+    debugButton.render(canvas);
   }
 }
 
@@ -110,5 +116,32 @@ class InputHud extends Component {
   void render(ui.Canvas canvas) {
     super.render(canvas);
     inputManager.renderHud(canvas);
+  }
+}
+
+/// Small reserved HUD toggle hit target; phase 9 supplies the actual panel.
+class DebugToggleButton implements HotZone {
+  final Vector2 center = Vector2.zero();
+  static const double radius = 17;
+
+  void layout(double width, double height) {
+    center.setValues(width - 34, 34);
+  }
+
+  @override
+  bool contains(Vector2 pos) {
+    final dx = pos.x - center.x;
+    final dy = pos.y - center.y;
+    return dx * dx + dy * dy <= radius * radius;
+  }
+
+  void render(ui.Canvas canvas) {
+    final paint = ui.Paint()..color = const ui.Color(0x99707070);
+    final border = ui.Paint()
+      ..color = const ui.Color(0xFFDADADA)
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    canvas.drawCircle(ui.Offset(center.x, center.y), radius, paint);
+    canvas.drawCircle(ui.Offset(center.x, center.y), radius, border);
   }
 }
