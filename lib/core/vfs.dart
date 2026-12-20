@@ -26,16 +26,15 @@ class Mir2Vfs {
 
     // Android 共享存储通常大小写敏感；这里按目录逐层忽略大小写匹配。
     var current = root;
-    final parts = normalized.split('/').where((part) => part.isNotEmpty);
-    for (final part in parts) {
+    final parts = normalized.split('/').where((part) => part.isNotEmpty).toList(growable: false);
+    for (var partIndex = 0; partIndex < parts.length; partIndex++) {
+      final part = parts[partIndex];
       if (!await current.exists()) {
         throw FileSystemException('资源路径不存在', relativePath);
       }
       FileSystemEntity? match;
       await for (final entity in current.list(followLinks: false)) {
-        final name = entity.uri.pathSegments.isEmpty
-            ? ''
-            : entity.uri.pathSegments[entity.uri.pathSegments.length - 1];
+        final name = entity.path.split(Platform.pathSeparator).last;
         if (name.toLowerCase() == part.toLowerCase()) {
           match = entity;
           break;
@@ -44,7 +43,7 @@ class Mir2Vfs {
       if (match == null) {
         throw FileSystemException('找不到资源文件', relativePath);
       }
-      if (part == parts.last) {
+      if (partIndex == parts.length - 1) {
         if (match is File) return match;
         throw FileSystemException('资源不是文件', relativePath);
       }
