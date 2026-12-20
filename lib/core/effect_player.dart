@@ -1,4 +1,4 @@
-import 'package:flutter/painting.dart';
+import 'dart:ui' as ui;
 
 import '../game/texture_cache.dart';
 
@@ -43,7 +43,8 @@ class EffectPlayer {
         );
 
   final TextureCache textures;
-  static final Paint _effectPaint = Paint()..filterQuality = FilterQuality.low;
+  static final ui.Paint _effectPaint =
+      ui.Paint()..filterQuality = ui.FilterQuality.low;
 
   final int assassinationFirstFrame;
   final int assassinationFrameCount;
@@ -134,17 +135,14 @@ class EffectPlayer {
   }
 
   /// 绘制当前 WIL 帧；坐标由调用者换算为世界像素坐标。
-  void paint(Canvas canvas, double worldPixelX, double worldPixelY) {
+  void paint(ui.Canvas canvas, double worldPixelX, double worldPixelY) {
     if (!entity.active) return;
     final info = textures.infoAt(entity.spriteIndex);
     final image = textures.imageAt(entity.spriteIndex);
     if (info == null || image == null) return;
     canvas.save();
-    canvas.translate(
-      worldPixelX - info.px,
-      worldPixelY - info.py,
-    );
-    canvas.drawImage(image, Offset.zero, _effectPaint);
+    canvas.translate(worldPixelX - info.px, worldPixelY - info.py);
+    canvas.drawImage(image, ui.Offset.zero, _effectPaint);
     canvas.restore();
   }
 }
