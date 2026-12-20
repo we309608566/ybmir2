@@ -1,5 +1,6 @@
+import 'dart:ui';
+
 import 'package:flame/components.dart';
-import 'package:flutter/painting.dart';
 
 /// NPC 实体渲染组件。
 ///
@@ -18,9 +19,6 @@ class NpcComponent extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.x, size.y),
-      _paint,
-    );
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.x, size.y), _paint);
   }
 }
