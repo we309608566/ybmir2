@@ -85,8 +85,20 @@ end
   });
 
   test('server protocol mismatch is rejected before callback dispatch', () async {
-    final bridge = LuaBridge.instance..loadedProtocolVersion = 3;
-    final dispatcher = ScriptEventDispatcher(bridge: bridge);
+    await File(clientPath() + '/notice.lua').writeAsString('''
+-- @protocol-version 3
+function onNotice()
+  sendClientNotify("should-not-run", "mismatch")
+end
+''');
+    final events = <Map<Object?, Object?>>[];
+    final bridge = LuaBridge.instance
+      ..scriptTimeout = const Duration(seconds: 2);
+    await bridge.initialize(onHostEvent: events.add);
+    final dispatcher = ScriptEventDispatcher(
+      bridge: bridge,
+      callbackTimeout: const Duration(seconds: 2),
+    );
     dispatcher.packetDecoder = (GamePacket packet) => const ScriptEvent(
       scriptName: 'notice',
       functionName: 'onNotice',
@@ -98,8 +110,10 @@ end
       receiveTime: DateTime.utc(2026),
       priority: PacketPriority.normal,
     ));
-    expect(dispatcher.pendingCount, 1);
     dispatcher.tick();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(dispatcher.pendingCount, 0);
+    expect(events.where((event) => event['message'] == 'mismatch'), isEmpty);
+    expect(bridge.loadedProtocolVersion, 3);
   });
 }
