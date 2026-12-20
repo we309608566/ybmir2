@@ -12,7 +12,7 @@ class LoadedLuaScript {
 }
 
 class LuaScriptLoader {
-  LuaScriptLoader({PermissionManager? permissionManager, GameLogger? logger, this.defaultProtocolVersion = 1})
+  LuaScriptLoader({PermissionManager? permissionManager, GameLogger? logger})
       : _permissionManager = permissionManager ?? PermissionManager.instance,
         _logger = logger ?? GameLogger.instance;
 
