@@ -9,6 +9,10 @@ enum Mir2ProtocolVariant { legacy6Bit }
 class GamePacket {
   GamePacket({
     required this.packetId,
+    this.recog = 0,
+    this.param = 0,
+    this.tag = 0,
+    this.series = 0,
     required Uint8List payload,
     required this.receiveTime,
     required this.priority,
@@ -16,6 +20,10 @@ class GamePacket {
   }) : payload = Uint8List.fromList(payload);
 
   final int packetId;
+  final int recog;
+  final int param;
+  final int tag;
+  final int series;
   final Uint8List payload;
   final DateTime receiveTime;
   final PacketPriority priority;
@@ -23,6 +31,10 @@ class GamePacket {
 
   Map<String, Object> toMessage() => <String, Object>{
         'packetId': packetId,
+        'recog': recog,
+        'param': param,
+        'tag': tag,
+        'series': series,
         'payload': payload,
         'receiveMicros': receiveTime.microsecondsSinceEpoch,
         'priority': priority.index,
@@ -39,6 +51,10 @@ class GamePacket {
         priorityIndex.clamp(0, PacketPriority.values.length - 1).toInt();
     return GamePacket(
       packetId: message['packetId'] as int,
+      recog: message['recog'] as int? ?? 0,
+      param: message['param'] as int? ?? 0,
+      tag: message['tag'] as int? ?? 0,
+      series: message['series'] as int? ?? 0,
       payload: rawPayload,
       receiveTime: DateTime.fromMicrosecondsSinceEpoch(
         message['receiveMicros'] as int,
@@ -149,12 +165,21 @@ class Mir2LegacyCodec {
     if (header.length < defaultMessageBytes) {
       throw const FormatException('Invalid MIR2 TDefaultMessage header');
     }
-    final packetId = ByteData.sublistView(header).getUint16(4, Endian.little);
+    final headerData = ByteData.sublistView(header);
+    final recog = headerData.getInt32(0, Endian.little);
+    final packetId = headerData.getUint16(4, Endian.little);
+    final param = headerData.getUint16(6, Endian.little);
+    final tag = headerData.getUint16(8, Endian.little);
+    final series = headerData.getUint16(10, Endian.little);
     final body = encoded.length == defaultMessageEncodedLength
         ? Uint8List(0)
         : decode6Bit(encoded.substring(defaultMessageEncodedLength));
     return GamePacket(
       packetId: packetId,
+      recog: recog,
+      param: param,
+      tag: tag,
+      series: series,
       payload: body,
       receiveTime: receiveTime,
       priority: priorityForPacketId(packetId),
