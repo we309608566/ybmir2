@@ -17,7 +17,7 @@ import 'world_data.dart';
 
 /// Flame 只负责 Game Loop 与输入组件。
 /// 玩家/NPC/怪物均为 WorldData.entities 中的纯 EntityData，不挂载实体 Component。
-class YbMir2Game extends FlameGame<World> {
+class YbMir2Game extends FlameGame {
   YbMir2Game({
     this.mapPath,
     this.wilPath,
