@@ -17,7 +17,7 @@ class MapHeader {
   /// 29..51：23 字节保留区。
   final Uint8List reserved;
   String get title {
-    final n = titleLength.clamp(0, titleBytes.length);
+    final n = titleLength < 0 ? 0 : (titleLength > titleBytes.length ? titleBytes.length : titleLength);
     return String.fromCharCodes(titleBytes.take(n)).trim();
   }
   static const int byteLength = 52;
