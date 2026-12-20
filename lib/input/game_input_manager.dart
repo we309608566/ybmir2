@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
-import 'package:flame/components.dart' hide Vector2;
+import 'package:flame/components.dart';
+import 'package:vector_math/vector_math.dart' as vm;
 import 'package:vector_math/vector_math_64.dart';
 
 import '../world/player_actor.dart';
@@ -77,6 +78,20 @@ class GameInputManager {
   /// Debug toggle is reserved for phase 9; this only queues a marker.
   void queueDebugToggle() => _debugTogglePending = true;
 
+  /// Consume a queued world tap from the fixed-rate gameplay loop.
+  bool takeWorldTap() {
+    final pending = _worldTapPending;
+    _worldTapPending = false;
+    return pending;
+  }
+
+  /// Consume a queued debug-toggle request from the fixed-rate gameplay loop.
+  bool takeDebugToggle() {
+    final pending = _debugTogglePending;
+    _debugTogglePending = false;
+    return pending;
+  }
+
   /// Called by the 20 TPS game loop, never by a raw touch callback.
   void tick() {
     final target = player;
@@ -105,7 +120,7 @@ class InputHud extends Component {
   double _height = 0;
 
   @override
-  void onGameResize(Vector2 size) {
+  void onGameResize(vm.Vector2 size) {
     super.onGameResize(size);
     _width = size.x;
     _height = size.y;
