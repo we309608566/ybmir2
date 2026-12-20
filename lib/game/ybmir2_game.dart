@@ -170,7 +170,10 @@ class YbMir2Game extends FlameGame<World> {
     required.add(200); // NPC 001 当前素材索引，最终需按 Hum.wil 索引表校准。
 
     for (final index in required) {
-      if (index >= 0) await cache.preload(index);
+      // 空索引/超出 WIL 范围的资源不解码；NPC 索引 200 需在资源包中实际存在。
+      if (index >= 0 && cache.infoAt(index) != null) {
+        await cache.preload(index);
+      }
     }
   }
 
