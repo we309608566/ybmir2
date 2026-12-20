@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:vector_math/vector_math_64.dart';
 
 import '../world/player_actor.dart';
+import '../world/actor_state.dart';
 import 'hot_zone.dart';
 
 /// Screen-space attack control. Presses are queued and consumed by game tick.
