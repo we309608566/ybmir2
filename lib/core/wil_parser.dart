@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-/// WIL 图像头。px/py 是原始资源中的热点偏移，渲染时不可丢弃。
+/// WIL 图像头信息。HotX/HotY 即原始资源 px/py，必须参与实体锚点计算。
 class WilImageInfo {
   const WilImageInfo({
     required this.index,
@@ -26,45 +27,89 @@ class WilImageInfo {
   final int bitsPerPixel;
 }
 
-/// WIL/WIX 资源解析器。
+/// 在后台 Isolate 中执行的纯字节解码函数。
+/// 这里不创建 ui.Image（Flutter 引擎图像对象只能在主 Isolate 创建）。
+/// 返回 RGBA 字节，主 Isolate 再通过 decodeImageFromPixels 创建 ui.Image。
+Uint8List _decodeWilPixels(Map<String, Object> args) {
+  final source = args['source'] as Uint8List;
+  final palette = args['palette'] as Uint8List;
+  final width = args['width'] as int;
+  final height = args['height'] as int;
+  final rowBytes = args['rowBytes'] as int;
+  final bitsPerPixel = args['bitsPerPixel'] as int;
+  final rgba = Uint8List(width * height * 4);
+
+  for (var y = 0; y < height; y++) {
+    // WIL 原始扫描线为底行优先，转换成 Flutter 顶行优先。
+    final srcY = height - 1 - y;
+    final srcRow = srcY * rowBytes;
+    for (var x = 0; x < width; x++) {
+      final dst = (y * width + x) * 4;
+      if (bitsPerPixel == 8) {
+        final p = source[srcRow + x] * 4;
+        rgba[dst] = palette[p];
+        rgba[dst + 1] = palette[p + 1];
+        rgba[dst + 2] = palette[p + 2];
+        rgba[dst + 3] = palette[p + 3];
+      } else {
+        final p = srcRow + x * 2;
+        final value = source[p] | (source[p + 1] << 8);
+        if (value == 0) {
+          rgba[dst + 3] = 0;
+        } else {
+          // MirGo 16-bit RGB565：按其位域展开，0 值作为透明像素。
+          rgba[dst] = ((value >> 11) & 0x1f) << 3;
+          rgba[dst + 1] = ((value >> 5) & 0x3f) << 2;
+          rgba[dst + 2] = (value & 0x1f) << 3;
+          rgba[dst + 3] = 255;
+        }
+      }
+    }
+  }
+  return rgba;
+}
+
+/// Mir2 WIL/WIX 文件解析器。
 ///
-/// 当前实现按 MirGo 已验证的 ILIB/INDX 容器约定读取：
-/// - WIX：跳过 44 字节，读取 Int32 图片数量，随后读取 Int32 绝对偏移表。
-/// - WIL：ILIB 头中读取版本、图片数量、颜色数量和 256 色 BGRA 调色板。
-/// - 图片头：Width/Height/px/py 共 8 字节；旧版 12 字节头额外包含 4 字节 Bits。
-/// - ColorCount <= 256 使用 8-bit 调色板；ColorCount > 256 使用 RGB565。
+/// 支持 MirGo 的两类文件头：
+/// - ILIB/INDX：WIL 元数据从偏移 40 开始；WIX 索引数量从偏移 44 开始。
+/// - 传统 WIL/WIX：36 字节标题 + 四个 Int32 元数据字段。
 ///
-/// 图片采用懒解码并缓存 Future，避免每帧重复解码。关闭解析器时释放 ui.Image。
+/// btVersion=0 时图像头为 12 字节（Width/Height/HotX/HotY + 4 字节 Bits）；
+/// btVersion=1 时图像头为 8 字节（Width/Height/HotX/HotY）。
 class WilParser {
   WilParser._({
     required this.wilBytes,
     required this.offsets,
     required this.paletteRgba,
     required this.colorCount,
-    required this.bitsVersion,
+    required this.btVersion,
+    required this.title,
   });
 
-  static const int _maxImageCount = 200000;
+  static const int _maxImageCount = 100000;
   static const int _maxDimension = 4096;
-  static const int _wilHeaderSize = 56;
-  static const int _wixHeaderSize = 44;
 
   final Uint8List wilBytes;
   final List<int> offsets;
   final Uint8List paletteRgba;
   final int colorCount;
-
-  /// MirGo btVersion：0 表示 12 字节图像头，1 表示 8 字节图像头。
-  final int bitsVersion;
+  final int btVersion;
+  final String title;
 
   final Map<int, WilImageInfo> _infoCache = <int, WilImageInfo>{};
-  final Map<int, Future<ui.Image>> _imageCache = <int, Future<ui.Image>>{};
-  bool _closed = false;
+
+  /// 已完成的图像缓存。绘制帧只读取该缓存，不触发解码和分配。
+  final Map<int, ui.Image> imageCache = <int, ui.Image>{};
+
+  /// 防止同一帧/并发请求对同一张图重复启动 Isolate。
+  final Map<int, Future<ui.Image>> _pending = <int, Future<ui.Image>>{};
+
+  bool _disposed = false;
 
   int get imageCount => offsets.length;
-  bool get isClosed => _closed;
+  bool get isDisposed => _disposed;
 
-  /// 从文件加载一组同名 .wil/.wix。
   static Future<WilParser> fromFiles({
     required File wilFile,
     required File wixFile,
@@ -74,28 +119,56 @@ class WilParser {
     return fromBytes(wilBytes: wil, wixBytes: wix);
   }
 
-  /// 从内存加载，便于 Android SAF/file_picker 读取后的字节直接交给解析器。
-  static WilParser fromBytes({
+  factory WilParser.fromBytes({
     required Uint8List wilBytes,
     required Uint8List wixBytes,
   }) {
-    if (wilBytes.length < _wilHeaderSize) {
-      throw FormatException('WIL 文件过短：${wilBytes.length} bytes');
-    }
-    if (wixBytes.length < _wixHeaderSize + 4) {
-      throw FormatException('WIX 文件过短：${wixBytes.length} bytes');
+    if (wilBytes.length < 53 || wixBytes.length < 48) {
+      throw FormatException('WIL/WIX 文件头不完整');
     }
 
     final wilData = ByteData.sublistView(wilBytes);
-    final signature = String.fromCharCodes(wilBytes.sublist(0, 5));
-    if (signature != '#ILIB') {
-      throw FormatException('不支持的 WIL 签名：$signature（期望 #ILIB）');
+    final magic = String.fromCharCodes(wilBytes.sublist(0, 5));
+    final isILib = magic == '#ILIB';
+
+    late int btVersion;
+    late int count;
+    late int colors;
+    late int paletteSize;
+    late String title;
+    late int paletteOffset;
+
+    if (isILib) {
+      if (wilBytes.length < 56) {
+        throw FormatException('ILIB WIL 文件头不足 56 字节');
+      }
+      final versionFlag = wilData.getInt32(40, Endian.little);
+      btVersion = versionFlag == 0 ? 0 : 1;
+      count = wilData.getInt32(44, Endian.little);
+      colors = wilData.getInt32(48, Endian.little);
+      paletteSize = wilData.getInt32(52, Endian.little);
+      paletteOffset = 56;
+      title = '#ILIB';
+    } else {
+      // MirGo 传统头：Magic[5]+Title[36]+Count/ColorCount/PaletteSize/VerFlag。
+      if (wilBytes.length < 57) {
+        throw FormatException('传统 WIL 文件头不足 57 字节');
+      }
+      final rawTitle = wilBytes.sublist(0, 41);
+      title = String.fromCharCodes(rawTitle).replaceAll('\u0000', '').trim();
+      count = wilData.getInt32(41, Endian.little);
+      colors = wilData.getInt32(45, Endian.little);
+      paletteSize = wilData.getInt32(49, Endian.little);
+      final versionFlag = wilData.getInt32(53, Endian.little);
+      if (versionFlag == 0) {
+        btVersion = 1;
+        paletteOffset = 53;
+      } else {
+        btVersion = 0;
+        paletteOffset = 57;
+      }
     }
 
-    final versionFlag = wilData.getInt32(40, Endian.little);
-    final count = wilData.getInt32(44, Endian.little);
-    final colors = wilData.getInt32(48, Endian.little);
-    final paletteSize = wilData.getInt32(52, Endian.little);
     if (count <= 0 || count > _maxImageCount) {
       throw FormatException('WIL 图片数量异常：$count');
     }
@@ -103,20 +176,18 @@ class WilParser {
       throw FormatException('WIL ColorCount 异常：$colors');
     }
 
-    // ILIB 调色板固定按 BGRA 四字节读取；16-bit 资源不依赖调色板。
     final palette = Uint8List(256 * 4);
     if (colors <= 256) {
-      final actualPaletteSize = paletteSize > 0 ? paletteSize : 1024;
-      if (actualPaletteSize < 1024 ||
-          _wilHeaderSize + 1024 > wilBytes.length) {
-        throw FormatException(
-          '8-bit WIL 缺少完整 256 色调色板：PaletteSize=$paletteSize',
-        );
+      if (paletteOffset + 1024 > wilBytes.length) {
+        throw FormatException('WIL 调色板越界：offset=$paletteOffset');
+      }
+      if (paletteSize != 0 && paletteSize < 1024) {
+        throw FormatException('WIL PaletteSize 无效：$paletteSize');
       }
       for (var i = 0; i < 256; i++) {
-        final src = _wilHeaderSize + i * 4;
+        final src = paletteOffset + i * 4;
         final dst = i * 4;
-        // 文件为 BGRA，ui.decodeImageFromPixels 使用 RGBA。
+        // MirGo 调色板顺序 B,G,R,A；索引 0 固定透明。
         palette[dst] = wilBytes[src + 2];
         palette[dst + 1] = wilBytes[src + 1];
         palette[dst + 2] = wilBytes[src];
@@ -124,33 +195,42 @@ class WilParser {
       }
     }
 
+    final wixMagic = String.fromCharCodes(wixBytes.sublist(0, 5));
+    final wixIsILib = wixMagic == '#INDX';
     final wixData = ByteData.sublistView(wixBytes);
-    final wixSignature = String.fromCharCodes(wixBytes.sublist(0, 5));
-    if (wixSignature != '#INDX') {
-      throw FormatException('不支持的 WIX 签名：$wixSignature（期望 #INDX）');
+    final countOffset = wixIsILib ? 44 : 41;
+    if (wixBytes.length < countOffset + 4) {
+      throw FormatException('WIX 索引头不完整');
     }
-    final wixCount = wixData.getInt32(_wixHeaderSize, Endian.little);
+    final wixCount = wixData.getInt32(countOffset, Endian.little);
+    final offsetTable = countOffset + 4;
+    if (!wixIsILib) {
+      // 传统 WIX 包含 VerFlag；btVersion=1 时该字段与索引表重叠。
+      final verOffset = countOffset + 4;
+      if (verOffset + 4 > wixBytes.length) {
+        throw FormatException('传统 WIX VerFlag 缺失');
+      }
+      if (btVersion == 1) {
+        // MirGo loadWix: Seek(-4, Current)，offset 表紧跟 count。
+      }
+    }
     if (wixCount != count) {
-      throw FormatException('WIX/WIL 图片数量不一致：WIX=$wixCount，WIL=$count');
+      throw FormatException('WIX/WIL 数量不一致：WIX=$wixCount，WIL=$count');
     }
-    final expectedLength = _wixHeaderSize + 4 + count * 4;
-    if (wixBytes.length < expectedLength) {
-      throw FormatException(
-        'WIX 索引表被截断：需要 $expectedLength bytes，实际 ${wixBytes.length}',
-      );
+    final requiredLength = offsetTable + count * 4;
+    if (wixBytes.length < requiredLength) {
+      throw FormatException('WIX 偏移表截断：需要 $requiredLength，实际 ${wixBytes.length}');
     }
 
     final offsets = List<int>.generate(
       count,
-      (i) => wixData.getInt32(_wixHeaderSize + 4 + i * 4, Endian.little),
+      (i) => wixData.getInt32(offsetTable + i * 4, Endian.little),
       growable: false,
     );
     for (var i = 0; i < offsets.length; i++) {
       final offset = offsets[i];
-      // 0 是部分资源中用于表示空槽的索引值。
-      if (offset == 0) continue;
-      if (offset < 0 || offset + 8 > wilBytes.length) {
-        throw FormatException('WIX[$i] 越界：offset=$offset');
+      if (offset != 0 && (offset < 0 || offset + 8 > wilBytes.length)) {
+        throw FormatException('WIX[$i] 图像偏移越界：$offset');
       }
     }
 
@@ -159,11 +239,12 @@ class WilParser {
       offsets: offsets,
       paletteRgba: palette,
       colorCount: colors,
-      bitsVersion: versionFlag == 0 ? 0 : 1,
+      btVersion: btVersion,
+      title: title,
     );
   }
 
-  /// 返回图片头元数据，包含必须保留的 px/py。
+  /// 读取图像头并保留 px/py。空索引（offset=0）不返回伪图像。
   WilImageInfo getImageInfo(int index) {
     _checkIndex(index);
     final cached = _infoCache[index];
@@ -171,12 +252,11 @@ class WilParser {
 
     final offset = offsets[index];
     if (offset == 0) {
-      throw FormatException('WIL[$index] 是空索引（offset=0）');
+      throw FormatException('WIL[$index] 是空图索引');
     }
-
-    final headerLength = bitsVersion == 0 ? 12 : 8;
-    if (offset + headerLength > wilBytes.length) {
-      throw FormatException('WIL[$index] 图像头越界：offset=$offset');
+    final headerSize = btVersion == 0 ? 12 : 8;
+    if (offset + headerSize > wilBytes.length) {
+      throw FormatException('WIL[$index] 图像头越界');
     }
 
     final data = ByteData.sublistView(wilBytes);
@@ -189,21 +269,19 @@ class WilParser {
         height <= 0 ||
         width > _maxDimension ||
         height > _maxDimension) {
-      throw FormatException('WIL[$index] 尺寸无效：${width}x$height');
+      throw FormatException('WIL[$index] 尺寸异常：${width}x$height');
     }
 
-    // WIL 扫描线按 32-bit 边界对齐；不能简单使用 width*height。
-    final bytesPerPixel = colorCount > 256 ? 2 : 1;
-    final rowBytes = ((width * bytesPerPixel + 3) ~/ 4) * 4;
+    final bpp = colorCount > 256 ? 16 : 8;
+    final rowBytes = (((width * bpp) + 31) ~/ 32) * 4;
     final pixelLength = rowBytes * height;
-    final dataOffset = offset + headerLength;
-    final nextOffset = _findNextOffset(offset);
+    final dataOffset = offset + headerSize;
+    final nextOffset = _nextImageOffset(offset);
     final dataEnd = dataOffset + pixelLength;
     if (dataEnd > wilBytes.length ||
         (nextOffset != null && dataEnd > nextOffset)) {
       throw FormatException(
-        'WIL[$index] 像素数据越界：需要到 $dataEnd，'
-        '下一索引边界=$nextOffset，文件长度=${wilBytes.length}',
+        'WIL[$index] 像素数据越界：end=$dataEnd next=$nextOffset file=${wilBytes.length}',
       );
     }
 
@@ -215,73 +293,77 @@ class WilParser {
       py: py,
       dataOffset: dataOffset,
       dataLength: pixelLength,
-      bitsPerPixel: bytesPerPixel * 8,
+      bitsPerPixel: bpp,
     );
     _infoCache[index] = info;
     return info;
   }
 
-  /// 获取 ui.Image。相同索引只解码一次，避免渲染循环重复分配纹理源图。
-  Future<ui.Image> getImage(int index) {
-    if (_closed) {
-      return Future<ui.Image>.error(StateError('WilParser 已关闭'));
+  /// 后台 Isolate 解码并缓存 ui.Image。并发调用会合并为同一个 Future。
+  Future<ui.Image> decodeImage(int index) {
+    if (_disposed) {
+      return Future<ui.Image>.error(StateError('WilParser 已释放'));
     }
-    _checkIndex(index);
-    return _imageCache.putIfAbsent(index, () => _decodeImage(index));
+    final cached = imageCache[index];
+    if (cached != null) return Future<ui.Image>.value(cached);
+    final pending = _pending[index];
+    if (pending != null) return pending;
+
+    final future = _decodeAndCache(index);
+    _pending[index] = future;
+    return future;
   }
 
-  Future<ui.Image> _decodeImage(int index) async {
-    final info = getImageInfo(index);
-    final bytes = ByteData.sublistView(wilBytes);
-    final sourceRowBytes =
-        ((info.width * (info.bitsPerPixel ~/ 8) + 3) ~/ 4) * 4;
-    final rgba = Uint8List(info.width * info.height * 4);
+  Future<ui.Image> _decodeAndCache(int index) async {
+    try {
+      final info = getImageInfo(index);
+      final rowBytes = (((info.width * info.bitsPerPixel) + 31) ~/ 32) * 4;
+      final source = Uint8List.fromList(
+        wilBytes.sublist(info.dataOffset, info.dataOffset + info.dataLength),
+      );
 
-    for (var y = 0; y < info.height; y++) {
-      // 文件从底行向顶行存储，转换为 Flutter 常规的顶行优先像素。
-      final sourceY = info.height - 1 - y;
-      final sourceRow = info.dataOffset + sourceY * sourceRowBytes;
-      for (var x = 0; x < info.width; x++) {
-        final dst = (y * info.width + x) * 4;
-        if (info.bitsPerPixel == 8) {
-          final paletteIndex = wilBytes[sourceRow + x];
-          final paletteOffset = paletteIndex * 4;
-          rgba[dst] = paletteRgba[paletteOffset];
-          rgba[dst + 1] = paletteRgba[paletteOffset + 1];
-          rgba[dst + 2] = paletteRgba[paletteOffset + 2];
-          rgba[dst + 3] = paletteRgba[paletteOffset + 3];
-        } else {
-          final pixel = bytes.getUint16(sourceRow + x * 2, Endian.little);
-          if (pixel == 0) {
-            rgba[dst + 3] = 0;
-          } else {
-            // MirGo 已验证的 16-bit RGB565 格式。
-            rgba[dst] = ((pixel >> 11) & 0x1f) * 255 ~/ 31;
-            rgba[dst + 1] = ((pixel >> 5) & 0x3f) * 255 ~/ 63;
-            rgba[dst + 2] = (pixel & 0x1f) * 255 ~/ 31;
-            rgba[dst + 3] = 255;
-          }
-        }
+      // compute 在原生平台使用后台 Isolate；像素展开不会阻塞 UI/Game 帧。
+      final rgba = await Isolate.run<Uint8List>(() {
+        return _decodeWilPixels(<String, Object>{
+          'source': source,
+          'palette': paletteRgba,
+          'width': info.width,
+          'height': info.height,
+          'rowBytes': rowBytes,
+          'bitsPerPixel': info.bitsPerPixel,
+        });
+      });
+
+      if (_disposed) {
+        throw StateError('解码完成时 WilParser 已释放');
       }
-    }
 
-    final completer = Completer<ui.Image>();
-    ui.decodeImageFromPixels(
-      rgba,
-      info.width,
-      info.height,
-      ui.PixelFormat.rgba8888,
-      completer.complete,
-      rowBytes: info.width * 4,
-    );
-    return completer.future;
+      final completer = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
+        rgba,
+        info.width,
+        info.height,
+        ui.PixelFormat.rgba8888,
+        completer.complete,
+        rowBytes: info.width * 4,
+      );
+      final image = await completer.future;
+      if (_disposed) {
+        image.dispose();
+        throw StateError('图像创建完成时 WilParser 已释放');
+      }
+      imageCache[index] = image;
+      return image;
+    } finally {
+      _pending.remove(index);
+    }
   }
 
-  int? _findNextOffset(int current) {
+  int? _nextImageOffset(int current) {
     int? next;
-    for (final candidate in offsets) {
-      if (candidate > current && (next == null || candidate < next)) {
-        next = candidate;
+    for (final offset in offsets) {
+      if (offset > current && (next == null || offset < next)) {
+        next = offset;
       }
     }
     return next;
@@ -293,14 +375,15 @@ class WilParser {
     }
   }
 
-  /// 释放已解码图像。解析器关闭后不可继续 getImage。
+  /// 释放 ui.Image 缓存；外部不得在 dispose 后继续使用这些图像。
   void dispose() {
-    if (_closed) return;
-    _closed = true;
-    for (final future in _imageCache.values) {
-      future.then((image) => image.dispose()).catchError((Object _) {});
+    if (_disposed) return;
+    _disposed = true;
+    for (final image in imageCache.values) {
+      image.dispose();
     }
-    _imageCache.clear();
+    imageCache.clear();
+    _pending.clear();
     _infoCache.clear();
   }
 }
