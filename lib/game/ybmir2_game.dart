@@ -14,7 +14,7 @@ import 'texture_cache.dart';
 import 'world_data.dart';
 
 /// FlameGame 提供组件树供摇杆/攻击按钮使用；实体仍是纯数据，不创建实体组件。
-class YbMir2Game extends FlameGame {
+class YbMir2Game extends FlameGame<World> {
   YbMir2Game({
     required this.mapPath,
     required this.wilPath,
@@ -33,7 +33,7 @@ class YbMir2Game extends FlameGame {
   final int maxDrawCommands;
   final int playerSpriteIndex;
 
-  WorldData? world;
+  WorldData? worldData;
   TextureCache? textures;
   GamePainter? _painter;
   Mir2JoystickComponent? _joystick;
@@ -71,7 +71,7 @@ class YbMir2Game extends FlameGame {
       ),
     );
 
-    world = worldData;
+    this.worldData = worldData;
     textures = textureCache;
 
     // 初始屏幕视锥纹理预加载，不在 paint/update 中进行异步操作。
@@ -89,14 +89,15 @@ class YbMir2Game extends FlameGame {
 
     _joystick = Mir2JoystickComponent();
     _attackButton = AttackButton(onAttack: _triggerPlayerAttack);
-    add(_joystick!);
-    add(_attackButton!);
+    // HUD 控件挂在 Camera viewport，跟随屏幕边缘而不是地图相机移动。
+    camera.viewport.add(_joystick!);
+    camera.viewport.add(_attackButton!);
     _loaded = true;
   }
 
   /// 资源预加载仅允许在 onLoad 或场景切换/相机区域加载阶段调用。
   Future<void> preloadVisibleTextures() async {
-    final currentWorld = world;
+    final currentWorld = worldData;
     final cache = textures;
     if (currentWorld == null || cache == null) return;
 
@@ -138,7 +139,7 @@ class YbMir2Game extends FlameGame {
     super.update(dt);
     if (!_loaded) return;
 
-    final currentWorld = world!;
+    final currentWorld = worldData!;
     final entities = currentWorld.entities;
     var changed = false;
     final joystick = _joystick;
@@ -266,13 +267,13 @@ class YbMir2Game extends FlameGame {
   }
 
   void _triggerPlayerAttack() {
-    final player = world?.player;
+    final player = worldData?.player;
     if (player == null) return;
     player.action = GameAction.attack;
     player.actionElapsed = 0;
     player.animationElapsed = 0;
     player.animationFrame = 0;
-    world!.revision++;
+    worldData!.revision++;
   }
 
   /// 避免在高频 update 中创建临时 Vector2。
@@ -292,7 +293,7 @@ class YbMir2Game extends FlameGame {
     _painter = null;
     _joystick = null;
     _attackButton = null;
-    world = null;
+    worldData = null;
     _loaded = false;
     super.onRemove();
   }
