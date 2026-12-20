@@ -50,7 +50,7 @@ class _LoginPageState extends State<LoginPage> {
     _loader?.dispose(); super.dispose();
   }
 
-  double _scale(Size size) => math.min(size.width / _designSize.width, size.height / _designSize.height);
+  double _scale(Size size) => math.min(size.width / _designSize.width, size.height / _designSize.height).toDouble();
   Offset _toDesign(Offset p, Size size) {
     final s = _scale(size);
     return Offset((p.dx - (size.width - _designSize.width * s) / 2) / s,
