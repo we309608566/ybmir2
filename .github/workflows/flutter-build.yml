@@ -32,8 +32,7 @@ jobs:
           cache: true
 
       # 用户只维护 Dart 核心文件；Android 平台工程在 GitHub 云端生成。
-      # --org + --project-name 会生成 applicationId：
-      # com.ybmir2.ybmir2
+      # --org + --project-name 会生成 applicationId：com.ybmir2.ybmir2。
       - name: Generate Android platform project
         run: |
           flutter create \
@@ -42,6 +41,20 @@ jobs:
             --org com.ybmir2 \
             --android-language kotlin \
             .
+
+      # flutter_foreground_task 6.x 的 Android 实现要求 minSdk 23。
+      # 同时兼容 Flutter 生成的 Kotlin DSL 与 Groovy Gradle 文件。
+      - name: Configure Android minSdk
+        shell: bash
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle
+          else
+            echo "Android app Gradle file not found" >&2
+            exit 1
+          fi
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
@@ -59,7 +72,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ybmir2-phase-0.1-apk
+          name: ybmir2-phase-0.2-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
