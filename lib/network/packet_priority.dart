@@ -8,7 +8,8 @@ enum PacketPriority {
 /// Maps known MIR2 server message identifiers to the requested queue class.
 /// Unknown messages are kept at normal priority rather than silently dropped.
 PacketPriority priorityForPacketId(int packetId) {
-  if ((packetId >= 500 && packetId <= 533) ||
+  if (packetId == 50 ||
+      (packetId >= 500 && packetId <= 533) ||
       packetId == 1106 ||
       packetId == 52 ||
       packetId == 53 ||
