@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:vector_math/vector_math_64.dart';
 
 import '../world/actor.dart';
+import '../world/actor_state.dart';
 import '../world/player_actor.dart';
 import '../world/space_hash_grid.dart';
 import 'game_packet.dart';
