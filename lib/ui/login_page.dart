@@ -1,111 +1,125 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../core/wil_loader.dart';
+import 'hit_area_system.dart';
+import 'wil_ui_renderer.dart';
 
-/// 本地登录流程入口。网络认证接入后只需替换 onLogin 回调。
+/// WIL 背景 + 透明热区登录页。视觉元素全部来自原版素材。
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, required this.onLogin});
-
+  const LoginPage({super.key, required this.prguseWil, required this.prguseWix, required this.onLogin, this.backgroundIndex = 0});
+  final String prguseWil;
+  final String prguseWix;
   final VoidCallback onLogin;
-
+  final int backgroundIndex;
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final TextEditingController _accountController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
+  WilLoader? _loader;
+  Size _designSize = const Size(800, 600);
+  String? _loadError;
+  String? _activeInput;
+  final TextEditingController _account = TextEditingController();
+  final TextEditingController _password = TextEditingController();
+  final FocusNode _inputFocus = FocusNode();
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    WilLoader? loader;
+    try {
+      loader = await WilLoader.load(wilPath: widget.prguseWil, wixPath: widget.prguseWix);
+      final image = await loader.loadImage(widget.backgroundIndex);
+      if (!mounted) { loader.dispose(); return; }
+      setState(() {
+        _loader = loader;
+        _designSize = Size(image.width.toDouble(), image.height.toDouble());
+      });
+    } catch (error) {
+      loader?.dispose();
+      if (mounted) setState(() => _loadError = error.toString());
+    }
+  }
 
   @override
   void dispose() {
-    _accountController.dispose();
-    _passwordController.dispose();
-    super.dispose();
+    _account.dispose(); _password.dispose(); _inputFocus.dispose();
+    _loader?.dispose(); super.dispose();
+  }
+
+  double _scale(Size size) => math.min(size.width / _designSize.width, size.height / _designSize.height);
+  Offset _toDesign(Offset p, Size size) {
+    final s = _scale(size);
+    return Offset((p.dx - (size.width - _designSize.width * s) / 2) / s,
+        (p.dy - (size.height - _designSize.height * s) / 2) / s);
+  }
+  Rect _toScreen(Rect r, Size size) {
+    final s = _scale(size);
+    final dx = (size.width - _designSize.width * s) / 2;
+    final dy = (size.height - _designSize.height * s) / 2;
+    return Rect.fromLTWH(dx + r.left * s, dy + r.top * s, r.width * s, r.height * s);
+  }
+
+  void _handleAction(String? id) {
+    switch (id) {
+      case 'account_input':
+      case 'password_input':
+        setState(() => _activeInput = id == 'account_input' ? 'account' : 'password');
+        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _inputFocus.requestFocus(); });
+        break;
+      case 'start_game':
+        setState(() => _activeInput = null);
+        FocusScope.of(context).unfocus();
+        widget.onLogin();
+        break;
+      case 'exit_game': SystemNavigator.pop(); break;
+      default:
+        setState(() => _activeInput = null);
+        FocusScope.of(context).unfocus();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF100707),
-      body: Center(
-        child: SingleChildScrollView(
-          child: Container(
-            width: 330,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1D0B0B),
-              border: Border.all(color: const Color(0xFF8B2525), width: 1.4),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  '东夷蛮荒',
-                  style: TextStyle(
-                    color: Color(0xFFD4AF37),
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 5,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'MIR2 MOBILE',
-                  style: TextStyle(
-                    color: Color(0xFFB98C45),
-                    fontSize: 10,
-                    letterSpacing: 3,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                _field(_accountController, '账号', false),
-                const SizedBox(height: 12),
-                _field(_passwordController, '密码', true),
-                const SizedBox(height: 22),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF741B1B),
-                      foregroundColor: const Color(0xFFE8CB78),
-                      side: const BorderSide(color: Color(0xFFD4AF37)),
-                    ),
-                    onPressed: widget.onLogin,
-                    child: const Text('登录游戏'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _field(
-    TextEditingController controller,
-    String hint,
-    bool obscure,
-  ) {
-    return TextField(
-      controller: controller,
-      obscureText: obscure,
-      style: const TextStyle(color: Color(0xFFE8D8B0)),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: Color(0xFF9C7770)),
-        filled: true,
-        fillColor: const Color(0xFF100707),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        enabledBorder: OutlineInputBorder(
-          borderSide: const BorderSide(color: Color(0xFF633030)),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderSide: const BorderSide(color: Color(0xFFD4AF37)),
-          borderRadius: BorderRadius.circular(6),
-        ),
-      ),
-    );
+    final loader = _loader;
+    if (loader == null) {
+      return Scaffold(backgroundColor: Colors.black, body: Center(
+        child: Text(_loadError ?? '正在读取 Prguse.wil 原版登录素材…',
+          textAlign: TextAlign.center, style: const TextStyle(color: Colors.white))));
+    }
+    return Scaffold(backgroundColor: Colors.black, body: LayoutBuilder(builder: (context, c) {
+      final size = Size(c.maxWidth, c.maxHeight);
+      final accountActive = _activeInput == 'account';
+      final area = accountActive ? LoginSceneHitAreas.accountInput.rect : LoginSceneHitAreas.passwordInput.rect;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (d) {
+          final renderer = WilUiRenderer(wilLoader: loader, designSize: _designSize, backgroundIndex: widget.backgroundIndex);
+          _handleAction(renderer.hitTest(_toDesign(d.localPosition, size)));
+        },
+        child: Stack(fit: StackFit.expand, children: <Widget>[
+          CustomPaint(painter: WilUiRenderer(wilLoader: loader, designSize: _designSize, backgroundIndex: widget.backgroundIndex)),
+          if (_activeInput != null)
+            Positioned.fromRect(rect: _toScreen(area, size), child: Material(
+              type: MaterialType.transparency,
+              child: TextField(
+                controller: accountActive ? _account : _password,
+                focusNode: _inputFocus,
+                autofocus: true,
+                obscureText: !accountActive,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => setState(() => _activeInput = null),
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+                cursorColor: Colors.white,
+                decoration: const InputDecoration(border: InputBorder.none, isDense: true,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 7)),
+              ),
+            )),
+        ]),
+      );
+    }));
   }
 }
