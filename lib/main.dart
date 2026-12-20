@@ -1,17 +1,27 @@
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:io';
 
 import 'package:flame/game.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 // Flutter 3.16 使用 Material 库；保留该兼容 API 以支持项目目标版本。
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'core/background_service.dart';
+import 'core/path_manager.dart';
 import 'core/server_isolate.dart';
 import 'game/ybmir2_game.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 传奇客户端以横屏为基础：全局锁定，避免页面切换时旋转抖动。
+  await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
   runApp(const YbMir2App());
 }
 
@@ -87,8 +97,194 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
   bool _isStarting = false;
   bool _isRunning = false;
 
+  final TextEditingController _clientPathController = TextEditingController();
+  final TextEditingController _serverPathController = TextEditingController();
+  bool _pathsLoaded = false;
+  bool _storagePermissionGranted = false;
+  String? _pathMessage;
+
   static const Color _gold = Color(0xFFD4AF37);
   static const Color _panel = Color(0xFF241210);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadSavedPaths());
+    unawaited(_refreshStoragePermission());
+  }
+
+  Future<void> _loadSavedPaths() async {
+    final paths = await PathManager.loadPaths();
+    if (!mounted) return;
+    setState(() {
+      _clientPathController.text = paths.clientAssets;
+      _serverPathController.text = paths.serverConfig;
+      _pathsLoaded = true;
+    });
+  }
+
+  Future<void> _refreshStoragePermission() async {
+    if (!Platform.isAndroid) return;
+    final status = await Permission.manageExternalStorage.status;
+    if (!mounted) return;
+    setState(() => _storagePermissionGranted = status.isGranted);
+  }
+
+  /// MANAGE_EXTERNAL_STORAGE 是特殊应用访问权限，需要跳转系统授权页面。
+  Future<void> _requestStoragePermission() async {
+    if (!Platform.isAndroid) {
+      setState(() => _pathMessage = '当前平台无需 Android 全文件访问权限。');
+      return;
+    }
+    var status = await Permission.manageExternalStorage.status;
+    if (!status.isGranted) {
+      status = await Permission.manageExternalStorage.request();
+    }
+    if (!mounted) return;
+    setState(() {
+      _storagePermissionGranted = status.isGranted;
+      _pathMessage = status.isGranted
+          ? '全文件访问权限已授权。'
+          : '尚未授权，请在系统设置中允许 ybmir2 管理所有文件。';
+    });
+  }
+
+  Future<void> _pickDirectory({required bool clientAssets}) async {
+    try {
+      final selected = await FilePicker.platform.getDirectoryPath(
+        dialogTitle: clientAssets ? '选择传奇客户端素材目录' : '选择服务端配置目录',
+      );
+      if (selected == null || !mounted) return;
+      setState(() {
+        if (clientAssets) {
+          _clientPathController.text = selected;
+        } else {
+          _serverPathController.text = selected;
+        }
+        _pathMessage = '目录已选择，点击“保存路径”后生效。';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _pathMessage = '目录选择失败：$error');
+    }
+  }
+
+  Future<void> _savePaths() async {
+    final client = _clientPathController.text.trim();
+    final server = _serverPathController.text.trim();
+    if (client.isEmpty || server.isEmpty) {
+      setState(() => _pathMessage = '两个目录都不能为空。');
+      return;
+    }
+    await PathManager.savePaths(clientAssets: client, serverConfig: server);
+    final resolvedServer = await PathManager.resolveServerConfigPath(server);
+    if (!mounted) return;
+    setState(() {
+      _pathMessage = resolvedServer != server
+          ? '路径已保存；检测到 MirServer，兼容解析为：$resolvedServer'
+          : '路径已保存，下次启动自动读取。';
+    });
+  }
+
+  Widget _buildDirectoryRow({
+    required String label,
+    required TextEditingController controller,
+    required VoidCallback onPick,
+  }) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 112,
+          child: Text(label, style: const TextStyle(color: _gold, fontSize: 12)),
+        ),
+        Expanded(
+          child: TextField(
+            controller: controller,
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: const Color(0xFF100909),
+              hintText: '输入绝对路径',
+              hintStyle: const TextStyle(color: Colors.white38),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(6),
+                borderSide: const BorderSide(color: Color(0xFF5A3D24)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(6),
+                borderSide: const BorderSide(color: Color(0xFF5A3D24)),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 5),
+        IconButton(
+          tooltip: '选择文件夹',
+          onPressed: onPick,
+          icon: const Icon(Icons.folder_open, color: _gold),
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPathSettings() {
+    return Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: _panel,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFF79552A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('游戏环境 / VFS 目录配置',
+              style: TextStyle(color: _gold, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 5),
+          _buildDirectoryRow(
+            label: '客户端素材目录',
+            controller: _clientPathController,
+            onPick: () => _pickDirectory(clientAssets: true),
+          ),
+          _buildDirectoryRow(
+            label: '服务端配置目录',
+            controller: _serverPathController,
+            onPick: () => _pickDirectory(clientAssets: false),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ElevatedButton(
+                onPressed: _pathsLoaded ? _savePaths : null,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  textStyle: const TextStyle(fontSize: 12),
+                ),
+                child: const Text('保存路径'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _requestStoragePermission,
+                icon: Icon(_storagePermissionGranted ? Icons.verified : Icons.lock_open, size: 15),
+                label: Text(_storagePermissionGranted ? '存储权限已授权' : '授权管理所有文件'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _gold,
+                  side: const BorderSide(color: _gold),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                ),
+              ),
+            ],
+          ),
+          if (_pathMessage != null)
+            Text(_pathMessage!, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+        ],
+      ),
+    );
+  }
 
   void _appendLog(String message) {
     if (!mounted) return;
@@ -192,6 +388,8 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
     _messageSubscription?.cancel();
     _receivePort?.close();
     _scrollController.dispose();
+    _clientPathController.dispose();
+    _serverPathController.dispose();
     super.dispose();
   }
 
@@ -209,8 +407,9 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
         ),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -278,7 +477,9 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
                 icon: const Icon(Icons.sports_esports),
                 label: const Text('进入 Phase 0.2 游戏画面'),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
+              _buildPathSettings(),
+              const SizedBox(height: 10),
               const Text(
                 '服务端运行日志',
                 style: TextStyle(
@@ -288,7 +489,8 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
                 ),
               ),
               const SizedBox(height: 8),
-              Expanded(
+              SizedBox(
+                height: 125,
                 child: Container(
                   decoration: BoxDecoration(
                     color: const Color(0xFF100909),
@@ -322,6 +524,7 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),
