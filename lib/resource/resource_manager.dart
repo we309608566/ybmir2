@@ -130,9 +130,15 @@ class ResourceManager {
 
   Future<WilFrame?> _decodeAndCache(WilFile wil, int index, String key) async {
     try {
+      final sourcePath = wil.wilPath;
+      final sourceLength = wil.fileLength;
+      final sourceOffset = wil.frameOffsetTable[index];
+      final sourceColorCount = wil.colorCount;
+      final sourceVersion = wil.version;
+      final sourcePalette = wil.palette;
       final decoded = await Isolate.run<Map<String, Object?>>(() => _decodeWilFrame(
-        wil.wilPath, wil.fileLength, wil.frameOffsetTable[index], wil.colorCount,
-        wil.version, wil.palette, index,
+        sourcePath, sourceLength, sourceOffset, sourceColorCount,
+        sourceVersion, sourcePalette, index,
       ));
       if (decoded['ok'] != true) {
         GameLogger.instance.error('WIL frame decode failed: ${wil.wilPath}#$index (${decoded['error'] ?? 'invalid frame'})');
