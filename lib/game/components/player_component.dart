@@ -123,7 +123,9 @@ class PlayerComponent extends SpriteComponent {
     }
 
     final factor = (_moveSpeed * dt).clamp(0.0, 1.0).toDouble();
-    position = Vector2.lerp(position, target, factor);
+    // vector_math 2.1.4 的 Vector2 没有静态 lerp；此表达式等价于
+    // current + (target - current) * t，且只在 update(dt) 中执行。
+    position = position + delta * factor;
   }
 
   void _advanceAnimation(double dt) {
@@ -145,20 +147,32 @@ class PlayerComponent extends SpriteComponent {
   }
 
   void _requestCurrentFrame() {
-    final index = HumAnalyzer.getFrameIndex(_action, _direction, _frame);
+    final action = _action;
+    final direction = _direction;
+    final frame = _frame;
+    final index = HumAnalyzer.getFrameIndex(action, direction, frame);
     if (index < 0 || index >= _hum.imageCount) {
-      debugPrint('[ANIM][WARN] action=${_action.name} dir=$_direction '
-          'frame=$_frame -> wilIndex=$index out-of-range '
+      debugPrint('[ANIM][WARN] action=${action.name} dir=$direction '
+          'frame=$frame -> wilIndex=$index out-of-range '
           '(imageCount=${_hum.imageCount})');
       return;
     }
 
     final token = ++_frameRequestToken;
     final key = _textureKey(_hum, index);
-    unawaited(_loadAndApplyFrame(index, key, token));
+    unawaited(_loadAndApplyFrame(
+      index, key, token, action, direction, frame,
+    ));
   }
 
-  Future<void> _loadAndApplyFrame(int index, String key, int token) async {
+  Future<void> _loadAndApplyFrame(
+    int index,
+    String key,
+    int token,
+    HumAction action,
+    int direction,
+    int frame,
+  ) async {
     try {
       final image = await TextureCache.instance.getOrLoad(
         key,
@@ -175,8 +189,8 @@ class PlayerComponent extends SpriteComponent {
       if (previousKey != key) TextureCache.instance.unpin(previousKey);
 
       // 仅在素材帧真正应用到 Sprite 后打印，日志对应屏幕当前实际显示的帧。
-      debugPrint('[ANIM] action=${_action.name == 'walk' ? 'Walk' : 'Idle'} '
-          'dir=$_direction frame=$_frame -> wilIndex=$index');
+      debugPrint('[ANIM] action=${action.name == 'walk' ? 'Walk' : 'Idle'} '
+          'dir=$direction frame=$frame -> wilIndex=$index');
     } catch (error) {
       debugPrint('[ANIM][FRAME_ERROR] wilIndex=$index error=$error');
     }
