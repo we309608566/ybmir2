@@ -1,0 +1,367 @@
+import 'dart:collection';
+import 'dart:typed_data';
+
+import 'package:vector_math/vector_math_64.dart';
+
+import '../world/actor.dart';
+import '../world/player_actor.dart';
+import '../world/space_hash_grid.dart';
+import 'game_packet.dart';
+import 'net_isolate_worker.dart';
+import 'packet_queue.dart';
+import 'position_interpolator.dart';
+
+enum LoginConnectionState {
+  notConnected,
+  handshaking,
+  loggedIn,
+  disconnected,
+}
+
+enum _LegacyRoute { loginGate, characterGate, gameGate }
+
+class ActorSnapshot {
+  ActorSnapshot({
+    required this.actorId,
+    required Vector2 position,
+    required this.receiveTime,
+  }) : position = position.clone();
+
+  final int actorId;
+  final Vector2 position;
+  final DateTime receiveTime;
+}
+
+typedef ActorSnapshotDecoder = Iterable<ActorSnapshot> Function(GamePacket packet);
+typedef RemoteActorFactory = Actor Function(ActorSnapshot snapshot);
+
+/// Main-isolate coordinator. Network callbacks only enqueue data; tick() is the
+/// sole place where packets can change login/world/Actor state.
+class WorldSyncManager {
+  WorldSyncManager({
+    required this.spaceHashGrid,
+    required this.worker,
+    required this.localPlayer,
+    this.snapshotDecoder,
+    this.remoteActorFactory,
+    this.onLoginStateChanged,
+    this.onServerListPacket,
+    this.onCharacterListPacket,
+    this.onWarning,
+    this.packetQueueMaxLength = 2048,
+    this.maxPacketsPerTick = 128,
+    this.interpolationDelay = const Duration(milliseconds: 100),
+  }) : packetQueue = PacketQueue(maxLength: packetQueueMaxLength) {
+    worker.onPacket = _enqueuePacket;
+    worker.onState = _enqueueTransportState;
+    worker.onWarning = _warn;
+    worker.onControl = _enqueueControl;
+  }
+
+  final SpaceHashGrid spaceHashGrid;
+  final NetIsolateWorker worker;
+  final PlayerActor localPlayer;
+  final ActorSnapshotDecoder? snapshotDecoder;
+  final RemoteActorFactory? remoteActorFactory;
+  final void Function(LoginConnectionState state)? onLoginStateChanged;
+  final void Function(GamePacket packet)? onServerListPacket;
+  final void Function(GamePacket packet)? onCharacterListPacket;
+  final void Function(String message)? onWarning;
+  final int packetQueueMaxLength;
+  final int maxPacketsPerTick;
+  final Duration interpolationDelay;
+  final PacketQueue packetQueue;
+
+  final Map<int, Actor> _actorsById = <int, Actor>{};
+  final Map<int, PositionInterpolator> _interpolators =
+      <int, PositionInterpolator>{};
+  final Queue<String> _transportEvents = Queue<String>();
+  final Queue<String> _controlEvents = Queue<String>();
+  final Vector2 _samplePosition = Vector2.zero();
+
+  LoginConnectionState loginState = LoginConnectionState.notConnected;
+  _LegacyRoute _route = _LegacyRoute.loginGate;
+  String _host = '';
+  int _port = 0;
+  String _account = '';
+  String _password = '';
+  String _selectedCharacter = '';
+  String _serverName = '';
+  int _certification = 0;
+  int _clientVersionNumber = 0;
+  int _runLoginCode = 0;
+  bool _credentialsReady = false;
+  bool _manualDisconnect = false;
+
+  int get remoteActorCount => _actorsById.length;
+  int get interpolationCount => _interpolators.length;
+
+  /// Starts at the original login-gate endpoint. CLIENT_VERSION_NUMBER and
+  /// RUNLOGINCODE are build/server-variant values and must be supplied from
+  /// verified source/config; no guessed defaults are used.
+  void beginLogin({
+    required String host,
+    required int port,
+    required String account,
+    required String password,
+    required int clientVersionNumber,
+    required int runLoginCode,
+  }) {
+    if (host.trim().isEmpty || port < 1 || port > 65535) {
+      throw ArgumentError('Invalid login-gate endpoint');
+    }
+    _host = host;
+    _port = port;
+    _account = account;
+    _password = password;
+    _clientVersionNumber = clientVersionNumber;
+    _runLoginCode = runLoginCode;
+    _credentialsReady = account.isNotEmpty && password.isNotEmpty;
+    _manualDisconnect = false;
+    _route = _LegacyRoute.loginGate;
+    _setLoginState(LoginConnectionState.handshaking);
+    worker.connect(host, port, autoReconnect: true);
+  }
+
+  /// Call after the server-list response (SM_PASSOK_SELECTSERVER / 529).
+  void selectServer(String serverName) {
+    if (_route != _LegacyRoute.loginGate || serverName.isEmpty) return;
+    _serverName = serverName;
+    _sendDefaultMessage(
+      packetId: 104, // CM_SELECTSERVER, Delphi Grobal2 / mirgo
+      body: serverName,
+    );
+  }
+
+  /// Call after character list has been received (SM_QUERYCHR / 520).
+  void selectCharacter(String characterName) {
+    if (_route != _LegacyRoute.characterGate || characterName.isEmpty) return;
+    _selectedCharacter = characterName;
+    _sendDefaultMessage(
+      packetId: 103, // CM_SELCHR
+      body: '$_account/$characterName',
+    );
+  }
+
+  /// Generic authoritative action sender. Local input is not applied to remote
+  /// Actors; server responses remain the authority for world state.
+  void sendAction({
+    required int packetId,
+    int recog = 0,
+    int param = 0,
+    int tag = 0,
+    int series = 0,
+    Uint8List? body,
+  }) {
+    if (loginState != LoginConnectionState.loggedIn) return;
+    final header = Mir2LegacyCodec.encodeDefaultMessage(
+      packetId: packetId,
+      recog: recog,
+      param: param,
+      tag: tag,
+      series: series,
+    );
+    final bodyText = body == null || body.isEmpty
+        ? ''
+        : Mir2LegacyCodec.encode6Bit(body);
+    worker.sendProtocolText('$header$bodyText');
+  }
+
+  /// Consume at most [maxPacketsPerTick] packets. Invoke from the existing
+  /// fixed 20TPS game tick, never from a socket callback.
+  void tick(double dt) {
+    if (!dt.isFinite || dt < 0) {
+      throw ArgumentError.value(dt, 'dt', 'must be finite and >= 0 seconds');
+    }
+
+    while (_transportEvents.isNotEmpty) {
+      final event = _transportEvents.removeFirst();
+      if (event == 'connected') {
+        _onTransportConnected();
+      } else if (event == 'disconnected') {
+        if (!_manualDisconnect) _setLoginState(LoginConnectionState.disconnected);
+      }
+    }
+    while (_controlEvents.isNotEmpty) {
+      final control = _controlEvents.removeFirst();
+      if (control.startsWith('+FAIL')) {
+        _warn('Server rejected the last action (+FAIL)');
+      }
+    }
+
+    var consumed = 0;
+    while (consumed < maxPacketsPerTick) {
+      final packet = packetQueue.takeNext();
+      if (packet == null) break;
+      _handlePacket(packet);
+      consumed++;
+    }
+
+    final renderTime = DateTime.now().subtract(interpolationDelay);
+    for (final entry in _interpolators.entries) {
+      final actor = _actorsById[entry.key];
+      if (actor == null || actor is PlayerActor && actor.isLocalPlayer) continue;
+      entry.value.sampleInto(
+        renderTime: renderTime,
+        output: _samplePosition,
+      );
+      actor.worldPos.setFrom(_samplePosition);
+      spaceHashGrid.updateActorPosition(actor);
+    }
+  }
+
+  void dispose() {
+    _manualDisconnect = true;
+    packetQueue.clear();
+    _transportEvents.clear();
+    _controlEvents.clear();
+    worker.dispose();
+    _setLoginState(LoginConnectionState.notConnected);
+  }
+
+  void _enqueuePacket(GamePacket packet) {
+    if (!packetQueue.enqueue(packet)) {
+      _warn('Packet queue full; incoming ${packet.priority.name} packet dropped');
+    }
+  }
+
+  void _enqueueTransportState(String state) {
+    _transportEvents.addLast(state);
+  }
+
+  void _enqueueControl(String control) {
+    _controlEvents.addLast(control);
+  }
+
+  void _warn(String message) {
+    onWarning?.call(message);
+  }
+
+  void _onTransportConnected() {
+    _setLoginState(LoginConnectionState.handshaking);
+    switch (_route) {
+      case _LegacyRoute.loginGate:
+        if (!_credentialsReady) {
+          _warn('Login credentials are not configured');
+          return;
+        }
+        // Delphi TfrmMain.SendLogin: CM_IDPASSWORD + EncodeString(uid/passwd).
+        _sendDefaultMessage(packetId: 2001, body: '$_account/$_password');
+      case _LegacyRoute.characterGate:
+        // Delphi SendQueryChr: CM_QUERYCHR + EncodeString(LoginId/Certification).
+        _sendDefaultMessage(
+          packetId: 100,
+          body: '$_account/$_certification',
+        );
+      case _LegacyRoute.gameGate:
+        // Delphi SendRunLogin: **account/character/cert/version/runLoginCode.
+        final raw = '**$_account/$_selectedCharacter/$_certification/'
+            '$_clientVersionNumber/$_runLoginCode';
+        worker.sendProtocolText(Mir2LegacyCodec.encodeString(raw));
+    }
+  }
+
+  void _handlePacket(GamePacket packet) {
+    switch (packet.packetId) {
+      case 529: // SM_PASSOK_SELECTSERVER
+        onServerListPacket?.call(packet);
+      case 530: // SM_SELECTSERVER_OK: route body = address/port/certification/
+        final fields = _decodeSlashFields(packet.payload);
+        if (fields.length < 3) {
+          _warn('SM_SELECTSERVER_OK route payload is incomplete');
+          return;
+        }
+        final nextPort = int.tryParse(fields[1]);
+        final certification = int.tryParse(fields[2]);
+        if (fields[0].isEmpty || nextPort == null ||
+            nextPort < 1 || nextPort > 65535 || certification == null) {
+          _warn('SM_SELECTSERVER_OK contains an invalid endpoint/certification');
+          return;
+        }
+        _certification = certification;
+        _route = _LegacyRoute.characterGate;
+        _switchEndpoint(fields[0], nextPort);
+      case 520: // SM_QUERYCHR
+        onCharacterListPacket?.call(packet);
+      case 525: // SM_STARTPLAY: route body = address/port/
+        final fields = _decodeSlashFields(packet.payload);
+        if (fields.length < 2) {
+          _warn('SM_STARTPLAY route payload is incomplete');
+          return;
+        }
+        final nextPort = int.tryParse(fields[1]);
+        if (fields[0].isEmpty || nextPort == null ||
+            nextPort < 1 || nextPort > 65535) {
+          _warn('SM_STARTPLAY contains an invalid game endpoint');
+          return;
+        }
+        _route = _LegacyRoute.gameGate;
+        _switchEndpoint(fields[0], nextPort);
+      case 500: // SM_CERTIFICATION_SUCCESS
+        _setLoginState(LoginConnectionState.loggedIn);
+      case 501:
+      case 502:
+      case 503:
+        _warn('MIR2 account authentication rejected (SM ${packet.packetId})');
+      case 1106: // SM_VERSION_FAIL
+        _warn('Server rejected client version (SM_VERSION_FAIL)');
+        _setLoginState(LoginConnectionState.disconnected);
+      default:
+        final decoder = snapshotDecoder;
+        if (decoder == null) return;
+        try {
+          for (final snapshot in decoder(packet)) {
+            _applySnapshot(snapshot);
+          }
+        } catch (error) {
+          _warn('World snapshot decode warning: $error');
+        }
+    }
+  }
+
+  void _applySnapshot(ActorSnapshot snapshot) {
+    if (snapshot.actorId == localPlayer.actorId) return;
+    var actor = _actorsById[snapshot.actorId];
+    if (actor == null) {
+      actor = remoteActorFactory?.call(snapshot) ??
+          PlayerActor(
+            actorId: snapshot.actorId,
+            worldPos: snapshot.position,
+            isLocalPlayer: false,
+          );
+      _actorsById[snapshot.actorId] = actor;
+      spaceHashGrid.insertActor(actor);
+      final interpolator = PositionInterpolator();
+      interpolator.addSnapshot(snapshot.position, snapshot.receiveTime);
+      _interpolators[snapshot.actorId] = interpolator;
+      return;
+    }
+    final interpolator = _interpolators[snapshot.actorId];
+    if (interpolator == null) return;
+    interpolator.addSnapshot(snapshot.position, snapshot.receiveTime);
+  }
+
+  void _switchEndpoint(String host, int port) {
+    worker.disconnect();
+    _host = host;
+    _port = port;
+    worker.connect(host, port, autoReconnect: true);
+  }
+
+  void _sendDefaultMessage({required int packetId, required String body}) {
+    final header = Mir2LegacyCodec.encodeDefaultMessage(packetId: packetId);
+    worker.sendProtocolText('$header${Mir2LegacyCodec.encodeString(body)}');
+  }
+
+  List<String> _decodeSlashFields(Uint8List payload) {
+    if (payload.isEmpty) return const <String>[];
+    final text = String.fromCharCodes(payload);
+    return text.split('/');
+  }
+
+  void _setLoginState(LoginConnectionState next) {
+    if (loginState == next) return;
+    loginState = next;
+    onLoginStateChanged?.call(next);
+  }
+}
