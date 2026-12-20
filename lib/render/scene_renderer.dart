@@ -34,6 +34,7 @@ class SceneRenderer extends Component {
       ..addAll(visibleEntities());
 
     lastVisibleEntityCount = _collected.length;
+    final uiEntities = <RenderableEntity>[];
     lastBatchCount = 0;
 
     // Layer 0: static ground, viewport-cropped by Flame camera and provider.
@@ -41,9 +42,13 @@ class SceneRenderer extends Component {
     lastBatchCount += tileLayer.tileCount == 0 ? 0 : 1;
 
     // Layers 1-3 share a stable sort; layer remains the primary key.
-    _collected.removeWhere((entity) =>
-        !entity.isVisible || entity.renderLayer == RenderLayer.ground ||
-        entity.renderLayer == RenderLayer.ui);
+    _collected.removeWhere((entity) {
+      if (entity.renderLayer == RenderLayer.ui && entity.isVisible) {
+        uiEntities.add(entity);
+      }
+      return !entity.isVisible || entity.renderLayer == RenderLayer.ground ||
+          entity.renderLayer == RenderLayer.ui;
+    });
     _collected.sort((a, b) {
       final layerCompare = a.renderLayer.index.compareTo(b.renderLayer.index);
       if (layerCompare != 0) return layerCompare;
@@ -55,20 +60,10 @@ class SceneRenderer extends Component {
     _drawGroups(canvas, _collected);
 
     // Layer 4: UI hot zones are never world-sorted and always submitted last.
-    _collected
-      ..clear()
-      ..addAll(visibleEntities().where((e) =>
-          e.isVisible && e.renderLayer == RenderLayer.ui));
-    _drawGroups(canvas, _collected);
+    _drawGroups(canvas, uiEntities);
   }
 
   void _drawGroups(ui.Canvas canvas, List<RenderableEntity> entities) {
-    final groups = <_BatchKey, List<RenderableEntity>>{};
-    for (final entity in entities) {
-      final key = _BatchKey(entity.renderLayer, entity.texture, entity.blendMode);
-      (groups[key] ??= <RenderableEntity>[]).add(entity);
-    }
-
     // Preserve layer and Y-sort order while batching only adjacent compatible
     // draws. Reordering all same-texture sprites would break painter ordering.
     final orderedGroups = <List<RenderableEntity>>[];
@@ -93,7 +88,7 @@ class SceneRenderer extends Component {
       for (final entity in batch) {
         transforms.add(ui.RSTransform.fromComponents(
           rotation: entity.rotation,
-          scale: 1,
+          scale: entity.renderSize.dx / entity.sourceRect.width,
           anchorX: entity.anchor.dx,
           anchorY: entity.anchor.dy,
           translateX: entity.worldPosition.dx,
