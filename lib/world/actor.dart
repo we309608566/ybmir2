@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:vector_math/vector_math_64.dart';
 
 import '../resource/wil_frame.dart';
@@ -47,7 +45,8 @@ abstract class Actor {
     }
     state.tick(dt);
     if (attackCooldownTimer > 0) {
-      attackCooldownTimer = math.max(0, attackCooldownTimer - dt);
+      final remaining = attackCooldownTimer - dt;
+      attackCooldownTimer = remaining > 0 ? remaining : 0;
     }
     if (!lowFreqUpdate) {
       updateAnimation(dt);
