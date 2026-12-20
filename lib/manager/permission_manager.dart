@@ -63,7 +63,7 @@ class PermissionManager {
     }
 
     try {
-      final selectedPath = await FilePicker.platform.getDirectoryPath(
+      final selectedPath = await FilePicker.getDirectoryPath(
         dialogTitle: '选择 mir2 游戏根目录',
       );
       if (selectedPath == null || selectedPath.isEmpty) {
