@@ -360,6 +360,25 @@ class WorldSyncManager {
           _setLoginState(LoginConnectionState.loggedIn);
         }
         break;
+      case 14: // SM_HIT
+      case 15: // SM_HEAVYHIT
+      case 16: // SM_BIGHIT
+      case 17: // SM_SPELL
+      case 18: // SM_POWERHIT
+      case 19: // SM_LONGHIT
+      case 24: // SM_WIDEHIT
+      case 25: // SM_FIREHIT
+      case 36: // SM_CRSHIT
+      case 38: // SM_TWINHIT
+        final actor = packet.recog == (_localServerActorId ?? localPlayer.actorId)
+            ? localPlayer
+            : _actorsById[packet.recog];
+        actor?.state.setActive(
+          ActorStatus.attack,
+          true,
+          duration: actor.attackSpeed,
+        );
+        break;
       case 501:
       case 502:
       case 503:
