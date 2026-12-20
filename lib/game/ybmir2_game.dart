@@ -354,7 +354,7 @@ class YbMir2Game extends FlameGame<World> {
   /// 避免在高频 update 中创建临时 Vector2。
   double _sqrt(double value) {
     if (value <= 0) return 0;
-    var estimate = value >= 1 ? value : 1;
+    double estimate = value >= 1 ? value : 1.0;
     for (var i = 0; i < 8; i++) {
       estimate = (estimate + value / estimate) * 0.5;
     }
