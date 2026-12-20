@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart';
 
@@ -9,9 +8,6 @@ import '../core/vfs.dart';
 import '../core/effect_player.dart';
 import '../core/map_parser.dart';
 import '../core/wil_parser.dart';
-import 'components/attack_button.dart';
-import 'components/joystick_component.dart';
-import 'components/npc_component.dart';
 import 'game_config.dart';
 import 'renderers/game_painter.dart';
 import 'texture_cache.dart';
@@ -55,14 +51,9 @@ class YbMir2Game extends FlameGame<World> {
   TextureCache? _uiTextures;
   EffectPlayer? _effectPlayer;
   GamePainter? _painter;
-  Mir2JoystickComponent? _joystick;
-  AttackButton? _attackButton;
-  NpcComponent? _npcHotspot;
+  final ChangeNotifier frameNotifier = ChangeNotifier();
   ScriptEngine? scriptEngine;
 
-  double _npcX = 0;
-  double _npcY = 0;
-  _WorldCanvasComponent? _worldCanvas;
 
   double cameraX = 0;
   double cameraY = 0;
@@ -150,12 +141,10 @@ class YbMir2Game extends FlameGame<World> {
     );
 
     // NPC 001 的 spriteIndex=200 仍是临时资源映射，需按实际 Hum.wil 核验。
-    _npcX = cameraX + 3;
-    _npcY = cameraY;
     currentWorld.entities.add(
       EntityData(
-        x: _npcX,
-        y: _npcY,
+        x: cameraX + 3,
+        y: cameraY,
         spriteIndex: 200,
         hp: 1,
         maxHp: 1,
@@ -192,28 +181,10 @@ class YbMir2Game extends FlameGame<World> {
       tileWidth: tileWidth,
       tileHeight: tileHeight,
       maxDrawCommands: maxDrawCommands,
+      repaint: frameNotifier,
     );
-
-    _worldCanvas = _WorldCanvasComponent(this);
-    _joystick = Mir2JoystickComponent(
-      textures: uiCache,
-      backgroundIndex: joystickBackgroundIndex,
-      knobIndex: joystickKnobIndex,
-    );
-    _attackButton = AttackButton(
-      textures: uiCache,
-      spriteIndex: attackButtonIndex,
-      onAttack: _triggerPlayerAttack,
-    );
-    _npcHotspot = NpcComponent(npcId: 1, onInteract: _talkToNpc);
-
-    camera.viewport.add(_worldCanvas!);
-    camera.viewport.add(_joystick!);
-    camera.viewport.add(_attackButton!);
-    camera.viewport.add(_npcHotspot!);
 
     _loaded = true;
-    _updateNpcHotspot();
   }
 
   /// 仅在加载/切换场景/相机区域变化时调用，不进入帧循环。
@@ -269,92 +240,18 @@ class YbMir2Game extends FlameGame<World> {
 
     final currentWorld = worldData!;
     final entities = currentWorld.entities;
-    final joystick = _joystick;
-    final player = currentWorld.player;
     var changed = false;
-
-    if (player != null && joystick != null && joystick.isDragged) {
-      final direction = joystick.direction;
-      if (direction != JoystickDirection.idle) {
-        var dx = joystick.inputX;
-        var dy = joystick.inputY;
-
-        switch (direction) {
-          case JoystickDirection.up:
-            player.direction = 0;
-            break;
-          case JoystickDirection.upRight:
-            player.direction = 1;
-            break;
-          case JoystickDirection.right:
-            player.direction = 2;
-            break;
-          case JoystickDirection.downRight:
-            player.direction = 3;
-            break;
-          case JoystickDirection.down:
-            player.direction = 4;
-            break;
-          case JoystickDirection.downLeft:
-            player.direction = 5;
-            break;
-          case JoystickDirection.left:
-            player.direction = 6;
-            break;
-          case JoystickDirection.upLeft:
-            player.direction = 7;
-            break;
-          case JoystickDirection.idle:
-            break;
-        }
-
-        // 八方向归一化，避免对角线速度更快。
-        final lengthSquared = dx * dx + dy * dy;
-        if (lengthSquared > 1) {
-          final length = _sqrt(lengthSquared);
-          dx /= length;
-          dy /= length;
-        }
-
-        final runMultiplier = joystick.isRunning
-            ? GameConfig.runSpeedMultiplier
-            : GameConfig.walkSpeedMultiplier;
-        final speed = GameConfig.movementSpeed * runMultiplier;
-        player.x += dx * speed * dt;
-        player.y += dy * speed * dt;
-
-        if (player.action != GameAction.attack) {
-          player.action =
-              joystick.isRunning ? GameAction.run : GameAction.walk;
-        }
-        changed = true;
-      }
-    } else if (player != null && player.action != GameAction.attack) {
-      if (player.action == GameAction.walk || player.action == GameAction.run) {
-        player.action = GameAction.idle;
-        changed = true;
-      }
-    }
-
-    // 百人场景下仍逐个修改现有 EntityData，不生成新的状态对象。
     for (var i = 0; i < entities.length; i++) {
       final entity = entities[i];
       final oldX = entity.x;
       final oldY = entity.y;
       final oldFrame = entity.animationFrame;
       final oldAction = entity.action;
-
       if (!entity.isPlayer) entity.updateMovement(dt);
-
       if (entity.action == GameAction.attack) {
         entity.actionElapsed += dt;
-        entity.advanceAnimation(
-          dt,
-          GameConfig.attackFrameDuration,
-          GameConfig.attackFrameCount,
-        );
-        if (entity.actionElapsed >=
-            GameConfig.attackFrameDuration * GameConfig.attackFrameCount) {
+        entity.advanceAnimation(dt, GameConfig.attackFrameDuration, GameConfig.attackFrameCount);
+        if (entity.actionElapsed >= GameConfig.attackFrameDuration * GameConfig.attackFrameCount) {
           entity.action = GameAction.idle;
           entity.actionElapsed = 0;
           entity.animationFrame = 0;
@@ -362,29 +259,19 @@ class YbMir2Game extends FlameGame<World> {
       } else {
         entity.advanceAnimation(dt, 0.12, 8);
       }
-
-      if (entity.x != oldX ||
-          entity.y != oldY ||
-          entity.animationFrame != oldFrame ||
-          entity.action != oldAction) {
-        changed = true;
-      }
+      if (entity.x != oldX || entity.y != oldY ||
+          entity.animationFrame != oldFrame || entity.action != oldAction) changed = true;
     }
-
     if (changed) currentWorld.revision++;
+    frameNotifier.notifyListeners();
   }
 
   @override
   void render(Canvas canvas) {
-    // 世界由 viewport 中唯一的 _WorldCanvasComponent 调用 GamePainter 绘制。
-    super.render(canvas);
+    // Flame 只提供帧循环；不渲染 Component 树。
   }
 
-  void _paintWorld(Canvas canvas) {
-    if (_loaded && _viewportWidth > 0 && _viewportHeight > 0) {
-      _painter?.paint(canvas, _viewportSize);
-    }
-  }
+  GamePainter? get painter => _painter;
 
   @override
   void onGameResize(Vector2 size) {
@@ -402,7 +289,7 @@ class YbMir2Game extends FlameGame<World> {
     final currentWorld = worldData;
     if (currentWorld != null) currentWorld.revision++;
     _painter?.updateCamera(x, y);
-    _updateNpcHotspot();
+    frameNotifier.notifyListeners();
   }
 
   void addEntity(EntityData entity) {
@@ -434,14 +321,6 @@ class YbMir2Game extends FlameGame<World> {
         ),
       );
     }
-  }
-
-  void _updateNpcHotspot() {
-    final hotspot = _npcHotspot;
-    if (hotspot == null || _viewportWidth <= 0 || _viewportHeight <= 0) return;
-    final screenX = _viewportWidth * 0.5 + (_npcX - cameraX) * tileWidth;
-    final screenY = _viewportHeight * 0.5 + (_npcY - cameraY) * tileHeight - 32;
-    hotspot.setScreenPosition(screenX, screenY);
   }
 
   void _triggerPlayerAttack() {
@@ -481,9 +360,7 @@ class YbMir2Game extends FlameGame<World> {
     _uiTextures = null;
     _effectPlayer = null;
     _painter = null;
-    _joystick = null;
-    _attackButton = null;
-    _npcHotspot = null;
+    frameNotifier.dispose();
     scriptEngine?.dispose();
     scriptEngine = null;
     _worldCanvas = null;
