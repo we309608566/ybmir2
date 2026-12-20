@@ -36,10 +36,13 @@ class PacketQueue {
     switch (packet.priority) {
       case PacketPriority.high:
         _high.addLast(packet);
+        break;
       case PacketPriority.normal:
         _normal.addLast(packet);
+        break;
       case PacketPriority.low:
         _low.addLast(packet);
+        break;
     }
     return true;
   }
