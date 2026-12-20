@@ -71,7 +71,8 @@ class VirtualJoystick implements HotZone {
   void consumeInput(PlayerActor player) {
     if (!_hasPending) return;
     output.setFrom(_pending);
-    movementVelocity.setFrom(output)..scale(player.moveSpeed);
+    movementVelocity.setFrom(output);
+    movementVelocity.scale(player.moveSpeed);
     _hasPending = false;
     if (output.x == 0 && output.y == 0) {
       player.state.isWalk = false;
