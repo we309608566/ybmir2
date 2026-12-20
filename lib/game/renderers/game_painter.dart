@@ -153,7 +153,10 @@ class GamePainter extends CustomPainter {
       // WIL px/py 锚点：图片左上角 = 脚底世界坐标 - 原始资源偏移。
       final dx = command.worldX - command.px;
       final dy = command.worldY - command.py;
-      canvas.drawImage(image, Offset(dx, dy), _imagePaint);
+      canvas.save();
+      canvas.translate(dx, dy);
+      canvas.drawImage(image, Offset.zero, _imagePaint);
+      canvas.restore();
 
       final entity = command.entity;
       if (entity != null &&
@@ -185,7 +188,10 @@ class GamePainter extends CustomPainter {
     // 地图 Tile 锚点使用格坐标*48/32，同样扣除 WIL px/py。
     final dx = x * tileWidth - info.px;
     final dy = y * tileHeight - info.py;
-    canvas.drawImage(image, Offset(dx.toDouble(), dy.toDouble()), _imagePaint);
+    canvas.save();
+    canvas.translate(dx.toDouble(), dy.toDouble());
+    canvas.drawImage(image, Offset.zero, _imagePaint);
+    canvas.restore();
   }
 
   void _drawAssassinationSlash(
