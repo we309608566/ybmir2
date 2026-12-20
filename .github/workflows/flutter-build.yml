@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -63,3 +63,18 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      # 每次 main 构建通过后同步正式 GitHub Release；版本号来自 pubspec.yaml。
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          VERSION="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)"
+          TAG="v${VERSION}"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" \
+              --title "ybmir2 ${TAG}" \
+              --notes "Android APK build for ybmir2 ${TAG}. Built from commit ${GITHUB_SHA}."
+          gh release upload "$TAG" build/app/outputs/flutter-apk/app-release.apk \
+            --clobber
