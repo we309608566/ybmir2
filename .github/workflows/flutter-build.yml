@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# 同一分支只保留最新 APK 构建，避免连续提交造成 Runner 排队与重复耗时。
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build release APK
