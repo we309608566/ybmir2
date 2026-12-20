@@ -6,12 +6,10 @@ import 'actor.dart';
 
 /// Uniform spatial hash. Cell size is fixed at the requested 64 world pixels.
 class SpaceHashGrid {
-  SpaceHashGrid({this.cellSize = 64, this.lowFrequencyDistance = 800})
-      : assert(cellSize == 64, 'Legend world grid cell size is fixed at 64px'),
-        assert(lowFrequencyDistance > 0);
+  SpaceHashGrid();
 
-  final int cellSize;
-  final double lowFrequencyDistance;
+  static const int cellSize = 64;
+  static const double lowFrequencyDistance = 800;
 
   final Map<(int, int), Set<Actor>> _cells = {};
   final Map<Actor, (int, int)> _actorCells = {};
