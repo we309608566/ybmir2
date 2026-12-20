@@ -4,19 +4,16 @@ import 'package:vector_math/vector_math_64.dart';
 
 import '../input/game_input_manager.dart';
 import '../render/scene_renderer.dart';
-import '../script/script_event_dispatcher.dart';
 
 /// Flame game host with a fixed-screen HUD and a 20 TPS input/gameplay step.
 class YbMir2Game extends FlameGame with TapCallbacks, DragCallbacks {
   YbMir2Game({
     required this.sceneRenderer,
     GameInputManager? inputManager,
-    this.scriptEventDispatcher,
   }) : inputManager = inputManager ?? GameInputManager.instance;
 
   final SceneRenderer sceneRenderer;
   final GameInputManager inputManager;
-  final ScriptEventDispatcher? scriptEventDispatcher;
   late final InputHud _inputHud;
   double _logicAccumulator = 0;
   static const double _logicStepSeconds = 1.0 / 20.0;
@@ -36,7 +33,6 @@ class YbMir2Game extends FlameGame with TapCallbacks, DragCallbacks {
     _logicAccumulator += dt;
     while (_logicAccumulator >= _logicStepSeconds) {
       inputManager.tick();
-      scriptEventDispatcher?.tick();
       inputManager.player?.tick(_logicStepSeconds);
       _logicAccumulator -= _logicStepSeconds;
     }
