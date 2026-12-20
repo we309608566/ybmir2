@@ -81,12 +81,9 @@ class WorldSyncManager {
 
   LoginConnectionState loginState = LoginConnectionState.notConnected;
   _LegacyRoute _route = _LegacyRoute.loginGate;
-  String _host = '';
-  int _port = 0;
   String _account = '';
   String _password = '';
   String _selectedCharacter = '';
-  String _serverName = '';
   int _certification = 0;
   int _clientVersionNumber = 0;
   int _runLoginCode = 0;
@@ -99,6 +96,10 @@ class WorldSyncManager {
   /// Starts at the original login-gate endpoint. CLIENT_VERSION_NUMBER and
   /// RUNLOGINCODE are build/server-variant values and must be supplied from
   /// verified source/config; no guessed defaults are used.
+  ///
+  /// Delphi's observed flow sends CM_IDPASSWORD on the login gate. Its client
+  /// version is carried later in the raw **run-login string after SM_STARTPLAY;
+  /// there is no verified standalone CM_PROTOCOL preflight send in ClMain.pas.
   void beginLogin({
     required String host,
     required int port,
@@ -110,8 +111,6 @@ class WorldSyncManager {
     if (host.trim().isEmpty || port < 1 || port > 65535) {
       throw ArgumentError('Invalid login-gate endpoint');
     }
-    _host = host;
-    _port = port;
     _account = account;
     _password = password;
     _clientVersionNumber = clientVersionNumber;
@@ -123,23 +122,39 @@ class WorldSyncManager {
     worker.connect(host, port, autoReconnect: true);
   }
 
-  /// Call after the server-list response (SM_PASSOK_SELECTSERVER / 529).
+  /// Call after SM_PASSOK_SELECTSERVER (529) has been delivered to the UI.
   void selectServer(String serverName) {
     if (_route != _LegacyRoute.loginGate || serverName.isEmpty) return;
-    _serverName = serverName;
     _sendDefaultMessage(
-      packetId: 104, // CM_SELECTSERVER, Delphi Grobal2 / mirgo
+      packetId: 104, // CM_SELECTSERVER
       body: serverName,
     );
   }
 
-  /// Call after character list has been received (SM_QUERYCHR / 520).
+  /// Call after SM_QUERYCHR (520) has been delivered to the character UI.
   void selectCharacter(String characterName) {
     if (_route != _LegacyRoute.characterGate || characterName.isEmpty) return;
     _selectedCharacter = characterName;
     _sendDefaultMessage(
       packetId: 103, // CM_SELCHR
       body: '$_account/$characterName',
+    );
+  }
+
+  /// Send a legacy walk/run intent using Delphi SendActMsg's verified packing:
+  /// Recog = MakeLong(tileX, tileY), Tag = direction. Server remains authoritative.
+  void sendMovementIntent({
+    required bool running,
+    required int tileX,
+    required int tileY,
+    required int direction,
+  }) {
+    final packedPosition =
+        ((tileY & 0xffff) << 16) | (tileX & 0xffff);
+    sendAction(
+      packetId: running ? 3013 : 3011, // CM_RUN / CM_WALK
+      recog: packedPosition,
+      tag: direction,
     );
   }
 
@@ -167,8 +182,8 @@ class WorldSyncManager {
     worker.sendProtocolText('$header$bodyText');
   }
 
-  /// Consume at most [maxPacketsPerTick] packets. Invoke from the existing
-  /// fixed 20TPS game tick, never from a socket callback.
+  /// Consume at most [maxPacketsPerTick] packets from the existing fixed
+  /// 20TPS game tick. Socket callbacks never call this method.
   void tick(double dt) {
     if (!dt.isFinite || dt < 0) {
       throw ArgumentError.value(dt, 'dt', 'must be finite and >= 0 seconds');
@@ -179,7 +194,9 @@ class WorldSyncManager {
       if (event == 'connected') {
         _onTransportConnected();
       } else if (event == 'disconnected') {
-        if (!_manualDisconnect) _setLoginState(LoginConnectionState.disconnected);
+        if (!_manualDisconnect) {
+          _setLoginState(LoginConnectionState.disconnected);
+        }
       }
     }
     while (_controlEvents.isNotEmpty) {
@@ -200,7 +217,9 @@ class WorldSyncManager {
     final renderTime = DateTime.now().subtract(interpolationDelay);
     for (final entry in _interpolators.entries) {
       final actor = _actorsById[entry.key];
-      if (actor == null || actor is PlayerActor && actor.isLocalPlayer) continue;
+      if (actor == null || (actor is PlayerActor && actor.isLocalPlayer)) {
+        continue;
+      }
       entry.value.sampleInto(
         renderTime: renderTime,
         output: _samplePosition,
@@ -243,21 +262,24 @@ class WorldSyncManager {
       case _LegacyRoute.loginGate:
         if (!_credentialsReady) {
           _warn('Login credentials are not configured');
-          return;
+          break;
         }
         // Delphi TfrmMain.SendLogin: CM_IDPASSWORD + EncodeString(uid/passwd).
         _sendDefaultMessage(packetId: 2001, body: '$_account/$_password');
+        break;
       case _LegacyRoute.characterGate:
         // Delphi SendQueryChr: CM_QUERYCHR + EncodeString(LoginId/Certification).
         _sendDefaultMessage(
           packetId: 100,
           body: '$_account/$_certification',
         );
+        break;
       case _LegacyRoute.gameGate:
         // Delphi SendRunLogin: **account/character/cert/version/runLoginCode.
         final raw = '**$_account/$_selectedCharacter/$_certification/'
             '$_clientVersionNumber/$_runLoginCode';
         worker.sendProtocolText(Mir2LegacyCodec.encodeString(raw));
+        break;
     }
   }
 
@@ -265,47 +287,61 @@ class WorldSyncManager {
     switch (packet.packetId) {
       case 529: // SM_PASSOK_SELECTSERVER
         onServerListPacket?.call(packet);
-      case 530: // SM_SELECTSERVER_OK: route body = address/port/certification/
+        break;
+      case 530: // SM_SELECTSERVER_OK: body = address/port/certification/
         final fields = _decodeSlashFields(packet.payload);
         if (fields.length < 3) {
           _warn('SM_SELECTSERVER_OK route payload is incomplete');
-          return;
+          break;
         }
         final nextPort = int.tryParse(fields[1]);
         final certification = int.tryParse(fields[2]);
-        if (fields[0].isEmpty || nextPort == null ||
-            nextPort < 1 || nextPort > 65535 || certification == null) {
+        if (fields[0].isEmpty ||
+            nextPort == null ||
+            nextPort < 1 ||
+            nextPort > 65535 ||
+            certification == null) {
           _warn('SM_SELECTSERVER_OK contains an invalid endpoint/certification');
-          return;
+          break;
         }
         _certification = certification;
         _route = _LegacyRoute.characterGate;
         _switchEndpoint(fields[0], nextPort);
+        break;
       case 520: // SM_QUERYCHR
         onCharacterListPacket?.call(packet);
-      case 525: // SM_STARTPLAY: route body = address/port/
+        break;
+      case 525: // SM_STARTPLAY: body = address/port/
         final fields = _decodeSlashFields(packet.payload);
         if (fields.length < 2) {
           _warn('SM_STARTPLAY route payload is incomplete');
-          return;
+          break;
         }
         final nextPort = int.tryParse(fields[1]);
-        if (fields[0].isEmpty || nextPort == null ||
-            nextPort < 1 || nextPort > 65535) {
+        if (fields[0].isEmpty ||
+            nextPort == null ||
+            nextPort < 1 ||
+            nextPort > 65535) {
           _warn('SM_STARTPLAY contains an invalid game endpoint');
-          return;
+          break;
         }
         _route = _LegacyRoute.gameGate;
         _switchEndpoint(fields[0], nextPort);
-      case 500: // SM_CERTIFICATION_SUCCESS
-        _setLoginState(LoginConnectionState.loggedIn);
+        break;
+      case 50: // SM_LOGON: game-server login accepted.
+        if (_route == _LegacyRoute.gameGate) {
+          _setLoginState(LoginConnectionState.loggedIn);
+        }
+        break;
       case 501:
       case 502:
       case 503:
         _warn('MIR2 account authentication rejected (SM ${packet.packetId})');
+        break;
       case 1106: // SM_VERSION_FAIL
         _warn('Server rejected client version (SM_VERSION_FAIL)');
         _setLoginState(LoginConnectionState.disconnected);
+        break;
       default:
         final decoder = snapshotDecoder;
         if (decoder == null) return;
@@ -336,27 +372,25 @@ class WorldSyncManager {
       _interpolators[snapshot.actorId] = interpolator;
       return;
     }
-    final interpolator = _interpolators[snapshot.actorId];
-    if (interpolator == null) return;
-    interpolator.addSnapshot(snapshot.position, snapshot.receiveTime);
+    _interpolators[snapshot.actorId]
+        ?.addSnapshot(snapshot.position, snapshot.receiveTime);
   }
 
   void _switchEndpoint(String host, int port) {
     worker.disconnect();
-    _host = host;
-    _port = port;
     worker.connect(host, port, autoReconnect: true);
   }
 
   void _sendDefaultMessage({required int packetId, required String body}) {
     final header = Mir2LegacyCodec.encodeDefaultMessage(packetId: packetId);
-    worker.sendProtocolText('$header${Mir2LegacyCodec.encodeString(body)}');
+    worker.sendProtocolText(
+      '$header${Mir2LegacyCodec.encodeString(body)}',
+    );
   }
 
   List<String> _decodeSlashFields(Uint8List payload) {
     if (payload.isEmpty) return const <String>[];
-    final text = String.fromCharCodes(payload);
-    return text.split('/');
+    return Mir2LegacyCodec.decodeString(payload).split('/');
   }
 
   void _setLoginState(LoginConnectionState next) {
