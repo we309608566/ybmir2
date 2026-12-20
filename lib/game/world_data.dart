@@ -1,11 +1,11 @@
 import '../core/map_parser.dart';
 
-/// 地图数据类型别名：保留 MapParser 的列优先 Tile 存储与边界检查。
+/// 地图数据统一类型名，复用解析器的列优先 Tile 存储。
 typedef MapData = MapParser;
 
-/// 纯数据实体。该类不持有 Canvas、Component、Image 等渲染对象。
+/// 纯数据实体，不持有 Canvas、Flame Component、Image 等渲染对象。
 ///
-/// x/y 为地图格坐标（可带小数用于移动插值），z 为排序层级。
+/// x/y 使用地图格坐标（允许小数）；z 是同一 Y 深度内的细分排序层级。
 class EntityData {
   EntityData({
     required this.x,
@@ -47,7 +47,18 @@ class EntityData {
   double moveDuration;
   bool moving;
 
-  /// 在 update 中推进插值；不创建临时对象或集合。
+  /// 开始一次格坐标移动。调用发生在输入/网络逻辑层，不在帧循环中分配对象。
+  void beginMove(double targetX, double targetY, double duration) {
+    moveFromX = x;
+    moveFromY = y;
+    moveToX = targetX;
+    moveToY = targetY;
+    moveElapsed = 0;
+    moveDuration = duration;
+    moving = true;
+  }
+
+  /// 移动插值只写入已有数值字段，不创建临时对象。
   void updateMovement(double dt) {
     if (!moving) return;
     moveElapsed += dt;
@@ -74,7 +85,7 @@ class EntityData {
   }
 }
 
-/// 世界状态容器。entities 在初始化阶段创建，游戏循环中只修改其字段。
+/// 世界状态容器。entities 列表在初始化/场景切换时创建，帧循环只修改字段。
 class WorldData {
   WorldData({
     required this.map,
@@ -83,4 +94,7 @@ class WorldData {
 
   final List<EntityData> entities;
   final MapData map;
+
+  /// 状态版本号；移动、动画、相机或实体集合变化时递增。
+  int revision = 0;
 }
