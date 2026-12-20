@@ -3,13 +3,17 @@ import '../core/map_parser.dart';
 /// 动作编号：与网络协议动作映射层对接时可集中替换。
 class GameAction {
   GameAction._();
+
   static const int idle = 0;
   static const int walk = 1;
   static const int run = 2;
   static const int attack = 3;
 }
 
-/// 纯数值实体状态；不持有 Flame Component、Canvas 或 ui.Image。
+/// 纯数据实体。严禁继承 Flame Component，渲染器只读取这些字段。
+///
+/// x/y 为地图格坐标；spriteIndex 为 WIL 资源索引。
+/// 所有高频更新均只写入现有数值字段，不创建替代实体或临时向量。
 class EntityData {
   EntityData({
     required this.x,
@@ -25,7 +29,6 @@ class EntityData {
     this.npcId = 0,
   });
 
-  /// 地图格坐标，允许小数；渲染时转换为 48x32 世界像素。
   double x;
   double y;
   int z;
@@ -50,7 +53,6 @@ class EntityData {
   double moveDuration = 0;
   bool moving = false;
 
-  /// 离散移动插值接口，供寻路/网络同步使用。
   void beginMove(double targetX, double targetY, double duration) {
     moveFromX = x;
     moveFromY = y;
@@ -61,9 +63,10 @@ class EntityData {
     moving = true;
   }
 
-  /// 只更新已有数值字段；不在 update 中分配临时对象。
+  /// 只更新本对象字段，不创建 Offset、Vector2 或新 EntityData。
   void updateMovement(double dt) {
     if (!moving) return;
+
     moveElapsed += dt;
     if (moveDuration <= 0 || moveElapsed >= moveDuration) {
       x = moveToX;
@@ -71,6 +74,7 @@ class EntityData {
       moving = false;
       return;
     }
+
     final t = moveElapsed / moveDuration;
     x = moveFromX + (moveToX - moveFromX) * t;
     y = moveFromY + (moveToY - moveFromY) * t;
@@ -78,6 +82,7 @@ class EntityData {
 
   void advanceAnimation(double dt, double frameDuration, int frameCount) {
     if (frameCount <= 1 || frameDuration <= 0) return;
+
     animationElapsed += dt;
     while (animationElapsed >= frameDuration) {
       animationElapsed -= frameDuration;
@@ -87,21 +92,19 @@ class EntityData {
   }
 }
 
-/// 地图数据统一类型名，复用解析器的列优先 Tile 存储。
-typedef MapData = MapParser;
-
-/// 世界状态容器。entities 在场景初始化阶段创建，帧循环只更新实体字段。
+/// 世界状态容器。地图格子使用 MapData 的 TypedData SoA；实体列表只存实体数据。
 class WorldData {
   WorldData({required this.map, List<EntityData>? entities})
       : entities = entities ?? <EntityData>[];
 
-  final List<EntityData> entities;
   final MapData map;
+  final List<EntityData> entities;
   int revision = 0;
 
   EntityData? get player {
     for (var i = 0; i < entities.length; i++) {
-      if (entities[i].isPlayer) return entities[i];
+      final entity = entities[i];
+      if (entity.isPlayer) return entity;
     }
     return null;
   }
