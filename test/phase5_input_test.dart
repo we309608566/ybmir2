@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math_64.dart';
 
 import 'package:ybmir2/input/attack_button.dart';
+import 'package:ybmir2/input/hot_zone.dart';
 import 'package:ybmir2/input/game_input_manager.dart';
 import 'package:ybmir2/input/touch_hierarchy.dart';
 import 'package:ybmir2/input/virtual_joystick.dart';
