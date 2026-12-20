@@ -43,6 +43,8 @@ class EffectPlayer {
         );
 
   final TextureCache textures;
+  static final Paint _effectPaint = Paint()..filterQuality = FilterQuality.low;
+
   final int assassinationFirstFrame;
   final int assassinationFrameCount;
   final double frameDuration;
@@ -142,7 +144,7 @@ class EffectPlayer {
       worldPixelX - info.px,
       worldPixelY - info.py,
     );
-    canvas.drawImage(image, Offset.zero, Paint()..filterQuality = FilterQuality.low);
+    canvas.drawImage(image, Offset.zero, _effectPaint);
     canvas.restore();
   }
 }
