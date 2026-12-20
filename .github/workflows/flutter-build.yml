@@ -46,6 +46,10 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
+      # flutter create 会生成与本项目无关的默认示例测试；移除它，避免旧模板引用不存在的 MyApp。
+      - name: Remove generated template test
+        run: rm -f test/widget_test.dart
+
       - name: Analyze Dart source
         run: flutter analyze
 
