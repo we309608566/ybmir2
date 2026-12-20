@@ -23,7 +23,7 @@ class PlayerComponent extends PositionComponent {
 
   /// 以 dt 为时间因子进行 lerp，帧率变化时仍保持近似一致的移动速度。
   void moveTowardTarget(double dt) {
-    final factor = (dt * 8.0).clamp(0.0, 1.0);
+    final factor = (dt * 8.0).clamp(0.0, 1.0).toDouble();
     position += (targetPosition - position) * factor;
   }
 
