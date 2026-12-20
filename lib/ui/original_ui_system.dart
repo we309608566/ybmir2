@@ -74,7 +74,7 @@ class OriginalUIRenderer extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = math.min(size.width / designSize.width, size.height / designSize.height);
+    final scale = math.min(size.width / designSize.width, size.height / designSize.height).toDouble();
     final offsetX = (size.width - designSize.width * scale) * 0.5;
     final offsetY = (size.height - designSize.height * scale) * 0.5;
     canvas.save();
@@ -189,7 +189,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   }
 
   void _tap(TapUpDetails details, Size size) {
-    final scale = math.min(size.width / _designSize.width, size.height / _designSize.height);
+    final scale = math.min(size.width / _designSize.width, size.height / _designSize.height).toDouble();
     final offsetX = (size.width - _designSize.width * scale) * 0.5;
     final offsetY = (size.height - _designSize.height * scale) * 0.5;
     final x = (details.localPosition.dx - offsetX) / scale;
