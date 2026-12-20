@@ -18,9 +18,9 @@ class LuaApiRegister {
   }) {
     void registerLog(String name, String level) {
       state.pushDartFunction((LuaState lua) {
-        eventPort.send(<String, Object?>{
+        eventPort.send(<String, Object?>{'type': 'host-event', 'event': <String, Object?>{
           'type': 'log', 'level': level, 'message': lua.toStr(1) ?? '',
-        });
+        }});
         return 0;
       });
       state.setGlobal(name);
@@ -35,7 +35,7 @@ class LuaApiRegister {
         'type': 'notify',
         'title': lua.toStr(1) ?? '',
         'message': lua.toStr(2) ?? '',
-      });
+      }});
       return 0;
     });
     state.setGlobal('sendClientNotify');
