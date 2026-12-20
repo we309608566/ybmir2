@@ -6,15 +6,22 @@ import 'actor_state.dart';
 /// Player-specific actor data. Speeds remain per-instance, never global.
 class PlayerActor extends Actor {
   PlayerActor({
-    required super.actorId,
+    required int actorId,
     required Vector2 worldPos,
-    super.dir,
-    super.moveSpeed,
-    super.attackSpeed,
-    super.state,
+    Dir8 dir = Dir8.down,
+    double moveSpeed = 60,
+    double attackSpeed = 0.8,
+    ActorState? state,
     this.playerName = '',
     this.isLocalPlayer = false,
-  }) : super(worldPos: worldPos);
+  }) : super(
+          actorId: actorId,
+          worldPos: worldPos,
+          dir: dir,
+          moveSpeed: moveSpeed,
+          attackSpeed: attackSpeed,
+          state: state,
+        );
 
   String playerName;
   bool isLocalPlayer;
