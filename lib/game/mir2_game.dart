@@ -1,4 +1,4 @@
-import 'package:flame/events.dart' hide Vector2;
+import 'package:flame/events.dart';
 import 'package:flame/game.dart' hide Vector2;
 import 'package:vector_math/vector_math_64.dart';
 
@@ -40,7 +40,7 @@ class YbMir2Game extends FlameGame with TapCallbacks, DragCallbacks {
 
   @override
   void onTapDown(TapDownEvent event) {
-    _eventPosition.setFrom(event.canvasPosition);
+    _eventPosition.setValues(event.canvasPosition.x, event.canvasPosition.y);
     inputManager.onTapDown(_eventPosition);
   }
 
@@ -56,7 +56,7 @@ class YbMir2Game extends FlameGame with TapCallbacks, DragCallbacks {
 
   @override
   void onDragUpdate(DragUpdateEvent event) {
-    _eventPosition.setFrom(event.canvasEndPosition);
+    _eventPosition.setValues(event.canvasEndPosition.x, event.canvasEndPosition.y);
     inputManager.onTapMove(_eventPosition);
   }
 
