@@ -186,7 +186,12 @@ class _GamePageState extends State<GamePage> {
         children: [
           // GameWidget 仅驱动 Flame update；render() 被覆盖为空。
           IgnorePointer(child: GameWidget(game: _game)),
-          Positioned.fill(child: CustomPaint(painter: _game.painter)),
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _game.frameNotifier,
+              builder: (context, _) => CustomPaint(painter: _game.painter),
+            ),
+          ),
           const Positioned(
             left: 10,
             top: 10,
