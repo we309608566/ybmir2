@@ -1,5 +1,6 @@
+import 'dart:ui';
+
 import 'package:flame/components.dart';
-import 'package:flutter/painting.dart';
 
 /// 传奇地图网格背景。
 ///
@@ -22,22 +23,11 @@ class GridBackground extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    // 竖线：每 48 像素一格。
     for (double x = 0; x <= size.x; x += cellWidth) {
-      canvas.drawLine(
-        Offset(x, 0),
-        Offset(x, size.y),
-        _gridPaint,
-      );
+      canvas.drawLine(Offset(x, 0), Offset(x, size.y), _gridPaint);
     }
-
-    // 横线：每 32 像素一格。
     for (double y = 0; y <= size.y; y += cellHeight) {
-      canvas.drawLine(
-        Offset(0, y),
-        Offset(size.x, y),
-        _gridPaint,
-      );
+      canvas.drawLine(Offset(0, y), Offset(size.x, y), _gridPaint);
     }
   }
 }
