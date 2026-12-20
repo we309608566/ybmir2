@@ -203,17 +203,12 @@ class WilParser {
       throw FormatException('WIX 索引头不完整');
     }
     final wixCount = wixData.getInt32(countOffset, Endian.little);
-    final offsetTable = countOffset + 4;
-    if (!wixIsILib) {
-      // 传统 WIX 包含 VerFlag；btVersion=1 时该字段与索引表重叠。
-      final verOffset = countOffset + 4;
-      if (verOffset + 4 > wixBytes.length) {
-        throw FormatException('传统 WIX VerFlag 缺失');
-      }
-      if (btVersion == 1) {
-        // MirGo loadWix: Seek(-4, Current)，offset 表紧跟 count。
-      }
-    }
+    // MirGo loadWix：传统 WIX 在 count 后读取 VerFlag；
+    // btVersion=1 时回退 4 字节，因此偏移表从 count 后立即开始。
+    // btVersion=0 时偏移表从 VerFlag 后开始。
+    final offsetTable = wixIsILib
+        ? countOffset + 4
+        : countOffset + 4 + (btVersion == 1 ? 0 : 4);
     if (wixCount != count) {
       throw FormatException('WIX/WIL 数量不一致：WIX=$wixCount，WIL=$count');
     }
