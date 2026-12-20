@@ -25,11 +25,15 @@ class ActorSnapshot {
     required this.actorId,
     required Vector2 position,
     required this.receiveTime,
+    this.direction,
+    this.isWalking,
   }) : position = position.clone();
 
   final int actorId;
   final Vector2 position;
   final DateTime receiveTime;
+  final Dir8? direction;
+  final bool? isWalking;
 }
 
 typedef ActorSnapshotDecoder = Iterable<ActorSnapshot> Function(GamePacket packet);
@@ -80,6 +84,10 @@ class WorldSyncManager {
   final Queue<String> _warningEvents = Queue<String>();
   final Vector2 _samplePosition = Vector2.zero();
 
+  static const double legacyTileWidth = 48;
+  static const double legacyTileHeight = 32;
+  static const int legacyClientVersionNumber = 120040918;
+
   LoginConnectionState loginState = LoginConnectionState.notConnected;
   _LegacyRoute _route = _LegacyRoute.loginGate;
   String _account = '';
@@ -106,7 +114,7 @@ class WorldSyncManager {
     required int port,
     required String account,
     required String password,
-    required int clientVersionNumber,
+    int clientVersionNumber = legacyClientVersionNumber,
     required int runLoginCode,
   }) {
     if (host.trim().isEmpty || port < 1 || port > 65535) {
@@ -337,8 +345,14 @@ class WorldSyncManager {
         _route = _LegacyRoute.gameGate;
         _switchEndpoint(fields[0], nextPort);
         break;
-      case 50: // SM_LOGON: game-server login accepted.
+      case 50: // SM_LOGON: game-server login accepted; header is id/x/y/dir.
         if (_route == _LegacyRoute.gameGate) {
+          localPlayer.worldPos.setValues(
+            packet.param * legacyTileWidth,
+            packet.tag * legacyTileHeight,
+          );
+          localPlayer.dir = Dir8.values[packet.series & 7];
+          spaceHashGrid.updateActorPosition(localPlayer);
           _setLoginState(LoginConnectionState.loggedIn);
         }
         break;
@@ -352,11 +366,25 @@ class WorldSyncManager {
         _setLoginState(LoginConnectionState.disconnected);
         break;
       default:
-        final decoder = snapshotDecoder;
-        if (decoder == null) return;
         try {
-          for (final snapshot in decoder(packet)) {
-            _applySnapshot(snapshot);
+          if (_isLegacyMovementPacket(packet.packetId)) {
+            _applySnapshot(ActorSnapshot(
+              actorId: packet.recog,
+              position: Vector2(
+                packet.param * legacyTileWidth,
+                packet.tag * legacyTileHeight,
+              ),
+              receiveTime: packet.receiveTime,
+              direction: Dir8.values[packet.series & 7],
+              isWalking: packet.packetId != 10,
+            ));
+          } else {
+            final decoder = snapshotDecoder;
+            if (decoder != null) {
+              for (final snapshot in decoder(packet)) {
+                _applySnapshot(snapshot);
+              }
+            }
           }
         } catch (error) {
           _warn('World snapshot decode warning: $error');
@@ -364,8 +392,25 @@ class WorldSyncManager {
     }
   }
 
+  bool _isLegacyMovementPacket(int packetId) =>
+      packetId == 6 || // SM_RUSH
+      packetId == 7 || // SM_RUSHKUNG
+      packetId == 9 || // SM_BACKSTEP
+      packetId == 10 || // SM_TURN
+      packetId == 11 || // SM_WALK
+      packetId == 13; // SM_RUN
+
   void _applySnapshot(ActorSnapshot snapshot) {
-    if (snapshot.actorId == localPlayer.actorId) return;
+    if (snapshot.actorId == localPlayer.actorId) {
+      localPlayer.worldPos.setFrom(snapshot.position);
+      if (snapshot.direction != null) localPlayer.dir = snapshot.direction!;
+      if (snapshot.isWalking != null) {
+        localPlayer.state.setActive(ActorStatus.walk, snapshot.isWalking!);
+        localPlayer.state.setActive(ActorStatus.idle, !snapshot.isWalking!);
+      }
+      spaceHashGrid.updateActorPosition(localPlayer);
+      return;
+    }
     var actor = _actorsById[snapshot.actorId];
     if (actor == null) {
       actor = remoteActorFactory?.call(snapshot) ??
@@ -376,6 +421,7 @@ class WorldSyncManager {
           );
       _actorsById[snapshot.actorId] = actor;
       spaceHashGrid.insertActor(actor);
+      _applySnapshotState(actor, snapshot);
       final interpolator = PositionInterpolator();
       interpolator.addSnapshot(snapshot.position, snapshot.receiveTime);
       _interpolators[snapshot.actorId] = interpolator;
@@ -383,6 +429,15 @@ class WorldSyncManager {
     }
     _interpolators[snapshot.actorId]
         ?.addSnapshot(snapshot.position, snapshot.receiveTime);
+    _applySnapshotState(actor, snapshot);
+  }
+
+  void _applySnapshotState(Actor actor, ActorSnapshot snapshot) {
+    if (snapshot.direction != null) actor.dir = snapshot.direction!;
+    if (snapshot.isWalking != null) {
+      actor.state.setActive(ActorStatus.walk, snapshot.isWalking!);
+      actor.state.setActive(ActorStatus.idle, !snapshot.isWalking!);
+    }
   }
 
   void _switchEndpoint(String host, int port) {
