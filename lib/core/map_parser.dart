@@ -1,123 +1,174 @@
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'map_format.dart';
 
-/// 对 pyq0109/mirgo internal/mapformat/map.go 的 Dart 映射。
+/// 严格复刻 Delphi MapUnit.pas 的 .MAP 文件读取布局。
+///
+/// Delphi LoadMapArr：
+///   FileRead(Header, SizeOf(TMapHeader));
+///   nAline := SizeOf(TMapInfo) * Header.wHeight;
+///   FileSeek(SizeOf(TMapHeader) + nAline * I +
+///            SizeOf(TMapInfo) * nTy, 0);
+///
+/// 因此文件按列优先存储：fileIndex = x * Height + y。
+/// Delphi 的 TMapInfo 固定 12 字节；本解析器不猜测 14/16/20 字节版本。
 class MapParser {
   MapParser._();
-  static const int _headerSize = MapHeader.byteLength;
-  static const int _tileCoreSize = Tile.coreByteLength;
 
-  static Future<MapParseResult> parse(String path, {
+  static const int headerSize = MapHeader.byteLength;
+  static const int tileSize = Tile.byteLength;
+
+  static Future<MapParseResult> parse(
+    String path, {
     void Function(String message)? onLog,
   }) async {
     final logs = <String>[];
-    void log(String message) { logs.add(message); onLog?.call(message); }
+
+    void log(String message) {
+      logs.add(message);
+      onLog?.call(message);
+    }
 
     final file = File(path);
-    if (!await file.exists()) throw FileSystemException('地图文件不存在', path);
+    if (!await file.exists()) {
+      throw FileSystemException('地图文件不存在', path);
+    }
+
     final bytes = await file.readAsBytes();
     final data = ByteData.sublistView(bytes);
-    log('[MAP] 文件：$path');
-    log('[MAP] 实际大小：${bytes.length} bytes');
-    if (bytes.length < _headerSize) {
-      throw FormatException('文件不足 $_headerSize 字节，无法读取 MirGo 地图头');
+
+    log('[SOURCE] Delphi MapUnit.pas / TMapHeader + TMapInfo');
+    log('[SOURCE] 固定提交：98711dad31567d9a7e272956f6c5a2487000848b');
+    log('[FILE] $path');
+    log('[FILE] 实际大小：${bytes.length} bytes');
+
+    if (bytes.length < headerSize) {
+      throw FormatException('文件小于 Delphi TMapHeader 的 52 字节');
     }
 
-    // MirGo Go struct：uint16、uint16、uint8、[16]byte、float64、[23]byte。
-    final width = data.getUint16(0, Endian.little);
-    final height = data.getUint16(2, Endian.little);
-    final titleLength = data.getUint8(4);
-    final titleBytes = Uint8List.fromList(bytes.sublist(5, 21));
-    final updateDate = data.getFloat64(21, Endian.little);
-    final reserved = Uint8List.fromList(bytes.sublist(29, 52));
-    final header = MapHeader(width: width, height: height, titleLength: titleLength,
-      titleBytes: titleBytes, updateDate: updateDate, reserved: reserved);
-    log('[HEADER] 长度=52, Width=$width, Height=$height');
-    log('[HEADER] TitleLen=$titleLength, Title="${header.title}"');
-    log('[HEADER] UpdateDate(float64)=$updateDate, Reserved=${reserved.length} bytes');
+    // Delphi TMapHeader packed record，起始偏移 0。
+    final header = MapHeader.fromByteData(data, 0);
+    log('[HEADER] SizeOf(TMapHeader)=${MapHeader.byteLength}');
+    log('[HEADER] wWidth=${header.wWidth}, wHeight=${header.wHeight}');
+    log('[HEADER] sTitle 长度前缀=${header.titleLength}');
+    log('[HEADER] sTitle 原始字节=${_hex(header.titleBytes)}');
+    log('[HEADER] sTitle Latin-1 诊断显示="${header.titleForDiagnostics}"');
+    log('[HEADER] UpdateDate(TDateTime Double)=${header.updateDate}');
+    log('[HEADER] Reserved[0..22]=${header.reserved.length} bytes');
 
-    if (width == 0 || height == 0) throw FormatException('地图宽高不能为 0：${width}x$height');
-    final totalCells = width * height;
-    final remaining = bytes.length - _headerSize;
-    // 按 MirGo map.go 原样检测 12/14/20；否则接受整除且 stride>=12 的情况。
-    final int stride;
-    if (remaining == totalCells * 12) {
-      stride = 12;
-    } else if (remaining == totalCells * 14) {
-      stride = 14;
-    } else if (remaining == totalCells * 20) {
-      stride = 20;
-    } else if (remaining % totalCells == 0 && remaining ~/ totalCells >= _tileCoreSize) {
-      stride = remaining ~/ totalCells;
+    if (header.wWidth == 0 || header.wHeight == 0) {
+      throw FormatException(
+        'Delphi Word 地图尺寸无效：${header.wWidth}x${header.wHeight}',
+      );
+    }
+
+    final cellCount = header.wWidth * header.wHeight;
+    final tileDataSize = cellCount * tileSize;
+    final expectedSize = headerSize + tileDataSize;
+    final sizeDifference = bytes.length - expectedSize;
+
+    log('[LAYOUT] SizeOf(TMapInfo)=${Tile.byteLength} bytes（Delphi packed record）');
+    log('[LAYOUT] Tile 数量=$cellCount');
+    log('[LAYOUT] Tile 数据大小=$tileDataSize bytes');
+    log('[SIZE] Delphi 理论文件大小=52 + (${header.wWidth} * ${header.wHeight} * 12)');
+    log('[SIZE] 理论大小=$expectedSize bytes；实际大小=${bytes.length} bytes');
+
+    if (sizeDifference == 0) {
+      log('[SIZE][PASS] 文件大小与 Delphi TMapHeader + TMapInfo 数组完全一致。');
+    } else if (sizeDifference > 0) {
+      log('[SIZE][ERROR] 文件比 Delphi 理论布局多出 $sizeDifference bytes。');
+      log('[SIZE][NOTE] Delphi MapUnit.pas 未定义 Tile 后的 TMapObject/Object 区；'
+          '不会把尾随数据擅自解释成对象表。');
     } else {
-      throw FormatException('无法按 MirGo 规则推导 Tile 步长：remaining=$remaining, cells=$totalCells');
+      log('[SIZE][ERROR] 文件比 Delphi 理论布局少 ${-sizeDifference} bytes，'
+          'Tile 数组被截断，不能完整解析。');
+      throw FormatException(
+        '地图文件截断：需要至少 $expectedSize bytes，实际 ${bytes.length} bytes',
+      );
     }
 
-    final expectedSize = _headerSize + totalCells * stride;
-    log('[LAYOUT] Tile 核心字段=12 bytes，文件记录步长=$stride bytes，数量=$totalCells');
-    log('[LAYOUT] 独立对象数据区=0 bytes（MirGo map.go 未定义该区域）');
-    log('[SIZE] 理论大小=$expectedSize bytes；实际大小=${bytes.length} bytes；匹配=${expectedSize == bytes.length}');
+    // Delphi TMapInfo 从偏移 52 紧接排列，每条固定 12 字节。
+    // 保持文件列优先顺序，以便与 Delphi m_MArr[x,y] 对照。
+    final tiles = <Tile>[];
+    tiles.length = cellCount;
 
-    final empty = const Tile(backImageRaw: 0, midImageRaw: 0, frontImageRaw: 0,
-      doorIndex: 0, doorOffset: 0, aniFrame: 0, aniTick: 0, area: 0, light: 0);
-    final tiles = List<Tile>.filled(totalCells, empty);
-    // 文件列优先，内存数组转为 row-major：index = y*width+x。
-    for (var x = 0; x < width; x++) {
-      for (var y = 0; y < height; y++) {
-        final offset = _headerSize + (x * height + y) * stride;
-        final index = y * width + x;
-        tiles[index] = Tile(
-          backImageRaw: data.getUint16(offset, Endian.little),
-          midImageRaw: data.getUint16(offset + 2, Endian.little),
-          frontImageRaw: data.getUint16(offset + 4, Endian.little),
-          doorIndex: data.getUint8(offset + 6),
-          doorOffset: data.getUint8(offset + 7),
-          aniFrame: data.getUint8(offset + 8),
-          aniTick: data.getUint8(offset + 9),
-          area: data.getUint8(offset + 10),
-          light: data.getUint8(offset + 11),
-        );
+    for (var x = 0; x < header.wWidth; x++) {
+      for (var y = 0; y < header.wHeight; y++) {
+        final fileIndex = x * header.wHeight + y;
+        final offset = headerSize + fileIndex * tileSize;
+        tiles[fileIndex] = Tile.fromByteData(data, offset);
       }
     }
 
+    // 前三个记录按 Delphi 文件读取顺序输出，即第一列的 y=0、1、2。
     for (var i = 0; i < tiles.length && i < 3; i++) {
-      final t = tiles[i];
-      log('[TILE#$i] BackImage=${t.backImage}, MidImage=${t.midImage}, FrontImage=${t.frontImage}');
+      final x = i ~/ header.wHeight;
+      final y = i % header.wHeight;
+      final tile = tiles[i];
+      log('[TILE#$i] 坐标=($x,$y) '
+          'wBkImg=0x${_hexWord(tile.wBkImg)} '
+          'wMidImg=0x${_hexWord(tile.wMidImg)} '
+          'wFrImg=0x${_hexWord(tile.wFrImg)} '
+          'DoorIndex=0x${_hexByte(tile.btDoorIndex)} '
+          'DoorOffset=0x${_hexByte(tile.btDoorOffset)} '
+          'AniFrame=0x${_hexByte(tile.btAniFrame)} '
+          'AniTick=${tile.btAniTick} Area=${tile.btArea} Light=${tile.btLight}');
     }
 
-    // 只为诊断输出前景引用；不是 .map 中的额外 MapObject 数组。
-    final objects = <MapObject>[];
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        final t = tiles[y * width + x];
-        if (t.frontImage >= 0) {
-          objects.add(MapObject(x: x, y: y, imageIndex: t.frontImage,
-            area: t.area, aniFrame: t.aniFrame, aniTick: t.aniTick));
-        }
-      }
-    }
-    log('[OBJECT] FrImg 派生引用数=${objects.length}；非独立对象数据区');
-    for (var i = 0; i < objects.length && i < 3; i++) {
-      final o = objects[i];
-      log('[OBJECT#$i] X=${o.x}, Y=${o.y}, ImageIndex=${o.imageIndex}, Area=${o.area}');
-    }
-    log('[DONE] 结构解析结束；尚未验证 WIL 图片映射或实际渲染。');
+    log('[ORDER] 文件索引=fileIndex=x*Height+y（列优先），与 Delphi LoadMapArr 的 FileSeek 公式一致。');
+    log('[OBJECT] Delphi MapUnit.pas 未定义独立 TMapObject 记录或对象区。');
+    log('[DONE] 已按 Delphi 固定 52 字节 Header + 12 字节 TMapInfo 解析。'
+        '文件大小匹配不等于已验证每张地图的素材索引含义。');
 
-    return MapParseResult(path: path, fileSize: bytes.length, detectedTileSize: stride,
-      header: header, tiles: tiles, objects: objects, logs: List.unmodifiable(logs));
+    return MapParseResult(
+      path: path,
+      fileSize: bytes.length,
+      expectedFileSize: expectedSize,
+      sizeMatches: sizeDifference == 0,
+      header: header,
+      tiles: List<Tile>.unmodifiable(tiles),
+      logs: List<String>.unmodifiable(logs),
+    );
   }
+
+  static String _hex(Uint8List bytes) =>
+      bytes.map(_hexByte).join(' ');
+
+  static String _hexByte(int value) =>
+      value.toRadixString(16).padLeft(2, '0').toUpperCase();
+
+  static String _hexWord(int value) =>
+      value.toRadixString(16).padLeft(4, '0').toUpperCase();
 }
 
 class MapParseResult {
-  const MapParseResult({required this.path, required this.fileSize, required this.detectedTileSize,
-    required this.header, required this.tiles, required this.objects, required this.logs});
+  const MapParseResult({
+    required this.path,
+    required this.fileSize,
+    required this.expectedFileSize,
+    required this.sizeMatches,
+    required this.header,
+    required this.tiles,
+    required this.logs,
+  });
+
   final String path;
   final int fileSize;
-  final int detectedTileSize;
+  final int expectedFileSize;
+  final bool sizeMatches;
   final MapHeader header;
+
+  /// 文件原始列优先顺序：tiles[x * height + y]。
   final List<Tile> tiles;
-  /// 从 FrImg 推导的诊断引用，并非文件中的对象表。
-  final List<MapObject> objects;
+
+  /// 获取与 Delphi m_MArr[x,y] 对应的瓦片。
+  Tile tileAt(int x, int y) {
+    if (x < 0 || x >= header.wWidth || y < 0 || y >= header.wHeight) {
+      throw RangeError('地图坐标越界：($x,$y)');
+    }
+    return tiles[x * header.wHeight + y];
+  }
+
   final List<String> logs;
 }
