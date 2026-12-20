@@ -1,8 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flame/components.dart';
-import 'package:vector_math/vector_math.dart' as vm;
-import 'package:vector_math/vector_math_64.dart';
+import 'package:vector_math/vector_math_64.dart' as vm64;
 
 import '../world/player_actor.dart';
 import 'attack_button.dart';
@@ -21,7 +20,7 @@ class GameInputManager {
   final VirtualJoystick joystick = VirtualJoystick();
   final AttackButton attackButton = AttackButton();
   final DebugToggleButton debugButton = DebugToggleButton();
-  final Vector2 _pointerPosition = Vector2.zero();
+  final vm64.Vector2 _pointerPosition = vm64.Vector2.zero();
   HotZone? _capturedZone;
   bool _worldTapPending = false;
   bool _debugTogglePending = false;
@@ -44,7 +43,7 @@ class GameInputManager {
     debugButton.layout(width, height);
   }
 
-  void onTapDown(Vector2 position) {
+  void onTapDown(vm64.Vector2 position) {
     _pointerPosition.setFrom(position);
     final zone = hierarchy.hitTestZone(_pointerPosition);
     if (zone == null) {
@@ -58,7 +57,7 @@ class GameInputManager {
     if (identical(zone, debugButton)) queueDebugToggle();
   }
 
-  void onTapMove(Vector2 position) {
+  void onTapMove(vm64.Vector2 position) {
     _pointerPosition.setFrom(position);
     final zone = _capturedZone;
     if (identical(zone, joystick)) joystick.pointerMove(_pointerPosition);
@@ -98,10 +97,8 @@ class GameInputManager {
     if (target == null) return;
     joystick.consumeInput(target);
     attackButton.consumeInput(target);
-    // Reserved branches are deliberately consumed without world movement,
-    // debug panel construction, network calls or resource work.
-    _worldTapPending = false;
-    _debugTogglePending = false;
+    // World taps and debug requests remain queued until their owning systems
+    // explicitly consume them through takeWorldTap/takeDebugToggle.
   }
 
   void renderHud(ui.Canvas canvas) {
@@ -120,7 +117,7 @@ class InputHud extends Component {
   double _height = 0;
 
   @override
-  void onGameResize(vm.Vector2 size) {
+  void onGameResize(Vector2 size) {
     super.onGameResize(size);
     _width = size.x;
     _height = size.y;
@@ -136,7 +133,7 @@ class InputHud extends Component {
 
 /// Small reserved HUD toggle hit target; phase 9 supplies the actual panel.
 class DebugToggleButton implements HotZone {
-  final Vector2 center = Vector2.zero();
+  final vm64.Vector2 center = vm64.Vector2.zero();
   static const double radius = 17;
 
   void layout(double width, double height) {
@@ -144,7 +141,7 @@ class DebugToggleButton implements HotZone {
   }
 
   @override
-  bool contains(Vector2 pos) {
+  bool contains(vm64.Vector2 pos) {
     final dx = pos.x - center.x;
     final dy = pos.y - center.y;
     return dx * dx + dy * dy <= radius * radius;
