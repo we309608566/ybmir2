@@ -22,6 +22,7 @@ class MapComponent extends Component {
   WilParser? smTiles;
   WilParser? hum;
   final Map<int, WilParser?> _objects = {};
+  final Map<int, Future<WilParser?>> _objectLoads = {};
   final Map<String, ui.Image> _decoded = {};
   final Set<String> _pending = {};
   bool _centerLogged = false;
@@ -50,19 +51,25 @@ class MapComponent extends Component {
 
   Future<WilParser?> _objectsFor(int area) async {
     if (_objects.containsKey(area)) return _objects[area];
+    final pending = _objectLoads[area];
+    if (pending != null) return pending;
     final filename = area == 0 ? 'Objects.wil' : 'Objects${area + 1}.wil';
     final dataDir = await Directory('$clientAssets/Data').exists()
         ? '$clientAssets/Data'
         : clientAssets;
-    try {
-      final parser = await WilParser.load('$dataDir/$filename');
-      _objects[area] = parser;
-      return parser;
-    } catch (error) {
-      debugPrint('[WIL][WARN] $filename unavailable: $error');
-      _objects[area] = null;
-      return null;
-    }
+    final future = () async {
+      try {
+        final parser = await WilParser.load('$dataDir/$filename');
+        _objects[area] = parser;
+        return parser;
+      } catch (error) {
+        debugPrint('[WIL][WARN] $filename unavailable: $error');
+        _objects[area] = null;
+        return null;
+      }
+    }();
+    _objectLoads[area] = future;
+    return future;
   }
 
   String _key(WilParser parser, int index) => '${parser.path}#$index';
@@ -91,10 +98,10 @@ class MapComponent extends Component {
 
     // Canvas 局部裁剪矩形即当前相机可见世界区域；只遍历视口及前景物体高度余量。
     final clip = canvas.getLocalClipBounds();
-    final startX = (clip.left / tileWidth).floor().clamp(0, m.header.wWidth - 1);
-    final endX = (clip.right / tileWidth).ceil().clamp(0, m.header.wWidth - 1);
-    final startY = (clip.top / tileHeight).floor().clamp(0, m.header.wHeight - 1);
-    final endY = (clip.bottom / tileHeight).ceil().clamp(0, m.header.wHeight - 1);
+    final startX = (clip.left / tileWidth).floor().clamp(0, m.header.wWidth - 1).toInt();
+    final endX = (clip.right / tileWidth).ceil().clamp(0, m.header.wWidth - 1).toInt();
+    final startY = (clip.top / tileHeight).floor().clamp(0, m.header.wHeight - 1).toInt();
+    final endY = (clip.bottom / tileHeight).ceil().clamp(0, m.header.wHeight - 1).toInt();
     if (endX < startX || endY < startY) return;
 
     // MirGo MapRenderer：背景层从偶数格起步，按 2x2 地表块绘制。
@@ -170,8 +177,8 @@ class MapComponent extends Component {
 
     if (!_centerLogged) {
       _centerLogged = true;
-      final cx = ((startX + endX) ~/ 2).clamp(0, m.header.wWidth - 1);
-      final cy = ((startY + endY) ~/ 2).clamp(0, m.header.wHeight - 1);
+      final cx = ((startX + endX) ~/ 2).clamp(0, m.header.wWidth - 1).toInt();
+      final cy = ((startY + endY) ~/ 2).clamp(0, m.header.wHeight - 1).toInt();
       final tile = m.tileAt(cx, cy);
       final id = (tile.wBkImg & 0x7fff) - 1;
       _request(tileFile, id);
