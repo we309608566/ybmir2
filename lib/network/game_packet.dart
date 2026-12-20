@@ -30,7 +30,8 @@ class GamePacket {
       throw const FormatException('Packet payload is not Uint8List');
     }
     final priorityIndex = message['priority'] as int? ?? 1;
-    final safePriority = priorityIndex.clamp(0, PacketPriority.values.length - 1);
+    final safePriority =
+        priorityIndex.clamp(0, PacketPriority.values.length - 1).toInt();
     return GamePacket(
       packetId: message['packetId'] as int,
       payload: rawPayload,
@@ -65,6 +66,7 @@ class Mir2LegacyCodec {
         bitCount -= 8;
         output.add((bitBuffer >> bitCount) & 0xff);
       }
+      bitBuffer &= (1 << bitCount) - 1;
     }
     return Uint8List.fromList(output);
   }
@@ -81,6 +83,7 @@ class Mir2LegacyCodec {
         bitCount -= 6;
         out.writeCharCode(((bitBuffer >> bitCount) & 0x3f) + encodeOffset);
       }
+      bitBuffer &= (1 << bitCount) - 1;
     }
     if (bitCount > 0) {
       out.writeCharCode(((bitBuffer << (6 - bitCount)) & 0x3f) + encodeOffset);
@@ -90,6 +93,9 @@ class Mir2LegacyCodec {
 
   static String encodeString(String value) =>
       encode6Bit(Uint8List.fromList(value.codeUnits));
+
+  static String decodeString(Uint8List value) =>
+      String.fromCharCodes(value);
 
   static String encodeDefaultMessage({
     required int packetId,
@@ -112,7 +118,9 @@ class Mir2LegacyCodec {
     if (encoded.length < defaultMessageEncodedLength) {
       throw const FormatException('MIR2 frame shorter than TDefaultMessage');
     }
-    final header = decode6Bit(encoded.substring(0, defaultMessageEncodedLength));
+    final header = decode6Bit(
+      encoded.substring(0, defaultMessageEncodedLength),
+    );
     if (header.length < defaultMessageBytes) {
       throw const FormatException('Invalid MIR2 TDefaultMessage header');
     }
