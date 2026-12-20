@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/wil_parser.dart';
@@ -13,6 +14,10 @@ class OriginalUiAssets {
     this.exitButton = 2,
     this.accountField = -1,
     this.passwordField = -1,
+    this.loginBounds = const Rect.fromLTWH(285, 420, 230, 58),
+    this.exitBounds = const Rect.fromLTWH(535, 420, 90, 58),
+    this.accountBounds = const Rect.fromLTWH(312, 294, 192, 34),
+    this.passwordBounds = const Rect.fromLTWH(312, 336, 192, 34),
   });
 
   final int background;
@@ -20,6 +25,10 @@ class OriginalUiAssets {
   final int exitButton;
   final int accountField;
   final int passwordField;
+  final Rect loginBounds;
+  final Rect exitBounds;
+  final Rect accountBounds;
+  final Rect passwordBounds;
 }
 
 /// 原版坐标系下的点击热区，不负责绘制。
@@ -56,22 +65,26 @@ class OriginalUIRenderer extends CustomPainter {
   final Size designSize;
   final int revision;
 
-  static const List<HitBox> loginHitBoxes = <HitBox>[
-    HitBox(x: 285, y: 420, width: 230, height: 58, actionId: 'login'),
-    HitBox(x: 535, y: 420, width: 90, height: 58, actionId: 'exit'),
-  ];
+  List<HitBox> get hitBoxes => <HitBox>[
+        HitBox(x: assets.loginBounds.left, y: assets.loginBounds.top, width: assets.loginBounds.width, height: assets.loginBounds.height, actionId: 'login'),
+        HitBox(x: assets.exitBounds.left, y: assets.exitBounds.top, width: assets.exitBounds.width, height: assets.exitBounds.height, actionId: 'exit'),
+      ];
+
+  static final Paint _uiPaint = Paint()..filterQuality = FilterQuality.low;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scaleX = size.width / designSize.width;
-    final scaleY = size.height / designSize.height;
+    final scale = math.min(size.width / designSize.width, size.height / designSize.height);
+    final offsetX = (size.width - designSize.width * scale) * 0.5;
+    final offsetY = (size.height - designSize.height * scale) * 0.5;
     canvas.save();
-    canvas.scale(scaleX, scaleY);
+    canvas.translate(offsetX, offsetY);
+    canvas.scale(scale, scale);
     _drawImage(canvas, assets.background, Rect.fromLTWH(
       0, 0, designSize.width, designSize.height,
     ));
-    _drawImage(canvas, assets.loginButton, const Rect.fromLTWH(285, 420, 230, 58));
-    _drawImage(canvas, assets.exitButton, const Rect.fromLTWH(535, 420, 90, 58));
+    _drawImage(canvas, assets.loginButton, assets.loginBounds);
+    _drawImage(canvas, assets.exitButton, assets.exitBounds);
     canvas.restore();
   }
 
@@ -83,7 +96,7 @@ class OriginalUIRenderer extends CustomPainter {
       image,
       Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
       destination,
-      Paint()..filterQuality = FilterQuality.low,
+      _uiPaint,
     );
   }
 
@@ -117,6 +130,7 @@ class OriginalLoginPage extends StatefulWidget {
 
 class _OriginalLoginPageState extends State<OriginalLoginPage> {
   TextureCache? _textures;
+  Size _designSize = const Size(800, 600);
   String? _loadError;
   final TextEditingController _account = TextEditingController();
   final TextEditingController _password = TextEditingController();
@@ -134,6 +148,13 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
         wixFile: File(widget.prguseWix),
       );
       final cache = TextureCache(parser);
+      final background = widget.assets.background;
+      final backgroundInfo = background >= 0 && background < parser.imageCount
+          ? parser.getImageInfo(background)
+          : null;
+      final designSize = backgroundInfo == null
+          ? const Size(800, 600)
+          : Size(backgroundInfo.width.toDouble(), backgroundInfo.height.toDouble());
       final indices = <int>{
         widget.assets.background,
         widget.assets.loginButton,
@@ -146,7 +167,10 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
         cache.dispose();
         return;
       }
-      setState(() => _textures = cache);
+      setState(() {
+        _textures = cache;
+        _designSize = designSize;
+      });
     } catch (error) {
       if (mounted) setState(() => _loadError = error.toString());
     }
@@ -161,9 +185,13 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   }
 
   void _tap(TapUpDetails details, Size size) {
-    final x = details.localPosition.dx * 800 / size.width;
-    final y = details.localPosition.dy * 600 / size.height;
-    for (final hitBox in OriginalUIRenderer.loginHitBoxes) {
+    final scale = math.min(size.width / _designSize.width, size.height / _designSize.height);
+    final offsetX = (size.width - _designSize.width * scale) * 0.5;
+    final offsetY = (size.height - _designSize.height * scale) * 0.5;
+    final x = (details.localPosition.dx - offsetX) / scale;
+    final y = (details.localPosition.dy - offsetY) / scale;
+    final renderer = OriginalUIRenderer(textures: _textures!, assets: widget.assets, designSize: _designSize);
+    for (final hitBox in renderer.hitBoxes) {
       if (!hitBox.contains(x, y)) continue;
       if (hitBox.actionId == 'login') widget.onLogin();
       return;
@@ -198,22 +226,16 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                   painter: OriginalUIRenderer(
                     textures: textures,
                     assets: widget.assets,
-                    designSize: const Size(800, 600),
+                    designSize: _designSize,
                   ),
                 ),
                 // 输入框是系统原生输入控件，位置仅覆盖原版界面预留区域。
-                Positioned(
-                  left: size.width * 0.39,
-                  top: size.height * 0.49,
-                  width: size.width * 0.24,
-                  height: 34,
+                Positioned.fromRect(
+                  rect: _screenRect(widget.assets.accountBounds, size),
                   child: _input(_account, '账号', false),
                 ),
-                Positioned(
-                  left: size.width * 0.39,
-                  top: size.height * 0.56,
-                  width: size.width * 0.24,
-                  height: 34,
+                Positioned.fromRect(
+                  rect: _screenRect(widget.assets.passwordBounds, size),
                   child: _input(_password, '密码', true),
                 ),
               ],
@@ -221,6 +243,18 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
           );
         },
       ),
+    );
+  }
+
+  Rect _screenRect(Rect source, Size size) {
+    final scale = math.min(size.width / _designSize.width, size.height / _designSize.height);
+    final offsetX = (size.width - _designSize.width * scale) * 0.5;
+    final offsetY = (size.height - _designSize.height * scale) * 0.5;
+    return Rect.fromLTWH(
+      offsetX + source.left * scale,
+      offsetY + source.top * scale,
+      source.width * scale,
+      source.height * scale,
     );
   }
 
