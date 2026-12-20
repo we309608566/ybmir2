@@ -1,48 +1,43 @@
 import 'dart:isolate';
-
 import 'package:lua_dardo_plus/lua.dart';
-
 import '../manager/game_logger.dart';
 
-/// Exact allow-list of functions exposed to client scripts.
 class LuaApiRegister {
   static const List<String> allowedFunctions = <String>[
-    'logInfo', 'logWarn', 'logError',
-    'sendClientNotify', 'playSoundEvent', 'getLocalPlayerId',
+    'logInfo', 'logWarn', 'logError', 'sendClientNotify',
+    'playSoundEvent', 'getLocalPlayerId',
   ];
 
-  static void register(
-    LuaState state, {
-    required SendPort eventPort,
-    required int localPlayerId,
-  }) {
+  static void register(LuaState state, {required SendPort eventPort, required int localPlayerId}) {
     void registerLog(String name, String level) {
       state.pushDartFunction((LuaState lua) {
-        eventPort.send(<String, Object?>{'type': 'host-event', 'event': <String, Object?>{
-          'type': 'log', 'level': level, 'message': lua.toStr(1) ?? '',
-        }});
+        eventPort.send(<String, Object?>{
+          'type': 'host-event',
+          'event': <String, Object?>{'type': 'log', 'level': level, 'message': lua.toStr(1) ?? ''},
+        });
         return 0;
       });
       state.setGlobal(name);
     }
-
     registerLog('logInfo', 'info');
     registerLog('logWarn', 'warn');
     registerLog('logError', 'error');
 
     state.pushDartFunction((LuaState lua) {
       eventPort.send(<String, Object?>{
-        'type': 'notify',
-        'title': lua.toStr(1) ?? '',
-        'message': lua.toStr(2) ?? '',
-      }});
+        'type': 'host-event',
+        'event': <String, Object?>{
+          'type': 'notify', 'title': lua.toStr(1) ?? '', 'message': lua.toStr(2) ?? '',
+        },
+      });
       return 0;
     });
     state.setGlobal('sendClientNotify');
 
     state.pushDartFunction((LuaState lua) {
       eventPort.send(<String, Object?>{
-        'type': 'sound', 'event': lua.toStr(1) ?? '',
+        'type': 'host-event',
+        'event': <String, Object?>{'type': 'sound', 'event': lua.toStr(1) ?? ''},
       });
       return 0;
     });
@@ -54,8 +49,7 @@ class LuaApiRegister {
     });
     state.setGlobal('getLocalPlayerId');
 
-    // Remove host access and dynamic loading. No world/network objects are
-    // ever registered in this VM.
+    // Remove filesystem/process/module/debug/dynamic-code access.
     for (final name in <String>[
       'io', 'os', 'package', 'debug', 'dofile', 'loadfile',
       'require', 'load', 'collectgarbage',
