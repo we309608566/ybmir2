@@ -352,8 +352,8 @@ class WorldSyncManager {
         if (_route == _LegacyRoute.gameGate) {
           _localServerActorId = packet.recog;
           localPlayer.worldPos.setValues(
-            packet.param * legacyTileWidth,
-            packet.tag * legacyTileHeight,
+            (packet.param * legacyTileWidth).toDouble(),
+            (packet.tag * legacyTileHeight).toDouble(),
           );
           localPlayer.dir = Dir8.values[packet.series & 7];
           spaceHashGrid.updateActorPosition(localPlayer);
@@ -375,8 +375,8 @@ class WorldSyncManager {
             _applySnapshot(ActorSnapshot(
               actorId: packet.recog,
               position: Vector2(
-                packet.param * legacyTileWidth,
-                packet.tag * legacyTileHeight,
+                (packet.param * legacyTileWidth).toDouble(),
+                (packet.tag * legacyTileHeight).toDouble(),
               ),
               receiveTime: packet.receiveTime,
               direction: Dir8.values[packet.series & 7],
