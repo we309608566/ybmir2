@@ -54,7 +54,7 @@ class WorldSyncManager {
   }) : packetQueue = PacketQueue(maxLength: packetQueueMaxLength) {
     worker.onPacket = _enqueuePacket;
     worker.onState = _enqueueTransportState;
-    worker.onWarning = _warn;
+    worker.onWarning = _enqueueWarning;
     worker.onControl = _enqueueControl;
   }
 
@@ -77,6 +77,7 @@ class WorldSyncManager {
       <int, PositionInterpolator>{};
   final Queue<String> _transportEvents = Queue<String>();
   final Queue<String> _controlEvents = Queue<String>();
+  final Queue<String> _warningEvents = Queue<String>();
   final Vector2 _samplePosition = Vector2.zero();
 
   LoginConnectionState loginState = LoginConnectionState.notConnected;
@@ -199,6 +200,9 @@ class WorldSyncManager {
         }
       }
     }
+    while (_warningEvents.isNotEmpty) {
+      _warn(_warningEvents.removeFirst());
+    }
     while (_controlEvents.isNotEmpty) {
       final control = _controlEvents.removeFirst();
       if (control.startsWith('+FAIL')) {
@@ -215,12 +219,12 @@ class WorldSyncManager {
     }
 
     final renderTime = DateTime.now().subtract(interpolationDelay);
-    for (final entry in _interpolators.entries) {
-      final actor = _actorsById[entry.key];
-      if (actor == null || (actor is PlayerActor && actor.isLocalPlayer)) {
-        continue;
-      }
-      entry.value.sampleInto(
+    final nearbyActors = spaceHashGrid.getNearby(localPlayer.worldPos, 800);
+    for (final actor in nearbyActors) {
+      if (actor is PlayerActor && actor.isLocalPlayer) continue;
+      final interpolator = _interpolators[actor.actorId];
+      if (interpolator == null) continue;
+      interpolator.sampleInto(
         renderTime: renderTime,
         output: _samplePosition,
       );
@@ -234,18 +238,23 @@ class WorldSyncManager {
     packetQueue.clear();
     _transportEvents.clear();
     _controlEvents.clear();
+    _warningEvents.clear();
     worker.dispose();
     _setLoginState(LoginConnectionState.notConnected);
   }
 
   void _enqueuePacket(GamePacket packet) {
     if (!packetQueue.enqueue(packet)) {
-      _warn('Packet queue full; incoming ${packet.priority.name} packet dropped');
+      _enqueueWarning('Packet queue full; incoming ${packet.priority.name} packet dropped');
     }
   }
 
   void _enqueueTransportState(String state) {
     _transportEvents.addLast(state);
+  }
+
+  void _enqueueWarning(String message) {
+    _warningEvents.addLast(message);
   }
 
   void _enqueueControl(String control) {
