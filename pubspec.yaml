@@ -1,7 +1,7 @@
 name: ybmir2
 description: Mir2 Flutter dual-isolate engine
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -12,6 +12,9 @@ dependencies:
   flame: 1.10.0
   flutter_foreground_task: ^6.0.0
   wakelock: ^0.6.2
+  file_picker: ^6.0.0
+  shared_preferences: ^2.2.0
+  permission_handler: ^11.0.1
 
 dev_dependencies:
   flutter_test:
