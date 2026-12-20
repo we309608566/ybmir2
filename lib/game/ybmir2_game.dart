@@ -5,7 +5,6 @@ import 'package:flame/game.dart';
 import 'package:flutter/painting.dart';
 
 import '../core/script_engine.dart';
-
 import '../core/map_parser.dart';
 import '../core/wil_parser.dart';
 import 'components/attack_button.dart';
@@ -16,7 +15,8 @@ import 'renderers/game_painter.dart';
 import 'texture_cache.dart';
 import 'world_data.dart';
 
-/// FlameGame 提供组件树供摇杆/攻击按钮使用；实体仍是纯数据，不创建实体组件。
+/// Flame 只负责 Game Loop 与输入组件。
+/// 玩家/NPC/怪物均为 WorldData.entities 中的纯 EntityData，不挂载实体 Component。
 class YbMir2Game extends FlameGame<World> {
   YbMir2Game({
     required this.mapPath,
@@ -24,7 +24,7 @@ class YbMir2Game extends FlameGame<World> {
     required this.wixPath,
     this.tileWidth = 48,
     this.tileHeight = 32,
-    this.maxDrawCommands = 4096,
+    this.maxDrawCommands = 8192,
     this.playerSpriteIndex = 0,
     this.onNpcDialog,
   });
@@ -45,6 +45,7 @@ class YbMir2Game extends FlameGame<World> {
   AttackButton? _attackButton;
   NpcComponent? _npcHotspot;
   ScriptEngine? scriptEngine;
+
   double _npcX = 0;
   double _npcY = 0;
   _WorldCanvasComponent? _worldCanvas;
@@ -60,24 +61,23 @@ class YbMir2Game extends FlameGame<World> {
   Future<void> onLoad() async {
     await super.onLoad();
 
-    // 地图与 WIL/WIX 只在加载阶段读取；WIL 像素转换由解析器后台 Isolate 执行。
+    // 文件读取、解析、实体创建和资源解码只在加载阶段执行。
     final map = await MapParser.fromFile(mapPath);
     final wil = await WilParser.fromFiles(
       wilFile: File(wilPath),
       wixFile: File(wixPath),
     );
     final textureCache = TextureCache(wil);
-    final worldData = WorldData(map: map);
+    final currentWorld = WorldData(map: map);
 
-    // 首次进入以玩家出生点为相机中心，避免玩家和 NPC 出生在屏幕外。
     cameraX = map.width / 2;
     cameraY = map.height / 2;
 
-    // 初始玩家数据只在场景初始化时分配一次；资源编号后续由角色帧表替换。
-    worldData.entities.add(
+    // 初始实体只在场景初始化阶段创建；帧循环只修改其字段。
+    currentWorld.entities.add(
       EntityData(
-        x: map.width / 2,
-        y: map.height / 2,
+        x: cameraX,
+        y: cameraY,
         spriteIndex: playerSpriteIndex,
         hp: 100,
         maxHp: 100,
@@ -85,10 +85,10 @@ class YbMir2Game extends FlameGame<World> {
       ),
     );
 
-    // NPC 放在玩家出生点右侧三格；Hum.wil 索引 200 是当前占位映射，需按实际资源表核准。
-    _npcX = (map.width / 2) + 3;
-    _npcY = map.height / 2;
-    worldData.entities.add(
+    // NPC 001 的 spriteIndex=200 仍是临时资源映射，需按实际 Hum.wil 核验。
+    _npcX = cameraX + 3;
+    _npcY = cameraY;
+    currentWorld.entities.add(
       EntityData(
         x: _npcX,
         y: _npcY,
@@ -100,20 +100,18 @@ class YbMir2Game extends FlameGame<World> {
       ),
     );
 
-    this.worldData = worldData;
+    worldData = currentWorld;
     textures = textureCache;
 
-    // 初始化 Lua 并载入打包进 APK 的 NPC 脚本。
     final engine = ScriptEngine();
     await engine.initialize();
     await engine.executeFile('assets/scripts/npc_001.lua');
     scriptEngine = engine;
 
-    // 初始屏幕视锥纹理预加载，不在 paint/update 中进行异步操作。
     await preloadVisibleTextures();
 
     _painter = GamePainter(
-      world: worldData,
+      world: currentWorld,
       textures: textureCache,
       cameraX: cameraX,
       cameraY: cameraY,
@@ -126,16 +124,18 @@ class YbMir2Game extends FlameGame<World> {
     _joystick = Mir2JoystickComponent();
     _attackButton = AttackButton(onAttack: _triggerPlayerAttack);
     _npcHotspot = NpcComponent(npcId: 1, onInteract: _talkToNpc);
-    // 世界绘制器与 HUD 都挂在 viewport：负优先级先画地图，之后画摇杆和按钮。
+
     camera.viewport.add(_worldCanvas!);
     camera.viewport.add(_joystick!);
     camera.viewport.add(_attackButton!);
     camera.viewport.add(_npcHotspot!);
+
     _loaded = true;
     _updateNpcHotspot();
   }
 
-  /// 资源预加载仅允许在 onLoad 或场景切换/相机区域加载阶段调用。
+  /// 仅在加载/切换场景/相机区域变化时调用，不进入帧循环。
+  /// 所有 Set、Future 与资源解码分配都限制在此异步加载路径。
   Future<void> preloadVisibleTextures() async {
     final currentWorld = worldData;
     final cache = textures;
@@ -157,20 +157,18 @@ class YbMir2Game extends FlameGame<World> {
     final required = <int>{};
     for (var x = minX; x <= maxX; x++) {
       for (var y = minY; y <= maxY; y++) {
-        final tile = map.getTile(x, y);
-        final back = tile.backImageIndex;
-        final mid = tile.midImageIndex;
-        final front = tile.frontImageIndex;
+        final back = map.getBackImage(x, y);
+        final mid = map.getMidImage(x, y);
+        final front = map.getFrontImage(x, y);
         if (back != null) required.add(back);
         if (mid != null) required.add(mid);
         if (front != null) required.add(front);
       }
     }
     required.add(playerSpriteIndex);
-    required.add(200); // NPC 001 当前素材索引，最终需按 Hum.wil 索引表校准。
+    required.add(200);
 
     for (final index in required) {
-      // 空索引/超出 WIL 范围的资源不解码；NPC 索引 200 需在资源包中实际存在。
       if (index >= 0 && cache.infoAt(index) != null) {
         await cache.preload(index);
       }
@@ -179,36 +177,52 @@ class YbMir2Game extends FlameGame<World> {
 
   @override
   void update(double dt) {
-    // Flame 组件（摇杆、攻击按钮）先更新自身输入状态。
+    // Flame 输入组件先更新；本方法内不创建实体、集合、Vector2 或临时对象。
     super.update(dt);
     if (!_loaded) return;
 
     final currentWorld = worldData!;
     final entities = currentWorld.entities;
-    var changed = false;
     final joystick = _joystick;
     final player = currentWorld.player;
+    var changed = false;
 
-    // 连续摇杆移动：八方向，摇杆推到边缘时速度乘二（跑步）。
     if (player != null && joystick != null && joystick.isDragged) {
       final direction = joystick.direction;
       if (direction != JoystickDirection.idle) {
         var dx = joystick.inputX;
         var dy = joystick.inputY;
-        // 方向编号统一为 0上、1右上、2右、3右下、4下、5左下、6左、7左上。
+
         switch (direction) {
-          case JoystickDirection.up: player.direction = 0; break;
-          case JoystickDirection.upRight: player.direction = 1; break;
-          case JoystickDirection.right: player.direction = 2; break;
-          case JoystickDirection.downRight: player.direction = 3; break;
-          case JoystickDirection.down: player.direction = 4; break;
-          case JoystickDirection.downLeft: player.direction = 5; break;
-          case JoystickDirection.left: player.direction = 6; break;
-          case JoystickDirection.upLeft: player.direction = 7; break;
-          case JoystickDirection.idle: break;
+          case JoystickDirection.up:
+            player.direction = 0;
+            break;
+          case JoystickDirection.upRight:
+            player.direction = 1;
+            break;
+          case JoystickDirection.right:
+            player.direction = 2;
+            break;
+          case JoystickDirection.downRight:
+            player.direction = 3;
+            break;
+          case JoystickDirection.down:
+            player.direction = 4;
+            break;
+          case JoystickDirection.downLeft:
+            player.direction = 5;
+            break;
+          case JoystickDirection.left:
+            player.direction = 6;
+            break;
+          case JoystickDirection.upLeft:
+            player.direction = 7;
+            break;
+          case JoystickDirection.idle:
+            break;
         }
 
-        // 归一化对角线，防止斜向移动比直线更快。
+        // 八方向归一化，避免对角线速度更快。
         final lengthSquared = dx * dx + dy * dy;
         if (lengthSquared > 1) {
           final length = _sqrt(lengthSquared);
@@ -222,8 +236,10 @@ class YbMir2Game extends FlameGame<World> {
         final speed = GameConfig.movementSpeed * runMultiplier;
         player.x += dx * speed * dt;
         player.y += dy * speed * dt;
+
         if (player.action != GameAction.attack) {
-          player.action = joystick.isRunning ? GameAction.run : GameAction.walk;
+          player.action =
+              joystick.isRunning ? GameAction.run : GameAction.walk;
         }
         changed = true;
       }
@@ -234,11 +250,13 @@ class YbMir2Game extends FlameGame<World> {
       }
     }
 
+    // 百人场景下仍逐个修改现有 EntityData，不生成新的状态对象。
     for (var i = 0; i < entities.length; i++) {
       final entity = entities[i];
       final oldX = entity.x;
       final oldY = entity.y;
       final oldFrame = entity.animationFrame;
+      final oldAction = entity.action;
 
       if (!entity.isPlayer) entity.updateMovement(dt);
 
@@ -261,7 +279,8 @@ class YbMir2Game extends FlameGame<World> {
 
       if (entity.x != oldX ||
           entity.y != oldY ||
-          entity.animationFrame != oldFrame) {
+          entity.animationFrame != oldFrame ||
+          entity.action != oldAction) {
         changed = true;
       }
     }
@@ -271,7 +290,7 @@ class YbMir2Game extends FlameGame<World> {
 
   @override
   void render(Canvas canvas) {
-    // 世界绘制和 HUD 均由 Camera viewport 的组件优先级排序完成。
+    // 世界由 viewport 中唯一的 _WorldCanvasComponent 调用 GamePainter 绘制。
     super.render(canvas);
   }
 
@@ -290,7 +309,6 @@ class YbMir2Game extends FlameGame<World> {
     _updateNpcHotspot();
   }
 
-  /// 相机坐标单位为地图格；相机跨区后由场景控制器调用 preloadVisibleTextures。
   void setCamera(double x, double y) {
     if (cameraX == x && cameraY == y) return;
     cameraX = x;
@@ -332,7 +350,6 @@ class YbMir2Game extends FlameGame<World> {
     }
   }
 
-  /// 把地图格坐标投影为 viewport 屏幕坐标；只在初始化/尺寸/相机变化时更新。
   void _updateNpcHotspot() {
     final hotspot = _npcHotspot;
     if (hotspot == null || _viewportWidth <= 0 || _viewportHeight <= 0) return;
@@ -351,10 +368,10 @@ class YbMir2Game extends FlameGame<World> {
     worldData!.revision++;
   }
 
-  /// 避免在高频 update 中创建临时 Vector2。
+  /// 无临时 Vector2 的平方根近似，仅用于摇杆向量归一化。
   double _sqrt(double value) {
     if (value <= 0) return 0;
-    double estimate = value >= 1 ? value : 1.0;
+    var estimate = value >= 1 ? value : 1.0;
     for (var i = 0; i < 8; i++) {
       estimate = (estimate + value / estimate) * 0.5;
     }
@@ -378,8 +395,7 @@ class YbMir2Game extends FlameGame<World> {
   }
 }
 
-
-/// 只负责调用单一 GamePainter；作为 viewport 子组件，priority=-100 确保先于 HUD。
+/// 仅负责调用单一 GamePainter；不承载任何游戏实体数据。
 class _WorldCanvasComponent extends Component {
   _WorldCanvasComponent(this.owner) : super(priority: -100);
 
