@@ -29,6 +29,9 @@ class YbMir2Game extends FlameGame<World> {
     this.tileHeight = 32,
     this.maxDrawCommands = 8192,
     this.playerSpriteIndex = 0,
+    this.joystickBackgroundIndex = 3,
+    this.joystickKnobIndex = 4,
+    this.attackButtonIndex = 5,
     this.onNpcDialog,
   });
 
@@ -40,12 +43,16 @@ class YbMir2Game extends FlameGame<World> {
   final int tileHeight;
   final int maxDrawCommands;
   final int playerSpriteIndex;
+  final int joystickBackgroundIndex;
+  final int joystickKnobIndex;
+  final int attackButtonIndex;
   final void Function(NpcDialogData dialog)? onNpcDialog;
 
   WorldData? worldData;
   TextureCache? textures;
   TextureCache? _tileTextures;
   TextureCache? _magicTextures;
+  TextureCache? _uiTextures;
   EffectPlayer? _effectPlayer;
   GamePainter? _painter;
   Mir2JoystickComponent? _joystick;
@@ -76,6 +83,8 @@ class YbMir2Game extends FlameGame<World> {
     late final File tilesWix;
     late final File magicWil;
     late final File magicWix;
+    late final File uiWil;
+    late final File uiWix;
 
     if (resourceRoot != null) {
       final vfs = await Mir2Vfs.initialize(rootPath: resourceRoot!);
@@ -89,6 +98,9 @@ class YbMir2Game extends FlameGame<World> {
       tilesWix = tiles.wix;
       magicWil = magic.wil;
       magicWix = magic.wix;
+      final ui = await vfs.wilPair('Prguse');
+      uiWil = ui.wil;
+      uiWix = ui.wix;
     } else {
       if (mapPath == null || wilPath == null || wixPath == null) {
         throw StateError('必须提供 resourceRoot，或同时提供 MAP/WIL/WIX 路径');
@@ -100,6 +112,8 @@ class YbMir2Game extends FlameGame<World> {
       tilesWix = humWix;
       magicWil = humWil;
       magicWix = humWix;
+      uiWil = humWil;
+      uiWix = humWix;
     }
 
     final map = await MapParser.fromFile(resolvedMapPath);
@@ -110,9 +124,13 @@ class YbMir2Game extends FlameGame<World> {
     final magicParser = identical(magicWil, humWil)
         ? humParser
         : await WilParser.fromFiles(wilFile: magicWil, wixFile: magicWix);
+    final uiParser = identical(uiWil, humWil)
+        ? humParser
+        : await WilParser.fromFiles(wilFile: uiWil, wixFile: uiWix);
     final textureCache = TextureCache(humParser);
     final tileCache = TextureCache(tilesParser);
     final magicCache = TextureCache(magicParser);
+    final uiCache = TextureCache(uiParser);
     final effects = EffectPlayer(textures: magicCache);
     final currentWorld = WorldData(map: map);
 
@@ -150,8 +168,12 @@ class YbMir2Game extends FlameGame<World> {
     textures = textureCache;
     _tileTextures = tileCache;
     _magicTextures = magicCache;
+    _uiTextures = uiCache;
     _effectPlayer = effects;
     await effects.preload();
+    for (final index in <int>[joystickBackgroundIndex, joystickKnobIndex, attackButtonIndex]) {
+      if (uiCache.infoAt(index) != null) await uiCache.preload(index);
+    }
 
     final engine = ScriptEngine();
     await engine.initialize();
@@ -173,8 +195,16 @@ class YbMir2Game extends FlameGame<World> {
     );
 
     _worldCanvas = _WorldCanvasComponent(this);
-    _joystick = Mir2JoystickComponent();
-    _attackButton = AttackButton(onAttack: _triggerPlayerAttack);
+    _joystick = Mir2JoystickComponent(
+      textures: uiCache,
+      backgroundIndex: joystickBackgroundIndex,
+      knobIndex: joystickKnobIndex,
+    );
+    _attackButton = AttackButton(
+      textures: uiCache,
+      spriteIndex: attackButtonIndex,
+      onAttack: _triggerPlayerAttack,
+    );
     _npcHotspot = NpcComponent(npcId: 1, onInteract: _talkToNpc);
 
     camera.viewport.add(_worldCanvas!);
@@ -442,9 +472,11 @@ class YbMir2Game extends FlameGame<World> {
     textures?.dispose();
     if (!identical(_tileTextures, textures)) _tileTextures?.dispose();
     if (!identical(_magicTextures, textures) && !identical(_magicTextures, _tileTextures)) _magicTextures?.dispose();
+    if (!identical(_uiTextures, textures) && !identical(_uiTextures, _tileTextures) && !identical(_uiTextures, _magicTextures)) _uiTextures?.dispose();
     textures = null;
     _tileTextures = null;
     _magicTextures = null;
+    _uiTextures = null;
     _effectPlayer = null;
     _painter = null;
     _joystick = null;
