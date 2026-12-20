@@ -90,8 +90,18 @@ class MapParser {
 
     // Delphi TMapInfo 从偏移 52 紧接排列，每条固定 12 字节。
     // 保持文件列优先顺序，以便与 Delphi m_MArr[x,y] 对照。
-    final tiles = <Tile>[];
-    tiles.length = cellCount;
+    const emptyTile = Tile(
+      wBkImg: 0,
+      wMidImg: 0,
+      wFrImg: 0,
+      btDoorIndex: 0,
+      btDoorOffset: 0,
+      btAniFrame: 0,
+      btAniTick: 0,
+      btArea: 0,
+      btLight: 0,
+    );
+    final tiles = List<Tile>.filled(cellCount, emptyTile);
 
     for (var x = 0; x < header.wWidth; x++) {
       for (var y = 0; y < header.wHeight; y++) {
