@@ -168,8 +168,18 @@ void _luaWorkerMain(SendPort mainPort) {
         final name = message['name'] as String? ?? '';
         final source = message['source'] as String;
         if (loadedSources[name] != source) {
-          state.loadString(source);
-          state.pCall(0, 0, 0);
+          final loadStatus = state.loadString(source);
+          if (loadStatus != ThreadStatus.luaOk) {
+            final errorText = state.toStr(-1) ?? 'Lua syntax error';
+            state.setTop(0);
+            throw FormatException(errorText);
+          }
+          final runStatus = state.pCall(0, 0, 0);
+          if (runStatus != ThreadStatus.luaOk) {
+            final errorText = state.toStr(-1) ?? 'Lua runtime error';
+            state.setTop(0);
+            throw StateError(errorText);
+          }
           loadedSources[name] = source;
         }
         mainPort.send(<String, Object?>{'type': 'result', 'id': id, 'ok': true});
@@ -194,7 +204,12 @@ void _luaWorkerMain(SendPort mainPort) {
             state.pushNil();
           }
         }
-        state.pCall(arguments.length, 0, 0);
+        final callStatus = state.pCall(arguments.length, 0, 0);
+        if (callStatus != ThreadStatus.luaOk) {
+          final errorText = state.toStr(-1) ?? 'Lua callback runtime error';
+          state.setTop(0);
+          throw StateError(errorText);
+        }
         mainPort.send(<String, Object?>{'type': 'result', 'id': id, 'ok': true});
       } else {
         throw StateError('Unknown Lua worker command: ' + (message['command']?.toString() ?? 'null'));
