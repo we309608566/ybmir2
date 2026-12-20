@@ -33,6 +33,7 @@ class YbMir2Game extends FlameGame with TapCallbacks, DragCallbacks {
     _logicAccumulator += dt;
     while (_logicAccumulator >= _logicStepSeconds) {
       inputManager.tick();
+      inputManager.player?.tick(_logicStepSeconds);
       _logicAccumulator -= _logicStepSeconds;
     }
   }
