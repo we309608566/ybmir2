@@ -237,21 +237,23 @@ class YbMir2Game extends FlameGame<World> {
     final minY = (cameraY - halfTilesY).floor().clamp(0, map.height - 1).toInt();
     final maxY = (cameraY + halfTilesY).ceil().clamp(0, map.height - 1).toInt();
 
-    final required = <int>{};
+    final requiredTiles = <int>{};
     for (var x = minX; x <= maxX; x++) {
       for (var y = minY; y <= maxY; y++) {
         final back = map.getBackImage(x, y);
         final mid = map.getMidImage(x, y);
         final front = map.getFrontImage(x, y);
-        if (back != null && tileCache.infoAt(back) != null) await tileCache.preload(back);
-        if (mid != null && tileCache.infoAt(mid) != null) await tileCache.preload(mid);
-        if (front != null && tileCache.infoAt(front) != null) await tileCache.preload(front);
+        if (back != null) requiredTiles.add(back);
+        if (mid != null) requiredTiles.add(mid);
+        if (front != null) requiredTiles.add(front);
       }
     }
-    required.add(playerSpriteIndex);
-    required.add(200);
+    for (final index in requiredTiles) {
+      if (tileCache.infoAt(index) != null) await tileCache.preload(index);
+    }
 
-    for (final index in required) {
+    final requiredHum = <int>{playerSpriteIndex, 200};
+    for (final index in requiredHum) {
       if (index >= 0 && cache.infoAt(index) != null) {
         await cache.preload(index);
       }
