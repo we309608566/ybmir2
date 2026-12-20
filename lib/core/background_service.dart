@@ -84,7 +84,7 @@ class YbMir2BackgroundService {
       if (await FlutterForegroundTask.isRunningService) {
         await FlutterForegroundTask.stopService();
       }
-      await Wakelock.disable();
+      await WakelockPlus.disable();
     }
   }
 }
