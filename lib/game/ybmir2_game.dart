@@ -6,10 +6,11 @@ import 'package:flutter/foundation.dart';
 
 import '../core/texture_cache.dart';
 import 'components/map_component.dart';
+import 'components/player_component.dart';
+import 'components/tree_component.dart';
 import 'npc_component.dart';
-import 'player_component.dart';
 
-/// Phase 2.2 实物地图场景：Delphi .map + MirGo 核实的 WIL/WIX 资源映射。
+/// Phase 3：实物地图、Hum 人物动画、点击移动与 Y-Sort 测试。
 class YbMir2Game extends FlameGame {
   YbMir2Game({this.clientAssets = '/storage/emulated/0/mir2'});
 
@@ -17,6 +18,7 @@ class YbMir2Game extends FlameGame {
   MapComponent? mapComponent;
   PlayerComponent? playerComponent;
   NpcComponent? npcComponent;
+  final List<TreeComponent> _depthTestTrees = <TreeComponent>[];
 
   @override
   Color backgroundColor() => const Color(0xFF120909);
@@ -26,7 +28,8 @@ class YbMir2Game extends FlameGame {
     await super.onLoad();
     camera.viewfinder.anchor = Anchor.center;
 
-    final map = MapComponent(clientAssets: clientAssets);
+    final map = MapComponent(clientAssets: clientAssets)
+      ..priority = -1000000;
     mapComponent = map;
     await world.add(map);
 
@@ -38,44 +41,90 @@ class YbMir2Game extends FlameGame {
       (startY + 1) * MapComponent.tileHeight,
     );
 
-    // MirGo actor resource manager loads Hum.wil. Index 0 is the initial placeholder frame.
+    final hum = map.hum!;
     final image = await TextureCache.instance.getOrLoad(
-      'Hum.wil#0', () => map.hum!.decodeImage(0));
+      'Hum.wil#0',
+      () => hum.decodeImage(0),
+    );
     if (image == null) {
       throw StateError('Hum.wil[0] 无法解码，不能用色块替代玩家形象');
     }
-    TextureCache.instance.pin('Hum.wil#0');
+
     debugPrint('[PLAYER] source=Hum.wil[0] size=${image.width}x${image.height}');
-    playerComponent = PlayerComponent(image: image, position: start);
+    playerComponent = PlayerComponent(hum: hum, image: image, position: start);
     await world.add(playerComponent!);
+
+    await _addYSortTestTrees(map, start);
+    debugPrint('[YSORT] enabled: shared World children sorted by foot/root Y priority');
+    debugPrint('[YSORT] test props=${_depthTestTrees.length}; '
+        'Objects.wil candidate indexes=99,100,101 (zero-based; confirm visual identity in game)');
+
     camera.follow(playerComponent!);
     camera.viewfinder.position = start;
   }
 
-  @override
-  void update(double dt) {
-    super.update(dt);
-    playerComponent?.moveTowardTarget(dt);
+  Future<void> _addYSortTestTrees(MapComponent map, Vector2 start) async {
+    final offsets = <Vector2>[
+      Vector2(-112, -48),
+      Vector2(112, -80),
+      Vector2(0, 80),
+    ];
+
+    for (var i = 0; i < offsets.length; i++) {
+      final index = 99 + i;
+      var image = await map.loadObjectImage(0, index);
+      var key = 'Objects.wil#$index';
+      if (image == null) {
+        image = await map.loadSmTileImage(index);
+        key = 'SmTiles.wil#$index';
+      }
+      if (image == null) {
+        debugPrint('[YSORT][WARN] test prop image unavailable: objectIndex=$index');
+        continue;
+      }
+
+      final root = start + offsets[i];
+      final tree = TreeComponent(
+        image: image,
+        textureKey: key,
+        rootPosition: root,
+        sourceIndex: index,
+      );
+      _depthTestTrees.add(tree);
+      await world.add(tree);
+      debugPrint('[YSORT] prop source=$key size=${image.width}x${image.height} '
+          'root=(${root.x.toStringAsFixed(1)},${root.y.toStringAsFixed(1)})');
+    }
   }
 
   void updateNpcPosition(double x, double y) {
     npcComponent?.position.setValues(x, y);
   }
 
+  /// screenPoint 是 GameWidget 内屏幕坐标；换算为相机中心对应的世界坐标。
   void movePlayerTo(Vector2 screenPoint) {
     final player = playerComponent;
     final map = mapComponent?.map;
     if (player == null || map == null) return;
+
     final zoom = camera.viewfinder.zoom;
     final worldPoint = camera.viewfinder.position +
-        Vector2((screenPoint.x - size.x / 2) / zoom,
-            (screenPoint.y - size.y / 2) / zoom);
+        Vector2(
+          (screenPoint.x - size.x / 2) / zoom,
+          (screenPoint.y - size.y / 2) / zoom,
+        );
     final x = (worldPoint.x / MapComponent.tileWidth).floor();
     final y = (worldPoint.y / MapComponent.tileHeight).floor();
-    if (x < 0 || x >= map.header.wWidth || y < 0 || y >= map.header.wHeight) return;
-    player.setMoveTarget(Vector2(
+    if (x < 0 || x >= map.header.wWidth || y < 0 || y >= map.header.wHeight) {
+      debugPrint('[MOVE] ignored out-of-map tap world=(${worldPoint.x.toStringAsFixed(1)},'
+          '${worldPoint.y.toStringAsFixed(1)})');
+      return;
+    }
+
+    final target = Vector2(
       x * MapComponent.tileWidth + MapComponent.tileWidth / 2,
       (y + 1) * MapComponent.tileHeight,
-    ));
+    );
+    player.moveTo(target);
   }
 }

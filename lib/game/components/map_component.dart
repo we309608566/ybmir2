@@ -85,6 +85,28 @@ class MapComponent extends Component {
     });
   }
 
+  /// 加载指定 Objects{area+1}.wil 的零基图像索引，供独立 Y-Sort 场景物件复用。
+  Future<ui.Image?> loadObjectImage(int area, int index) async {
+    final parser = await _objectsFor(area);
+    if (parser == null || index < 0 || index >= parser.imageCount) return null;
+    final key = _key(parser, index);
+    return TextureCache.instance.getOrLoad(
+      key,
+      () => parser.decodeImage(index),
+    );
+  }
+
+  /// 加载 SmTiles.wil 的零基图像索引，作为测试物件候选素材回退。
+  Future<ui.Image?> loadSmTileImage(int index) async {
+    final parser = smTiles;
+    if (parser == null || index < 0 || index >= parser.imageCount) return null;
+    final key = _key(parser, index);
+    return TextureCache.instance.getOrLoad(
+      key,
+      () => parser.decodeImage(index),
+    );
+  }
+
   String _key(WilParser parser, int index) => '${parser.path.split('/').last}#$index';
 
   void _request(WilParser? parser, int index) {
