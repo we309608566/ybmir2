@@ -21,7 +21,10 @@ class ActorState {
     }
     if (isIdle && idleTimer > 0) idleTimer = _decrement(idleTimer, dt);
     if (isWalk && walkTimer > 0) walkTimer = _decrement(walkTimer, dt);
-    if (isAttack && attackTimer > 0) attackTimer = _decrement(attackTimer, dt);
+    if (isAttack) {
+      if (attackTimer > 0) attackTimer = _decrement(attackTimer, dt);
+      if (attackTimer <= 0) isAttack = false;
+    }
     if (isHurt && hurtTimer > 0) hurtTimer = _decrement(hurtTimer, dt);
     if (isDead && deadTimer > 0) deadTimer = _decrement(deadTimer, dt);
   }
