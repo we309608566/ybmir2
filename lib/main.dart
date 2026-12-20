@@ -22,82 +22,6 @@ Future<void> main() async {
 class YbMir2App extends StatelessWidget {
   const YbMir2App({super.key});
 
-  Widget _buildNpcDialog(NpcDialogData dialog) {
-    return ColoredBox(
-      color: const Color(0x66000000),
-      child: Center(
-        child: Dialog(
-          backgroundColor: const Color(0xFF1D0B0B),
-          shape: RoundedRectangleBorder(
-            side: const BorderSide(color: Color(0xFFD4AF37), width: 1.5),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    '比奇省向导',
-                    style: TextStyle(
-                      color: Color(0xFFD4AF37),
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const Divider(color: Color(0xFF8B2525), height: 22),
-                  Text(
-                    dialog.text,
-                    style: const TextStyle(
-                      color: Color(0xFFE8D8B0),
-                      fontSize: 16,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  for (final option in dialog.options)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 7),
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFE8D8B0),
-                          side: const BorderSide(color: Color(0xFF9B7528)),
-                        ),
-                        onPressed: () {
-                          if (option.action == 'accept_quest') {
-                            setState(() {
-                              _questMessage = '已接受任务：击杀10只鸡';
-                              _npcDialog = null;
-                            });
-                          } else {
-                            setState(() => _npcDialog = null);
-                          }
-                        },
-                        child: Text(option.text),
-                      ),
-                    ),
-                  if (dialog.options.isEmpty)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () => setState(() => _npcDialog = null),
-                        child: const Text(
-                          '关闭',
-                          style: TextStyle(color: Color(0xFFD4AF37)),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +106,84 @@ class _GamePageState extends State<GamePage> {
       _message = '正在加载地图与素材…';
     });
   }
+
+  Widget _buildNpcDialog(NpcDialogData dialog) {
+    return ColoredBox(
+      color: const Color(0x66000000),
+      child: Center(
+        child: Dialog(
+          backgroundColor: const Color(0xFF1D0B0B),
+          shape: RoundedRectangleBorder(
+            side: const BorderSide(color: Color(0xFFD4AF37), width: 1.5),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '比奇省向导',
+                    style: TextStyle(
+                      color: Color(0xFFD4AF37),
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Divider(color: Color(0xFF8B2525), height: 22),
+                  Text(
+                    dialog.text,
+                    style: const TextStyle(
+                      color: Color(0xFFE8D8B0),
+                      fontSize: 16,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  for (final option in dialog.options)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFE8D8B0),
+                          side: const BorderSide(color: Color(0xFF9B7528)),
+                        ),
+                        onPressed: () {
+                          if (option.action == 'accept_quest') {
+                            setState(() {
+                              _questMessage = '已接受任务：击杀10只鸡';
+                              _npcDialog = null;
+                            });
+                          } else {
+                            setState(() => _npcDialog = null);
+                          }
+                        },
+                        child: Text(option.text),
+                      ),
+                    ),
+                  if (dialog.options.isEmpty)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => setState(() => _npcDialog = null),
+                        child: const Text(
+                          '关闭',
+                          style: TextStyle(color: Color(0xFFD4AF37)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
 
   @override
   Widget build(BuildContext context) {
