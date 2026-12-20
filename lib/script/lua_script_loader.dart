@@ -18,7 +18,6 @@ class LuaScriptLoader {
 
   final PermissionManager _permissionManager;
   final GameLogger _logger;
-  final int defaultProtocolVersion;
   final Map<String, String> _sourceCache = <String, String>{};
   final Map<String, List<String>> scriptDep = <String, List<String>>{};
   final Map<String, int> _protocolVersions = <String, int>{};
@@ -34,7 +33,10 @@ class LuaScriptLoader {
       final source = await _readSource(normalized);
       final dependencies = _parseDependencies(source);
       scriptDep[normalized] = dependencies;
-      final version = _parseProtocolVersion(source) ?? defaultProtocolVersion;
+      final version = _parseProtocolVersion(source);
+      if (version == null) {
+        throw FormatException('Missing @protocol-version in $normalized.lua');
+      }
       _protocolVersions[normalized] = version;
       for (final dependency in dependencies) {
         await visit(dependency);
