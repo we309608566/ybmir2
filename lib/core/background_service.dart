@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:wakelock/wakelock.dart';
@@ -33,7 +34,6 @@ class YbMir2BackgroundService {
           channelId: 'ybmir2_m2_service',
           channelName: 'ybmir2 后台服务',
           channelDescription: '保持 ybmir2 M2 世界服务运行',
-          onlyAlertOnce: true,
         ),
         iosNotificationOptions: const IOSNotificationOptions(
           showNotification: false,
@@ -58,7 +58,6 @@ class YbMir2BackgroundService {
 
     if (!await FlutterForegroundTask.isRunningService) {
       await FlutterForegroundTask.startService(
-        serviceId: 203,
         notificationTitle: 'ybmir2 服务端运行中',
         notificationText: 'M2 世界服务正在后台保持运行',
         callback: ybMir2ForegroundStart,
@@ -106,12 +105,12 @@ class YbMir2ForegroundTaskHandler extends TaskHandler {
   int _serviceTicks = 0;
 
   @override
-  void onStart(DateTime timestamp) {
+  void onStart(DateTime timestamp, SendPort? sendPort) {
     _serviceTicks = 0;
   }
 
   @override
-  void onRepeatEvent(DateTime timestamp) {
+  void onRepeatEvent(DateTime timestamp, SendPort? sendPort) {
     _serviceTicks++;
     FlutterForegroundTask.updateService(
       notificationTitle: 'ybmir2 服务端运行中',
@@ -120,7 +119,7 @@ class YbMir2ForegroundTaskHandler extends TaskHandler {
   }
 
   @override
-  void onDestroy(DateTime timestamp) {
+  void onDestroy(DateTime timestamp, SendPort? sendPort) {
     // Android 销毁服务时不操作 Flutter UI；系统仍可能因用户强停而终止进程。
   }
 }
