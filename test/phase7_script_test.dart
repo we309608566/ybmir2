@@ -1,0 +1,93 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ybmir2/manager/permission_manager.dart';
+import 'package:ybmir2/script/lua_api_register.dart';
+import 'package:ybmir2/script/lua_bridge.dart';
+import 'package:ybmir2/script/lua_script_loader.dart';
+import 'package:ybmir2/script/script_event_dispatcher.dart';
+import 'package:ybmir2/network/game_packet.dart';
+import 'package:ybmir2/network/packet_priority.dart';
+
+void main() {
+  late Directory root;
+  final permission = PermissionManager.instance;
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('ybmir2_lua_test_');
+    permission.gameRootPath = root.path;
+    permission.hasAllFileAccessPermission = true;
+    await Directory('\${root.path}/scripts/client').create(recursive: true);
+  });
+
+  tearDown(() async {
+    await LuaBridge.instance.dispose();
+    permission.gameRootPath = null;
+    permission.hasAllFileAccessPermission = false;
+    if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  test('loader lazily resolves declared dependencies and invalidates dependents', () async {
+    final client = Directory('\${root.path}/scripts/client');
+    await File('\${client.path}/common.lua').writeAsString('return true');
+    await File('\${client.path}/panel.lua').writeAsString(
+      '-- @depends common\n-- @protocol-version 7\nfunction onOpen() end',
+    );
+    final loader = LuaScriptLoader(permissionManager: permission);
+    final first = await loader.loadTree('panel');
+    expect(first.map((item) => item.name).toList(), <String>['common', 'panel']);
+    expect(first.last.protocolVersion, 7);
+    expect(loader.scriptDep['panel'], <String>['common']);
+    await File('\${client.path}/common.lua').writeAsString('return false');
+    loader.invalidate('common');
+    final second = await loader.loadTree('panel');
+    expect(second.first.source, 'return false');
+  });
+
+  test('Lua VM runs in isolate and only emits allow-listed presentation events', () async {
+    final client = Directory('\${root.path}/scripts/client');
+    await File('\${client.path}/notice.lua').writeAsString('''
+function onNotice(title, body)
+  sendClientNotify(title, body)
+  playSoundEvent("ui.notice")
+  logInfo("notice callback")
+end
+''');
+    final events = <Map<Object?, Object?>>[];
+    final bridge = LuaBridge.instance..scriptTimeout = const Duration(seconds: 2);
+    await bridge.initialize(localPlayerId: 42, onHostEvent: events.add);
+    expect(await bridge.callScriptFunc('notice', 'onNotice', arguments: <Object?>['Test', 'Hello']), isTrue);
+    expect(events.any((event) => event['type'] == 'notify' && event['message'] == 'Hello'), isTrue);
+    expect(events.any((event) => event['type'] == 'sound' && event['event'] == 'ui.notice'), isTrue);
+    expect(LuaApiRegister.allowedFunctions, contains('getLocalPlayerId'));
+    expect(LuaApiRegister.allowedFunctions, isNot(contains('sendPacket')));
+  });
+
+  test('syntax errors return failure without killing the host process', () async {
+    final client = Directory('\${root.path}/scripts/client');
+    await File('\${client.path}/broken.lua').writeAsString('function (');
+    final bridge = LuaBridge.instance..scriptTimeout = const Duration(seconds: 2);
+    await bridge.initialize();
+    expect(await bridge.runScript('broken'), isFalse);
+    expect(bridge.isRunning, isTrue);
+  });
+
+  test('server protocol mismatch is rejected before Lua callback dispatch', () async {
+    final bridge = LuaBridge.instance..loadedProtocolVersion = 3;
+    final dispatcher = ScriptEventDispatcher(bridge: bridge);
+    dispatcher.packetDecoder = (GamePacket packet) => const ScriptEvent(
+      scriptName: 'notice',
+      functionName: 'onNotice',
+      serverProtocolVersion: 2,
+    );
+    dispatcher.enqueueFromServer(GamePacket(
+      packetId: 999,
+      payload: Uint8List(0),
+      receiveTime: DateTime.utc(2026),
+      priority: PacketPriority.normal,
+    ));
+    expect(dispatcher.pendingCount, 1);
+    dispatcher.tick();
+    expect(dispatcher.pendingCount, 0);
+  });
+}
