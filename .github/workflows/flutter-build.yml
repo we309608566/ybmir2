@@ -13,7 +13,7 @@ jobs:
   build-android:
     name: Build ybmir2 Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Checkout source
@@ -40,8 +40,7 @@ jobs:
             cp android/app/src/main/AndroidManifest.xml "$RUNNER_TEMP/ybmir2/AndroidManifest.xml"
           fi
 
-      # 用户只维护 Dart 核心文件；Android 平台工程在 GitHub 云端生成。
-      # --org + --project-name 会生成 applicationId：com.ybmir2.ybmir2。
+      # Android 平台工程在云端生成，项目本身仍以 Flutter/Dart 源码为准。
       - name: Generate Android platform project
         run: |
           flutter create \
@@ -51,7 +50,6 @@ jobs:
             --android-language kotlin \
             .
 
-      # 恢复前台服务权限、服务声明和 Flutter Activity 配置。
       - name: Restore custom Android manifest
         shell: bash
         run: |
@@ -59,8 +57,7 @@ jobs:
             cp "$RUNNER_TEMP/ybmir2/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
           fi
 
-      # 前台服务插件及 AndroidX Core 1.13 要求 compileSdk 34；minSdk 23。
-      # Flutter 3.16 默认生成 compileSdk 33，因此在云端生成后显式调整。
+      # 前台服务插件及 AndroidX Core 需要 compileSdk 34；minSdk 23。
       - name: Configure Android SDK versions
         shell: bash
         run: |
@@ -75,10 +72,41 @@ jobs:
             exit 1
           fi
 
+      # Maven Central 对 CI 出口触发 HTTP 429。先使用 Google 托管的 Maven Central
+      # 镜像，再保留官方仓库作为回退；覆盖插件解析和普通依赖解析仓库。
+      - name: Configure Maven Central mirror
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          mirror = "https://maven-central-eu.storage-download.googleapis.com/maven2/"
+          groovy = f'maven {{ url "{mirror}" }}'
+          kotlin = f'maven {{ url = uri("{mirror}") }}'
+          files = list(Path("android").rglob("*.gradle")) + list(Path("android").rglob("*.gradle.kts"))
+          changed = 0
+          for path in files:
+              source = path.read_text()
+              if "mavenCentral()" not in source:
+                  continue
+              line = kotlin if path.name.endswith(".gradle.kts") else groovy
+              updated = source.replace("mavenCentral()", line + "\\n        mavenCentral()")
+              if updated != source:
+                  path.write_text(updated)
+                  changed += 1
+          if changed == 0:
+              raise SystemExit("No mavenCentral() repository declaration found; refusing an unconfigured build")
+          print(f"Added Maven Central mirror to {changed} Gradle file(s)")
+          PY
+
+      # 缓存 Gradle Wrapper 和已下载依赖，减少每次 CI 对远端仓库的请求。
+      - name: Set up Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
-      # flutter create 会生成与本项目无关的默认示例测试；移除它，避免旧模板引用不存在的 MyApp。
       - name: Remove generated template test
         run: rm -f test/widget_test.dart
 
@@ -91,18 +119,18 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ybmir2-phase-0.2-apk
+          name: ybmir2-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
-      # 每次 main 构建通过后同步正式 GitHub Release；版本号来自 pubspec.yaml。
+      # 仅在 APK 成功生成后发布正式版本。
       - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          VERSION="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)"
+          VERSION="$(sed -n 's/^version: *\\([^+ ]*\\).*/\\1/p' pubspec.yaml)"
           TAG="v${VERSION}"
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" \
