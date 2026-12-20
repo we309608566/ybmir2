@@ -98,7 +98,7 @@ class _LoginPageState extends State<LoginPage> {
         behavior: HitTestBehavior.opaque,
         onTapDown: (d) {
           final renderer = WilUiRenderer(wilLoader: loader, designSize: _designSize, backgroundIndex: widget.backgroundIndex);
-          _handleAction(renderer.hitTest(_toDesign(d.localPosition, size)));
+          _handleAction(renderer.actionAt(_toDesign(d.localPosition, size)));
         },
         child: Stack(fit: StackFit.expand, children: <Widget>[
           CustomPaint(painter: WilUiRenderer(wilLoader: loader, designSize: _designSize, backgroundIndex: widget.backgroundIndex)),
