@@ -12,9 +12,13 @@ dependencies:
   flame: ^1.10.0
   shared_preferences: ^2.2.2
   file_picker: ^6.1.1
+  # 纯 Dart Lua 5.3 VM；兼容项目 Flutter 3.16 / Dart 3.2，避免 Lua FFI 原生库打包风险。
+  lua_dardo_plus: ^0.3.1
 
 dev_dependencies:
   flutter_lints: ^3.0.1
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/scripts/
