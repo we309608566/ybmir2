@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import '../core/script_engine.dart';
@@ -8,6 +9,7 @@ import '../core/vfs.dart';
 import '../core/effect_player.dart';
 import '../core/map_parser.dart';
 import '../core/wil_parser.dart';
+import 'components/npc_component.dart' show NpcDialogData, NpcDialogOption;
 import 'game_config.dart';
 import 'renderers/game_painter.dart';
 import 'texture_cache.dart';
