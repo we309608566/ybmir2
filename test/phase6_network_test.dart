@@ -35,7 +35,14 @@ void main() {
         DateTime.utc(2026),
       );
       expect(decoded.packetId, 2001);
+      expect(decoded.recog, 0x12345678);
+      expect(decoded.param, 9);
+      expect(decoded.tag, 8);
+      expect(decoded.series, 7);
       expect(decoded.priority, PacketPriority.high);
+      expect(decoded.variant, Mir2ProtocolVariant.legacy6Bit);
+      expect(Mir2LegacyCodec.detectVariant(encoded), Mir2ProtocolVariant.legacy6Bit);
+      expect(Mir2LegacyCodec.detectVariant('not-a-MIR2-frame'), isNull);
     });
 
     test('frame wrapper uses #sequence...! without changing payload', () {
@@ -110,6 +117,22 @@ void main() {
       expect(fallback, isTrue);
       expect(output.x, 8);
       expect(output.y, 9);
+    });
+
+    test('large snapshot gaps switch to direct authoritative position', () {
+      final interpolator = PositionInterpolator();
+      final start = DateTime.utc(2026, 1, 1);
+      interpolator
+        ..addSnapshot(Vector2(1, 2), start)
+        ..addSnapshot(Vector2(30, 40), start.add(const Duration(seconds: 2)));
+      final output = Vector2.zero();
+      final fallback = interpolator.sampleInto(
+        renderTime: start.add(const Duration(seconds: 2, milliseconds: 20)),
+        output: output,
+      );
+      expect(fallback, isTrue);
+      expect(output.x, 30);
+      expect(output.y, 40);
     });
 
     test('out-of-order snapshots are rejected', () {
