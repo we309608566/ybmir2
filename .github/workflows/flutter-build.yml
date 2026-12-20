@@ -31,6 +31,15 @@ jobs:
           channel: stable
           cache: true
 
+      # 保存仓库中的定制 Manifest，避免 flutter create 更新平台工程时覆盖它。
+      - name: Backup custom Android manifest
+        shell: bash
+        run: |
+          if [ -f android/app/src/main/AndroidManifest.xml ]; then
+            mkdir -p "$RUNNER_TEMP/ybmir2"
+            cp android/app/src/main/AndroidManifest.xml "$RUNNER_TEMP/ybmir2/AndroidManifest.xml"
+          fi
+
       # 用户只维护 Dart 核心文件；Android 平台工程在 GitHub 云端生成。
       # --org + --project-name 会生成 applicationId：com.ybmir2.ybmir2。
       - name: Generate Android platform project
@@ -41,6 +50,14 @@ jobs:
             --org com.ybmir2 \
             --android-language kotlin \
             .
+
+      # 恢复前台服务权限、服务声明和 Flutter Activity 配置。
+      - name: Restore custom Android manifest
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/ybmir2/AndroidManifest.xml" ]; then
+            cp "$RUNNER_TEMP/ybmir2/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
+          fi
 
       # flutter_foreground_task 6.x 的 Android 实现要求 minSdk 23。
       # 同时兼容 Flutter 生成的 Kotlin DSL 与 Groovy Gradle 文件。
