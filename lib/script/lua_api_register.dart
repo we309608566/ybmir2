@@ -52,7 +52,7 @@ class LuaApiRegister {
     // Remove filesystem/process/module/debug/dynamic-code access.
     for (final name in <String>[
       'io', 'os', 'package', 'debug', 'dofile', 'loadfile',
-      'require', 'load', 'collectgarbage',
+      'require', 'load', 'collectgarbage', 'print', 'warn',
     ]) {
       state.pushNil();
       state.setGlobal(name);
