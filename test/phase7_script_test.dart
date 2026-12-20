@@ -46,6 +46,8 @@ void main() {
 
   test('Lua VM runs in isolate and emits only allow-listed presentation events', () async {
     await File(clientPath() + '/notice.lua').writeAsString('''
+assert(io == nil and os == nil and package == nil and debug == nil)
+assert(getLocalPlayerId() == 42)
 function onNotice(title, body)
   sendClientNotify(title, body)
   playSoundEvent("ui.notice")
