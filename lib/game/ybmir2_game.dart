@@ -2,77 +2,85 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
 
-import 'grid_background.dart';
+import 'components/map_component.dart';
 import 'npc_component.dart';
 import 'player_component.dart';
 
-/// ybmir2 Phase 0.2 Flame 游戏主类。
-///
-/// 对应原版传奇机制：客户端地图场景、玩家本地表现和服务端实体广播。
-/// Game/World/PositionComponent 全部只运行在 Flutter 主 Isolate。
-/// 后台 Isolate 只发送 NPC 坐标数值，由 GamePage 调用 updateNpcPosition。
+/// Phase 2.2 实物地图场景：Delphi .map + MirGo 核实的 WIL/WIX 资源映射。
 class YbMir2Game extends FlameGame {
-  GridBackground? _gridBackground;
+  YbMir2Game({required this.clientAssets});
+
+  final String clientAssets;
+  MapComponent? mapComponent;
   PlayerComponent? playerComponent;
   NpcComponent? npcComponent;
 
   @override
-  Color backgroundColor() => const Color(0xFF1A0B0B);
+  Color backgroundColor() => const Color(0xFF120909);
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    camera.viewfinder.anchor = Anchor.center;
 
-    // 默认相机中心锚点会让地图坐标原点落在屏幕中央。
-    // 本阶段以左上角为逻辑坐标原点，点击坐标才能直接映射到组件坐标。
-    camera.viewfinder.anchor = Anchor.topLeft;
-    camera.viewfinder.position = Vector2.zero();
+    final map = MapComponent(clientAssets: clientAssets);
+    mapComponent = map;
+    await world.add(map);
 
-    _gridBackground = GridBackground();
-    playerComponent = PlayerComponent(position: Vector2(80, 100));
-    npcComponent = NpcComponent(position: Vector2(100, 200));
+    final mapData = map.map!;
+    final startX = mapData.header.wWidth ~/ 2;
+    final startY = mapData.header.wHeight ~/ 2;
+    final start = Vector2(
+      startX * MapComponent.tileWidth + MapComponent.tileWidth / 2,
+      (startY + 1) * MapComponent.tileHeight,
+    );
 
-    // World 管理地图背景、玩家与 NPC；背景 priority 最低，实体绘制在上层。
-    world.addAll(<Component>[
-      _gridBackground!,
-      playerComponent!,
-      npcComponent!,
-    ]);
-
-    _gridBackground!.size = size.clone();
+    // 当前仅以 Hum.wil[0] 作为真实素材占位帧；动作/方向状态机留待后续阶段。
+    final hum = map.hum!;
+    final image = await hum.image(0);
+    if (image == null) {
+      throw StateError('Hum.wil[0] 无法解码，不能用色块替代玩家形象');
+    }
+    debugPrint('[PLAYER] source=Hum.wil[0] size=${image.width}x${image.height}');
+    playerComponent = PlayerComponent(image: image, position: start);
+    await world.add(playerComponent!);
+    camera.follow(playerComponent!);
+    camera.viewfinder.position = start;
   }
 
-  @override
-  void onGameResize(Vector2 size) {
-    super.onGameResize(size);
-    _gridBackground?.size = size.clone();
-  }
-
-  /// Flame 每帧调用 update。玩家移动在主 Isolate 中进行 lerp。
   @override
   void update(double dt) {
     super.update(dt);
     playerComponent?.moveTowardTarget(dt);
   }
 
-  /// GamePage 收到 Isolate 的 NPC_POS 消息后调用此方法。
-  ///
-  /// 这一步是服务端实体广播到客户端实体渲染的主线程桥接点。
+  /// 保留既有 Isolate 消息桥接接口；本阶段尚未接入 NPC 实体素材。
   void updateNpcPosition(double x, double y) {
-    npcComponent?.setTarget(x, y);
+    npcComponent?.position.setValues(x, y);
   }
 
-  /// 将屏幕点击点转换为 40x40 玩家方块的左上角目标位置。
+  /// 将屏幕点击转换为相机中心周围的世界坐标，再吸附到地图格中心。
   void movePlayerTo(Vector2 screenPoint) {
     final player = playerComponent;
-    if (player == null) return;
+    final map = mapComponent?.map;
+    if (player == null || map == null) return;
 
-    final maxX = (size.x - player.size.x).clamp(0.0, double.infinity);
-    final maxY = (size.y - player.size.y).clamp(0.0, double.infinity);
-    final x = (screenPoint.x - player.size.x / 2).clamp(0.0, maxX);
-    final y = (screenPoint.y - player.size.y / 2).clamp(0.0, maxY);
-
-    player.setMoveTarget(Vector2(x.toDouble(), y.toDouble()));
+    final zoom = camera.viewfinder.zoom;
+    final worldPoint = camera.viewfinder.position +
+        Vector2(
+          (screenPoint.x - size.x / 2) / zoom,
+          (screenPoint.y - size.y / 2) / zoom,
+        );
+    final x = (worldPoint.x / MapComponent.tileWidth).floor();
+    final y = (worldPoint.y / MapComponent.tileHeight).floor();
+    if (x < 0 || x >= map.header.wWidth || y < 0 || y >= map.header.wHeight) {
+      return;
+    }
+    player.setMoveTarget(Vector2(
+      x * MapComponent.tileWidth + MapComponent.tileWidth / 2,
+      (y + 1) * MapComponent.tileHeight,
+    ));
   }
 }
