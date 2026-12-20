@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flame/components.dart';
+import 'package:flame/components.dart' hide Vector2;
 import 'package:vector_math/vector_math_64.dart';
 
 import '../world/player_actor.dart';
