@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'game/components/debug_panel.dart';
+import 'game/components/npc_component.dart';
 import 'game/ybmir2_game.dart';
 import 'ui/character_select_page.dart';
 import 'ui/login_page.dart';
@@ -20,6 +21,83 @@ Future<void> main() async {
 
 class YbMir2App extends StatelessWidget {
   const YbMir2App({super.key});
+
+  Widget _buildNpcDialog(NpcDialogData dialog) {
+    return ColoredBox(
+      color: const Color(0x66000000),
+      child: Center(
+        child: Dialog(
+          backgroundColor: const Color(0xFF1D0B0B),
+          shape: RoundedRectangleBorder(
+            side: const BorderSide(color: Color(0xFFD4AF37), width: 1.5),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '比奇省向导',
+                    style: TextStyle(
+                      color: Color(0xFFD4AF37),
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Divider(color: Color(0xFF8B2525), height: 22),
+                  Text(
+                    dialog.text,
+                    style: const TextStyle(
+                      color: Color(0xFFE8D8B0),
+                      fontSize: 16,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  for (final option in dialog.options)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFE8D8B0),
+                          side: const BorderSide(color: Color(0xFF9B7528)),
+                        ),
+                        onPressed: () {
+                          if (option.action == 'accept_quest') {
+                            setState(() {
+                              _questMessage = '已接受任务：击杀10只鸡';
+                              _npcDialog = null;
+                            });
+                          } else {
+                            setState(() => _npcDialog = null);
+                          }
+                        },
+                        child: Text(option.text),
+                      ),
+                    ),
+                  if (dialog.options.isEmpty)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => setState(() => _npcDialog = null),
+                        child: const Text(
+                          '关闭',
+                          style: TextStyle(color: Color(0xFFD4AF37)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +137,8 @@ class GamePage extends StatefulWidget {
 
 class _GamePageState extends State<GamePage> {
   YbMir2Game? _game;
+  NpcDialogData? _npcDialog;
+  String? _questMessage;
   String _message = '请选择一份 MAP、一份 WIL 和对应的 WIX 资源文件';
 
   Future<void> _selectResources() async {
@@ -92,6 +172,10 @@ class _GamePageState extends State<GamePage> {
       mapPath: mapPath,
       wilPath: wilPath,
       wixPath: wixPath,
+      onNpcDialog: (dialog) {
+        if (!mounted) return;
+        setState(() => _npcDialog = dialog);
+      },
     );
     setState(() {
       _game = game;
@@ -135,6 +219,30 @@ class _GamePageState extends State<GamePage> {
         fit: StackFit.expand,
         children: [
           GameWidget(game: game),
+          if (_npcDialog != null)
+            Positioned.fill(child: _buildNpcDialog(_npcDialog!)),
+          if (_questMessage != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 12,
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xDD1D0B0B),
+                    border: Border.all(color: const Color(0xFFD4AF37)),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    child: Text(
+                      _questMessage!,
+                      style: const TextStyle(color: Color(0xFFE8D8B0)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           const Positioned(
             left: 10,
             top: 10,
