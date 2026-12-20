@@ -23,6 +23,8 @@ class VirtualJoystick implements HotZone {
   final Vector2 baseCenter = Vector2.zero();
   final Vector2 knobCenter = Vector2.zero();
   final Vector2 output = Vector2.zero();
+  /// Normalized input scaled by this player's instance moveSpeed (px/second).
+  final Vector2 movementVelocity = Vector2.zero();
   final Vector2 _pending = Vector2.zero();
   bool _hasPending = false;
   bool _active = false;
@@ -69,6 +71,7 @@ class VirtualJoystick implements HotZone {
   void consumeInput(PlayerActor player) {
     if (!_hasPending) return;
     output.setFrom(_pending);
+    movementVelocity.setFrom(output)..scale(player.moveSpeed);
     _hasPending = false;
     if (output.x == 0 && output.y == 0) {
       player.state.isWalk = false;
