@@ -40,7 +40,8 @@ class YbMir2BackgroundService {
           playSound: false,
         ),
         foregroundTaskOptions: ForegroundTaskOptions(
-          eventAction: ForegroundTaskEventAction.repeat(5000),
+          interval: 5000,
+          isOnceEvent: false,
           autoRunOnBoot: false,
           allowWakeLock: true,
           allowWifiLock: true,
