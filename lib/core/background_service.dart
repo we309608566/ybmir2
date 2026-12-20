@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:wakelock/wakelock.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// Android 后台保活封装。
 ///
@@ -72,9 +72,9 @@ class YbMir2BackgroundService {
   Future<void> setScreenAwake(bool enabled) async {
     if (!Platform.isAndroid) return;
     if (enabled) {
-      await Wakelock.enable();
+      await WakelockPlus.enable();
     } else {
-      await Wakelock.disable();
+      await WakelockPlus.disable();
     }
   }
 
