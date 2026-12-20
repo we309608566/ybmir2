@@ -38,7 +38,8 @@ void main() {
     expect(first.map((item) => item.name).toList(), <String>['common', 'panel']);
     expect(first.last.protocolVersion, 7);
     expect(loader.scriptDep['panel'], <String>['common']);
-    await File(clientPath() + '/common.lua').writeAsString('-- @protocol-version 7\\nreturn false');
+    await File(clientPath() + '/common.lua').writeAsString('''-- @protocol-version 7
+return false''');
     loader.invalidate('common');
     final second = await loader.loadTree('panel');
     expect(second.first.source, 'return false');
