@@ -105,7 +105,7 @@ class YbMir2ForegroundTaskHandler extends TaskHandler {
   int _serviceTicks = 0;
 
   @override
-  Future<void> onStart(DateTime timestamp) async {
+  void onStart(DateTime timestamp) {
     _serviceTicks = 0;
   }
 
@@ -119,7 +119,7 @@ class YbMir2ForegroundTaskHandler extends TaskHandler {
   }
 
   @override
-  Future<void> onDestroy(DateTime timestamp) async {
+  void onDestroy(DateTime timestamp) {
     // Android 销毁服务时不操作 Flutter UI；系统仍可能因用户强停而终止进程。
   }
 }
