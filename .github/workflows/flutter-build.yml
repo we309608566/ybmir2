@@ -89,7 +89,7 @@ jobs:
               if "mavenCentral()" not in source:
                   continue
               line = kotlin if path.name.endswith(".gradle.kts") else groovy
-          updated = source.replace("mavenCentral()", line + "\n        mavenCentral()")
+              updated = source.replace("mavenCentral()", line + "\\n        mavenCentral()")
               if updated != source:
                   path.write_text(updated)
                   changed += 1
