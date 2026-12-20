@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:isolate';
 
+// Flutter 3.50 marks the compatibility Material library as deprecated;
+// keep it for the current cross-version widget API until the UI migration.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'core/server_isolate.dart';
