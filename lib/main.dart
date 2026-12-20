@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'core/permission_handler.dart';
 import 'core/vfs.dart';
-import 'game/components/debug_panel.dart';
+import 'game/debug_panel.dart';
 import 'game/ybmir2_game.dart';
 import 'ui/character_select_page.dart';
 import 'ui/original_ui_system.dart';
@@ -198,7 +198,6 @@ class _GamePageState extends State<GamePage> {
 
   @override
   void dispose() {
-    _game.onRemove();
     super.dispose();
   }
 }
