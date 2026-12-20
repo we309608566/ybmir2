@@ -116,7 +116,7 @@ class WilParser {
   }) async {
     final wil = await wilFile.readAsBytes();
     final wix = await wixFile.readAsBytes();
-    return fromBytes(wilBytes: wil, wixBytes: wix);
+    return WilParser.fromBytes(wilBytes: wil, wixBytes: wix);
   }
 
   factory WilParser.fromBytes({
