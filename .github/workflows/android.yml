@@ -27,6 +27,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ybmir2-phase1-apk
+          name: ybmir2-phase2-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
