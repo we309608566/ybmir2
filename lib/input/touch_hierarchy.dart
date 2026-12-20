@@ -24,7 +24,17 @@ class TouchHierarchy {
 
   /// Returns true if any UI layer captures the point. Modal masks and buttons
   /// are UI; the world layer is only a reserved hit target in this phase.
-  bool hitTest(Vector2 touchPos) => hitTestZone(touchPos) != null;
+  bool hitTest(Vector2 touchPos) => hitTestUiZone(touchPos) != null;
+
+  HotZone? hitTestUiZone(Vector2 touchPos) {
+    for (final zone in _modalZones) {
+      if (zone.contains(touchPos)) return zone;
+    }
+    for (final zone in _buttonZones) {
+      if (zone.contains(touchPos)) return zone;
+    }
+    return null;
+  }
 
   HotZone? hitTestZone(Vector2 touchPos) {
     for (final zone in _modalZones) {
