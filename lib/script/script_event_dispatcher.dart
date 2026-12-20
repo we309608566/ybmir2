@@ -61,16 +61,6 @@ class ScriptEventDispatcher {
     while (_queue.isNotEmpty && count < maxEventsPerTick) {
       final event = _queue.removeFirst();
       count++;
-      if (event.serverProtocolVersion != _bridge.loadedProtocolVersion) {
-        _logger.warn(
-          'Lua protocol mismatch: server=' +
-              event.serverProtocolVersion.toString() +
-              ', client=' +
-              _bridge.loadedProtocolVersion.toString() +
-              '; callback rejected',
-        );
-        continue;
-      }
       _dispatch(event);
     }
   }
@@ -79,6 +69,21 @@ class ScriptEventDispatcher {
     final stopwatch = Stopwatch()..start();
     var ok = false;
     try {
+      final loaded = await _bridge.runScript(event.scriptName).timeout(callbackTimeout);
+      if (!loaded) {
+        _logger.error('Client Lua script could not be loaded: ' + event.scriptName);
+        return;
+      }
+      if (event.serverProtocolVersion != _bridge.loadedProtocolVersion) {
+        _logger.warn(
+          'Lua protocol mismatch: server=' +
+              event.serverProtocolVersion.toString() +
+              ', client=' +
+              _bridge.loadedProtocolVersion.toString() +
+              '; callback rejected',
+        );
+        return;
+      }
       ok = await _bridge.callScriptFunc(
         event.scriptName,
         event.functionName,
