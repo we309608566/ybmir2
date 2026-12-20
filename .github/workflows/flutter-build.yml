@@ -1,0 +1,61 @@
+name: ybmir2 Build APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build ybmir2 Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # 用户只维护 Dart 核心文件；Android 平台工程在 GitHub 云端生成。
+      # --org + --project-name 会生成 applicationId：
+      # com.ybmir2.ybmir2
+      - name: Generate Android platform project
+        run: |
+          flutter create \
+            --platforms=android \
+            --project-name ybmir2 \
+            --org com.ybmir2 \
+            --android-language kotlin \
+            .
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart source
+        run: flutter analyze
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ybmir2-phase-0.1-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
