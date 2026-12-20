@@ -19,6 +19,7 @@ class PositionInterpolator {
   int acceptedSnapshots = 0;
   int rejectedOutOfOrder = 0;
   int fallbackSamples = 0;
+  bool _gapFallback = false;
 
   bool get hasSnapshot => _latestTime != null;
 
@@ -30,6 +31,7 @@ class PositionInterpolator {
     }
     if (latestTime == null ||
         receiveTime.difference(latestTime) > maxSnapshotGap) {
+      _gapFallback = latestTime != null;
       _previous.setFrom(position);
       _latest.setFrom(position);
       _previousTime = receiveTime;
@@ -62,6 +64,10 @@ class PositionInterpolator {
     final previousTime = _previousTime;
     if (previousTime == null || previousTime == latestTime) {
       output.setFrom(_latest);
+      if (_gapFallback) {
+        fallbackSamples++;
+        return true;
+      }
       return false;
     }
 
@@ -102,5 +108,6 @@ class PositionInterpolator {
     acceptedSnapshots = 0;
     rejectedOutOfOrder = 0;
     fallbackSamples = 0;
+    _gapFallback = false;
   }
 }
