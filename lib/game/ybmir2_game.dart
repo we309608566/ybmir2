@@ -1,5 +1,7 @@
-import 'package:flame/game.dart';
+import 'dart:ui';
+
 import 'package:flame/components.dart';
+import 'package:flame/game.dart';
 
 import 'grid_background.dart';
 import 'npc_component.dart';
@@ -16,16 +18,20 @@ class YbMir2Game extends FlameGame {
   NpcComponent? npcComponent;
 
   @override
+  Color backgroundColor() => const Color(0xFF1A0B0B);
+
+  @override
   Future<void> onLoad() async {
     await super.onLoad();
 
+    // 默认相机中心锚点会让地图坐标原点落在屏幕中央。
+    // 本阶段以左上角为逻辑坐标原点，点击坐标才能直接映射到组件坐标。
+    camera.viewfinder.anchor = Anchor.topLeft;
+    camera.viewfinder.position = Vector2.zero();
+
     _gridBackground = GridBackground();
-    playerComponent = PlayerComponent(
-      position: Vector2(80, 100),
-    );
-    npcComponent = NpcComponent(
-      position: Vector2(100, 200),
-    );
+    playerComponent = PlayerComponent(position: Vector2(80, 100));
+    npcComponent = NpcComponent(position: Vector2(100, 200));
 
     // World 管理地图背景、玩家与 NPC；背景 priority 最低，实体绘制在上层。
     world.addAll(<Component>[
