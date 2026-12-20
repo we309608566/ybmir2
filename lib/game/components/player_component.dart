@@ -9,7 +9,7 @@ import '../../core/hum_analyzer.dart';
 import '../../core/texture_cache.dart';
 import '../../core/wil_parser.dart';
 
-/// 使用 Hum.wil 实物帧的玩家控制器：Idle <-> Walk、平滑移动、方向动画。
+/// 本地玩家驱动：主线程插值移动，并按有效 Hum.wil 帧区间循环动画。
 class PlayerComponent extends SpriteComponent {
   PlayerComponent({
     required WilParser hum,
@@ -25,10 +25,13 @@ class PlayerComponent extends SpriteComponent {
           priority: _depthPriority(position.y),
         ) {
     TextureCache.instance.pin(_activeTextureKey);
+    final index = HumAnalyzer.getFrameIndex(HumAction.idle, 0, 0);
+    debugPrint('[ANIM] action=Idle dir=0 frame=0 -> wilIndex=$index');
   }
 
   final WilParser _hum;
   String _activeTextureKey;
+
   Vector2? _targetPosition;
   HumAction _action = HumAction.idle;
   int _direction = 0;
@@ -37,9 +40,15 @@ class PlayerComponent extends SpriteComponent {
   int _frameRequestToken = 0;
   bool _moving = false;
 
+  static const double _moveSpeed = 8.0;
+  static const double _arrivalDistance = 2.5;
+  static const double _walkFrameDuration = 0.10;
+  static const double _idleFrameDuration = 0.20;
+
   bool get isMoving => _moving;
   int get direction => _direction;
   HumAction get action => _action;
+  Vector2? get targetPosition => _targetPosition?.clone();
 
   static String _textureKey(WilParser parser, int index) =>
       '${parser.path.split('/').last}#$index';
@@ -53,24 +62,14 @@ class PlayerComponent extends SpriteComponent {
     return (sector + 6) % 8;
   }
 
-  /// 显式切换动作/方向；只有状态变化时才重置动画帧。
-  void updateAnimation(HumAction action, int direction) {
-    final safeDirection = direction.clamp(0, 7).toInt();
-    if (_action == action && _direction == safeDirection) return;
-    _action = action;
-    _direction = safeDirection;
-    _frame = 0;
-    _frameElapsed = 0;
-    _requestCurrentFrame();
-  }
-
-  /// 设置移动目标并立即转向目标方向；实际位移在 update 中平滑完成。
-  void moveTo(Vector2 targetPosition) {
+  /// 点击只设置目标；禁止在输入回调中直接改 position。
+  void setTargetPosition(Vector2 targetPosition) {
     final target = targetPosition.clone();
     final dx = target.x - position.x;
     final dy = target.y - position.y;
     final distance = math.sqrt(dx * dx + dy * dy);
-    if (distance < 2.0) {
+
+    if (distance <= _arrivalDistance) {
       _targetPosition = null;
       _moving = false;
       updateAnimation(HumAction.idle, _direction);
@@ -79,16 +78,32 @@ class PlayerComponent extends SpriteComponent {
 
     _targetPosition = target;
     _moving = true;
-    _direction = directionFromDelta(dx, dy);
-    updateAnimation(HumAction.walk, _direction);
+    updateAnimation(HumAction.walk, directionFromDelta(dx, dy));
+
     debugPrint('[MOVE] Target=(${target.x.toStringAsFixed(1)},'
         '${target.y.toStringAsFixed(1)}), Direction=$_direction, '
         'Distance=${distance.toStringAsFixed(1)}');
   }
 
+  /// 保留旧调用名，行为仍然只是设置目标点。
+  void moveTo(Vector2 targetPosition) => setTargetPosition(targetPosition);
+
+  void updateAnimation(HumAction action, int direction) {
+    final safeDirection = direction.clamp(0, 7).toInt();
+    if (_action == action && _direction == safeDirection) return;
+
+    _action = action;
+    _direction = safeDirection;
+    _frame = 0;
+    _frameElapsed = 0;
+    _requestCurrentFrame();
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
+
+    // 本地玩家位置由 Flame 主线程每帧预测，不等待后台 Isolate 同步。
     _moveTowardTarget(dt);
     _advanceAnimation(dt);
     priority = _depthPriority(position.y);
@@ -98,49 +113,58 @@ class PlayerComponent extends SpriteComponent {
     final target = _targetPosition;
     if (!_moving || target == null) return;
 
-    final dx = target.x - position.x;
-    final dy = target.y - position.y;
-    final distance = math.sqrt(dx * dx + dy * dy);
-    if (distance <= 2.5) {
-      position.setFrom(target);
+    final delta = target - position;
+    if (delta.length <= _arrivalDistance) {
+      position = target.clone();
       _targetPosition = null;
       _moving = false;
       updateAnimation(HumAction.idle, _direction);
       return;
     }
 
-    // 指数式 Lerp，避免瞬移；大 dt 时限制单帧最大插值比例。
-    final factor = (dt * 8.0).clamp(0.0, 1.0).toDouble();
-    position.x += dx * factor;
-    position.y += dy * factor;
+    final factor = (_moveSpeed * dt).clamp(0.0, 1.0).toDouble();
+    position = Vector2.lerp(position, target, factor);
   }
 
   void _advanceAnimation(double dt) {
-    final frameDuration = _action == HumAction.idle ? 0.20 : 0.09;
-    _frameElapsed += dt;
-    if (_frameElapsed < frameDuration) return;
+    final frameDuration =
+        _action == HumAction.idle ? _idleFrameDuration : _walkFrameDuration;
 
-    _frameElapsed %= frameDuration;
-    final frameCount = _action == HumAction.idle
-        ? HumAnalyzer.idleFrameCount
-        : HumAnalyzer.walkFrameCount;
-    _frame = (_frame + 1) % frameCount;
-    _requestCurrentFrame();
+    _frameElapsed += dt;
+    while (_frameElapsed >= frameDuration) {
+      _frameElapsed -= frameDuration;
+
+      // HumAnalyzer 只返回有效帧范围：Idle 0..3，Walk 0..5。
+      // 每方向的空槽不会被推进或请求。
+      final frameCount = _action == HumAction.idle
+          ? HumAnalyzer.idleFrameCount
+          : HumAnalyzer.walkFrameCount;
+      _frame = (_frame + 1) % frameCount;
+      _requestCurrentFrame();
+    }
   }
 
   void _requestCurrentFrame() {
     final index = HumAnalyzer.getFrameIndex(_action, _direction, _frame);
     if (index < 0 || index >= _hum.imageCount) {
-      debugPrint('[PLAYER][WARN] Hum.wil[$index] 越界，imageCount=${_hum.imageCount}');
+      debugPrint('[ANIM][WARN] action=${_action.name} dir=$_direction '
+          'frame=$_frame -> wilIndex=$index out-of-range '
+          '(imageCount=${_hum.imageCount})');
       return;
     }
 
     final token = ++_frameRequestToken;
     final key = _textureKey(_hum, index);
-    unawaited(TextureCache.instance
-        .getOrLoad(key, () => _hum.decodeImage(index))
-        .then((image) {
-      if (image == null || token != _frameRequestToken) return;
+    unawaited(_loadAndApplyFrame(index, key, token));
+  }
+
+  Future<void> _loadAndApplyFrame(int index, String key, int token) async {
+    try {
+      final image = await TextureCache.instance.getOrLoad(
+        key,
+        () => _hum.decodeImage(index),
+      );
+      if (image == null || token != _frameRequestToken || isRemoving) return;
 
       TextureCache.instance.pin(key);
       sprite = Sprite(image);
@@ -149,13 +173,16 @@ class PlayerComponent extends SpriteComponent {
       final previousKey = _activeTextureKey;
       _activeTextureKey = key;
       if (previousKey != key) TextureCache.instance.unpin(previousKey);
-    }).catchError((Object error) {
-      debugPrint('[PLAYER][FRAME_ERROR] index=$index error=$error');
-    }));
+
+      // 仅在素材帧真正应用到 Sprite 后打印，日志对应屏幕当前实际显示的帧。
+      debugPrint('[ANIM] action=${_action.name == 'walk' ? 'Walk' : 'Idle'} '
+          'dir=$_direction frame=$_frame -> wilIndex=$index');
+    } catch (error) {
+      debugPrint('[ANIM][FRAME_ERROR] wilIndex=$index error=$error');
+    }
   }
 
-  // 项目验收约定：较大 Y 的角色位于树后，较小 Y 的角色位于树前。
-  // 因此按负 Y 排序：大 Y 先画，小 Y 后画。
+  // 与 TreeComponent 保持相同的脚底 Y 优先级规则。
   static int _depthPriority(double y) => -(y * 10).round();
 
   @override
