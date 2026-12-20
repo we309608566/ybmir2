@@ -43,6 +43,7 @@ class StartupGate extends StatefulWidget {
 class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   bool _checking = true;
   bool _granted = false;
+  bool _navigating = false;
   String _message = '正在检查资源访问权限…';
 
   @override
@@ -91,6 +92,8 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   }
 
   Future<void> _openOriginalLogin() async {
+    if (_navigating) return;
+    _navigating = true;
     try {
       final vfs = await Mir2Vfs.initialize();
       final pair = await vfs.wilPair('Prguse');
@@ -115,6 +118,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         ),
       );
     } catch (error) {
+      _navigating = false;
       if (!mounted) return;
       setState(() {
         _message = '资源目录或登录素材缺失：$error\n请确认目录结构：mir2/Data/Prguse.wil、Prguse.wix';
