@@ -59,14 +59,16 @@ jobs:
             cp "$RUNNER_TEMP/ybmir2/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
           fi
 
-      # flutter_foreground_task 6.x 的 Android 实现要求 minSdk 23。
-      # 同时兼容 Flutter 生成的 Kotlin DSL 与 Groovy Gradle 文件。
-      - name: Configure Android minSdk
+      # 前台服务插件及 AndroidX Core 1.13 要求 compileSdk 34；minSdk 23。
+      # Flutter 3.16 默认生成 compileSdk 33，因此在云端生成后显式调整。
+      - name: Configure Android SDK versions
         shell: bash
         run: |
           if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 34/' android/app/build.gradle.kts
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
           elif [ -f android/app/build.gradle ]; then
+            sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 34/' android/app/build.gradle
             sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle
           else
             echo "Android app Gradle file not found" >&2
