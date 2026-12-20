@@ -26,7 +26,7 @@ class WilUiRenderer extends CustomPainter {
     ..filterQuality = FilterQuality.low;
 
   /// 以设计分辨率坐标返回命中的 actionId。
-  String? hitTest(Offset position) =>
+  String? actionAt(Offset position) =>
       LoginSceneHitAreas.hitTest(position);
 
   @override
