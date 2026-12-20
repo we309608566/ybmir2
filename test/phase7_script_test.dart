@@ -72,6 +72,17 @@ end
     expect(bridge.isRunning, isTrue);
   });
 
+  test('runaway Lua chunk is terminated by isolate watchdog', () async {
+    await File(clientPath() + '/hang.lua').writeAsString(
+      '-- @protocol-version 7\\nwhile true do end',
+    );
+    final bridge = LuaBridge.instance
+      ..scriptTimeout = const Duration(milliseconds: 100);
+    await bridge.initialize();
+    expect(await bridge.runScript('hang'), isFalse);
+    expect(bridge.isRunning, isFalse);
+  });
+
   test('server protocol mismatch is rejected before callback dispatch', () async {
     final bridge = LuaBridge.instance..loadedProtocolVersion = 3;
     final dispatcher = ScriptEventDispatcher(bridge: bridge);
