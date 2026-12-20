@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../texture_cache.dart';
+import '../../core/effect_player.dart';
 import '../world_data.dart';
 
 /// 数据驱动的单画布渲染器。
@@ -16,6 +17,8 @@ class GamePainter extends CustomPainter {
   GamePainter({
     required this.world,
     required this.textures,
+    this.tileTextures,
+    this.effects,
     required this.cameraX,
     required this.cameraY,
     this.tileWidth = 48,
@@ -32,6 +35,9 @@ class GamePainter extends CustomPainter {
 
   final WorldData world;
   final TextureCache textures;
+  final TextureCache? tileTextures;
+  final EffectPlayer? effects;
+  TextureCache get _tiles => tileTextures ?? textures;
   double cameraX;
   double cameraY;
   final int tileWidth;
@@ -51,15 +57,8 @@ class GamePainter extends CustomPainter {
   final Int32List _entityIndices;
   int _commandCount = 0;
 
-  final Path _slashPath = Path();
-
   static final Paint _imagePaint = Paint()
     ..filterQuality = FilterQuality.low
-    ..isAntiAlias = false;
-
-  static final Paint _slashPaint = Paint()
-    ..color = const Color(0x99FFFFFF)
-    ..style = PaintingStyle.fill
     ..isAntiAlias = false;
 
   void updateCamera(double x, double y) {
@@ -102,8 +101,8 @@ class GamePainter extends CustomPainter {
         final imageIndex = map.frontImageAt(tileIndex);
         if (imageIndex < 0) continue;
 
-        final info = textures.infoAt(imageIndex);
-        if (info == null || textures.imageAt(imageIndex) == null) continue;
+        final info = _tiles.infoAt(imageIndex);
+        if (info == null || _tiles.imageAt(imageIndex) == null) continue;
 
         _appendCommand(
           sortKey: y * 1024 + 512,
@@ -159,15 +158,15 @@ class GamePainter extends CustomPainter {
       canvas.drawImage(image, Offset.zero, _imagePaint);
       canvas.restore();
 
-      final entityIndex = _entityIndices[commandIndex];
-      if (entityIndex >= 0) {
-        final entity = entities[entityIndex];
-        if (entity.isPlayer &&
-            entity.action == GameAction.attack &&
-            (entity.animationFrame == 2 || entity.animationFrame == 3)) {
-          _drawAssassinationSlash(canvas, dx, dy, entity.direction);
-        }
-      }
+    }
+
+    final activeEffects = effects;
+    if (activeEffects != null && activeEffects.isPlaying) {
+      activeEffects.paint(
+        canvas,
+        activeEffects.entity.x * tileWidth,
+        activeEffects.entity.y * tileHeight,
+      );
     }
 
     canvas.restore();
@@ -191,8 +190,8 @@ class GamePainter extends CustomPainter {
             layer == 0 ? map.backImageAt(tileIndex) : map.midImageAt(tileIndex);
         if (imageIndex < 0) continue;
 
-        final image = textures.imageAt(imageIndex);
-        final info = textures.infoAt(imageIndex);
+        final image = _tiles.imageAt(imageIndex);
+        final info = _tiles.infoAt(imageIndex);
         if (image == null || info == null) continue;
 
         final dx = x * tileWidth - info.px;
@@ -242,72 +241,12 @@ class GamePainter extends CustomPainter {
     }
   }
 
-  void _drawAssassinationSlash(
-    Canvas canvas,
-    double spriteLeft,
-    double spriteTop,
-    int direction,
-  ) {
-    final centerX = spriteLeft + 24;
-    final centerY = spriteTop + 22;
-    var dx = 0.0;
-    var dy = -1.0;
-    switch (direction & 7) {
-      case 0:
-        dx = 0;
-        dy = -1;
-        break;
-      case 1:
-        dx = 1;
-        dy = -1;
-        break;
-      case 2:
-        dx = 1;
-        dy = 0;
-        break;
-      case 3:
-        dx = 1;
-        dy = 1;
-        break;
-      case 4:
-        dx = 0;
-        dy = 1;
-        break;
-      case 5:
-        dx = -1;
-        dy = 1;
-        break;
-      case 6:
-        dx = -1;
-        dy = 0;
-        break;
-      case 7:
-        dx = -1;
-        dy = -1;
-        break;
-    }
-
-    final sideX = -dy * 7;
-    final sideY = dx * 7;
-    final startX = centerX + dx * 18;
-    final startY = centerY + dy * 18;
-    final endX = centerX + dx * 62;
-    final endY = centerY + dy * 62;
-
-    _slashPath
-      ..reset()
-      ..moveTo(startX + sideX, startY + sideY)
-      ..lineTo(endX + sideX, endY + sideY)
-      ..lineTo(endX - sideX, endY - sideY)
-      ..lineTo(startX - sideX, startY - sideY)
-      ..close();
-    canvas.drawPath(_slashPath, _slashPaint);
-  }
-
   @override
   bool shouldRepaint(covariant GamePainter oldDelegate) {
     return !identical(world, oldDelegate.world) ||
         !identical(textures, oldDelegate.textures) ||
+        !identical(tileTextures, oldDelegate.tileTextures) ||
+        !identical(effects, oldDelegate.effects) ||
         world.revision != oldDelegate.world.revision ||
         cameraX != oldDelegate.cameraX ||
         cameraY != oldDelegate.cameraY;
