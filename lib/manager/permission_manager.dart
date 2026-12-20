@@ -1,29 +1,39 @@
 import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'game_logger.dart';
 
+/// Android game data is pinned to one root; server/ is a child of that root.
 class PermissionManager {
   PermissionManager._();
-
   static final PermissionManager instance = PermissionManager._();
+
+  static const String defaultGameRootPath = '/storage/emulated/0/mir2';
+  static const String serverDirectoryName = 'server';
 
   bool hasAllFileAccessPermission = false;
   String? gameRootPath;
   final ValueNotifier<String> statusText =
       ValueNotifier<String>('等待存储权限');
 
+  String get serverRootPath {
+    final root = gameRootPath;
+    if (root == null || root.isEmpty) {
+      throw StateError('mir2 game root is not initialized');
+    }
+    return '$root/$serverDirectoryName';
+  }
+
   Future<bool> requestStoragePermission() async {
     if (!Platform.isAndroid) {
       hasAllFileAccessPermission = true;
-      statusText.value = '当前平台无需 Android 文件访问权限';
+      gameRootPath = defaultGameRootPath;
+      statusText.value = '非 Android 平台：使用固定游戏目录 $defaultGameRootPath';
       return true;
     }
-
     try {
       final androidInfo = await DeviceInfoPlugin().androidInfo;
       final PermissionStatus result;
@@ -34,94 +44,130 @@ class PermissionManager {
             : await Permission.manageExternalStorage.request();
       } else {
         final current = await Permission.storage.status;
-        result = current.isGranted ? current : await Permission.storage.request();
+        result = current.isGranted
+            ? current
+            : await Permission.storage.request();
       }
-
       hasAllFileAccessPermission = result.isGranted;
       if (!hasAllFileAccessPermission) {
+        gameRootPath = null;
         statusText.value = result.isPermanentlyDenied
             ? '文件访问权限被永久拒绝，请在系统设置中允许文件访问权限'
             : '未获得文件访问权限，请授权后重试';
         GameLogger.instance.warn(statusText.value);
         return false;
       }
-
-      statusText.value = '文件访问权限已获得';
+      gameRootPath = defaultGameRootPath;
+      statusText.value = '文件访问权限已获得，游戏目录固定为 $defaultGameRootPath';
+      GameLogger.instance.info('Game root fixed: $defaultGameRootPath');
       return true;
     } catch (error, stackTrace) {
       hasAllFileAccessPermission = false;
+      gameRootPath = null;
       statusText.value = '请求文件访问权限失败：$error';
       GameLogger.instance.error(statusText.value, error, stackTrace);
       return false;
     }
   }
 
+  /// Keeps the old screen entry point but no longer opens a directory picker.
   Future<bool> selectMir2Directory() async {
     if (!hasAllFileAccessPermission) {
       statusText.value = '请先授予文件访问权限';
       return false;
     }
+    gameRootPath = defaultGameRootPath;
+    statusText.value = '资源搜索目录：$defaultGameRootPath（包含 server/）';
+    return true;
+  }
 
-    try {
-      final selectedPath = await FilePicker.getDirectoryPath(
-        dialogTitle: '选择 mir2 游戏根目录',
-      );
-      if (selectedPath == null || selectedPath.isEmpty) {
-        statusText.value = '未选择目录';
-        return false;
-      }
-
-      gameRootPath = selectedPath;
-      statusText.value = '已选择目录：$selectedPath';
-      return true;
-    } catch (error, stackTrace) {
-      statusText.value = '目录选择失败：$error';
-      GameLogger.instance.error(statusText.value, error, stackTrace);
-      return false;
+  /// Resolve all relative resources under mir2/. Absolute paths outside the
+  /// root and parent-directory traversal are rejected.
+  String resolveGamePath(String path) {
+    final root = gameRootPath;
+    if (root == null || root.isEmpty) {
+      throw StateError('gameRootPath is not configured; grant file permission first');
     }
+    if (path.trim().isEmpty) {
+      throw ArgumentError.value(path, 'path', 'must not be empty');
+    }
+    final normalizedRoot = _normalizeAbsolute(root);
+    final candidate = _isAbsolutePath(path)
+        ? _normalizeAbsolute(path)
+        : _normalizeAbsolute('$normalizedRoot/$path');
+    if (candidate != normalizedRoot &&
+        !candidate.startsWith('$normalizedRoot/')) {
+      throw ArgumentError.value(
+        path,
+        'path',
+        'resource path must stay inside $normalizedRoot',
+      );
+    }
+    return candidate;
   }
 
   Future<bool> validateMir2Root() async {
-    final rootPath = gameRootPath;
-    if (rootPath == null || rootPath.isEmpty) {
-      statusText.value = '尚未选择 mir2 根目录';
+    if (!hasAllFileAccessPermission) {
+      statusText.value = '尚未获得文件访问权限';
       return false;
     }
-
+    gameRootPath = defaultGameRootPath;
     try {
-      final root = Directory(rootPath);
+      final root = Directory(defaultGameRootPath);
       if (!await root.exists()) {
-        statusText.value = '目录不存在：$rootPath';
+        statusText.value = '游戏目录不存在：$defaultGameRootPath';
+        GameLogger.instance.warn(statusText.value);
         return false;
       }
-
-      final separator = Platform.pathSeparator;
-      final hum = File('${root.path}${separator}Hum.wil');
-      final map = Directory('${root.path}${separator}map');
-      final server = Directory('${root.path}${separator}server');
-
-      final humExists = await hum.exists();
-      final mapExists = await map.exists();
-      final serverExists = await server.exists();
-
+      final humExists = await File('$defaultGameRootPath/Hum.wil').exists();
+      final mapExists = await Directory('$defaultGameRootPath/map').exists();
+      final serverExists =
+          await Directory('$defaultGameRootPath/server').exists();
       if (!humExists || !mapExists || !serverExists) {
         final missing = <String>[
           if (!humExists) 'Hum.wil',
           if (!mapExists) 'map/',
           if (!serverExists) 'server/',
         ];
-        statusText.value = '目录校验失败，缺少：${missing.join('、')}';
+        statusText.value =
+            '$defaultGameRootPath 校验失败，缺少：${missing.join('、')}';
         GameLogger.instance.warn(statusText.value);
         return false;
       }
-
-      statusText.value = 'mir2 根目录校验通过';
-      GameLogger.instance.info('Validated mir2 root: $rootPath');
+      statusText.value =
+          '游戏目录校验通过：$defaultGameRootPath（资源与 server 配置均从此目录读取）';
+      GameLogger.instance.info(statusText.value);
       return true;
     } catch (error, stackTrace) {
       statusText.value = '目录校验异常：$error';
       GameLogger.instance.error(statusText.value, error, stackTrace);
       return false;
     }
+  }
+
+  static bool _isAbsolutePath(String path) =>
+      path.startsWith('/') || RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
+
+  static String _normalizeAbsolute(String path) {
+    final slashPath = path.replaceAll('\\', '/');
+    final driveMatch = RegExp(r'^[A-Za-z]:').firstMatch(slashPath);
+    final prefix = driveMatch?.group(0) ??
+        (slashPath.startsWith('/') ? '/' : '');
+    final remainder = driveMatch == null
+        ? slashPath
+        : slashPath.substring(driveMatch.end);
+    final segments = <String>[];
+    for (final segment in remainder.split('/')) {
+      if (segment.isEmpty || segment == '.') continue;
+      if (segment == '..') {
+        if (segments.isNotEmpty) segments.removeLast();
+      } else {
+        segments.add(segment);
+      }
+    }
+    final joined = segments.join('/');
+    if (prefix == '/') return joined.isEmpty ? '/' : '/$joined';
+    if (prefix.isNotEmpty) return joined.isEmpty ? '$prefix/' : '$prefix/$joined';
+    return joined;
   }
 }
