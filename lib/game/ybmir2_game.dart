@@ -4,10 +4,13 @@ import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart';
 
+import '../core/script_engine.dart';
+
 import '../core/map_parser.dart';
 import '../core/wil_parser.dart';
 import 'components/attack_button.dart';
 import 'components/joystick_component.dart';
+import 'components/npc_component.dart';
 import 'game_config.dart';
 import 'renderers/game_painter.dart';
 import 'texture_cache.dart';
@@ -23,6 +26,7 @@ class YbMir2Game extends FlameGame<World> {
     this.tileHeight = 32,
     this.maxDrawCommands = 4096,
     this.playerSpriteIndex = 0,
+    this.onNpcDialog,
   });
 
   final String mapPath;
@@ -32,12 +36,17 @@ class YbMir2Game extends FlameGame<World> {
   final int tileHeight;
   final int maxDrawCommands;
   final int playerSpriteIndex;
+  final void Function(NpcDialogData dialog)? onNpcDialog;
 
   WorldData? worldData;
   TextureCache? textures;
   GamePainter? _painter;
   Mir2JoystickComponent? _joystick;
   AttackButton? _attackButton;
+  NpcComponent? _npcHotspot;
+  ScriptEngine? scriptEngine;
+  double _npcX = 0;
+  double _npcY = 0;
   _WorldCanvasComponent? _worldCanvas;
 
   double cameraX = 0;
@@ -60,6 +69,10 @@ class YbMir2Game extends FlameGame<World> {
     final textureCache = TextureCache(wil);
     final worldData = WorldData(map: map);
 
+    // 首次进入以玩家出生点为相机中心，避免玩家和 NPC 出生在屏幕外。
+    cameraX = map.width / 2;
+    cameraY = map.height / 2;
+
     // 初始玩家数据只在场景初始化时分配一次；资源编号后续由角色帧表替换。
     worldData.entities.add(
       EntityData(
@@ -72,8 +85,29 @@ class YbMir2Game extends FlameGame<World> {
       ),
     );
 
+    // NPC 放在玩家出生点右侧三格；Hum.wil 索引 200 是当前占位映射，需按实际资源表核准。
+    _npcX = (map.width / 2) + 3;
+    _npcY = map.height / 2;
+    worldData.entities.add(
+      EntityData(
+        x: _npcX,
+        y: _npcY,
+        spriteIndex: 200,
+        hp: 1,
+        maxHp: 1,
+        isNpc: true,
+        npcId: 1,
+      ),
+    );
+
     this.worldData = worldData;
     textures = textureCache;
+
+    // 初始化 Lua 并载入打包进 APK 的 NPC 脚本。
+    final engine = ScriptEngine();
+    await engine.initialize();
+    await engine.executeFile('assets/scripts/npc_001.lua');
+    scriptEngine = engine;
 
     // 初始屏幕视锥纹理预加载，不在 paint/update 中进行异步操作。
     await preloadVisibleTextures();
@@ -91,11 +125,14 @@ class YbMir2Game extends FlameGame<World> {
     _worldCanvas = _WorldCanvasComponent(this);
     _joystick = Mir2JoystickComponent();
     _attackButton = AttackButton(onAttack: _triggerPlayerAttack);
+    _npcHotspot = NpcComponent(npcId: 1, onInteract: _talkToNpc);
     // 世界绘制器与 HUD 都挂在 viewport：负优先级先画地图，之后画摇杆和按钮。
     camera.viewport.add(_worldCanvas!);
     camera.viewport.add(_joystick!);
     camera.viewport.add(_attackButton!);
+    camera.viewport.add(_npcHotspot!);
     _loaded = true;
+    _updateNpcHotspot();
   }
 
   /// 资源预加载仅允许在 onLoad 或场景切换/相机区域加载阶段调用。
@@ -130,6 +167,7 @@ class YbMir2Game extends FlameGame<World> {
       }
     }
     required.add(playerSpriteIndex);
+    required.add(200); // NPC 001 当前素材索引，最终需按 Hum.wil 索引表校准。
 
     for (final index in required) {
       if (index >= 0) await cache.preload(index);
@@ -246,6 +284,7 @@ class YbMir2Game extends FlameGame<World> {
     _viewportWidth = size.x;
     _viewportHeight = size.y;
     _viewportSize = Size(size.x, size.y);
+    _updateNpcHotspot();
   }
 
   /// 相机坐标单位为地图格；相机跨区后由场景控制器调用 preloadVisibleTextures。
@@ -256,6 +295,7 @@ class YbMir2Game extends FlameGame<World> {
     final currentWorld = worldData;
     if (currentWorld != null) currentWorld.revision++;
     _painter?.updateCamera(x, y);
+    _updateNpcHotspot();
   }
 
   void addEntity(EntityData entity) {
@@ -270,6 +310,32 @@ class YbMir2Game extends FlameGame<World> {
     if (currentWorld == null) return;
     currentWorld.entities.remove(entity);
     currentWorld.revision++;
+  }
+
+  Future<void> _talkToNpc(int npcId) async {
+    final engine = scriptEngine;
+    if (engine == null) return;
+    try {
+      final result = await engine.callFunction('onTalk', <dynamic>[npcId]);
+      onNpcDialog?.call(NpcDialogData.fromLua(npcId, result));
+    } catch (error) {
+      onNpcDialog?.call(
+        NpcDialogData(
+          npcId: npcId,
+          text: 'NPC 脚本执行失败：$error',
+          options: const <NpcDialogOption>[],
+        ),
+      );
+    }
+  }
+
+  /// 把地图格坐标投影为 viewport 屏幕坐标；只在初始化/尺寸/相机变化时更新。
+  void _updateNpcHotspot() {
+    final hotspot = _npcHotspot;
+    if (hotspot == null || _viewportWidth <= 0 || _viewportHeight <= 0) return;
+    final screenX = _viewportWidth * 0.5 + (_npcX - cameraX) * tileWidth;
+    final screenY = _viewportHeight * 0.5 + (_npcY - cameraY) * tileHeight - 32;
+    hotspot.setScreenPosition(screenX, screenY);
   }
 
   void _triggerPlayerAttack() {
@@ -299,6 +365,9 @@ class YbMir2Game extends FlameGame<World> {
     _painter = null;
     _joystick = null;
     _attackButton = null;
+    _npcHotspot = null;
+    scriptEngine?.dispose();
+    scriptEngine = null;
     _worldCanvas = null;
     worldData = null;
     _loaded = false;
