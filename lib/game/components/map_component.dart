@@ -48,7 +48,7 @@ class MapComponent extends Component {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    final mapPath = '${clientAssets}/Map/0.map';
+    final mapPath = '$clientAssets/Map/0.map';
     _dataDir = await _dataDirectory();
     map = await MapParser.parse(mapPath,
         onLog: (message) => debugPrint(message));
