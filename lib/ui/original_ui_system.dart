@@ -108,7 +108,9 @@ class OriginalUIRenderer extends CustomPainter {
       assets.loginButton != oldDelegate.assets.loginButton ||
       assets.exitButton != oldDelegate.assets.exitButton ||
       assets.loginBounds != oldDelegate.assets.loginBounds ||
-      assets.exitBounds != oldDelegate.assets.exitBounds;
+      assets.exitBounds != oldDelegate.assets.exitBounds ||
+      assets.accountBounds != oldDelegate.assets.accountBounds ||
+      assets.passwordBounds != oldDelegate.assets.passwordBounds;
 }
 
 /// 原版登录页：WIL 负责背景和按钮，Flutter 原生输入控件仅覆盖账号/密码热区。
@@ -251,7 +253,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   }
 
   Rect _screenRect(Rect source, Size size) {
-    final scale = math.min(size.width / _designSize.width, size.height / _designSize.height);
+    final scale = math.min(size.width / _designSize.width, size.height / _designSize.height).toDouble();
     final offsetX = (size.width - _designSize.width * scale) * 0.5;
     final offsetY = (size.height - _designSize.height * scale) * 0.5;
     return Rect.fromLTWH(
