@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'packet_priority.dart';
 
+enum Mir2ProtocolVariant { legacy6Bit }
+
 /// A decoded server packet. Payload contains the decoded bytes following the
 /// 12-byte TDefaultMessage header; receiveTime is captured by the network isolate.
 class GamePacket {
@@ -10,18 +12,21 @@ class GamePacket {
     required Uint8List payload,
     required this.receiveTime,
     required this.priority,
+    this.variant = Mir2ProtocolVariant.legacy6Bit,
   }) : payload = Uint8List.fromList(payload);
 
   final int packetId;
   final Uint8List payload;
   final DateTime receiveTime;
   final PacketPriority priority;
+  final Mir2ProtocolVariant variant;
 
   Map<String, Object> toMessage() => <String, Object>{
         'packetId': packetId,
         'payload': payload,
         'receiveMicros': receiveTime.microsecondsSinceEpoch,
         'priority': priority.index,
+        'variant': variant.index,
       };
 
   factory GamePacket.fromMessage(Map<Object?, Object?> message) {
@@ -39,6 +44,11 @@ class GamePacket {
         message['receiveMicros'] as int,
       ),
       priority: PacketPriority.values[safePriority],
+      variant: Mir2ProtocolVariant.values[
+        ((message['variant'] as int?) ?? 0)
+            .clamp(0, Mir2ProtocolVariant.values.length - 1)
+            .toInt(),
+      ],
     );
   }
 }
@@ -114,9 +124,24 @@ class Mir2LegacyCodec {
     return encode6Bit(bytes);
   }
 
+  /// Detects only variants backed by verified source. Unknown wire layouts
+  /// return null and must not be force-decoded.
+  static Mir2ProtocolVariant? detectVariant(String encoded) {
+    if (encoded.length < defaultMessageEncodedLength) return null;
+    try {
+      final header = decode6Bit(
+        encoded.substring(0, defaultMessageEncodedLength),
+      );
+      if (header.length < defaultMessageBytes) return null;
+      return Mir2ProtocolVariant.legacy6Bit;
+    } on FormatException {
+      return null;
+    }
+  }
+
   static GamePacket decodeMessage(String encoded, DateTime receiveTime) {
-    if (encoded.length < defaultMessageEncodedLength) {
-      throw const FormatException('MIR2 frame shorter than TDefaultMessage');
+    if (detectVariant(encoded) == null) {
+      throw const FormatException('Unknown MIR2 protocol variant or malformed header');
     }
     final header = decode6Bit(
       encoded.substring(0, defaultMessageEncodedLength),
