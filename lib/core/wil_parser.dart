@@ -317,17 +317,20 @@ class WilParser {
         wilBytes.sublist(info.dataOffset, info.dataOffset + info.dataLength),
       );
 
-      // compute 在原生平台使用后台 Isolate；像素展开不会阻塞 UI/Game 帧。
-      final rgba = await Isolate.run<Uint8List>(() {
-        return _decodeWilPixels(<String, Object>{
-          'source': source,
-          'palette': paletteRgba,
-          'width': info.width,
-          'height': info.height,
-          'rowBytes': rowBytes,
-          'bitsPerPixel': info.bitsPerPixel,
-        });
-      });
+      // 只把可发送的纯数据交给后台 Isolate。
+      // 不能让闭包引用 WilParser / ui.Image 缓存，否则闭包会捕获包含
+      // dart:ui Image 的对象图，触发 "object is unsendable"。
+      final decodeArgs = <String, Object>{
+        'source': source,
+        'palette': Uint8List.fromList(paletteRgba),
+        'width': info.width,
+        'height': info.height,
+        'rowBytes': rowBytes,
+        'bitsPerPixel': info.bitsPerPixel,
+      };
+      final rgba = await Isolate.run<Uint8List>(
+        () => _decodeWilPixels(decodeArgs),
+      );
 
       if (_disposed) {
         throw StateError('解码完成时 WilParser 已释放');
