@@ -44,7 +44,7 @@ class MapParser {
     log('[FILE] 实际大小：${bytes.length} bytes');
 
     if (bytes.length < headerSize) {
-      throw FormatException('文件小于 Delphi TMapHeader 的 52 字节');
+      throw const FormatException('文件小于 Delphi TMapHeader 的 52 字节');
     }
 
     // Delphi TMapHeader packed record，起始偏移 0。
