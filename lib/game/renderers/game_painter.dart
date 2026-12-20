@@ -40,8 +40,10 @@ class GamePainter extends CustomPainter {
 
   final WorldData world;
   final TextureCache textures;
-  final double cameraX;
-  final double cameraY;
+  double cameraX;
+  double cameraY;
+
+  void updateCamera(double x, double y) { cameraX = x; cameraY = y; }
   final int tileWidth;
   final int tileHeight;
   final int maxDrawCommands;
@@ -60,10 +62,10 @@ class GamePainter extends CustomPainter {
     final top = cameraY - halfH / tileHeight - 3;
     final bottom = cameraY + halfH / tileHeight + 3;
 
-    final minX = math.max(0, left.floor());
-    final maxX = math.min(map.width - 1, right.ceil());
-    final minY = math.max(0, top.floor());
-    final maxY = math.min(map.height - 1, bottom.ceil());
+    final minX = math.max(0, left.floor()).toInt();
+    final maxX = math.min(map.width - 1, right.ceil()).toInt();
+    final minY = math.max(0, top.floor()).toInt();
+    final maxY = math.min(map.height - 1, bottom.ceil()).toInt();
 
     canvas.save();
     canvas.translate(halfW - cameraX * tileWidth, halfH - cameraY * tileHeight);
@@ -136,17 +138,10 @@ class GamePainter extends CustomPainter {
       // WIL HotX/HotY（px/py）参与锚点定位，不允许忽略。
       final dx = command.worldX - command.px;
       final dy = command.worldY - command.py;
-      canvas.drawImage(
-        image,
-        Offset.zero,
-        Paint()
-          ..filterQuality = FilterQuality.low
-          ..isAntiAlias = false,
-      );
-      // drawImage 的 Offset.zero 是图像原点；通过 save/translate 实现资源锚点。
-      // 这里使用 drawImage 的目标偏移，避免创建 Rect。
-      // （上面的 drawImage 仅保留 Paint 状态，实际锚点绘制由下方覆盖绘制避免。）
-      canvas.drawImage(image, Offset(dx, dy), _imagePaint);
+      canvas.save();
+      canvas.translate(dx, dy);
+      canvas.drawImage(image, Offset.zero, _imagePaint);
+      canvas.restore();
     }
 
     canvas.restore();
@@ -164,7 +159,10 @@ class GamePainter extends CustomPainter {
     if (info == null) return;
     final dx = x * tileWidth - info.px;
     final dy = y * tileHeight - info.py;
-    canvas.drawImage(image, Offset(dx.toDouble(), dy.toDouble()), _imagePaint);
+    canvas.save();
+    canvas.translate(dx.toDouble(), dy.toDouble());
+    canvas.drawImage(image, Offset.zero, _imagePaint);
+    canvas.restore();
   }
 
   void _appendCommand({
