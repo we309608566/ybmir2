@@ -28,7 +28,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.16.9'
           cache: true
 
       # 保存仓库中的定制 Manifest，避免 flutter create 更新平台工程时覆盖它。
