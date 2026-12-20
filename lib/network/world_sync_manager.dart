@@ -450,11 +450,36 @@ class WorldSyncManager {
       final interpolator = PositionInterpolator();
       interpolator.addSnapshot(snapshot.position, snapshot.receiveTime);
       _interpolators[snapshot.actorId] = interpolator;
+      actor.lowFreqUpdate = _isBeyondInterpolationRange(snapshot.position);
       return;
     }
-    _interpolators[snapshot.actorId]
-        ?.addSnapshot(snapshot.position, snapshot.receiveTime);
+    final interpolator = _interpolators[snapshot.actorId];
+    final beyondRange = _isBeyondInterpolationRange(snapshot.position);
+    if (beyondRange) {
+      // Far actors keep authoritative coordinates but skip smooth interpolation.
+      actor.worldPos.setFrom(snapshot.position);
+      actor.lowFreqUpdate = true;
+      spaceHashGrid.updateActorPosition(actor);
+      interpolator?.addSnapshot(snapshot.position, snapshot.receiveTime);
+    } else if (actor.lowFreqUpdate) {
+      // Re-entering the active radius snaps once to the latest server position,
+      // then starts a fresh pair of interpolation samples (no stale drift).
+      actor.worldPos.setFrom(snapshot.position);
+      actor.lowFreqUpdate = false;
+      interpolator?.reset();
+      interpolator?.addSnapshot(snapshot.position, snapshot.receiveTime);
+      spaceHashGrid.updateActorPosition(actor);
+    } else {
+      interpolator?.addSnapshot(snapshot.position, snapshot.receiveTime);
+    }
     _applySnapshotState(actor, snapshot);
+  }
+
+  bool _isBeyondInterpolationRange(Vector2 position) {
+    final dx = position.x - localPlayer.worldPos.x;
+    final dy = position.y - localPlayer.worldPos.y;
+    return dx * dx + dy * dy >
+        SpaceHashGrid.lowFrequencyDistance * SpaceHashGrid.lowFrequencyDistance;
   }
 
   void _applySnapshotState(Actor actor, ActorSnapshot snapshot) {
