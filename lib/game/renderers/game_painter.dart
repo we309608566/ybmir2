@@ -25,7 +25,7 @@ class GamePainter extends CustomPainter {
     this.tileHeight = 32,
     this.maxDrawCommands = 8192,
     Listenable? repaint,
-  }), sortIndices = List<int>.filled(maxDrawCommands, 0, growable: false),
+  }) : sortIndices = List<int>.filled(maxDrawCommands, 0, growable: false),
         _sortKeys = Int32List(maxDrawCommands),
         _imageIndices = Int32List(maxDrawCommands),
         _worldXs = Float64List(maxDrawCommands),
