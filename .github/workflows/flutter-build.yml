@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 # 同一分支只保留最新 APK 构建，避免连续提交造成 Runner 排队与重复耗时。
 concurrency:
@@ -75,3 +75,17 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release with APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.0.1-build${{ github.run_number }}
+          name: ybmir2 Android v0.0.1 (Build ${{ github.run_number }})
+          body: |
+            Automated Android release built from commit ${{ github.sha }}.
+
+            Install the attached APK on an Android device. The client currently includes the initial Flutter/Flame game shell, movement and attack controls, Lua NPC dialogue prototype, and landscape orientation.
+          files: build/app/outputs/flutter-apk/app-release.apk
+          generate_release_notes: true
+          make_latest: true
