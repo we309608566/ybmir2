@@ -11,6 +11,7 @@ import 'game_packet.dart';
 import 'net_isolate_worker.dart';
 import 'packet_queue.dart';
 import 'position_interpolator.dart';
+import '../script/script_event_dispatcher.dart';
 
 enum LoginConnectionState {
   notConnected,
@@ -53,6 +54,7 @@ class WorldSyncManager {
     this.onServerListPacket,
     this.onCharacterListPacket,
     this.onWarning,
+    this.scriptEventDispatcher,
     this.packetQueueMaxLength = 2048,
     this.maxPacketsPerTick = 128,
     this.interpolationDelay = const Duration(milliseconds: 100),
@@ -72,6 +74,7 @@ class WorldSyncManager {
   final void Function(GamePacket packet)? onServerListPacket;
   final void Function(GamePacket packet)? onCharacterListPacket;
   final void Function(String message)? onWarning;
+  final ScriptEventDispatcher? scriptEventDispatcher;
   final int packetQueueMaxLength;
   final int maxPacketsPerTick;
   final Duration interpolationDelay;
@@ -225,9 +228,12 @@ class WorldSyncManager {
     while (consumed < maxPacketsPerTick) {
       final packet = packetQueue.takeNext();
       if (packet == null) break;
+      scriptEventDispatcher?.enqueueFromServer(packet);
       _handlePacket(packet);
       consumed++;
     }
+
+    scriptEventDispatcher?.tick();
 
     final renderTime = DateTime.now().subtract(interpolationDelay);
     final nearbyActors = spaceHashGrid.getNearby(localPlayer.worldPos, 800);
