@@ -299,14 +299,14 @@ class YbMir2Game extends FlameGame<World> {
   }
 
   void addEntity(EntityData entity) {
-    final currentWorld = world;
+    final currentWorld = worldData;
     if (currentWorld == null) return;
     currentWorld.entities.add(entity);
     currentWorld.revision++;
   }
 
   void removeEntity(EntityData entity) {
-    final currentWorld = world;
+    final currentWorld = worldData;
     if (currentWorld == null) return;
     currentWorld.entities.remove(entity);
     currentWorld.revision++;
