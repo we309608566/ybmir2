@@ -313,16 +313,8 @@ class ResourceManager {
   }
 
   String _resolveAgainstGameRoot(String path) {
-    if (_isAbsolutePath(path)) return path;
-    final root = PermissionManager.instance.gameRootPath;
-    if (root == null || root.isEmpty) {
-      throw StateError('gameRootPath is not configured; select mir2 root first');
-    }
-    return root.endsWith(Platform.pathSeparator) ? '$root$path' : '$root${Platform.pathSeparator}$path';
+    return PermissionManager.instance.resolveGamePath(path);
   }
-
-  static bool _isAbsolutePath(String path) =>
-      path.startsWith('/') || RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
   static String _frameKey(String path, int index) => '$path#$index';
   static String _fileName(String path) => path.split(RegExp(r'[/\\]')).last;
 
