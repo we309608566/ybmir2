@@ -40,6 +40,23 @@ jobs:
             echo "Android platform project already exists; preserving native configuration."
           fi
 
+      - name: Force Android activity to landscape
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          path = "android/app/src/main/AndroidManifest.xml"
+          android_ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_ns)
+          tree = ET.parse(path)
+          root = tree.getroot()
+          for activity in root.iter("activity"):
+              name = activity.get("{" + android_ns + "}name", "")
+              if name.endswith("MainActivity"):
+                  activity.set("{" + android_ns + "}screenOrientation", "landscape")
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          print("MainActivity forced to landscape in AndroidManifest.xml")
+          PY
+
       - name: Resolve dependencies
         run: flutter pub get
 
