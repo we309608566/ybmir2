@@ -86,6 +86,8 @@ class ScriptEventDispatcher {
       ).timeout(callbackTimeout);
     } on TimeoutException {
       _logger.warn('Lua callback timeout: ' + event.scriptName + '.' + event.functionName);
+    } catch (error, stackTrace) {
+      _logger.error('Lua callback dispatch failed', error, stackTrace);
     } finally {
       stopwatch.stop();
     }
