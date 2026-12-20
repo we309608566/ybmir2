@@ -57,7 +57,13 @@ class ResourceManager {
 
   /// Reads WIL and matching WIX metadata in a worker isolate.
   Future<WilFile?> loadWilFile(String wilPath) async {
-    final path = _resolveAgainstGameRoot(wilPath);
+    late final String path;
+    try {
+      path = _resolveAgainstGameRoot(wilPath);
+    } catch (error, stackTrace) {
+      GameLogger.instance.error('WIL path resolution failed: $wilPath', error, stackTrace);
+      return null;
+    }
     final cached = _wilFiles[path];
     if (cached != null) return cached;
     final pending = _loadingFiles[path];
@@ -104,6 +110,7 @@ class ResourceManager {
 
   /// Acquires a globally shared frame. One successful call requires one release.
   Future<WilFrame?> getWilFrame(WilFile wil, int frameIndex) async {
+    evictExpiredFrames();
     if (frameIndex < 0 || frameIndex >= wil.totalFrameCount) return null;
     if (wil.frameOffsetTable[frameIndex] <= 0) return null;
     final key = _frameKey(wil.wilPath, frameIndex);
@@ -344,6 +351,9 @@ Map<String, Object?> _readWilMetadata(String requestedPath) {
     if (fileLength < 53) return <String, Object?>{'ok': false, 'error': 'WIL header truncated'};
 
     final magic = String.fromCharCodes(_readAt(wil, 0, 5));
+    if (magic == 'WILI') {
+      return <String, Object?>{'ok': false, 'error': 'WILI variant is not implemented; verify its header/index specification first'};
+    }
     final isILib = magic == '#ILIB';
     int count;
     int colorCount;
