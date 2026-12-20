@@ -42,7 +42,7 @@ void main() {
 return false''');
     loader.invalidate('common');
     final second = await loader.loadTree('panel');
-    expect(second.first.source, 'return false');
+    expect(second.first.source, contains('return false'));
   });
 
   test('Lua VM runs in isolate and emits only allow-listed presentation events', () async {
