@@ -6,21 +6,23 @@ import 'package:flutter/painting.dart';
 
 import '../core/map_parser.dart';
 import '../core/wil_parser.dart';
+import 'components/attack_button.dart';
+import 'components/joystick_component.dart';
+import 'game_config.dart';
 import 'renderers/game_painter.dart';
 import 'texture_cache.dart';
 import 'world_data.dart';
 
-/// Flame 只承担 Game 生命周期与输入接入；不创建实体 Component。
-class YbMir2Game extends Game {
+/// FlameGame 提供组件树供摇杆/攻击按钮使用；实体仍是纯数据，不创建实体组件。
+class YbMir2Game extends FlameGame {
   YbMir2Game({
     required this.mapPath,
     required this.wilPath,
     required this.wixPath,
     this.tileWidth = 48,
     this.tileHeight = 32,
-    this.animationFrameDuration = 0.12,
-    this.animationFrameCount = 8,
     this.maxDrawCommands = 4096,
+    this.playerSpriteIndex = 0,
   });
 
   final String mapPath;
@@ -28,13 +30,14 @@ class YbMir2Game extends Game {
   final String wixPath;
   final int tileWidth;
   final int tileHeight;
-  final double animationFrameDuration;
-  final int animationFrameCount;
   final int maxDrawCommands;
+  final int playerSpriteIndex;
 
   WorldData? world;
   TextureCache? textures;
   GamePainter? _painter;
+  Mir2JoystickComponent? _joystick;
+  AttackButton? _attackButton;
 
   double cameraX = 0;
   double cameraY = 0;
@@ -45,7 +48,9 @@ class YbMir2Game extends Game {
 
   @override
   Future<void> onLoad() async {
-    // 地图和 WIL/WIX 文件读取、解析只在加载阶段执行。
+    await super.onLoad();
+
+    // 地图与 WIL/WIX 只在加载阶段读取；WIL 像素转换由解析器后台 Isolate 执行。
     final map = await MapParser.fromFile(mapPath);
     final wil = await WilParser.fromFiles(
       wilFile: File(wilPath),
@@ -54,10 +59,22 @@ class YbMir2Game extends Game {
     final textureCache = TextureCache(wil);
     final worldData = WorldData(map: map);
 
+    // 初始玩家数据只在场景初始化时分配一次；资源编号后续由角色帧表替换。
+    worldData.entities.add(
+      EntityData(
+        x: map.width / 2,
+        y: map.height / 2,
+        spriteIndex: playerSpriteIndex,
+        hp: 100,
+        maxHp: 100,
+        isPlayer: true,
+      ),
+    );
+
     world = worldData;
     textures = textureCache;
 
-    // 预热初始视口及边缘缓冲区所需纹理；解码由 WilParser 后台 Isolate 完成。
+    // 初始屏幕视锥纹理预加载，不在 paint/update 中进行异步操作。
     await preloadVisibleTextures();
 
     _painter = GamePainter(
@@ -69,10 +86,15 @@ class YbMir2Game extends Game {
       tileHeight: tileHeight,
       maxDrawCommands: maxDrawCommands,
     );
+
+    _joystick = Mir2JoystickComponent();
+    _attackButton = AttackButton(onAttack: _triggerPlayerAttack);
+    add(_joystick!);
+    add(_attackButton!);
     _loaded = true;
   }
 
-  /// 在加载阶段或相机切换到新区域后显式调用，不得从 paint/update 调用。
+  /// 资源预加载仅允许在 onLoad 或场景切换/相机区域加载阶段调用。
   Future<void> preloadVisibleTextures() async {
     final currentWorld = world;
     final cache = textures;
@@ -86,24 +108,11 @@ class YbMir2Game extends Game {
         ? (_viewportHeight / (2 * tileHeight)).ceil() + 3
         : 12;
 
-    final minX = (cameraX - halfTilesX)
-        .floor()
-        .clamp(0, map.width - 1)
-        .toInt();
-    final maxX = (cameraX + halfTilesX)
-        .ceil()
-        .clamp(0, map.width - 1)
-        .toInt();
-    final minY = (cameraY - halfTilesY)
-        .floor()
-        .clamp(0, map.height - 1)
-        .toInt();
-    final maxY = (cameraY + halfTilesY)
-        .ceil()
-        .clamp(0, map.height - 1)
-        .toInt();
+    final minX = (cameraX - halfTilesX).floor().clamp(0, map.width - 1).toInt();
+    final maxX = (cameraX + halfTilesX).ceil().clamp(0, map.width - 1).toInt();
+    final minY = (cameraY - halfTilesY).floor().clamp(0, map.height - 1).toInt();
+    final maxY = (cameraY + halfTilesY).ceil().clamp(0, map.height - 1).toInt();
 
-    // Set 仅在预加载阶段创建；避免同一视口重复解码同一纹理。
     final required = <int>{};
     for (var x = minX; x <= maxX; x++) {
       for (var y = minY; y <= maxY; y++) {
@@ -116,19 +125,69 @@ class YbMir2Game extends Game {
         if (front != null) required.add(front);
       }
     }
+    required.add(playerSpriteIndex);
 
     for (final index in required) {
-      await cache.preload(index);
+      if (index >= 0) await cache.preload(index);
     }
   }
 
-  /// 高频更新只修改既有实体字段；禁止创建对象、集合或 Vector2。
   @override
   void update(double dt) {
+    // Flame 组件（摇杆、攻击按钮）先更新自身输入状态。
+    super.update(dt);
     if (!_loaded) return;
+
     final currentWorld = world!;
     final entities = currentWorld.entities;
     var changed = false;
+    final joystick = _joystick;
+    final player = currentWorld.player;
+
+    // 连续摇杆移动：八方向，摇杆推到边缘时速度乘二（跑步）。
+    if (player != null && joystick != null && joystick.isDragged) {
+      final direction = joystick.direction;
+      if (direction != JoystickDirection.idle) {
+        var dx = joystick.inputX;
+        var dy = joystick.inputY;
+        // 方向编号统一为 0上、1右上、2右、3右下、4下、5左下、6左、7左上。
+        switch (direction) {
+          case JoystickDirection.up: player.direction = 0; break;
+          case JoystickDirection.upRight: player.direction = 1; break;
+          case JoystickDirection.right: player.direction = 2; break;
+          case JoystickDirection.downRight: player.direction = 3; break;
+          case JoystickDirection.down: player.direction = 4; break;
+          case JoystickDirection.downLeft: player.direction = 5; break;
+          case JoystickDirection.left: player.direction = 6; break;
+          case JoystickDirection.upLeft: player.direction = 7; break;
+          case JoystickDirection.idle: break;
+        }
+
+        // 归一化对角线，防止斜向移动比直线更快。
+        final lengthSquared = dx * dx + dy * dy;
+        if (lengthSquared > 1) {
+          final length = _sqrt(lengthSquared);
+          dx /= length;
+          dy /= length;
+        }
+
+        final runMultiplier = joystick.isRunning
+            ? GameConfig.runSpeedMultiplier
+            : GameConfig.walkSpeedMultiplier;
+        final speed = GameConfig.movementSpeed * runMultiplier;
+        player.x += dx * speed * dt;
+        player.y += dy * speed * dt;
+        if (player.action != GameAction.attack) {
+          player.action = joystick.isRunning ? GameAction.run : GameAction.walk;
+        }
+        changed = true;
+      }
+    } else if (player != null && player.action != GameAction.attack) {
+      if (player.action == GameAction.walk || player.action == GameAction.run) {
+        player.action = GameAction.idle;
+        changed = true;
+      }
+    }
 
     for (var i = 0; i < entities.length; i++) {
       final entity = entities[i];
@@ -136,12 +195,24 @@ class YbMir2Game extends Game {
       final oldY = entity.y;
       final oldFrame = entity.animationFrame;
 
-      entity.updateMovement(dt);
-      entity.advanceAnimation(
-        dt,
-        animationFrameDuration,
-        animationFrameCount,
-      );
+      if (!entity.isPlayer) entity.updateMovement(dt);
+
+      if (entity.action == GameAction.attack) {
+        entity.actionElapsed += dt;
+        entity.advanceAnimation(
+          dt,
+          GameConfig.attackFrameDuration,
+          GameConfig.attackFrameCount,
+        );
+        if (entity.actionElapsed >=
+            GameConfig.attackFrameDuration * GameConfig.attackFrameCount) {
+          entity.action = GameAction.idle;
+          entity.actionElapsed = 0;
+          entity.animationFrame = 0;
+        }
+      } else {
+        entity.advanceAnimation(dt, 0.12, 8);
+      }
 
       if (entity.x != oldX ||
           entity.y != oldY ||
@@ -155,8 +226,11 @@ class YbMir2Game extends Game {
 
   @override
   void render(Canvas canvas) {
-    if (!_loaded || _viewportWidth <= 0 || _viewportHeight <= 0) return;
-    _painter!.paint(canvas, _viewportSize);
+    if (_loaded && _viewportWidth > 0 && _viewportHeight > 0) {
+      _painter!.paint(canvas, _viewportSize);
+    }
+    // HUD 组件在世界画面之后绘制，确保摇杆和攻击按钮始终位于最上层。
+    super.render(canvas);
   }
 
   @override
@@ -167,7 +241,7 @@ class YbMir2Game extends Game {
     _viewportSize = Size(size.x, size.y);
   }
 
-  /// 相机坐标以地图格为单位。移动到新区域后由相机控制器调用预加载。
+  /// 相机坐标单位为地图格；相机跨区后由场景控制器调用 preloadVisibleTextures。
   void setCamera(double x, double y) {
     if (cameraX == x && cameraY == y) return;
     cameraX = x;
@@ -177,7 +251,6 @@ class YbMir2Game extends Game {
     _painter?.updateCamera(x, y);
   }
 
-  /// 由输入/网络层调用；实体对象在帧循环外创建。
   void addEntity(EntityData entity) {
     final currentWorld = world;
     if (currentWorld == null) return;
@@ -192,11 +265,33 @@ class YbMir2Game extends Game {
     currentWorld.revision++;
   }
 
+  void _triggerPlayerAttack() {
+    final player = world?.player;
+    if (player == null) return;
+    player.action = GameAction.attack;
+    player.actionElapsed = 0;
+    player.animationElapsed = 0;
+    player.animationFrame = 0;
+    world!.revision++;
+  }
+
+  /// 避免在高频 update 中创建临时 Vector2。
+  double _sqrt(double value) {
+    if (value <= 0) return 0;
+    var estimate = value >= 1 ? value : 1;
+    for (var i = 0; i < 8; i++) {
+      estimate = (estimate + value / estimate) * 0.5;
+    }
+    return estimate;
+  }
+
   @override
   void onRemove() {
     textures?.dispose();
     textures = null;
     _painter = null;
+    _joystick = null;
+    _attackButton = null;
     world = null;
     _loaded = false;
     super.onRemove();
