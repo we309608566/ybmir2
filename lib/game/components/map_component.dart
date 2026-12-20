@@ -146,7 +146,7 @@ class MapComponent extends Component {
 
     // 前景来自 Objects{Area+1}.wil；前景图像底部对齐格子底边。
     for (var x = startX; x <= endX; x++) {
-      for (var y = startY - 3; y <= endY; y++) {
+      for (var y = startY - 20; y <= endY; y++) { // MirGo frontCullMargin=20，避免高建筑被提前剔除。
         if (y < 0 || y >= m.header.wHeight) continue;
         final tile = m.tileAt(x, y);
         var id = (tile.wFrImg & 0x7fff) - 1;
