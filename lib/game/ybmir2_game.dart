@@ -5,6 +5,8 @@ import 'package:flame/game.dart';
 import 'package:flutter/painting.dart';
 
 import '../core/script_engine.dart';
+import '../core/vfs.dart';
+import '../core/effect_player.dart';
 import '../core/map_parser.dart';
 import '../core/wil_parser.dart';
 import 'components/attack_button.dart';
@@ -19,9 +21,10 @@ import 'world_data.dart';
 /// 玩家/NPC/怪物均为 WorldData.entities 中的纯 EntityData，不挂载实体 Component。
 class YbMir2Game extends FlameGame<World> {
   YbMir2Game({
-    required this.mapPath,
-    required this.wilPath,
-    required this.wixPath,
+    this.mapPath,
+    this.wilPath,
+    this.wixPath,
+    this.resourceRoot,
     this.tileWidth = 48,
     this.tileHeight = 32,
     this.maxDrawCommands = 8192,
@@ -29,9 +32,10 @@ class YbMir2Game extends FlameGame<World> {
     this.onNpcDialog,
   });
 
-  final String mapPath;
-  final String wilPath;
-  final String wixPath;
+  final String? mapPath;
+  final String? wilPath;
+  final String? wixPath;
+  final String? resourceRoot;
   final int tileWidth;
   final int tileHeight;
   final int maxDrawCommands;
@@ -40,6 +44,9 @@ class YbMir2Game extends FlameGame<World> {
 
   WorldData? worldData;
   TextureCache? textures;
+  TextureCache? _tileTextures;
+  TextureCache? _magicTextures;
+  EffectPlayer? _effectPlayer;
   GamePainter? _painter;
   Mir2JoystickComponent? _joystick;
   AttackButton? _attackButton;
@@ -62,12 +69,51 @@ class YbMir2Game extends FlameGame<World> {
     await super.onLoad();
 
     // 文件读取、解析、实体创建和资源解码只在加载阶段执行。
-    final map = await MapParser.fromFile(mapPath);
-    final wil = await WilParser.fromFiles(
-      wilFile: File(wilPath),
-      wixFile: File(wixPath),
-    );
-    final textureCache = TextureCache(wil);
+    late final String resolvedMapPath;
+    late final File humWil;
+    late final File humWix;
+    late final File tilesWil;
+    late final File tilesWix;
+    late final File magicWil;
+    late final File magicWix;
+
+    if (resourceRoot != null) {
+      final vfs = await Mir2Vfs.initialize(rootPath: resourceRoot!);
+      resolvedMapPath = (await vfs.map('0.map')).path;
+      final hum = await vfs.wilPair('Hum');
+      final tiles = await vfs.wilPair('Tiles');
+      final magic = await vfs.wilPair('Magic');
+      humWil = hum.wil;
+      humWix = hum.wix;
+      tilesWil = tiles.wil;
+      tilesWix = tiles.wix;
+      magicWil = magic.wil;
+      magicWix = magic.wix;
+    } else {
+      if (mapPath == null || wilPath == null || wixPath == null) {
+        throw StateError('必须提供 resourceRoot，或同时提供 MAP/WIL/WIX 路径');
+      }
+      resolvedMapPath = mapPath!;
+      humWil = File(wilPath!);
+      humWix = File(wixPath!);
+      tilesWil = humWil;
+      tilesWix = humWix;
+      magicWil = humWil;
+      magicWix = humWix;
+    }
+
+    final map = await MapParser.fromFile(resolvedMapPath);
+    final humParser = await WilParser.fromFiles(wilFile: humWil, wixFile: humWix);
+    final tilesParser = identical(tilesWil, humWil)
+        ? humParser
+        : await WilParser.fromFiles(wilFile: tilesWil, wixFile: tilesWix);
+    final magicParser = identical(magicWil, humWil)
+        ? humParser
+        : await WilParser.fromFiles(wilFile: magicWil, wixFile: magicWix);
+    final textureCache = TextureCache(humParser);
+    final tileCache = TextureCache(tilesParser);
+    final magicCache = TextureCache(magicParser);
+    final effects = EffectPlayer(textures: magicCache);
     final currentWorld = WorldData(map: map);
 
     cameraX = map.width / 2;
@@ -102,6 +148,10 @@ class YbMir2Game extends FlameGame<World> {
 
     worldData = currentWorld;
     textures = textureCache;
+    _tileTextures = tileCache;
+    _magicTextures = magicCache;
+    _effectPlayer = effects;
+    await effects.preload();
 
     final engine = ScriptEngine();
     await engine.initialize();
@@ -113,6 +163,8 @@ class YbMir2Game extends FlameGame<World> {
     _painter = GamePainter(
       world: currentWorld,
       textures: textureCache,
+      tileTextures: tileCache,
+      effects: effects,
       cameraX: cameraX,
       cameraY: cameraY,
       tileWidth: tileWidth,
@@ -139,7 +191,8 @@ class YbMir2Game extends FlameGame<World> {
   Future<void> preloadVisibleTextures() async {
     final currentWorld = worldData;
     final cache = textures;
-    if (currentWorld == null || cache == null) return;
+    final tileCache = _tileTextures ?? cache;
+    if (currentWorld == null || cache == null || tileCache == null) return;
 
     final map = currentWorld.map;
     final halfTilesX = _viewportWidth > 0
@@ -160,9 +213,9 @@ class YbMir2Game extends FlameGame<World> {
         final back = map.getBackImage(x, y);
         final mid = map.getMidImage(x, y);
         final front = map.getFrontImage(x, y);
-        if (back != null) required.add(back);
-        if (mid != null) required.add(mid);
-        if (front != null) required.add(front);
+        if (back != null && tileCache.infoAt(back) != null) await tileCache.preload(back);
+        if (mid != null && tileCache.infoAt(mid) != null) await tileCache.preload(mid);
+        if (front != null && tileCache.infoAt(front) != null) await tileCache.preload(front);
       }
     }
     required.add(playerSpriteIndex);
@@ -180,6 +233,7 @@ class YbMir2Game extends FlameGame<World> {
     // Flame 输入组件先更新；本方法内不创建实体、集合、Vector2 或临时对象。
     super.update(dt);
     if (!_loaded) return;
+    _effectPlayer?.update(dt);
 
     final currentWorld = worldData!;
     final entities = currentWorld.entities;
@@ -365,6 +419,11 @@ class YbMir2Game extends FlameGame<World> {
     player.actionElapsed = 0;
     player.animationElapsed = 0;
     player.animationFrame = 0;
+    _effectPlayer?.playAssassination(
+      playerX: player.x,
+      playerY: player.y,
+      direction: player.direction,
+    );
     worldData!.revision++;
   }
 
@@ -381,7 +440,12 @@ class YbMir2Game extends FlameGame<World> {
   @override
   void onRemove() {
     textures?.dispose();
+    if (!identical(_tileTextures, textures)) _tileTextures?.dispose();
+    if (!identical(_magicTextures, textures) && !identical(_magicTextures, _tileTextures)) _magicTextures?.dispose();
     textures = null;
+    _tileTextures = null;
+    _magicTextures = null;
+    _effectPlayer = null;
     _painter = null;
     _joystick = null;
     _attackButton = null;
