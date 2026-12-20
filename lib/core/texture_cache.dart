@@ -16,7 +16,7 @@ class TextureCache {
   int get capacity => _capacity;
 
   set capacity(int value) {
-    _capacity = value.clamp(1, 10000);
+    _capacity = value.clamp(1, 10000).toInt();
     _evictIfNeeded();
   }
 
