@@ -63,7 +63,7 @@ class GamePacket {
       variant: Mir2ProtocolVariant.values[
         ((message['variant'] as int?) ?? 0)
             .clamp(0, Mir2ProtocolVariant.values.length - 1)
-            .toInt(),
+            .toInt()
       ],
     );
   }
