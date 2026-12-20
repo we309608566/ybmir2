@@ -1,3 +1,4 @@
+import 'dart:io' as io;
 import 'dart:typed_data';
 
 /// MAP 头布局。
@@ -159,7 +160,7 @@ class MapParser {
     String path, {
     MapHeaderLayout layout = MapHeaderLayout.autoDetect,
   }) async {
-    final bytes = await (await _readFile(path));
+    final bytes = await io.File(path).readAsBytes();
     return MapParser.fromBytes(bytes, layout: layout);
   }
 
@@ -169,12 +170,6 @@ class MapParser {
       throw RangeError('地图坐标越界：($x,$y)，地图尺寸：${width}x$height');
     }
     return tiles[x * height + y];
-  }
-
-  static Future<Uint8List> _readFile(String path) async {
-    // 单独封装文件读取，避免解析逻辑与文件句柄生命周期耦合。
-    final file = _MapFileReader(path);
-    return file.read();
   }
 
   static MapHeaderLayout _detectLayout(
@@ -237,7 +232,7 @@ class MapParser {
 
     // MirGo / Delphi TMapHeader: Word Width, Word Height, Byte TitleLen,
     // Title[16], TDateTime(8), Reserved[23]，总计 52 字节。
-    final titleLength = bytes[4].clamp(0, 16);
+    final titleLength = bytes[4] > 16 ? 16 : bytes[4];
     final title = String.fromCharCodes(bytes.sublist(5, 5 + titleLength))
         .replaceAll('\u0000', '')
         .trim();
@@ -251,20 +246,3 @@ class MapParser {
   }
 }
 
-/// 延迟导入 dart:io 的小包装；MAP 解析器本身仍可直接用 fromBytes。
-class _MapFileReader {
-  _MapFileReader(this.path);
-
-  final String path;
-
-  Future<Uint8List> read() async {
-    // 使用 dart:io File 的完整字节读取，文件句柄由 readAsBytes 管理。
-    return await _readMapBytes(path);
-  }
-}
-
-Future<Uint8List> _readMapBytes(String path) async {
-  // dart:io 在文件访问入口统一读取，便于后续替换 Android SAF 数据源。
-  // ignore: avoid_dynamic_calls
-  return await _mapFileRead(path);
-}
