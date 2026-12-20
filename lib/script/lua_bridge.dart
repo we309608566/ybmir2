@@ -152,6 +152,7 @@ void _luaWorkerMain(SendPort mainPort) {
   final commands = ReceivePort();
   final state = LuaState.newState();
   state.openLibs();
+  final loadedSources = <String, String>{};
   mainPort.send(commands.sendPort);
   commands.listen((dynamic message) {
     if (message is! Map) return;
@@ -159,8 +160,13 @@ void _luaWorkerMain(SendPort mainPort) {
     try {
       LuaApiRegister.register(state, eventPort: mainPort, localPlayerId: message['localPlayerId'] as int? ?? 0);
       if (message['command'] == 'load') {
-        state.loadString(message['source'] as String);
-        state.pCall(0, 0, 0);
+        final name = message['name'] as String? ?? '';
+        final source = message['source'] as String;
+        if (loadedSources[name] != source) {
+          state.loadString(source);
+          state.pCall(0, 0, 0);
+          loadedSources[name] = source;
+        }
         mainPort.send(<String, Object?>{'type': 'result', 'id': id, 'ok': true});
       } else if (message['command'] == 'call') {
         final functionName = message['function'] as String;
