@@ -247,7 +247,7 @@ class YbMir2Game extends FlameGame<World> {
     if (cameraX == x && cameraY == y) return;
     cameraX = x;
     cameraY = y;
-    final currentWorld = world;
+    final currentWorld = worldData;
     if (currentWorld != null) currentWorld.revision++;
     _painter?.updateCamera(x, y);
   }
