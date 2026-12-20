@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'game_packet.dart';
 
@@ -14,10 +12,10 @@ typedef ControlFrameCallback = void Function(String control);
 /// Owns TCP, framing and wire decoding in a dedicated isolate. It never imports
 /// or mutates Actor, World, Flame, or UI objects.
 class NetIsolateWorker {
-  NetIsolateWorker._(this._receivePort, this._isolate);
+  NetIsolateWorker._(this._receivePort);
 
   final ReceivePort _receivePort;
-  final Isolate _isolate;
+  Isolate? _isolate;
   SendPort? _commandPort;
   PacketCallback? onPacket;
   NetworkStateCallback? onState;
@@ -32,8 +30,7 @@ class NetIsolateWorker {
   }) async {
     final receivePort = ReceivePort();
     final ready = Completer<SendPort>();
-    late final Isolate isolate;
-    final worker = NetIsolateWorker._(receivePort, Isolate.current);
+    final worker = NetIsolateWorker._(receivePort);
     worker.onPacket = onPacket;
     worker.onState = onState;
     worker.onWarning = onWarning;
@@ -53,7 +50,9 @@ class NetIsolateWorker {
         } else if (type == 'state') {
           worker.onState?.call(message['value'] as String? ?? 'unknown');
         } else if (type == 'warning') {
-          worker.onWarning?.call(message['value'] as String? ?? 'network warning');
+          worker.onWarning?.call(
+            message['value'] as String? ?? 'network warning',
+          );
         } else if (type == 'control') {
           worker.onControl?.call(message['value'] as String? ?? '');
         }
@@ -61,22 +60,13 @@ class NetIsolateWorker {
         worker.onWarning?.call('Network event dispatch failed: $error');
       }
     });
-    isolate = await Isolate.spawn<SendPort>(_networkIsolateMain, receivePort.sendPort);
-    final commandPort = await ready.future.timeout(const Duration(seconds: 5));
-    worker._commandPort = commandPort;
-    return NetIsolateWorker._attach(receivePort, isolate, worker);
-  }
-
-  NetIsolateWorker._attach(
-    ReceivePort receivePort,
-    Isolate isolate,
-    NetIsolateWorker source,
-  ) : this._(receivePort, isolate) {
-    _commandPort = source._commandPort;
-    onPacket = source.onPacket;
-    onState = source.onState;
-    onWarning = source.onWarning;
-    onControl = source.onControl;
+    worker._isolate = await Isolate.spawn<SendPort>(
+      _networkIsolateMain,
+      receivePort.sendPort,
+    );
+    worker._commandPort =
+        await ready.future.timeout(const Duration(seconds: 5));
+    return worker;
   }
 
   void connect(String host, int port, {bool autoReconnect = true}) {
@@ -106,7 +96,8 @@ class NetIsolateWorker {
   void dispose() {
     _commandPort?.send(<String, Object>{'command': 'dispose'});
     _receivePort.close();
-    _isolate.kill(priority: Isolate.immediate);
+    _isolate?.kill(priority: Isolate.immediate);
+    _isolate = null;
   }
 }
 
@@ -124,71 +115,23 @@ void _networkIsolateMain(SendPort mainPort) {
   final input = <int>[];
   Timer? reconnectTimer;
 
-  void emitState(String state) =>
-      mainPort.send(<String, Object>{'type': 'state', 'value': state});
-  void warn(String message) =>
-      mainPort.send(<String, Object>{'type': 'warning', 'value': message});
+  void emitState(String state) {
+    mainPort.send(<String, Object>{'type': 'state', 'value': state});
+  }
+
+  void warn(String message) {
+    mainPort.send(<String, Object>{'type': 'warning', 'value': message});
+  }
 
   void scheduleReconnect() {
     if (disposed || !autoReconnect || reconnectTimer != null) return;
-    final seconds = (1 << retryAttempt.clamp(0, 5)).clamp(1, 30);
-    retryAttempt = (retryAttempt + 1).clamp(0, 5);
+    final seconds = (1 << retryAttempt.clamp(0, 5)).clamp(1, 30).toInt();
+    retryAttempt = (retryAttempt + 1).clamp(0, 5).toInt();
     emitState('disconnected');
     reconnectTimer = Timer(Duration(seconds: seconds), () {
       reconnectTimer = null;
       _connect();
     });
-  }
-
-  Future<void> _connect() async {
-    if (disposed || connecting || socket != null || host.isEmpty || port == 0) return;
-    connecting = true;
-    emitState('connecting');
-    try {
-      final connected = await Socket.connect(
-        host,
-        port,
-        timeout: const Duration(seconds: 10),
-      );
-      if (disposed) {
-        connected.destroy();
-        return;
-      }
-      socket = connected;
-      retryAttempt = 0;
-      input.clear();
-      emitState('connected');
-      connected.listen(
-        _consume,
-        onError: (Object error, StackTrace stack) {
-          warn('TCP receive error: $error');
-          _dropSocket();
-        },
-        onDone: _dropSocket,
-        cancelOnError: true,
-      );
-    } catch (error) {
-      warn('TCP connect failed: $error');
-      scheduleReconnect();
-    } finally {
-      connecting = false;
-    }
-  }
-
-  void sendText(String payload) {
-    final current = socket;
-    if (current == null) {
-      warn('Send rejected: socket is not connected');
-      return;
-    }
-    try {
-      current.write(Mir2LegacyCodec.frame(payload, sequence: sendSequence));
-      sendSequence++;
-      if (sendSequence > 9) sendSequence = 1;
-    } catch (error) {
-      warn('TCP send failed: $error');
-      _dropSocket();
-    }
   }
 
   void _dropSocket() {
@@ -252,6 +195,59 @@ void _networkIsolateMain(SendPort mainPort) {
     }
   }
 
+  Future<void> _connect() async {
+    if (disposed || connecting || socket != null || host.isEmpty || port == 0) {
+      return;
+    }
+    connecting = true;
+    emitState('connecting');
+    try {
+      final connected = await Socket.connect(
+        host,
+        port,
+        timeout: const Duration(seconds: 10),
+      );
+      if (disposed) {
+        connected.destroy();
+        return;
+      }
+      socket = connected;
+      retryAttempt = 0;
+      input.clear();
+      emitState('connected');
+      connected.listen(
+        _consume,
+        onError: (Object error, StackTrace stack) {
+          warn('TCP receive error: $error');
+          _dropSocket();
+        },
+        onDone: _dropSocket,
+        cancelOnError: true,
+      );
+    } catch (error) {
+      warn('TCP connect failed: $error');
+      scheduleReconnect();
+    } finally {
+      connecting = false;
+    }
+  }
+
+  void sendText(String payload) {
+    final current = socket;
+    if (current == null) {
+      warn('Send rejected: socket is not connected');
+      return;
+    }
+    try {
+      current.write(Mir2LegacyCodec.frame(payload, sequence: sendSequence));
+      sendSequence++;
+      if (sendSequence > 9) sendSequence = 1;
+    } catch (error) {
+      warn('TCP send failed: $error');
+      _dropSocket();
+    }
+  }
+
   commands.listen((dynamic command) {
     if (command is! Map) return;
     switch (command['command']) {
@@ -263,14 +259,17 @@ void _networkIsolateMain(SendPort mainPort) {
         reconnectTimer?.cancel();
         reconnectTimer = null;
         _connect();
+        break;
       case 'send':
         sendText(command['payload'] as String);
+        break;
       case 'disconnect':
         autoReconnect = false;
         reconnectTimer?.cancel();
         reconnectTimer = null;
         _dropSocket();
         emitState('disconnected');
+        break;
       case 'dispose':
         disposed = true;
         autoReconnect = false;
@@ -278,6 +277,7 @@ void _networkIsolateMain(SendPort mainPort) {
         socket?.destroy();
         socket = null;
         commands.close();
+        break;
     }
   });
 }
