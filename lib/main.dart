@@ -14,6 +14,7 @@ import 'core/background_service.dart';
 import 'core/path_manager.dart';
 import 'core/server_isolate.dart';
 import 'game/ybmir2_game.dart';
+import 'ui/map_debug_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -476,6 +477,14 @@ class _ServerConsolePageState extends State<ServerConsolePage> {
                 onPressed: _openGame,
                 icon: const Icon(Icons.sports_esports),
                 label: const Text('进入 Phase 0.2 游戏画面'),
+              ),
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const MapDebugPage()),
+                ),
+                icon: const Icon(Icons.map_outlined),
+                label: const Text('Phase 2.1 地图结构诊断'),
               ),
               const SizedBox(height: 10),
               _buildPathSettings(),
