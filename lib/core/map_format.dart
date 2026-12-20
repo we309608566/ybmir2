@@ -40,7 +40,7 @@ class MapHeader {
   /// 仅作日志展示。Delphi Char 字节依赖 Windows 系统代码页；
   /// 这里保留原始 titleBytes，Latin-1 展示不作为编码正确性的依据。
   String get titleForDiagnostics {
-    final length = titleLength.clamp(0, 16);
+    final length = titleLength.clamp(0, 16).toInt();
     return latin1.decode(titleBytes.sublist(0, length), allowInvalid: true);
   }
 
@@ -49,6 +49,9 @@ class MapHeader {
 
   /// 手动模拟 Delphi packed record 的连续字段布局。
   factory MapHeader.fromByteData(ByteData data, int offset) {
+    if (offset < 0 || offset + byteLength > data.lengthInBytes) {
+      throw RangeError('TMapHeader 数据越界：offset=$offset');
+    }
     var cursor = offset;
 
     final width = data.getUint16(cursor, Endian.little);
