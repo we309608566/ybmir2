@@ -58,7 +58,7 @@ void main() {
     final timeline = AttackTimeline(onFrame: (_, frame) => frames.add(frame));
     expect(timeline.start(actor, AttackActionKind.normal), isTrue);
     timeline.tick(0.085); expect(frames.last, 201);
-    expect(timeline.start(actor, AttackActionKind.strong), isTrue);
+    expect(timeline.start(actor, AttackActionKind.strong, interruptExisting: true), isTrue);
     expect(timeline.generation, 2); expect(frames.last, 328);
     expect(AttackTimeline.timings[AttackActionKind.strong]!.totalSeconds, closeTo(0.56, 0.0001));
     timeline.cancel(); expect(actor.state.isAttack, isFalse);
