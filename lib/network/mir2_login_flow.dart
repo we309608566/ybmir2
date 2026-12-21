@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'game_packet.dart';
 
 /// States in the Delphi/Mir2 login → server → character → game sequence.
@@ -77,12 +75,16 @@ class Mir2LoginFlow {
   final void Function(String message)? onError;
 
   static const int cmQueryChr = 100;
+  static const int cmNewChr = 101;
+  static const int cmDelChr = 102;
   static const int cmSelChr = 103;
   static const int cmSelectServer = 104;
   static const int cmProtocol = 2000;
   static const int cmIdPassword = 2001;
 
   static const int smQueryChr = 520;
+  static const int smNewChrSuccess = 521;
+  static const int smDelChrSuccess = 523;
   static const int smStartPlay = 525;
   static const int smStartFail = 526;
   static const int smQueryChrFail = 527;
@@ -145,6 +147,27 @@ class Mir2LoginFlow {
     _setStage(Mir2LoginStage.awaitingCharacterList);
   }
 
+  void createCharacter({
+    required String name,
+    required int hair,
+    required int job,
+    required int sex,
+  }) {
+    if (_stage != Mir2LoginStage.choosingCharacter || name.isEmpty) {
+      throw StateError('Character creation is not currently available');
+    }
+    // Delphi SendNewChr: account/name/hair/job/sex.
+    _send(cmNewChr, body: '$_account/$name/$hair/$job/$sex');
+  }
+
+  void deleteCharacter(String name) {
+    if (_stage != Mir2LoginStage.choosingCharacter || name.isEmpty) {
+      throw StateError('Character deletion is not currently available');
+    }
+    // Delphi SendDelChr sends the character name as its body.
+    _send(cmDelChr, body: name);
+  }
+
   void selectCharacter(String name) {
     if (_stage != Mir2LoginStage.choosingCharacter || name.isEmpty) {
       throw StateError('Character selection is not currently available');
@@ -188,6 +211,11 @@ class Mir2LoginFlow {
         case smQueryChr:
           onCharacters?.call(body);
           _setStage(Mir2LoginStage.choosingCharacter);
+          break;
+        case smNewChrSuccess:
+        case smDelChrSuccess:
+          // Delphi refreshes the character list after either mutation.
+          _send(cmQueryChr, body: '$_account/${_certification ?? ''}');
           break;
         case smQueryChrFail:
           onCharacters?.call('');
