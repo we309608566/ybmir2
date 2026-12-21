@@ -68,13 +68,13 @@ Future<WilWixProbeReport> probeWilWix({required String wilPath, String? wixPath}
   if (ascii.decode(magic.take(4).toList(), allowInvalid: true) == 'WILI') {
     return _report(ProbeStatus.headerUnrecognized, wilPath, wxPath,
       'headerUnrecognized: 检测到 WILI 标记，但该变体索引结构尚无实机样本确认；拒绝猜测解析',
-      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header);
+      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header, headerHex: _hex(headerBytes));
   }
   final headerUpper = header.toUpperCase();
   if (!headerUpper.contains('#INDX') || !headerUpper.contains('WEMADE ENTERTAINMENT INC.')) {
     return _report(ProbeStatus.headerUnrecognized, wilPath, wxPath,
       'headerUnrecognized: WIX 头部不是已知 #INDX / WEMADE 标识；原始头部已输出',
-      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header);
+      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header, headerHex: _hex(headerBytes));
   }
 
   final countBytes = await _readRange(wix, wixCountOffset, 4);
@@ -92,7 +92,7 @@ Future<WilWixProbeReport> probeWilWix({required String wilPath, String? wixPath}
   } else {
     return _report(ProbeStatus.indexCorrupt, wilPath, wxPath,
       'indexCorrupt: WIX 长度不匹配；4-byte 预期=$len4，8-byte 预期=$len8，实际=$wixLength',
-      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header, count: count);
+      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header, headerHex: _hex(headerBytes), count: count);
   }
 
   final stride = layout == WixIndexLayout.offset32 ? 4 : 8;
