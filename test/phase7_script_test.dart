@@ -13,7 +13,7 @@ import 'package:ybmir2/network/packet_priority.dart';
 void main() {
   late Directory root;
   final permission = PermissionManager.instance;
-  String clientPath() => root.path + '/scripts/client';
+  String clientPath() => root.path + '/server/scripts/client';
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('ybmir2_lua_test_');
