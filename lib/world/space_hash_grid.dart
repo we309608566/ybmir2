@@ -16,6 +16,7 @@ class SpaceHashGrid {
   final Set<Actor> _lastActiveActors = {};
 
   int get actorCount => _actorCells.length;
+  int get lowFrequencyActorCount => _actorCells.keys.where((actor) => actor.lowFreqUpdate).length;
   int get occupiedCellCount => _cells.length;
 
   (int, int) _cellFor(Vector2 position) =>
