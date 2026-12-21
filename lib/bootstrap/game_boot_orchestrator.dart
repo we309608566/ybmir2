@@ -35,6 +35,8 @@ class GameBootOrchestrator {
   GameBootOrchestrator({
     PermissionManager? permissions,
     ResourceManager? resources,
+    Future<bool> Function()? requestPermission,
+    Future<bool> Function()? validateDirectory,
     Future<void> Function()? initializeResources,
     Future<void> Function()? preloadResources,
     Future<void> Function()? initializeInput,
@@ -44,6 +46,8 @@ class GameBootOrchestrator {
     Future<void> Function()? initializeScripts,
     Future<void> Function()? enterScene,
   })  : _permissions = permissions ?? PermissionManager.instance,
+        _requestPermission = requestPermission,
+        _validateDirectory = validateDirectory,
         _resources = resources ?? ResourceManager.instance,
         _initializeResources = initializeResources,
         _preloadResources = preloadResources,
@@ -55,6 +59,8 @@ class GameBootOrchestrator {
         _enterScene = enterScene;
 
   final PermissionManager _permissions;
+  final Future<bool> Function()? _requestPermission;
+  final Future<bool> Function()? _validateDirectory;
   final ResourceManager _resources;
   final Future<void> Function()? _initializeResources;
   final Future<void> Function()? _preloadResources;
@@ -75,13 +81,21 @@ class GameBootOrchestrator {
     try {
       BuildConfig.instance.initialize();
       stage = BootStage.permission;
-      if (!_permissions.hasAllFileAccessPermission &&
-          !await _permissions.requestStoragePermission()) {
+      final requestPermission = _requestPermission;
+      final permissionGranted = requestPermission != null
+          ? await requestPermission()
+          : (_permissions.hasAllFileAccessPermission ||
+              await _permissions.requestStoragePermission());
+      if (!permissionGranted) {
         return _fail(_permissions.statusText.value);
       }
 
       stage = BootStage.directoryValidation;
-      if (!await _permissions.validateMir2Root()) {
+      final validateDirectory = _validateDirectory;
+      final directoryValid = validateDirectory != null
+          ? await validateDirectory()
+          : await _permissions.validateMir2Root();
+      if (!directoryValid) {
         return _fail(_permissions.statusText.value);
       }
 
