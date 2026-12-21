@@ -41,6 +41,19 @@ class ResourceManager {
   int get effectFrameCount => _tempEffectCount;
   int get residentCount => residentPool.length;
 
+  /// Removes only unreferenced temporary frames; active and resident frames survive.
+  int evictUnreferencedTemporaryFrames() {
+    final keys = tempLRU.keys.toList(growable: false);
+    var removed = 0;
+    for (final key in keys) {
+      final frame = tempLRU[key];
+      if (frame == null || frame.refCount != 0) continue;
+      _removeTemporaryFrame(key, frame);
+      removed++;
+    }
+    return removed;
+  }
+
   void setPreloadProgressCallback(ResourcePreloadProgressCallback? callback) {
     onPreloadProgress = callback;
   }
