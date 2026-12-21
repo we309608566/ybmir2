@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
-import 'debug/build_config.dart';
+import 'bootstrap/build_config.dart';
 import 'manager/game_logger.dart';
 
 void main() {
