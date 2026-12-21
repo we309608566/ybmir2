@@ -16,7 +16,12 @@ import 'core/resource/resource_manager.dart';
 import 'presentation/presentation_engine.dart';
 import 'platform/native_bridge.dart';
 
-const bool enableMockLogin = bool.fromEnvironment(\n  'ENABLE_MOCK_LOGIN',\n  defaultValue: false,\n);\n\nFuture<void> main() async {
+const bool enableMockLogin = bool.fromEnvironment(
+  'ENABLE_MOCK_LOGIN',
+  defaultValue: false,
+);
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.landscapeLeft,
@@ -80,16 +85,16 @@ class _BootstrapPageState extends State<BootstrapPage> {
         final types = report.extensionCounts.entries
             .map((entry) => '${entry.key}=${entry.value}')
             .join(' · ');
-        final decodedFrames = resourceManager.diagnostics
-            .where((line) => line.startsWith('WIL_FRAME_DECODED'))
-            .length;
         status = '本地资源读取完成：${report.totalFiles} 个文件\\n'
-            '已打开十周年 WIL/WIX：$libraryCount 组\\n'
-            'Prguse 实际解码帧：$decodedFrames\\n$types';
+            '登录逻辑资源库已就绪：${resourceManager.loginLibraries.length} 个\\n'
+            '${resourceManager.diagnostics.join('\\n')}\\n$types';
         ready = true;
       });
-    } on FileSystemException catch (error) {
-      if (mounted) setState(() { status = '目录检查失败：${error.message}'; ready = false; });
+    } on Object catch (error) {
+      if (mounted) setState(() {
+        status = '初始化失败，已阻止进入登录：$error\\n${resourceManager.diagnostics.join('\\n')}';
+        ready = false;
+      });
     } finally {
       checking = false;
     }
@@ -129,13 +134,13 @@ class _BootstrapPageState extends State<BootstrapPage> {
               style: const TextStyle(fontSize: 11),
             ),
           ),
-          if (ready) const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Text('目录扫描已接入；WIL/WIX、MAP、WAV 格式解析仍在开发。', textAlign: TextAlign.center),
-          ),
-          if (ready) FilledButton(
+          if (ready && enableMockLogin) FilledButton(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginPage())),
-            child: const Text('进入测试登录'),
+            child: const Text('进入 Mock 调试登录'),
+          ),
+          if (ready && !enableMockLogin) const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Text('资源预加载完成；原版登录渲染接入前，不自动进入 Mock 页面。', textAlign: TextAlign.center),
           ),
         ]),
       ),
