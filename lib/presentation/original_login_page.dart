@@ -310,7 +310,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                   },
                 );
                 if (hit) {
-                  _activateButton(spec.id);
+                  unawaited(_activateButton(spec.id));
                 }
               },
         child: const SizedBox.expand(),
