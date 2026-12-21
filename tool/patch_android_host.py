@@ -37,11 +37,11 @@ if "android.permission.MANAGE_EXTERNAL_STORAGE" not in xml:
     manifest.write_text(xml, encoding="utf-8")
 
 # Enforce landscape at the Android activity level before Flutter starts.
-activity_pattern = r'(<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*)(>)'
+activity_pattern = r'(<activity\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*)(>)'
 xml, activity_matches = re.subn(
     activity_pattern,
     lambda match: re.sub(
-        r'\\s+android:screenOrientation="[^"]*"',
+        r'\s+android:screenOrientation="[^"]*"',
         '',
         match.group(1),
     ) + ' android:screenOrientation="landscape"' + match.group(2),
