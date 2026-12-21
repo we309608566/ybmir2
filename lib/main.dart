@@ -149,6 +149,7 @@ class _LoginPageState extends State<LoginPage> {
   void _appendLog(String line) {
     if (!mounted) return;
     setState(() => log = '$line\n$log');
+    unawaited(NativeBridge.writeLog(line));
   }
 
   void _onSync(GameMessage message) {
