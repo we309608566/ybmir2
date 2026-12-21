@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../debug/build_config.dart';
+import 'build_config.dart';
 import '../manager/game_logger.dart';
 import '../manager/permission_manager.dart';
 import '../resource/resource_manager.dart';
