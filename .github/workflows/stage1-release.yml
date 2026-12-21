@@ -1,6 +1,9 @@
 name: Stage 1 Android Release
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - stage1-dart
 permissions:
   contents: write
 jobs:
