@@ -176,3 +176,5 @@ Future<int> runProbe(List<String> args) async {
   return report.status == ProbeStatus.ok ? 0 : 1;
 }
 Future<void> main(List<String> args) async { exitCode = await runProbe(args); }
+
+String _hex(List<int> bytes) => bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
