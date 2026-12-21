@@ -5,26 +5,44 @@ import 'package:ybmir2/presentation/original_login_layout.dart';
 
 void main() {
   group('Delphi original login layout', () {
-    test('uses the source-defined login image indices and button positions', () {
+    test('selects the source-enabled login background and explicit alternate', () {
+      expect(OriginalLoginLayout.customLibraryFileEnabled, isFalse);
+      expect(OriginalLoginLayout.loginBackground.library,
+          OriginalImageLibrary.characterSelectionImages);
+      expect(OriginalLoginLayout.loginBackground.frameIndex, 22);
+      expect(OriginalLoginLayout.loginBackgroundCustom.library,
+          OriginalImageLibrary.mainImages);
       expect(OriginalLoginLayout.loginBackgroundCustom.frameIndex, 83);
-      expect(OriginalLoginLayout.loginBackgroundAlternate.frameIndex, 22);
+    });
+
+    test('uses source-defined dialog button frame references and offsets', () {
       expect(
-        OriginalLoginLayout.loginButtons.map((button) => [button.frameIndex, button.left, button.top]).toList(),
+        OriginalLoginLayout.loginButtons
+            .map((button) => [
+                  button.id,
+                  button.frameIndex,
+                  button.left,
+                  button.top,
+                  button.relativeToLoginDialog,
+                ])
+            .toList(),
         [
-          [62, 90, 558],
-          [61, 447, 558],
-          [53, 268, 558],
-          [64, 613, 558],
+          ['login-new-account', 61, 25, 207, true],
+          ['login-ok', 62, 169, 163, true],
+          ['login-change-password', 53, 130, 207, true],
+          ['login-close', 64, 252, 28, true],
         ],
       );
     });
 
-    test('keeps login input rectangles and password behavior source-defined', () {
+    test('keeps account and password input rectangles source-defined', () {
       final account = OriginalLoginLayout.loginFields[0];
       final password = OriginalLoginLayout.loginFields[1];
-      expect(account.rect, const Rect.fromLTWH(255, 511, 112, 19));
-      expect(account.maxLength, 10);
-      expect(password.rect, const Rect.fromLTWH(495, 511, 112, 19));
+      expect(account.rect, const Rect.fromLTWH(350, 258, 112, 16));
+      expect(account.maxLength, 14);
+      expect(account.password, isFalse);
+      expect(password.rect, const Rect.fromLTWH(350, 290, 112, 16));
+      expect(password.maxLength, 10);
       expect(password.password, isTrue);
     });
 
@@ -42,15 +60,19 @@ void main() {
       );
     });
 
-    test('uses decoded WIL dimensions for button bounds', () {
+    test('keeps sprite origin separate from dialog-relative hit bounds', () {
       final button = OriginalLoginLayout.loginButtons.first;
       expect(
-        button.rectFor(const Size(80, 24), viewportOrigin: const Offset(100, 50)),
-        const Rect.fromLTWH(190, 608, 80, 24),
+        button.rectFor(
+          const Size(80, 24),
+          viewportOrigin: const Offset(100, 50),
+          loginDialogOrigin: const Offset(300, 200),
+        ),
+        const Rect.fromLTWH(325, 407, 80, 24),
       );
     });
 
-    test('matches TDControl rectangular and alpha-mask hit testing', () {
+    test('supports rectangular bounds and explicit alpha-mask hit testing', () {
       const bounds = Rect.fromLTWH(10, 20, 30, 40);
       expect(originalSpriteHitTest(bounds: bounds, point: const Offset(10, 20)), isTrue);
       expect(originalSpriteHitTest(bounds: bounds, point: const Offset(40, 60)), isFalse);
@@ -73,9 +95,11 @@ void main() {
       );
     });
 
-    test('character selection buttons use Delphi image indices and coordinates', () {
+    test('character selection buttons retain Delphi frame indices and offsets', () {
       expect(
-        OriginalLoginLayout.characterSelectButtons.map((button) => [button.frameIndex, button.left, button.top]).toList(),
+        OriginalLoginLayout.characterSelectButtons
+            .map((button) => [button.frameIndex, button.left, button.top])
+            .toList(),
         [
           [66, 134, 424],
           [67, 602, 424],
