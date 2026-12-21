@@ -77,7 +77,6 @@ end
   test('runaway Lua chunk is terminated by isolate watchdog', () async {
     await File(clientPath() + '/hang.lua').writeAsString('''-- @protocol-version 7
 while true do end''');
-    );
     final bridge = LuaBridge.instance
       ..scriptTimeout = const Duration(milliseconds: 100);
     await bridge.initialize();
