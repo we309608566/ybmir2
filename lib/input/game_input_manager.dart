@@ -4,7 +4,6 @@ import 'package:flame/components.dart';
 import 'package:vector_math/vector_math_64.dart' as vm64;
 
 import '../world/player_actor.dart';
-import '../world/actor_state.dart';
 import '../combat/attack_timeline.dart';
 import '../map/map_collision_checker.dart';
 import 'attack_button.dart';
