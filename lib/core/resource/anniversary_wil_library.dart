@@ -166,9 +166,13 @@ class AnniversaryWilLibrary {
             final p = sourceRow + x * 2;
             final value = raw[p] | (raw[p + 1] << 8);
             if (value != 0) {
-              rgba[dst] = ((value >> 11) & 0x1f) << 3;
-              rgba[dst + 1] = ((value >> 5) & 0x3f) << 2;
-              rgba[dst + 2] = (value & 0x1f) << 3;
+              final r5 = (value >> 11) & 0x1f;
+              final g6 = (value >> 5) & 0x3f;
+              final b5 = value & 0x1f;
+              // Match Android Color.argb() expansion in the reference reader.
+              rgba[dst] = (r5 << 3) | (r5 >> 2);
+              rgba[dst + 1] = (g6 << 2) | (g6 >> 4);
+              rgba[dst + 2] = (b5 << 3) | (b5 >> 2);
               rgba[dst + 3] = 255;
             }
           }
