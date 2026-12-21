@@ -31,11 +31,14 @@ class OriginalSpriteSpec {
     Size decodedFrameSize, {
     Offset viewportOrigin = Offset.zero,
     Offset loginDialogOrigin = Offset.zero,
+    Offset spriteOrigin = Offset.zero,
   }) {
     final base = relativeToLoginDialog ? loginDialogOrigin : viewportOrigin;
+    // The painter places the decoded bitmap at controlPosition - origin.
+    // Keep the visible rectangle and pointer hit rectangle in that same space.
     return Rect.fromLTWH(
-      base.dx + left,
-      base.dy + top,
+      base.dx + left - spriteOrigin.dx,
+      base.dy + top - spriteOrigin.dy,
       decodedFrameSize.width,
       decodedFrameSize.height,
     );
