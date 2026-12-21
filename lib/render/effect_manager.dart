@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flame/components.dart';
 
 import 'renderable_entity.dart';
+import '../manager/game_logger.dart';
 
 /// Pooled render entity. The position provider supports a moving host Actor.
 class TimedEffect extends Component implements RenderableEntity {
@@ -85,6 +86,18 @@ class TimedEffect extends Component implements RenderableEntity {
   @override
   bool get isVisible => !_expired;
 
+  void releaseNow() {
+    if (_expired) return;
+    _expired = true;
+    _remainingSeconds = 0;
+    if (!_expiryNotified) {
+      _expiryNotified = true;
+      try { _onExpired?.call(); }
+      catch (error, stack) { GameLogger.instance.error('Timed effect resource release failed', error, stack); }
+    }
+    removeFromParent();
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
@@ -96,7 +109,8 @@ class TimedEffect extends Component implements RenderableEntity {
       _expired = true;
       if (!_expiryNotified) {
         _expiryNotified = true;
-        _onExpired?.call();
+        try { _onExpired?.call(); }
+        catch (error, stack) { GameLogger.instance.error('Timed effect resource release failed', error, stack); }
       }
       removeFromParent();
     }
@@ -166,6 +180,7 @@ class EffectManager extends Component {
 
   @override
   void onRemove() {
+    for (final effect in _effects) { effect.releaseNow(); }
     _effects.clear();
     _pool.clear();
     super.onRemove();
