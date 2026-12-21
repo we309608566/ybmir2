@@ -22,11 +22,11 @@ class WilWixProbeReport {
   const WilWixProbeReport({
     required this.status, required this.wilPath, required this.wixPath,
     required this.wilLength, required this.wixLength, required this.wilMagicHex,
-    required this.wilMagicText, required this.wixHeader, required this.indexCount,
+    required this.wilMagicText, required this.wixHeader, required this.wixHeaderHex, required this.indexCount,
     required this.layout, required this.entries, required this.message,
   });
   final ProbeStatus status;
-  final String wilPath, wixPath, wilMagicHex, wilMagicText, wixHeader, message;
+  final String wilPath, wixPath, wilMagicHex, wilMagicText, wixHeader, wixHeaderHex, message;
   final int? wilLength, wixLength, indexCount;
   final WixIndexLayout layout;
   final List<WixEntry> entries;
@@ -35,7 +35,7 @@ class WilWixProbeReport {
     'status': status.name, 'wilPath': wilPath, 'wixPath': wixPath,
     'wilLength': wilLength, 'wixLength': wixLength,
     'wilMagicHex': wilMagicHex, 'wilMagicText': wilMagicText,
-    'wixHeader': wixHeader, 'indexCount': indexCount,
+    'wixHeader': wixHeader, 'wixHeaderHex': wixHeaderHex, 'indexCount': indexCount,
     'indexEntryBytes': layout == WixIndexLayout.offset32 ? 4 :
       layout == WixIndexLayout.offsetAndSize64 ? 8 : null,
     'layout': layout == WixIndexLayout.offset32 ? 'classic-offset-only' :
@@ -63,7 +63,7 @@ Future<WilWixProbeReport> probeWilWix({required String wilPath, String? wixPath}
   final header = ascii.decode(headerBytes, allowInvalid: true).replaceAll('\x00', '').trim();
   if (wilLength < 4 || wixLength < wixIndexStart) {
     return _report(ProbeStatus.headerUnrecognized, wilPath, wxPath, 'headerUnrecognized: WIL/WIX 头部长度不足',
-      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header);
+      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header, headerHex: _hex(headerBytes));
   }
   if (ascii.decode(magic.take(4).toList(), allowInvalid: true) == 'WILI') {
     return _report(ProbeStatus.headerUnrecognized, wilPath, wxPath,
@@ -81,7 +81,7 @@ Future<WilWixProbeReport> probeWilWix({required String wilPath, String? wixPath}
   final count = ByteData.sublistView(countBytes).getInt32(0, Endian.little);
   if (count <= 0 || count > maxIndexCount) {
     return _report(ProbeStatus.indexCorrupt, wilPath, wxPath, 'indexCorrupt: indexCount 非法 ($count)',
-      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header, count: count);
+      wilLength: wilLength, wixLength: wixLength, magic: magic, header: header, headerHex: _hex(headerBytes), count: count);
   }
   final len4 = wixIndexStart + count * 4, len8 = wixIndexStart + count * 8;
   final WixIndexLayout layout;
@@ -107,33 +107,33 @@ Future<WilWixProbeReport> probeWilWix({required String wilPath, String? wixPath}
       return _report(ProbeStatus.indexCorrupt, wilPath, wxPath,
         'indexCorrupt: 第 $i 条 offset 越界，offset=$offset，WIL 长度=$wilLength',
         wilLength: wilLength, wixLength: wixLength, magic: magic, header: header,
-        count: count, layout: layout, entries: entries);
+        count: count, layout: layout, entries: entries, headerHex: _hex(headerBytes));
     }
     if (size != null && (size < 0 || (offset == 0 && size != 0) ||
         (offset > 0 && offset + size > wilLength))) {
       return _report(ProbeStatus.indexCorrupt, wilPath, wxPath,
         'indexCorrupt: 第 $i 条 size/范围非法，offset=$offset，size=$size，WIL 长度=$wilLength',
         wilLength: wilLength, wixLength: wixLength, magic: magic, header: header,
-        count: count, layout: layout, entries: entries);
+        count: count, layout: layout, entries: entries, headerHex: _hex(headerBytes));
     }
     entries.add(WixEntry(offset, size));
   }
   return _report(ProbeStatus.ok, wilPath, wxPath,
     'ok: 已根据 WIX 实际长度识别索引结构；仅完成索引探测，未解码图像帧',
     wilLength: wilLength, wixLength: wixLength, magic: magic, header: header,
-    count: count, layout: layout, entries: entries);
+    count: count, layout: layout, entries: entries, headerHex: _hex(headerBytes));
 }
 
 WilWixProbeReport _report(ProbeStatus status, String wilPath, String wixPath, String message, {
   int? wilLength, int? wixLength, Uint8List? magic, String header = '',
-  int? count, WixIndexLayout layout = WixIndexLayout.unknown, List<WixEntry> entries = const [],
+  int? count, String headerHex = '', WixIndexLayout layout = WixIndexLayout.unknown, List<WixEntry> entries = const [],
 }) {
   final bytes = magic ?? Uint8List(0);
   return WilWixProbeReport(status: status, wilPath: wilPath, wixPath: wixPath,
     wilLength: wilLength, wixLength: wixLength,
     wilMagicHex: bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' '),
     wilMagicText: ascii.decode(bytes, allowInvalid: true).replaceAll(RegExp(r'[^\x20-\x7e]'), '.'),
-    wixHeader: header, indexCount: count, layout: layout,
+    wixHeader: header, wixHeaderHex: headerHex, indexCount: count, layout: layout,
     entries: List.unmodifiable(entries), message: message);
 }
 
