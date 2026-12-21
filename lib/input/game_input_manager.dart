@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:vector_math/vector_math_64.dart' as vm64;
 
 import '../world/player_actor.dart';
+import '../combat/attack_timeline.dart';
 import 'attack_button.dart';
 import 'hot_zone.dart';
 import 'touch_hierarchy.dart';
@@ -25,6 +26,9 @@ class GameInputManager {
   bool _worldTapPending = false;
   bool _debugTogglePending = false;
   PlayerActor? player;
+  AttackTimeline? attackTimeline;
+
+  void attachAttackTimeline(AttackTimeline timeline) { attackTimeline = timeline; }
 
   void attach(PlayerActor target) {
     player = target;
@@ -96,7 +100,17 @@ class GameInputManager {
     final target = player;
     if (target == null) return;
     joystick.consumeInput(target);
-    attackButton.consumeInput(target);
+    if (attackButton.takePendingPress()) {
+      final timeline = attackTimeline;
+      if (timeline != null) {
+        timeline.start(target, AttackActionKind.normal);
+      } else {
+        // Backward-compatible phase 5 behavior when no phase 8 timeline is attached.
+        attackButton.pointerUp();
+        target.startAttackCooldown();
+      }
+    }
+    attackTimeline?.tick(1.0 / 20.0);
     // World taps and debug requests remain queued until their owning systems
     // explicitly consume them through takeWorldTap/takeDebugToggle.
   }
