@@ -121,11 +121,10 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   Rect _buttonHitRect(OriginalSpriteSpec spec) {
     final frame = _frames[spec.id]!;
     final dialog = _dialogRect();
-    return Rect.fromLTWH(
-      dialog.left + spec.left,
-      dialog.top + spec.top,
-      frame.width.toDouble(),
-      frame.height.toDouble(),
+    return spec.rectFor(
+      Size(frame.width.toDouble(), frame.height.toDouble()),
+      loginDialogOrigin: dialog.topLeft,
+      spriteOrigin: frame.origin,
     );
   }
 
@@ -362,11 +361,14 @@ class _OriginalLoginPainter extends CustomPainter {
     _draw(canvas, 'login-dialog', dialogOrigin);
 
     for (final spec in OriginalLoginLayout.loginButtons) {
-      _draw(
-        canvas,
-        spec.id,
-        dialogOrigin + Offset(spec.left, spec.top),
+      final frame = frames[spec.id];
+      if (frame == null) continue;
+      final visualRect = spec.rectFor(
+        Size(frame.width.toDouble(), frame.height.toDouble()),
+        loginDialogOrigin: dialogOrigin,
+        spriteOrigin: frame.origin,
       );
+      _draw(canvas, spec.id, visualRect.topLeft, useOrigin: false);
     }
   }
 
