@@ -108,18 +108,23 @@ class GameInputManager {
     final target = player;
     if (target == null) return;
     joystick.consumeInput(target);
-    if (attackButton.takePendingPress()) {
-      final timeline = attackTimeline;
-      if (timeline != null) {
-        timeline.start(target, AttackActionKind.normal);
-      } else {
-        // Backward-compatible phase 5 behavior when no phase 8 timeline is attached.
-        attackButton.pointerUp();
-        target.startAttackCooldown();
-        target.state.setActive(ActorStatus.attack, true, duration: target.attackSpeed);
+    final checker = collisionChecker;
+    if (checker != null && (joystick.movementVelocity.x != 0 || joystick.movementVelocity.y != 0)) {
+      const stepSeconds = 1.0 / 20.0;
+      _candidateWorldPosition.setValues(
+        target.worldPos.x + joystick.movementVelocity.x * stepSeconds,
+        target.worldPos.y + joystick.movementVelocity.y * stepSeconds,
+      );
+      if (!checker.canWalkAt(_candidateWorldPosition)) {
+        joystick.movementVelocity.setZero();
+        target.state.isWalk = false;
+        target.state.isIdle = true;
       }
     }
-    attackTimeline?.tick(1.0 / 20.0);
+    if (attackButton.takePendingPress()) {
+      attackTimeline.start(target, AttackActionKind.normal);
+    }
+    attackTimeline.tick(1.0 / 20.0);
     // World taps and debug requests remain queued until their owning systems
     // explicitly consume them through takeWorldTap/takeDebugToggle.
   }
