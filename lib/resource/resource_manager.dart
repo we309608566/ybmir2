@@ -60,7 +60,7 @@ class ResourceManager {
 
   /// Register verified indices. Unknown game-specific frame numbers are not guessed.
   void registerBeachPreloadFrames(String wilPath, Iterable<int> frameIndices) {
-    final key = _resolveAgainstGameRoot(wilPath);
+    final key = wilPath.split(RegExp(r'[/\\\\]')).last.toLowerCase();
     final unique = <int>{};
     for (final index in frameIndices) {
       if (index >= 0) unique.add(index);
@@ -72,7 +72,12 @@ class ResourceManager {
   Future<WilFile?> loadWilFile(String wilPath) async {
     late final String path;
     try {
-      path = _resolveAgainstGameRoot(wilPath);
+      final found = await PermissionManager.instance.findResourceFile(
+        wilPath,
+        searchDirectories: const <String>['data', 'map', 'server'],
+      );
+      if (found == null) return null;
+      path = found;
     } catch (error, stackTrace) {
       GameLogger.instance.error('WIL path resolution failed: $wilPath', error, stackTrace);
       return null;
@@ -293,38 +298,44 @@ class ResourceManager {
   /// Loads Hum/Objects indices and registered, source-verified beach frames.
   /// Register exact frame indices with [registerBeachPreloadFrames] first.
   Future<void> preloadBeachResources() async {
-    final plan = <String, List<int>>{};
-    for (final name in <String>['Hum.wil', 'Objects.wil']) {
-      final path = _resolveAgainstGameRoot(name);
-      plan[path] = _beachPreloadFrames[path] ?? const <int>[];
-    }
+    final plan = <String, List<int>>{
+      'Hum.wil': _beachPreloadFrames['hum.wil'] ?? const <int>[],
+      'Objects.wil': _beachPreloadFrames['objects.wil'] ?? const <int>[],
+    };
     for (final entry in _beachPreloadFrames.entries) {
       plan[entry.key] = entry.value;
     }
-    var total = 0;
-    for (final entry in plan.entries) {
-      total += 1 + entry.value.length;
+    var total = plan.length;
+    for (final frames in plan.values) {
+      total += frames.length;
     }
     if (total == 0) total = 1;
     var done = 0;
-    onPreloadProgress?.call(0, '准备比奇城资源');
+    onPreloadProgress?.call(0, '准备资源子目录预热');
     for (final entry in plan.entries) {
       final wil = await loadWilFile(entry.key);
       done++;
-      onPreloadProgress?.call(done / total, '索引：${_fileName(entry.key)}');
-      if (wil == null) continue;
+      onPreloadProgress?.call(done / total, '索引：${entry.key}');
+      if (wil == null) {
+        GameLogger.instance.warn(
+          'Preload resource missing or unsupported: ${entry.key}; searched data/, map/, server/',
+        );
+        continue;
+      }
       wil.isResident = true;
       if (entry.value.isEmpty) {
-        GameLogger.instance.warn('Beach preload frame list pending source verification: ${wil.wilPath}');
+        GameLogger.instance.warn(
+          'Preload frame list pending source verification: ${wil.wilPath}',
+        );
       }
       for (final index in entry.value) {
         final frame = await getWilFrame(wil, index);
         if (frame != null) releaseWilFrame(frame);
         done++;
-        onPreloadProgress?.call(done / total, '预热：${_fileName(entry.key)}#$index');
+        onPreloadProgress?.call(done / total, '预热：${entry.key}#$index');
       }
     }
-    onPreloadProgress?.call(1, '比奇城资源索引预热完成');
+    onPreloadProgress?.call(1, '资源子目录索引预热完成');
   }
 
   String _resolveAgainstGameRoot(String path) {
