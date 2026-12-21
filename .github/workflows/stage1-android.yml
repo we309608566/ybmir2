@@ -24,6 +24,8 @@ jobs:
           cache: true
       - name: Generate Android host project
         run: flutter create --platforms=android --org com.ybmir2 --project-name ybmir2 .
+      - name: Patch Android host bridge and storage permission
+        run: python tool/patch_android_host.py
       - name: Resolve packages
         run: flutter pub get
       - name: Static analysis
