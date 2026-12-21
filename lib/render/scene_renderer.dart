@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flame/components.dart';
 
 import 'renderable_entity.dart';
+import 'effect_manager.dart';
 import 'tile_batch_layer.dart';
 
 typedef VisibleRenderableProvider = Iterable<RenderableEntity> Function();
@@ -17,10 +18,12 @@ class SceneRenderer extends Component {
   SceneRenderer({
     required this.visibleEntities,
     required this.tileLayer,
+    this.effectManager,
   });
 
   final VisibleRenderableProvider visibleEntities;
   final TileBatchLayer tileLayer;
+  final EffectManager? effectManager;
 
   final List<RenderableEntity> _collected = <RenderableEntity>[];
   int lastVisibleEntityCount = 0;
@@ -32,6 +35,7 @@ class SceneRenderer extends Component {
     _collected
       ..clear()
       ..addAll(visibleEntities());
+    effectManager?.collectVisible(_collected);
 
     lastVisibleEntityCount = _collected.length;
     final uiEntities = <RenderableEntity>[];
