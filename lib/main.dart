@@ -10,7 +10,8 @@ import 'core/bus/message_bus.dart';
 import 'core/authority/data_source/server_data_source.dart';
 import 'core/authority/tick/authority_tick_loop.dart';
 import 'core/render/render_manager.dart';
-import 'presentation/presentation_engine.dart';\nimport 'platform/native_bridge.dart';
+import 'presentation/presentation_engine.dart';
+import 'platform/native_bridge.dart';
 
 void main() => runApp(const Mir2App());
 
@@ -74,7 +75,15 @@ class _BootstrapPageState extends State<BootstrapPage> {
   }
 
   @override
-  void initState() {\n    super.initState();\n    unawaited(NativeBridge.initialize(onEvent: (event) {\n      if (mounted) setState(() => status = event);\n    }).then((_) => NativeBridge.ping()).then((result) {\n      if (mounted && result != null) setState(() => status = 'Android 通道已连接：${result['platform']}');\n    }));\n    unawaited(check());\n  }
+  void initState() {
+    super.initState();
+    unawaited(NativeBridge.initialize(onEvent: (event) {
+      if (mounted) setState(() => status = event);
+    }).then((_) => NativeBridge.ping()).then((result) {
+      if (mounted && result != null) setState(() => status = 'Android 通道已连接：${result['platform']}');
+    }));
+    unawaited(check());
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
