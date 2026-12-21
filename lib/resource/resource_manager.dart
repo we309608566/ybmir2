@@ -118,7 +118,7 @@ class ResourceManager {
         paletteOffset: data['paletteOffset'] as int,
         isResident: _isPermanentResource(path),
       );
-      GameLogger.instance.info('WIL loaded: ${wil.wilPath}, frames=${wil.totalFrameCount}, version=${wil.version}, colorCount=${wil.colorCount}');
+      GameLogger.instance.info('WIL loaded: ${wil.wilPath}, frames=${wil.totalFrameCount}, version=${wil.version}, colorCount=${wil.colorCount}; diagnostics=${data['diagnostic'] ?? 'unavailable'}');
       return wil;
     } catch (error, stackTrace) {
       GameLogger.instance.error('WIL load failed: $path', error, stackTrace);
@@ -371,6 +371,9 @@ Map<String, Object?> _readWilMetadata(String requestedPath) {
     final marker = String.fromCharCodes(prefix);
     diagnostic = 'wil=$wilPath; wilLength=$fileLength; headerBytes="${hex(prefix)}"; marker="$marker"';
     if (fileLength < 53) return fail('WIL_HEADER_TRUNCATED');
+    if (prefix.length >= 4 && String.fromCharCodes(prefix.sublist(0, 4)) == 'WILI') {
+      return fail('WIL_HEADER_UNRECOGNIZED: WILI signature is not the Delphi TWMImageHeader layout; variant specification required');
+    }
 
     // Delphi TWMImageHeader = ShortString[40] + four Int32 fields.
     // Delphi Windows x86 stores these integer fields in little-endian order.
@@ -388,7 +391,6 @@ Map<String, Object?> _readWilMetadata(String requestedPath) {
     diagnostic += '; delphiHeader=true; titleLength=$titleLength; imageCount=$count; colorCount=$colorCount; paletteSize=$paletteSize; verFlag=$versionFlag; endian=little; paletteOffset=$paletteOffset';
     if (count <= 0 || count > 100000) return fail('WIL_HEADER_UNRECOGNIZED: invalid image count=$count');
     if (colorCount <= 0 || colorCount > 256) return fail('WIL_HEADER_UNRECOGNIZED: invalid color count=$colorCount');
-    if (paletteSize != 0 && paletteSize != 1024) return fail('WIL_HEADER_UNRECOGNIZED: unsupported paletteSize=$paletteSize');
     if (paletteOffset + 1024 > fileLength) return fail('WIL_PALETTE_OUT_OF_BOUNDS: paletteOffset=$paletteOffset paletteLength=1024 fileLength=$fileLength');
 
     final rawPalette = _readAt(wil, paletteOffset, 1024);
