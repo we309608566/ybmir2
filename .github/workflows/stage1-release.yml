@@ -23,12 +23,34 @@ jobs:
         with:
           repository: we309608566/mir2
           ref: 1e306daad5c380ed41c20e3cb40b6f80bf9091c6
+          token: ${{ secrets.MIR2_READ_TOKEN }}
           path: reference-mir2
+          fetch-depth: 1
           sparse-checkout: |
             Data/Prguse.wil
             Data/Prguse.WIX
+            Data/ChrSel.wil
+            Data/ChrSel.WIX
           sparse-checkout-cone-mode: false
           lfs: true
+      - name: Verify original LFS assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd reference-mir2/Data
+          for f in Prguse.wil Prguse.WIX ChrSel.wil ChrSel.WIX; do
+            test -s "$f"
+            if grep -aq '^version https://git-lfs.github.com/spec/v1' "$f"; then
+              echo "ERROR: $f is still an LFS pointer"
+              exit 1
+            fi
+            echo "Verified non-empty original asset: $f ($(stat -c%s "$f") bytes)"
+          done
+          actual_size=$(stat -c%s ChrSel.wil)
+          actual_sha=$(sha256sum ChrSel.wil | cut -d' ' -f1)
+          test "$actual_size" = "18830145"
+          test "$actual_sha" = "4bac812aae60e0638b9ff38518f3fcdb6c284efbe55430f5aef737cf2c8e6b4d"
+          echo "ChrSel.wil size and SHA256 verified"
       - name: Generate Android host project
         run: flutter create --platforms=android --org com.ybmir2 --project-name ybmir2 .
       - name: Patch Android host bridge and storage permission
@@ -46,8 +68,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.9.4-stage1
-          name: ybmir2 v0.9.4-stage1
+          tag_name: v0.9.5-stage1
+          name: ybmir2 v0.9.5-stage1
           prerelease: true
           generate_release_notes: true
           fail_on_unmatched_files: true
