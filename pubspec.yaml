@@ -1,7 +1,7 @@
 name: ybmir2
 description: Legend of Mir2 mobile client.
 publish_to: "none"
-version: 0.9.2+3
+version: 0.9.3+4
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:

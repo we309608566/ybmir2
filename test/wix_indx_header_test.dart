@@ -25,6 +25,23 @@ void main() {
     await gameRoot.delete(recursive: true);
   });
 
+  test('parses ten-year #ILIB WIL header with matching #INDX WIX', () async {
+    final wilPath = '${gameRoot.path}/data/Hum.wil';
+    final wixPath = '${gameRoot.path}/data/Hum.wix';
+    const frameOffset = 56 + 1024;
+    await File(wilPath).writeAsBytes(_makeILibWil());
+    await File(wixPath).writeAsBytes(_makeIndxWix(frameOffset));
+
+    final loaded = await ResourceManager().loadWilFile('Hum.wil');
+
+    expect(loaded, isNotNull);
+    expect(loaded!.totalFrameCount, 1);
+    expect(loaded.version, 0);
+    expect(loaded.paletteOffset, 56);
+    expect(loaded.frameOffsetTable, <int>[frameOffset]);
+    expect(loaded.wixPath, wixPath);
+  });
+
   test('parses #INDX 44-byte title and 4-byte absolute position entries', () async {
     final wilPath = '${gameRoot.path}/data/Hum.wil';
     final wixPath = '${gameRoot.path}/data/Hum.wix';
@@ -64,6 +81,21 @@ void main() {
 
     expect(loaded, isNull);
   });
+}
+
+Uint8List _makeILibWil() {
+  const paletteOffset = 56;
+  final bytes = Uint8List(paletteOffset + 1024 + 12);
+  final title = ascii.encode('#ILIB');
+  bytes.setRange(0, title.length, title);
+  final header = ByteData.sublistView(bytes);
+  header.setInt32(40, 0, Endian.little);
+  header.setInt32(44, 1, Endian.little);
+  header.setInt32(48, 256, Endian.little);
+  header.setInt32(52, 1024, Endian.little);
+  header.setInt16(paletteOffset + 1024, 1, Endian.little);
+  header.setInt16(paletteOffset + 1026, 1, Endian.little);
+  return bytes;
 }
 
 Uint8List _makeWil() {

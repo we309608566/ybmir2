@@ -370,27 +370,55 @@ Map<String, Object?> _readWilMetadata(String requestedPath) {
     final prefix = _readAt(wil, 0, fileLength < 16 ? fileLength : 16);
     final marker = String.fromCharCodes(prefix);
     diagnostic = 'wil=$wilPath; wilLength=$fileLength; headerBytes="${hex(prefix)}"; marker="$marker"';
-    if (fileLength < 53) return fail('WIL_HEADER_TRUNCATED');
-    if (prefix.length >= 4 && String.fromCharCodes(prefix.sublist(0, 4)) == 'WILI') {
-      return fail('WIL_HEADER_UNRECOGNIZED: WILI signature is not the Delphi TWMImageHeader layout; variant specification required');
-    }
+    if (fileLength < 5) return fail('WIL_HEADER_TRUNCATED');
 
-    // Delphi TWMImageHeader = ShortString[40] + four Int32 fields.
-    // Delphi Windows x86 stores these integer fields in little-endian order.
-    final titleLength = prefix[0];
-    if (titleLength > 40) return fail('WIL_HEADER_UNRECOGNIZED: invalid Delphi ShortString length=$titleLength');
-    final fixedHeader = _readAt(wil, 41, 16);
-    final header = ByteData.sublistView(fixedHeader);
-    final count = header.getInt32(0, Endian.little);
-    final colorCount = header.getInt32(4, Endian.little);
-    final paletteSize = header.getInt32(8, Endian.little);
-    final versionFlag = header.getInt32(12, Endian.little);
-    final hasVersionField = versionFlag != 0;
-    final version = hasVersionField ? 0 : 1;
-    final paletteOffset = hasVersionField ? 57 : 53;
-    diagnostic += '; delphiHeader=true; titleLength=$titleLength; imageCount=$count; colorCount=$colorCount; paletteSize=$paletteSize; verFlag=$versionFlag; endian=little; paletteOffset=$paletteOffset';
+    // The ten-year/MirGo ILIB header is a fixed 40-byte title followed by
+    // verFlag, imageCount, colorCount and paletteSize (four little-endian Int32).
+    // Its version-flag interpretation is intentionally separate from the
+    // original Delphi ShortString TWMImageHeader path below.
+    final isILibHeader = prefix.length >= 5 &&
+        String.fromCharCodes(prefix.sublist(0, 5)) == '#ILIB';
+    final int count;
+    final int colorCount;
+    final int version;
+    final int paletteOffset;
+    if (isILibHeader) {
+      if (fileLength < 56) return fail('WIL_ILIB_HEADER_TRUNCATED');
+      final fixedHeader = _readAt(wil, 40, 16);
+      final header = ByteData.sublistView(fixedHeader);
+      final versionFlag = header.getInt32(0, Endian.little);
+      count = header.getInt32(4, Endian.little);
+      colorCount = header.getInt32(8, Endian.little);
+      final paletteSize = header.getInt32(12, Endian.little);
+      // Matches the explicit #ILIB branch in MirGo internal/wil/wil.go.
+      version = versionFlag == 0 ? 0 : 1;
+      paletteOffset = 56;
+      diagnostic += '; wilFormat=#ILIB; titleBytes=40; imageCount=$count; colorCount=$colorCount; paletteSize=$paletteSize; verFlag=$versionFlag; endian=little; paletteOffset=$paletteOffset';
+    } else {
+      if (fileLength < 53) return fail('WIL_HEADER_TRUNCATED');
+      if (prefix.length >= 4 && String.fromCharCodes(prefix.sublist(0, 4)) == 'WILI') {
+        return fail('WIL_HEADER_UNRECOGNIZED: WILI signature is not a verified layout; variant specification required');
+      }
+
+      // Original Delphi TWMImageHeader = ShortString[40] + four Int32 fields.
+      // Delphi Windows x86 stores these integer fields in little-endian order.
+      final titleLength = prefix[0];
+      if (titleLength > 40) return fail('WIL_HEADER_UNRECOGNIZED: invalid Delphi ShortString length=$titleLength');
+      final fixedHeader = _readAt(wil, 41, 16);
+      final header = ByteData.sublistView(fixedHeader);
+      count = header.getInt32(0, Endian.little);
+      colorCount = header.getInt32(4, Endian.little);
+      final paletteSize = header.getInt32(8, Endian.little);
+      final versionFlag = header.getInt32(12, Endian.little);
+      final hasVersionField = versionFlag != 0;
+      version = hasVersionField ? 0 : 1;
+      paletteOffset = hasVersionField ? 57 : 53;
+      diagnostic += '; wilFormat=DelphiShortString; titleLength=$titleLength; imageCount=$count; colorCount=$colorCount; paletteSize=$paletteSize; verFlag=$versionFlag; endian=little; paletteOffset=$paletteOffset';
+    }
     if (count <= 0 || count > 100000) return fail('WIL_HEADER_UNRECOGNIZED: invalid image count=$count');
-    if (colorCount <= 0 || colorCount > 256) return fail('WIL_HEADER_UNRECOGNIZED: invalid color count=$colorCount');
+    // MirGo uses 8-bit indexed pixels for colorCount <= 256 and RGB565
+    // for colorCount > 256; do not reject the latter at metadata stage.
+    if (colorCount <= 0) return fail('WIL_HEADER_UNRECOGNIZED: invalid color count=$colorCount');
     if (paletteOffset + 1024 > fileLength) return fail('WIL_PALETTE_OUT_OF_BOUNDS: paletteOffset=$paletteOffset paletteLength=1024 fileLength=$fileLength');
 
     final rawPalette = _readAt(wil, paletteOffset, 1024);
@@ -445,7 +473,7 @@ Map<String, Object?> _readWilMetadata(String requestedPath) {
       }
       final countBytes = _readAt(wix, 41, 4);
       indexCount = ByteData.sublistView(countBytes).getInt32(0, Endian.little);
-      offsetsStart = hasVersionField ? 49 : 45;
+      offsetsStart = version == 0 ? 49 : 45;
       diagnostic += '; wixFormat=DelphiShortString; wixTitleLength=$wixTitleLength';
     }
     if (indexCount < 0 || indexCount > 100000) {
