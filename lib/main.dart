@@ -10,6 +10,7 @@ import 'core/bus/message_bus.dart';
 import 'core/authority/data_source/server_data_source.dart';
 import 'core/authority/tick/authority_tick_loop.dart';
 import 'core/render/render_manager.dart';
+import 'core/resource/resource_directory_scanner.dart';
 import 'presentation/presentation_engine.dart';
 import 'platform/native_bridge.dart';
 
@@ -36,6 +37,7 @@ class _BootstrapPageState extends State<BootstrapPage> {
   String status = '正在检查存储权限';
   bool ready = false;
   bool checking = false;
+  ResourceDirectoryReport? resourceReport;
 
   Future<void> check() async {
     if (checking) return;
@@ -49,22 +51,25 @@ class _BootstrapPageState extends State<BootstrapPage> {
         if (mounted) setState(() { status = '必须授予“所有文件访问权限”才能进入游戏'; ready = false; });
         return;
       }
-      final required = <String>[
-        GameConst.dataPath, GameConst.mapPath, GameConst.wavPath, GameConst.serverPath,
-      ];
-      final missing = <String>[];
-      for (final path in required) {
-        if (!await Directory(path).exists()) missing.add(path);
-      }
-      if (missing.isNotEmpty) {
+      final report = await ResourceDirectoryScanner(
+        rootPath: GameConst.rootPath,
+      ).scan();
+      if (!report.isReady) {
         if (mounted) setState(() {
-          status = '缺少必需目录：\n${missing.join('\n')}\n请按要求放置 /mir2 资源目录。';
+          resourceReport = report;
+          status = report.rootExists
+              ? '缺少必需目录：\\n${report.missingDirectories.join('\\n')}\\n请检查 /mir2 目录结构。'
+              : '未找到资源根目录：${GameConst.rootPath}';
           ready = false;
         });
         return;
       }
       if (mounted) setState(() {
-        status = '权限通过，资源目录检查通过：${GameConst.rootPath}';
+        resourceReport = report;
+        final types = report.extensionCounts.entries
+            .map((entry) => '${entry.key}=${entry.value}')
+            .join(' · ');
+        status = '资源目录扫描通过：${report.totalFiles} 个文件\\n$types';
         ready = true;
       });
     } on FileSystemException catch (error) {
@@ -99,9 +104,18 @@ class _BootstrapPageState extends State<BootstrapPage> {
           Text(status, textAlign: TextAlign.center),
           const SizedBox(height: 20),
           FilledButton(onPressed: checking ? null : check, child: const Text('重新检查权限与目录')),
+          if (resourceReport != null) Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              '资源文件数：${resourceReport!.totalFiles}\\n'
+              '${resourceReport!.extensionCounts.entries.map((entry) => '${entry.key}: ${entry.value}').join('\\n')}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11),
+            ),
+          ),
           if (ready) const Padding(
             padding: EdgeInsets.only(top: 12),
-            child: Text('阶段1使用 Mock 数据源；原版资源解析与 Lua 尚未启用。', textAlign: TextAlign.center),
+            child: Text('目录扫描已接入；WIL/WIX、MAP、WAV 格式解析仍在开发。', textAlign: TextAlign.center),
           ),
           if (ready) FilledButton(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginPage())),
