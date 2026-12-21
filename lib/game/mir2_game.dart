@@ -23,6 +23,8 @@ class YbMir2Game extends FlameGame with TapCallbacks, DragCallbacks {
   Future<void> onLoad() async {
     await super.onLoad();
     await world.add(sceneRenderer);
+    final effects = sceneRenderer.effectManager;
+    if (effects != null) await world.add(effects);
     _inputHud = InputHud(inputManager);
     camera.viewport.add(_inputHud);
   }
