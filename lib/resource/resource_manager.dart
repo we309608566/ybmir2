@@ -156,6 +156,8 @@ class ResourceManager {
         width: decoded['width'] as int,
         height: decoded['height'] as int,
         rgbaData: decoded['rgba'] as Uint8List,
+        hotX: decoded['hotX'] as int? ?? 0,
+        hotY: decoded['hotY'] as int? ?? 0,
         refCount: 0,
       );
       wil.frameCache[index] = frame;
@@ -439,6 +441,8 @@ Map<String, Object?> _decodeWilFrame(
     final info = ByteData.sublistView(header);
     final width = info.getInt16(0, Endian.little);
     final height = info.getInt16(2, Endian.little);
+    final hotX = info.getInt16(4, Endian.little);
+    final hotY = info.getInt16(6, Endian.little);
     if (width <= 0 || height <= 0 || width > 4096 || height > 4096) {
       return <String, Object?>{'ok': false, 'error': 'invalid dimensions ${width}x$height'};
     }
@@ -472,7 +476,7 @@ Map<String, Object?> _decodeWilFrame(
         }
       }
     }
-    return <String, Object?>{'ok': true, 'index': index, 'width': width, 'height': height, 'rgba': rgba};
+    return <String, Object?>{'ok': true, 'index': index, 'width': width, 'height': height, 'hotX': hotX, 'hotY': hotY, 'rgba': rgba};
   } catch (error) {
     return <String, Object?>{'ok': false, 'error': error.toString()};
   } finally {
