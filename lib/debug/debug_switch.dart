@@ -9,6 +9,6 @@ class DebugSwitch {
   bool get enableDebugPanel => _enabled;
 
   void setEnabled(bool value) {
-    _enabled = value;
+    _enabled = value && !kReleaseMode;
   }
 }
