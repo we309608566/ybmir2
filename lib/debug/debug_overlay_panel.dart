@@ -102,7 +102,7 @@ class DebugOverlayPanel implements HotZone {
   }
 
   void _updateAttack(double x) {
-    final value = 0.1 + ((x - topLeft.x - 92) / (width - 116)).clamp(0, 1) * 2.9).toDouble();
+    final value = (0.1 + ((x - topLeft.x - 92) / (width - 116)).clamp(0, 1) * 2.9).toDouble();
     _attackSlider = value;
     playerProvider()?.setMovementSpeeds(attackSpeed: value);
   }
