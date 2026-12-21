@@ -97,6 +97,30 @@ class ResourceManager {
         diagnostics.add('WIL_LIBRARY_FAILED path=$wilPath error=$error');
       }
     }
+    // Verified ten-anniversary Prguse control frames: decode from the user's
+    // local files at startup; do not invent indices for other libraries.
+    for (final entry in _wilLibraries.entries) {
+      final basename = entry.key.split('/').last;
+      if (basename != 'prguse.wil') continue;
+      for (final index in const [66, 67, 68, 69, 70, 72]) {
+        try {
+          final frame = await entry.value.decodeFrame(index);
+          if (frame == null) {
+            diagnostics.add('WIL_FRAME_EMPTY file=${entry.key} index=$index');
+            continue;
+          }
+          putCached('${entry.key}#$index', frame);
+          diagnostics.add(
+            'WIL_FRAME_DECODED file=${entry.key} index=$index '
+            'size=${frame.width}x${frame.height} hot=${frame.hotX},${frame.hotY}',
+          );
+        } on Object catch (error) {
+          diagnostics.add(
+            'WIL_FRAME_FAILED file=${entry.key} index=$index error=$error',
+          );
+        }
+      }
+    }
     diagnostics.add('WIL_LIBRARY_COUNT count=${_wilLibraries.length}');
     return _wilLibraries.length;
   }
