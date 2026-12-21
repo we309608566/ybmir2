@@ -21,14 +21,14 @@ void main() {
       final orchestrator = GameBootOrchestrator(
         requestPermission: () async { order.add('permission'); return true; },
         validateDirectory: () async { order.add('directory'); return true; },
-        initializeResources: () async => order.add('resource-init'),
-        preloadResources: () async => order.add('resource-preload'),
-        initializeInput: () async => order.add('input'),
-        initializeWorld: () async => order.add('world'),
-        initializeNetwork: () async => order.add('network'),
-        initializeRender: () async => order.add('render'),
-        initializeScripts: () async => order.add('scripts'),
-        enterScene: () async => order.add('scene'),
+        initializeResources: () async { order.add('resource-init'); },
+        preloadResources: () async { order.add('resource-preload'); },
+        initializeInput: () async { order.add('input'); },
+        initializeWorld: () async { order.add('world'); },
+        initializeNetwork: () async { order.add('network'); },
+        initializeRender: () async { order.add('render'); },
+        initializeScripts: () async { order.add('scripts'); },
+        enterScene: () async { order.add('scene'); },
       );
 
       final result = await orchestrator.boot();
