@@ -1,5 +1,4 @@
 import 'dart:ui' as ui;
-import 'package:flame/components.dart';
 import '../manager/game_logger.dart';
 import '../render/effect_manager.dart';
 import '../resource/resource_manager.dart';
