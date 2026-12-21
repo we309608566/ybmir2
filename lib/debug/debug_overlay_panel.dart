@@ -96,13 +96,13 @@ class DebugOverlayPanel implements HotZone {
   }
 
   void _updateMove(double x) {
-    final value = (((x - topLeft.x - 92) / (width - 116)).clamp(0, 1) * 240);
+    final value = (((x - topLeft.x - 92) / (width - 116)).clamp(0, 1) * 240).toDouble();
     _moveSlider = value;
     playerProvider()?.setMovementSpeeds(moveSpeed: value);
   }
 
   void _updateAttack(double x) {
-    final value = 0.1 + ((x - topLeft.x - 92) / (width - 116)).clamp(0, 1) * 2.9;
+    final value = 0.1 + ((x - topLeft.x - 92) / (width - 116)).clamp(0, 1) * 2.9).toDouble();
     _attackSlider = value;
     playerProvider()?.setMovementSpeeds(attackSpeed: value);
   }
@@ -139,6 +139,11 @@ class DebugOverlayPanel implements HotZone {
     _drawSlider(canvas, topLeft.y + 202, (_attackSlider - 0.1) / 2.9);
     canvas.drawRect(ui.Rect.fromLTWH(topLeft.x + 8, topLeft.y + 230, width - 16, 22),
       ui.Paint()..color = const ui.Color(0xFF454C55));
+    final footer = ui.ParagraphBuilder(paragraphStyle)
+      ..pushStyle(ui.TextStyle(color: const ui.Color(0xFFF1F3F5), fontSize: 10))
+      ..addText('清理LRU       GC提示       关闭');
+    final footerParagraph = footer.build()..layout(ui.ParagraphConstraints(width: width - 20));
+    canvas.drawParagraph(footerParagraph, ui.Offset(topLeft.x + 12, topLeft.y + 234));
   }
 
   void _drawSlider(ui.Canvas canvas, double y, double value) {
