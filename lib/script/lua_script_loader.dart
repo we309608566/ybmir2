@@ -94,7 +94,15 @@ class LuaScriptLoader {
   Future<String> _readSource(String name) async {
     final cached = _sourceCache[name];
     if (cached != null) return cached;
-    final path = _permissionManager.resolveGamePath('scripts/client/$name.lua');
+    final path = await _permissionManager.findResourceFile(
+      '$name.lua',
+      searchDirectories: const <String>['server', 'data'],
+    );
+    if (path == null) {
+      throw FileSystemException(
+        'Lua script $name.lua not found; searched server/ and data/',
+      );
+    }
     try {
       final source = await File(path).readAsString();
       _sourceCache[name] = source;
