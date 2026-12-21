@@ -13,11 +13,12 @@ import 'core/render/render_manager.dart';
 import 'core/resource/resource_directory_scanner.dart';
 import 'core/resource/resource_manager.dart';
 import 'presentation/presentation_engine.dart';
+import 'presentation/original_login_page.dart';
 import 'platform/native_bridge.dart';
 
-const bool enableMockLogin = bool.fromEnvironment(
-  'ENABLE_MOCK_LOGIN',
-  defaultValue: false,
+const bool enableOriginalLoginUI = bool.fromEnvironment(
+  'ENABLE_ORIGINAL_LOGIN_UI',
+  defaultValue: true,
 );
 
 Future<void> main() async {
@@ -89,6 +90,14 @@ class _BootstrapPageState extends State<BootstrapPage> {
             '${resourceManager.diagnostics.join('\\n')}\\n$types';
         ready = true;
       });
+      if (mounted) {
+        final page = enableOriginalLoginUI
+            ? OriginalLoginPage(resourceManager: resourceManager)
+            : const LoginPage();
+        await Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => page),
+        );
+      }
     } on Object catch (error) {
       if (mounted) setState(() {
         status = '初始化失败，已阻止进入登录：$error\\n${resourceManager.diagnostics.join('\\n')}';
@@ -133,14 +142,7 @@ class _BootstrapPageState extends State<BootstrapPage> {
               style: const TextStyle(fontSize: 11),
             ),
           ),
-          if (ready && enableMockLogin) FilledButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginPage())),
-            child: const Text('进入 Mock 调试登录'),
-          ),
-          if (ready && !enableMockLogin) const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Text('资源预加载完成；原版登录渲染接入前，不自动进入 Mock 页面。', textAlign: TextAlign.center),
-          ),
+          if (ready) const Text('初始化完成，正在进入登录界面…'),
         ]),
       ),
     )),
