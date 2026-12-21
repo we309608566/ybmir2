@@ -1,0 +1,62 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vector_math/vector_math_64.dart';
+
+import 'package:ybmir2/debug/build_config.dart';
+import 'package:ybmir2/debug/debug_switch.dart';
+import 'package:ybmir2/debug/leak_long_run_checker.dart';
+import 'package:ybmir2/resource/resource_manager.dart';
+import 'package:ybmir2/world/actor.dart';
+import 'package:ybmir2/world/space_hash_grid.dart';
+
+class _TestActor extends Actor {
+  _TestActor(int id, Vector2 position)
+      : super(actorId: id, worldPos: position);
+}
+
+void main() {
+  group('Phase 10 stability diagnostics', () {
+    test('spatial hash add, move and remove preserve bidirectional index', () {
+      final grid = SpaceHashGrid();
+      final actor = _TestActor(1, Vector2(10, 10));
+
+      grid.insertActor(actor);
+      expect(grid.actorCount, 1);
+      expect(grid.debugIntegrityErrors(), isEmpty);
+
+      actor.worldPos.setValues(130, 10);
+      grid.updateActorPosition(actor);
+      expect(grid.debugIntegrityErrors(), isEmpty);
+
+      grid.removeActor(actor);
+      expect(grid.actorCount, 0);
+      expect(grid.debugIntegrityErrors(), isEmpty);
+    });
+
+    test('long-run checker reports queue buildup and unhealthy isolates', () {
+      final grid = SpaceHashGrid();
+      final checker = LeakLongRunChecker(
+        spaceGrid: grid,
+        resources: ResourceManager(),
+        networkQueueLength: () => 1600,
+        isolateProbes: <String, IsolateHealthProbe>{
+          'network': () => false,
+        },
+      );
+
+      final report = checker.checkNow();
+      expect(report.ok, isFalse);
+      expect(report.warnings, anyElement(contains('网络队列堆积')));
+      expect(report.warnings, anyElement(contains('Isolate 不健康')));
+      checker.dispose();
+    });
+
+    test('build config keeps release policy centralized', () {
+      BuildConfig.instance.initialize();
+      expect(BuildConfig.instance.isDebug ||
+          BuildConfig.instance.isProfile ||
+          BuildConfig.instance.isRelease, isTrue);
+      expect(DebugSwitch.instance.enableDebugPanel,
+          !BuildConfig.instance.isRelease);
+    });
+  });
+}
