@@ -148,6 +148,7 @@ class _LoginPageState extends State<LoginPage> {
       case MsgId.syncLoginResult:
         final success = message.payload['success'] == true;
         setState(() => status = message.payload['message'] as String? ?? (success ? '登录成功' : '登录失败'));
+        break;
       case MsgId.syncRoleList:
         final raw = message.payload['roles'];
         if (raw is List) {
@@ -160,13 +161,17 @@ class _LoginPageState extends State<LoginPage> {
           )).toList(growable: false);
           setState(() { roles = parsed; loggedIn = true; });
         }
+        break;
       case MsgId.syncSceneReady:
         setState(() { entered = true; status = '场景就绪（网格测试画面）'; });
+        break;
       case MsgId.syncChatTip:
       case MsgId.syncEntityAction:
         setState(() => status = message.payload['text'] as String? ?? message.payload.toString());
+        break;
       default:
         setState(() => status = '${message.id.name}: ${message.payload}');
+        break;
     }
   }
 
