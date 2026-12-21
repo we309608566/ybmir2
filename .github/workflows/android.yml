@@ -48,8 +48,22 @@ jobs:
           set -euo pipefail
           test -s build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           test -s build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-          gh release create v0.9.0 \
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk#ybmir2-arm64-v8a.apk \
-            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk#ybmir2-armeabi-v7a.apk \
-            --title "ybmir2 v0.9.0" \
-            --notes "Android ARM APKs built from commit ${GITHUB_SHA}. CI analyze and tests passed. Signature status: verify APK signing before installation; no production signing key is configured by this workflow."
+          VERSION="v0.9.1"
+          NOTES="Android ARM APKs built from commit ${GITHUB_SHA}. CI analyze and tests passed. Signature status: verify APK signing before installation; no production signing key is configured by this workflow."
+          ARM64_APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          ARM32_APK="build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk"
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists; replacing APK assets."
+            gh release upload "$VERSION" \
+              "$ARM64_APK#ybmir2-arm64-v8a.apk" \
+              "$ARM32_APK#ybmir2-armeabi-v7a.apk" \
+              --clobber
+            gh release edit "$VERSION" --title "ybmir2 $VERSION" --notes "$NOTES"
+          else
+            echo "Creating Release $VERSION."
+            gh release create "$VERSION" \
+              "$ARM64_APK#ybmir2-arm64-v8a.apk" \
+              "$ARM32_APK#ybmir2-armeabi-v7a.apk" \
+              --title "ybmir2 $VERSION" \
+              --notes "$NOTES"
+          fi
