@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math_64.dart';
 
-import 'package:ybmir2/debug/build_config.dart';
+import 'package:ybmir2/bootstrap/game_boot_orchestrator.dart';
+import 'package:ybmir2/bootstrap/build_config.dart';
 import 'package:ybmir2/debug/debug_switch.dart';
 import 'package:ybmir2/debug/leak_long_run_checker.dart';
 import 'package:ybmir2/resource/resource_manager.dart';
@@ -15,6 +16,29 @@ class _TestActor extends Actor {
 
 void main() {
   group('Phase 10 stability diagnostics', () {
+    test('boot orchestrator respects strict subsystem order', () async {
+      final order = <String>[];
+      final orchestrator = GameBootOrchestrator(
+        requestPermission: () async { order.add('permission'); return true; },
+        validateDirectory: () async { order.add('directory'); return true; },
+        initializeResources: () async => order.add('resource-init'),
+        preloadResources: () async => order.add('resource-preload'),
+        initializeInput: () async => order.add('input'),
+        initializeWorld: () async => order.add('world'),
+        initializeNetwork: () async => order.add('network'),
+        initializeRender: () async => order.add('render'),
+        initializeScripts: () async => order.add('scripts'),
+        enterScene: () async => order.add('scene'),
+      );
+
+      final result = await orchestrator.boot();
+      expect(result.success, isTrue);
+      expect(order, <String>[
+        'permission', 'directory', 'resource-init', 'resource-preload',
+        'input', 'world', 'network', 'render', 'scripts', 'scene',
+      ]);
+    });
+
     test('spatial hash add, move and remove preserve bidirectional index', () {
       final grid = SpaceHashGrid();
       final actor = _TestActor(1, Vector2(10, 10));
