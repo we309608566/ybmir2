@@ -123,6 +123,20 @@ Authority Tick 顺序建议骨架：消费请求 → 固定底层规则校验 �
 - `ResourceCache`：LRU、异步解码、引用释放；禁止在游戏 Tick 同步解码。
 - 资源路径按类型严格限制在 data/map/wav 子目录，不跨目录猜测。
 
+### 6.1、十周年 WIL/WIX 格式分支（2026-12-21 取证更新）
+
+十周年素材基准仓库为 `we309608566/mir2`，本轮核对提交 `1e306daad5c380ed41c20e3cb40b6f80bf9091c6`。其 `.wil` 文件由 Git LFS 管理；GitHub Contents API 返回的 132/133 字节内容是 LFS pointer，不是 WIL 二进制，禁止拿 pointer 做头部判断。
+
+- 经典 Delphi 分支：保留 `String[40]` 标题头及原探针，不做放宽。
+- 十周年 WIL 分支：独立识别 `#ILIB`。参考十周年仓库 `android/app/src/main/java/com/mir2/android/WilLibrary.kt`，字段读取位置为 versionFlag@40、imageCount@44、colorCount@48、paletteSize@52；256×4 字节调色板从偏移 56 开始。该分支不与 Delphi 头部混读。
+- 十周年 WIX 分支：独立识别 `#INDX`。已对仓库真实 `Data/Hum.WIX` 做头部 dump：文件 57,648 字节；索引数量在偏移 44，值 14,400；4 字节偏移表从偏移 48 开始，文件长度与 48 + 14,400×4 完全一致。其他资源 WIX 也使用该标记族。
+- `WILI`：仅记录为未核实变体；不得认定为十周年官方格式，也不得直接认定为第三方格式。无独立证据前拒绝解码。
+- 真实素材交叉验证：十周年仓库 Android smoke workflow 通过 Git LFS 拉取 WIL 后成功构建并运行；日志记录 Prguse 帧 66/67 为 76×33、68 为 44×21、69/70 为 120×21、72 为 56×20，并给出实际帧偏移。该次模拟器自动化在后续场景步骤超时，不等于完整流程验收通过。
+
+当前 ybmir2 的 `WilWixHeaderProbe` 已增加独立 `#ILIB/#INDX` 识别与测试；它只确认头部/索引表边界，不代表 WIL 帧解码、透明蒙版、原点或 UI 热区已完成。正式 loader 后续必须按分支独立读取并日志记录格式、文件名、帧数/索引数及头部 hex。未知格式统一报告“文件头不匹配已登记格式分支”。`looseWixIndexLoad` 保持默认关闭，本阶段不启用。
+
+详细取证记录见 `docs/ANNIVERSARY_WIL_WIX_FORMAT.md`。
+
 ## 六点五、原版 UI 控件与热区（强制约束）
 
 1. 游戏 UI 的素材、控件位置、缩放、锚点、层级、显示条件及点击热区必须以 Delphi 原版客户端实现和配套 `data/` 资源为准。
