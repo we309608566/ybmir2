@@ -122,6 +122,17 @@ class GameBootOrchestrator {
   /// Full ordered boot. A missing hook is treated as an already-composed
   /// subsystem, allowing callers to integrate only the systems they own.
   Future<BootResult> boot() async {
+    final missingHooks = <String>[
+      if (_initializeInput == null) '输入系统',
+      if (_initializeWorld == null) '世界系统',
+      if (_initializeNetwork == null) '网络系统',
+      if (_initializeRender == null) '渲染系统',
+      if (_initializeScripts == null) '脚本系统',
+      if (_enterScene == null) '游戏场景',
+    ];
+    if (missingHooks.isNotEmpty) {
+      return _fail('启动编排缺少必要初始化回调：${missingHooks.join('、')}');
+    }
     final prepared = await prepareGameData();
     if (!prepared.success) return prepared;
     _running = true;
