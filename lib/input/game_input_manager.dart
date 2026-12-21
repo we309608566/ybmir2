@@ -23,11 +23,12 @@ class GameInputManager {
   final AttackButton attackButton = AttackButton();
   final DebugToggleButton debugButton = DebugToggleButton();
   final vm64.Vector2 _pointerPosition = vm64.Vector2.zero();
+  final vm64.Vector2 _candidateWorldPosition = vm64.Vector2.zero();
   HotZone? _capturedZone;
   bool _worldTapPending = false;
   bool _debugTogglePending = false;
   PlayerActor? player;
-  AttackTimeline? attackTimeline;
+  AttackTimeline attackTimeline = AttackTimeline();
   MapCollisionChecker? collisionChecker;
 
   void attachAttackTimeline(AttackTimeline timeline) { attackTimeline = timeline; }
