@@ -45,10 +45,10 @@ class AttackTimeline {
   int get generation => _generation;
   double get elapsedSeconds => _elapsed;
 
-  bool start(Actor actor, AttackActionKind kind) {
-    // A new request on the same actor interrupts its previous timeline, even while cooldown is active.
+  bool start(Actor actor, AttackActionKind kind, {bool interruptExisting = false}) {
+    // Normal button presses obey cooldown. Explicit replacement may interrupt an active timeline.
     if (actor.state.isDead) return false;
-    if (!actor.canAttack() && !identical(_actor, actor)) return false;
+    if (!actor.canAttack() && !interruptExisting) return false;
     final timing = timings[kind]!;
     if (timing.totalFrames <= 0 || timing.frameMilliseconds <= 0) {
       GameLogger.instance.warn('Invalid attack timing: $kind'); return false;
@@ -60,7 +60,8 @@ class AttackTimeline {
     _generation++;
     _actor = actor; _timing = timing; _elapsed = 0; _lastFrame = -1;
     _impactFired = false; _effectFired = false;
-    actor.state.setActive(ActorStatus.attack, true, duration: timing.totalSeconds);
+    final attackStateDuration = actor.attackSpeed < timing.totalSeconds ? actor.attackSpeed : timing.totalSeconds;
+    actor.state.setActive(ActorStatus.attack, true, duration: attackStateDuration);
     actor.startAttackCooldown();
     _emitFrame(actor, 0);
     return true;
