@@ -203,3 +203,17 @@ Android 壳负责 MANAGE_EXTERNAL_STORAGE 权限、生命周期、目录存在�
 3. 坐标、Tick、动作帧索引、方向映射必须对照源码，不可凭视觉猜测。
 4. 所有资源加载按 data/map/wav 类型目录定位。
 5. 任何无法核实的原版行为先形成问题清单，不以占位实现伪装完成。
+
+
+### 6.2 十周年帧读取器实现（2026-12-21）
+
+新增 `lib/core/resource/anniversary_wil_library.dart`，仅接受成对的 `#ILIB` WIL + `#INDX` WIX，不回退到 Delphi 头、不接受 `WILI`。
+
+- 打开时校验文件存在、WIL 固定头/调色板长度、imageCount/colorCount、WIX 标记、WIX/WIL 数量一致、完整 4 字节 offset 表及每个非空 offset 的记录头边界。
+- 空 offset（0）作为空帧槽处理；非零 offset 必须位于 WIL 数据区且能容纳对应版本的帧记录头。
+- 帧记录读取 width/height/hotX/hotY；`btVersion == 0` 时额外跳过 4 字节记录字段，其他版本不跳过。
+- 按 `colorCount > 256` 选择 RGB565 两字节像素，否则使用 256 项 BGRA 字节序调色板；调色板索引0透明。
+- 行跨度按 32-bit 对齐；像素按原 reader 的 bottom-up 存储顺序翻转到输出 RGBA。
+- 输出保留 hotX/hotY、帧尺寸和文件偏移，供后续原版锚点/热区核对；解码成功不代表 UI 控件已接入。
+- 新增合成样本测试，覆盖帧尺寸、原点、行对齐、透明调色板规则、上下行方向和 WIX/WIL 数量不一致。
+- 该读取器目前尚未在 ybmir2 真机上用手机 `/storage/emulated/0/mir2/data` 的实际十周年素材验收；CI 合成样本测试不能替代真实素材表现验证。后续必须用 Prguse/ChrSel 实际帧逐一比对 Android 原 reader 输出。
