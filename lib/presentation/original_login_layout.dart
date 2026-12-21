@@ -1,11 +1,13 @@
 import 'dart:ui';
 
-/// Source-verified coordinates from Delphi MIR2 commit
+/// Coordinates and frame references verified against Delphi commit
 /// 98711dad31567d9a7e272956f6c5a2487000848:
-/// GameOfMir/Client/IntroScn.pas and FState.pas.
+/// GameOfMir/MirClient/IntroScn.pas and FState.pas.
 ///
-/// The original logical artwork is 800x600. Sprite dimensions are deliberately
-/// resolved from the decoded WIL frame; no hit-box size is guessed here.
+/// Coordinates are in the original 800x600 logical client space. Button
+/// positions are relative to the centered login dialog (WMainImages[60]),
+/// not to the screen. Sprite origin/hotspot metadata remains separate from
+/// the clickable bounds, which are derived from the decoded frame dimensions.
 enum OriginalImageLibrary { mainImages, characterSelectionImages }
 
 class OriginalSpriteSpec {
@@ -15,6 +17,7 @@ class OriginalSpriteSpec {
     required this.imageIndex,
     required this.left,
     required this.top,
+    this.relativeToLoginDialog = false,
   });
 
   final String id;
@@ -22,11 +25,17 @@ class OriginalSpriteSpec {
   final int imageIndex;
   final double left;
   final double top;
+  final bool relativeToLoginDialog;
 
-  Rect rectFor(Size decodedFrameSize, {Offset viewportOrigin = Offset.zero}) {
+  Rect rectFor(
+    Size decodedFrameSize, {
+    Offset viewportOrigin = Offset.zero,
+    Offset loginDialogOrigin = Offset.zero,
+  }) {
+    final base = relativeToLoginDialog ? loginDialogOrigin : viewportOrigin;
     return Rect.fromLTWH(
-      viewportOrigin.dx + left,
-      viewportOrigin.dy + top,
+      base.dx + left,
+      base.dy + top,
       decodedFrameSize.width,
       decodedFrameSize.height,
     );
@@ -61,8 +70,10 @@ class OriginalLoginLayout {
   static const double logicalWidth = 800;
   static const double logicalHeight = 600;
 
-  /// IntroScn.PlayScene: custom library uses WMainImages[83];
-  /// the alternate build uses WChrSelImages[102 - 80] (index 22).
+  /// IntroScn.TLoginScene.PlayScene:
+  /// CUSTOMLIBFILE=1 selects WMainImages[83]; the alternate branch selects
+  /// WChrSelImages[102-80] (=22). Selection is a build/source branch, never
+  /// an automatic substitute when a frame is missing.
   static const OriginalSpriteSpec loginBackgroundCustom = OriginalSpriteSpec(
     id: 'login-background',
     library: OriginalImageLibrary.mainImages,
@@ -79,25 +90,81 @@ class OriginalLoginLayout {
     top: 0,
   );
 
-  /// FState.FormCreate assigns these exact WMainImages indices and positions.
-  /// Frame width/height must come from the corresponding decoded WIL frame.
+  /// FState.FormCreate: login dialog frame 60 is centered using its decoded
+  /// dimensions. Buttons are children of that dialog and use its origin.
+  static const OriginalSpriteSpec loginDialog = OriginalSpriteSpec(
+    id: 'login-dialog',
+    library: OriginalImageLibrary.mainImages,
+    imageIndex: 60,
+    left: 0,
+    top: 0,
+  );
+
+  /// FState.FormCreate exact TDButton offsets. The one-pixel press inset is
+  /// part of the source coordinates for these three buttons; close is not
+  /// inset because its artwork already contains the recessed effect.
   static const List<OriginalSpriteSpec> loginButtons = <OriginalSpriteSpec>[
-    OriginalSpriteSpec(id: 'login-ok', library: OriginalImageLibrary.mainImages, imageIndex: 62, left: 90, top: 558),
-    OriginalSpriteSpec(id: 'login-new-account', library: OriginalImageLibrary.mainImages, imageIndex: 61, left: 447, top: 558),
-    OriginalSpriteSpec(id: 'login-change-password', library: OriginalImageLibrary.mainImages, imageIndex: 53, left: 268, top: 558),
-    OriginalSpriteSpec(id: 'login-close', library: OriginalImageLibrary.mainImages, imageIndex: 64, left: 613, top: 558),
+    OriginalSpriteSpec(
+      id: 'login-new-account',
+      library: OriginalImageLibrary.mainImages,
+      imageIndex: 61,
+      left: 25,
+      top: 207,
+      relativeToLoginDialog: true,
+    ),
+    OriginalSpriteSpec(
+      id: 'login-ok',
+      library: OriginalImageLibrary.mainImages,
+      imageIndex: 62,
+      left: 169,
+      top: 163,
+      relativeToLoginDialog: true,
+    ),
+    OriginalSpriteSpec(
+      id: 'login-change-password',
+      library: OriginalImageLibrary.mainImages,
+      imageIndex: 53,
+      left: 130,
+      top: 207,
+      relativeToLoginDialog: true,
+    ),
+    OriginalSpriteSpec(
+      id: 'login-close',
+      library: OriginalImageLibrary.mainImages,
+      imageIndex: 64,
+      left: 252,
+      top: 28,
+      relativeToLoginDialog: true,
+    ),
   ];
 
-  /// IntroScn.TLoginScene.OpenScene creates these two native text-entry areas.
-  static const List<OriginalInputFieldSpec> loginFields = <OriginalInputFieldSpec>[
-    OriginalInputFieldSpec(id: 'account', left: 255, top: 511, width: 112, height: 19, maxLength: 10),
-    OriginalInputFieldSpec(id: 'password', left: 495, top: 511, width: 112, height: 19, maxLength: 10, password: true),
+  /// IntroScn.TLoginScene.OpenScene: positions are relative to the screen
+  /// center (cx=SCREENWIDTH div 2, cy=SCREENHEIGHT div 2), with 800x600
+  /// logical dimensions. Delphi uses 112x16 edits; account MaxLength=14,
+  /// password MaxLength=10, and both are borderless black with white text.
+  static const List<OriginalInputFieldSpec> loginFields =
+      <OriginalInputFieldSpec>[
+    OriginalInputFieldSpec(
+      id: 'account',
+      left: logicalWidth / 2 - 50,
+      top: logicalHeight / 2 - 42,
+      width: 112,
+      height: 16,
+      maxLength: 14,
+    ),
+    OriginalInputFieldSpec(
+      id: 'password',
+      left: logicalWidth / 2 - 50,
+      top: logicalHeight / 2 - 10,
+      width: 112,
+      height: 16,
+      maxLength: 10,
+      password: true,
+    ),
   ];
 
-  /// FState.FormCreate: character-select backdrop is WMainImages[65], centered
-  /// using the decoded image dimensions. Button positions are relative to the
-  /// centered 800x600 logical viewport.
-  static const OriginalSpriteSpec characterSelectBackground = OriginalSpriteSpec(
+  static const OriginalSpriteSpec characterSelectBackground =
+      OriginalSpriteSpec(
     id: 'character-select-background',
     library: OriginalImageLibrary.mainImages,
     imageIndex: 65,
@@ -105,7 +172,8 @@ class OriginalLoginLayout {
     top: 0,
   );
 
-  static const List<OriginalSpriteSpec> characterSelectButtons = <OriginalSpriteSpec>[
+  static const List<OriginalSpriteSpec> characterSelectButtons =
+      <OriginalSpriteSpec>[
     OriginalSpriteSpec(id: 'character-slot-1', library: OriginalImageLibrary.mainImages, imageIndex: 66, left: 134, top: 424),
     OriginalSpriteSpec(id: 'character-slot-2', library: OriginalImageLibrary.mainImages, imageIndex: 67, left: 602, top: 424),
     OriginalSpriteSpec(id: 'character-start', library: OriginalImageLibrary.mainImages, imageIndex: 68, left: 374, top: 427),
@@ -128,10 +196,8 @@ class OriginalLoginLayout {
   }
 }
 
-/// Mirrors TDControl.InRange: first test the rectangular bounds, then use an
-/// explicit OnInRealArea callback if present; otherwise use the WIL frame's
-/// pixel value (> 0 is clickable) when a decoded pixel mask is available.
-/// If neither callback nor frame mask is available, Delphi falls back to rect.
+/// TDControl.InRange semantics: rectangle first, then the explicit real-area
+/// callback or WIL pixel mask. The hit rectangle is never derived from origin.
 bool originalSpriteHitTest({
   required Rect bounds,
   required Offset point,
