@@ -16,7 +16,6 @@ class AnniversaryWilLibrary {
   });
 
   static const int _paletteOffset = 56;
-  static const int _paletteBytes = 1024;
   static const int _dataStart = 1080;
   static const int _wixTableOffset = 48;
   static const int _maxImages = 100000;
