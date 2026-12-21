@@ -22,11 +22,19 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Test
         run: flutter test
-      - name: Build APK
-        run: flutter build apk --release
-      - name: Upload APK
+      - name: Build debug APK
+        run: flutter build apk --debug
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ybmir2-phase2-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: ybmir2-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+      - name: Build release APK (ARM)
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+      - name: Upload release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ybmir2-release-apks
+          path: build/app/outputs/flutter-apk/app-*-release.apk
           if-no-files-found: error
