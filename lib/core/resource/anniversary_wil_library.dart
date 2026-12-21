@@ -29,6 +29,10 @@ class AnniversaryWilLibrary {
   final Uint32List offsets;
   final Uint32List palette;
 
+  /// Structured log line for the resource diagnostics overlay.
+  String get diagnostic =>
+      'formatBranch=#ILIB/#INDX file=${wilFile.path} frameCount=$imageCount indexCount=${offsets.length}';
+
   static Future<AnniversaryWilLibrary> open({
     required File wilFile,
     required File wixFile,
