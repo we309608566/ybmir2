@@ -9,6 +9,7 @@ import '../debug/debug_switch.dart';
 import '../debug/performance_stat_collector.dart';
 import '../debug/debug_overlay_panel.dart';
 import '../debug/stat_log_dumper.dart';
+import '../manager/game_logger.dart';
 
 /// Flame game host with a fixed-screen HUD and a 20 TPS input/gameplay step.
 class YbMir2Game extends FlameGame with TapCallbacks, DragCallbacks {
@@ -50,24 +51,32 @@ class YbMir2Game extends FlameGame with TapCallbacks, DragCallbacks {
 
   @override
   void update(double dt) {
-    super.update(dt);
-    _logicAccumulator += dt;
-    while (_logicAccumulator >= _logicStepSeconds) {
-      if (DebugSwitch.instance.enableDebugPanel && _statCollector != null) {
-        final watch = Stopwatch()..start();
-        inputManager.tick();
-        inputManager.player?.tick(_logicStepSeconds);
-        watch.stop();
-        _statCollector!.sample(
-          logicTickMs: watch.elapsedMicroseconds / 1000.0,
-          renderMs: sceneRenderer.lastRenderMs,
-        );
-        statLogDumper.tick(_logicStepSeconds, _statCollector!.snapshot);
-      } else {
-        inputManager.tick();
-        inputManager.player?.tick(_logicStepSeconds);
+    try {
+      super.update(dt);
+      _logicAccumulator += dt;
+      while (_logicAccumulator >= _logicStepSeconds) {
+        final watch = DebugSwitch.instance.enableDebugPanel && _statCollector != null
+            ? (Stopwatch()..start())
+            : null;
+        try {
+          inputManager.tick();
+          inputManager.player?.tick(_logicStepSeconds);
+        } catch (error, stackTrace) {
+          GameLogger.instance.error('Gameplay tick failed; this tick was skipped', error, stackTrace);
+        } finally {
+          watch?.stop();
+          _logicAccumulator -= _logicStepSeconds;
+        }
+        if (watch != null) {
+          _statCollector!.sample(
+            logicTickMs: watch.elapsedMicroseconds / 1000.0,
+            renderMs: sceneRenderer.lastRenderMs,
+          );
+          statLogDumper.tick(_logicStepSeconds, _statCollector!.snapshot);
+        }
       }
-      _logicAccumulator -= _logicStepSeconds;
+    } catch (error, stackTrace) {
+      GameLogger.instance.error('Flame update failed; waiting for next frame', error, stackTrace);
     }
   }
 
