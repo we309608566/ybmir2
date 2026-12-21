@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 
 /// Strict reader for the ten-anniversary #ILIB/#INDX WIL/WIX pair.
 ///
@@ -211,4 +212,8 @@ class AnniversaryWilFrame {
   final int hotY;
   final int fileOffset;
   final Uint8List rgba;
+
+  /// Raw WIL hotspot/origin metadata. Rendering decides its placement
+  /// according to the source control's draw convention; hit bounds stay separate.
+  Offset get origin => Offset(hotX.toDouble(), hotY.toDouble());
 }
