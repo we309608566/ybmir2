@@ -187,6 +187,7 @@ class AnniversaryWilLibrary {
         hotY: hotY,
         fileOffset: offset,
         rgba: rgba,
+        transparentColorKey: 0,
       );
     } finally {
       await raf.close();
@@ -203,6 +204,7 @@ class AnniversaryWilFrame {
     required this.hotY,
     required this.fileOffset,
     required this.rgba,
+    this.transparentColorKey = 0,
   });
 
   final int index;
@@ -212,6 +214,8 @@ class AnniversaryWilFrame {
   final int hotY;
   final int fileOffset;
   final Uint8List rgba;
+  /// Palette index / packed pixel value treated as transparent by the decoder.
+  final int transparentColorKey;
 
   /// Raw WIL hotspot/origin metadata. Rendering decides its placement
   /// according to the source control's draw convention; hit bounds stay separate.
