@@ -94,6 +94,39 @@ class SpaceHashGrid {
     return result;
   }
 
+  /// Verifies the bidirectional Actor <-> cell index without mutating it.
+  /// Intended for periodic diagnostics, not the gameplay tick.
+  List<String> debugIntegrityErrors() {
+    final errors = <String>[];
+    var indexedActors = 0;
+    for (final entry in _cells.entries) {
+      for (final actor in entry.value) {
+        indexedActors++;
+        final indexedCell = _actorCells[actor];
+        if (indexedCell != entry.key) {
+          errors.add('Actor ${actor.actorId} cell index mismatch');
+        }
+      }
+      if (entry.value.isEmpty) {
+        errors.add('Spatial hash contains empty cell ${entry.key}');
+      }
+    }
+    if (indexedActors != _actorCells.length) {
+      errors.add('Actor add/remove count mismatch: cells=$indexedActors index=${_actorCells.length}');
+    }
+    for (final entry in _actorCells.entries) {
+      if (!(_cells[entry.value]?.contains(entry.key) ?? false)) {
+        errors.add('Actor ${entry.key.actorId} missing from indexed cell ${entry.value}');
+      }
+    }
+    for (final actor in _lastActiveActors) {
+      if (!_actorCells.containsKey(actor)) {
+        errors.add('Unindexed Actor ${actor.actorId} remains in active set');
+      }
+    }
+    return errors;
+  }
+
   void clear() {
     for (final actor in _actorCells.keys) {
       actor.lowFreqUpdate = false;
