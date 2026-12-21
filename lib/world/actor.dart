@@ -35,6 +35,8 @@ abstract class Actor {
   double attackSpeed;
   double attackCooldownTimer = 0;
   WilFrame? bodyFrame;
+  /// Current absolute WIL frame selected by the animation driver, if known.
+  int? animationFrameIndex;
 
   /// Set by SpaceHashGrid's observer-relative activity refresh.
   bool lowFreqUpdate = false;
