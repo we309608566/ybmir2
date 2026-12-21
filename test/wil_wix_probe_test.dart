@@ -11,8 +11,8 @@ void main() {
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('wil_wix_probe_');
-    wil = File(temp.path + '/Hum.wil');
-    wix = File(temp.path + '/Hum.wix');
+    wil = File('${temp.path}/Hum.wil');
+    wix = File('${temp.path}/Hum.wix');
     final bytes = Uint8List(256);
     bytes.setRange(0, 4, [0x57, 0x49, 0x4c, 0x30]);
     await wil.writeAsBytes(bytes);
@@ -22,42 +22,28 @@ void main() {
     if (await temp.exists()) await temp.delete(recursive: true);
   });
 
-  Future<void> writeIndex(List<List<int>> entries) async {
-    final stride = entries.isEmpty ? 4 : entries.first.length * 4;
-    final bytes = Uint8List(48 + entries.length * stride);
+  Future<void> writeIndex(List<int> offsets) async {
     final title = '#INDX v1.0-WEMADE Entertainment inc.';
+    final bytes = Uint8List(44 + offsets.length * 4);
     bytes.setRange(0, title.length, title.codeUnits);
-    ByteData.sublistView(bytes).setInt32(44, entries.length, Endian.little);
     final data = ByteData.sublistView(bytes);
-    var p = 48;
-    for (final entry in entries) {
-      data.setInt32(p, entry[0], Endian.little);
-      if (entry.length > 1) data.setInt32(p + 4, entry[1], Endian.little);
-      p += stride;
+    for (var i = 0; i < offsets.length; i++) {
+      data.setUint32(44 + i * 4, offsets[i], Endian.little);
     }
     await wix.writeAsBytes(bytes);
   }
 
-  test('detects classic offset-only WIX by exact index length', () async {
-    await writeIndex([[64], [128], [0]]);
+  test('reads little-endian uint32 offsets beginning exactly at byte 44', () async {
+    await writeIndex([64, 128, 0]);
     final result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
     expect(result.status, ProbeStatus.ok);
-    expect(result.layout, WixIndexLayout.offset32);
-    expect(result.entries.map((e) => e.offset), [64, 128, 0]);
-    expect(result.entries.first.size, isNull);
+    expect(result.indexCount, 3);
+    expect(result.offsets, [64, 128, 0]);
+    expect(result.toJson()['layout'], 'uint32-offset-table-at-byte-44');
   });
 
-  test('detects offset plus size WIX variant by exact index length', () async {
-    await writeIndex([[64, 32], [128, 24]]);
-    final result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
-    expect(result.status, ProbeStatus.ok);
-    expect(result.layout, WixIndexLayout.offsetAndSize64);
-    expect(result.entries.first.offset, 64);
-    expect(result.entries.first.size, 32);
-  });
-
-  test('rejects WILI without guessing its index layout', () async {
-    await writeIndex([[64, 32]]);
+  test('rejects WILI without guessing a layout', () async {
+    await writeIndex([64]);
     final bytes = await wil.readAsBytes();
     bytes.setRange(0, 4, [0x57, 0x49, 0x4c, 0x49]);
     await wil.writeAsBytes(bytes);
@@ -66,16 +52,17 @@ void main() {
     expect(result.message, contains('WILI'));
   });
 
-  test('reports corrupt negative size and out-of-range offset', () async {
-    await writeIndex([[64, -1]]);
+  test('rejects partial uint32 entries and offsets outside WIL', () async {
+    await writeIndex([64]);
+    await wix.writeAsBytes([...await wix.readAsBytes(), 0x01]);
     var result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
     expect(result.status, ProbeStatus.indexCorrupt);
-    await writeIndex([[999, 2]]);
+    await writeIndex([0x1000]);
     result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
     expect(result.status, ProbeStatus.indexCorrupt);
   });
 
-  test('reports missing WIX as a degradable missing-file status', () async {
+  test('reports missing WIX as a missing-pair status', () async {
     final result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
     expect(result.status, ProbeStatus.fileMissing);
     expect(result.message, contains('WIX'));
