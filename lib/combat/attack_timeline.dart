@@ -7,8 +7,10 @@ enum AttackActionKind { normal, heavy, strong, fireReady, spell }
 class AttackActionTiming {
   const AttackActionTiming({required this.startFrame, required this.activeFrames, required this.skipFrames, required this.frameMilliseconds});
   final int startFrame, activeFrames, skipFrames, frameMilliseconds;
-  int get totalFrames => activeFrames + skipFrames;
-  double get totalSeconds => totalFrames * frameMilliseconds / 1000.0;
+  /// Skip is the per-direction frame stride padding, not displayed frames.
+  int get directionStride => activeFrames + skipFrames;
+  int get totalFrames => activeFrames;
+  double get totalSeconds => activeFrames * frameMilliseconds / 1000.0;
 }
 
 class AttackTimelineConfig {
@@ -95,7 +97,8 @@ class AttackTimeline {
   }
   void _emitFrame(Actor actor, int frame) {
     _lastFrame = frame;
-    final absoluteFrame = _timing!.startFrame + frame;
+    // Delphi Actor.pas: start + Dir * (frame + skip) + currentFrame.
+    final absoluteFrame = _timing!.startFrame + actor.dir.index * _timing!.directionStride + frame;
     actor.animationFrameIndex = absoluteFrame;
     try { onFrame?.call(actor, absoluteFrame); }
     catch (error, stack) { GameLogger.instance.error('Attack frame callback failed', error, stack); }
