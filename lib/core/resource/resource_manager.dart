@@ -29,7 +29,7 @@ class ResourceManager {
       Map.unmodifiable(_loginLibraries);
 
   String pathFor(ResourceKind kind, String relativePath) {
-    final normalized = relativePath.replaceAll('\\\\', '/');
+    final normalized = relativePath.replaceAll(String.fromCharCode(92), '/');
     if (normalized.startsWith('/') || normalized.split('/').contains('..')) {
       throw ArgumentError.value(relativePath, 'relativePath',
           'Path traversal is not allowed');
@@ -160,7 +160,7 @@ class ResourceManager {
   }
 
   Future<AnniversaryWilFrame?> decodeWilFrame(String relativeWilPath, int frameIndex) async {
-    final key = relativeWilPath.replaceAll('\\\\', '/');
+    final key = relativeWilPath.replaceAll(String.fromCharCode(92), '/');
     final library = _wilLibraries[key];
     if (library == null) {
       diagnostics.add('WIL_LIBRARY_NOT_OPEN path=$key index=$frameIndex');
