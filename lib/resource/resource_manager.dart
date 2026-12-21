@@ -60,7 +60,7 @@ class ResourceManager {
 
   /// Register verified indices. Unknown game-specific frame numbers are not guessed.
   void registerBeachPreloadFrames(String wilPath, Iterable<int> frameIndices) {
-    final key = wilPath.split(RegExp(r'[/\\\\]')).last.toLowerCase();
+    final key = wilPath.replaceAll(r'\', '/').split('/').last.toLowerCase();
     final unique = <int>{};
     for (final index in frameIndices) {
       if (index >= 0) unique.add(index);
