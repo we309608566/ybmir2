@@ -14,7 +14,7 @@ class OriginalSpriteSpec {
   const OriginalSpriteSpec({
     required this.id,
     required this.library,
-    required this.imageIndex,
+    required this.frameIndex,
     required this.left,
     required this.top,
     this.relativeToLoginDialog = false,
@@ -22,7 +22,7 @@ class OriginalSpriteSpec {
 
   final String id;
   final OriginalImageLibrary library;
-  final int imageIndex;
+  final int frameIndex;
   final double left;
   final double top;
   final bool relativeToLoginDialog;
@@ -77,7 +77,7 @@ class OriginalLoginLayout {
   static const OriginalSpriteSpec loginBackgroundCustom = OriginalSpriteSpec(
     id: 'login-background',
     library: OriginalImageLibrary.mainImages,
-    imageIndex: 83,
+    frameIndex: 83,
     left: 0,
     top: 0,
   );
@@ -91,7 +91,7 @@ class OriginalLoginLayout {
   static const OriginalSpriteSpec loginBackgroundAlternate = OriginalSpriteSpec(
     id: 'login-background',
     library: OriginalImageLibrary.characterSelectionImages,
-    imageIndex: 22,
+    frameIndex: 22,
     left: 0,
     top: 0,
   );
@@ -101,7 +101,7 @@ class OriginalLoginLayout {
   static const OriginalSpriteSpec loginDialog = OriginalSpriteSpec(
     id: 'login-dialog',
     library: OriginalImageLibrary.mainImages,
-    imageIndex: 60,
+    frameIndex: 60,
     left: 0,
     top: 0,
   );
@@ -113,7 +113,7 @@ class OriginalLoginLayout {
     OriginalSpriteSpec(
       id: 'login-new-account',
       library: OriginalImageLibrary.mainImages,
-      imageIndex: 61,
+      frameIndex: 61,
       left: 25,
       top: 207,
       relativeToLoginDialog: true,
@@ -121,7 +121,7 @@ class OriginalLoginLayout {
     OriginalSpriteSpec(
       id: 'login-ok',
       library: OriginalImageLibrary.mainImages,
-      imageIndex: 62,
+      frameIndex: 62,
       left: 169,
       top: 163,
       relativeToLoginDialog: true,
@@ -129,7 +129,7 @@ class OriginalLoginLayout {
     OriginalSpriteSpec(
       id: 'login-change-password',
       library: OriginalImageLibrary.mainImages,
-      imageIndex: 53,
+      frameIndex: 53,
       left: 130,
       top: 207,
       relativeToLoginDialog: true,
@@ -137,7 +137,7 @@ class OriginalLoginLayout {
     OriginalSpriteSpec(
       id: 'login-close',
       library: OriginalImageLibrary.mainImages,
-      imageIndex: 64,
+      frameIndex: 64,
       left: 252,
       top: 28,
       relativeToLoginDialog: true,
@@ -173,19 +173,19 @@ class OriginalLoginLayout {
       OriginalSpriteSpec(
     id: 'character-select-background',
     library: OriginalImageLibrary.mainImages,
-    imageIndex: 65,
+    frameIndex: 65,
     left: 0,
     top: 0,
   );
 
   static const List<OriginalSpriteSpec> characterSelectButtons =
       <OriginalSpriteSpec>[
-    OriginalSpriteSpec(id: 'character-slot-1', library: OriginalImageLibrary.mainImages, imageIndex: 66, left: 134, top: 424),
-    OriginalSpriteSpec(id: 'character-slot-2', library: OriginalImageLibrary.mainImages, imageIndex: 67, left: 602, top: 424),
-    OriginalSpriteSpec(id: 'character-start', library: OriginalImageLibrary.mainImages, imageIndex: 68, left: 374, top: 427),
-    OriginalSpriteSpec(id: 'character-create', library: OriginalImageLibrary.mainImages, imageIndex: 69, left: 349, top: 467),
-    OriginalSpriteSpec(id: 'character-delete', library: OriginalImageLibrary.mainImages, imageIndex: 70, left: 349, top: 505),
-    OriginalSpriteSpec(id: 'character-exit', library: OriginalImageLibrary.mainImages, imageIndex: 72, left: 349, top: 543),
+    OriginalSpriteSpec(id: 'character-slot-1', library: OriginalImageLibrary.mainImages, frameIndex: 66, left: 134, top: 424),
+    OriginalSpriteSpec(id: 'character-slot-2', library: OriginalImageLibrary.mainImages, frameIndex: 67, left: 602, top: 424),
+    OriginalSpriteSpec(id: 'character-start', library: OriginalImageLibrary.mainImages, frameIndex: 68, left: 374, top: 427),
+    OriginalSpriteSpec(id: 'character-create', library: OriginalImageLibrary.mainImages, frameIndex: 69, left: 349, top: 467),
+    OriginalSpriteSpec(id: 'character-delete', library: OriginalImageLibrary.mainImages, frameIndex: 70, left: 349, top: 505),
+    OriginalSpriteSpec(id: 'character-exit', library: OriginalImageLibrary.mainImages, frameIndex: 72, left: 349, top: 543),
   ];
 
   static Offset centeredViewportOrigin(Size viewportSize) => Offset(
