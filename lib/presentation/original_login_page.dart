@@ -9,6 +9,7 @@ import '../core/bus/message_bus.dart';
 import '../common/game_const.dart';
 import '../core/resource/anniversary_wil_library.dart';
 import '../core/resource/resource_manager.dart';
+import '../platform/native_bridge.dart';
 import 'original_login_layout.dart';
 
 /// Original Delphi login scene. All images are decoded before the first paint;
@@ -357,6 +358,6 @@ class _OriginalLoginPainter extends CustomPainter {
 class NativeBridgeLog {
   static Future<void> write(String line) async {
     // NativeBridge.writeLog is imported lazily through the platform adapter.
-    await _writeNativeLog(line);
+    await NativeBridge.writeLog(line);
   }
 }
