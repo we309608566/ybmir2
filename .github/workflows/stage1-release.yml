@@ -70,7 +70,7 @@ jobs:
               if not path.exists():
                   continue
               source = path.read_text()
-              updated = source.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+              updated = source.replace("mavenCentral()", mirror + chr(10) + "        mavenCentral()")
               if updated != source:
                   path.write_text(updated)
                   changed += 1
