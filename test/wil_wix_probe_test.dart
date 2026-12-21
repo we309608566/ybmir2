@@ -21,20 +21,17 @@ void main() {
   });
 
   Future<void> writePair({required bool versioned, required List<int> offsets}) async {
-    const wilLength = 4096;
-    final wilBytes = Uint8List(wilLength);
+    final wilBytes = Uint8List(4096);
     _writeShortString(wilBytes, 0, 'WEMADE Entertainment inc.');
     final wilData = ByteData.sublistView(wilBytes);
     wilData.setInt32(41, offsets.length, Endian.little);
     wilData.setInt32(45, 256, Endian.little);
     wilData.setInt32(49, 256, Endian.little);
     wilData.setInt32(53, versioned ? 1 : 0, Endian.little);
-    final paletteOffset = versioned ? 57 : 53;
-    // Each non-empty fixture frame has enough bytes for the Delphi frame header.
     for (final offset in offsets.where((value) => value != 0)) {
       if (offset >= 0 && offset + 12 <= wilBytes.length) {
-        ByteData.sublistView(wilBytes).setInt16(offset, 1, Endian.little);
-        ByteData.sublistView(wilBytes).setInt16(offset + 2, 1, Endian.little);
+        wilData.setInt16(offset, 1, Endian.little);
+        wilData.setInt16(offset + 2, 1, Endian.little);
       }
     }
     await wil.writeAsBytes(wilBytes);
@@ -78,7 +75,8 @@ void main() {
   });
 
   test('rejects truncated indexes and offsets outside the paired WIL', () async {
-    await wix.writeAsBytes([...await wix.readAsBytes(), 0x01]);
+    final bytes = await wix.readAsBytes();
+    await wix.writeAsBytes(bytes.sublist(0, bytes.length - 1));
     var result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
     expect(result.status, ProbeStatus.indexCorrupt);
     await writePair(versioned: true, offsets: [0x7000, 1200, 0]);
