@@ -1,5 +1,4 @@
 import 'package:flame/events.dart';
-import 'dart:developer' as developer;
 import 'package:flame/game.dart' hide Vector2;
 import 'package:vector_math/vector_math_64.dart';
 
