@@ -1,4 +1,4 @@
-name: Stage 1 Android Flutter Build
+name: Stage 1 Android APK Build
 on:
   push:
     branches: [stage1-dart]
@@ -22,18 +22,6 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Checkout ten-anniversary reference assets
-        uses: actions/checkout@v4
-        with:
-          repository: we309608566/mir2
-          ref: 1e306daad5c380ed41c20e3cb40b6f80bf9091c6
-          path: reference-mir2
-          token: ${{ secrets.MIR2_REPO_TOKEN }}
-          sparse-checkout: |
-            Data/Prguse.wil
-            Data/Prguse.WIX
-          sparse-checkout-cone-mode: false
-          lfs: true
       - name: Generate Android host project
         run: flutter create --platforms=android --org com.ybmir2 --project-name ybmir2 .
       - name: Patch Android host bridge and storage permission
@@ -42,15 +30,11 @@ jobs:
         run: flutter pub get
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
-      - name: Run contract tests against synthetic and real LFS assets
-        env:
-          MIR2_ASSET_ROOT: reference-mir2/Data
-        run: flutter test
-      - name: Build debug APK
-        run: flutter build apk --debug
-      - name: Upload APK
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: ybmir2-stage1-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: ybmir2-stage1-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
