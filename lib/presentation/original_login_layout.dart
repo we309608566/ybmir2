@@ -82,6 +82,12 @@ class OriginalLoginLayout {
     top: 0,
   );
 
+  /// Share.pas sets CUSTOMLIBFILE=0 in the referenced Delphi revision, so this
+  /// is the active login background for the official Data/Prguse + Data/ChrSel
+  /// resource configuration. The custom branch remains explicit and opt-in.
+  static const bool customLibraryFileEnabled = false;
+  static const OriginalSpriteSpec loginBackground = loginBackgroundAlternate;
+
   static const OriginalSpriteSpec loginBackgroundAlternate = OriginalSpriteSpec(
     id: 'login-background',
     library: OriginalImageLibrary.characterSelectionImages,
