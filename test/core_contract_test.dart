@@ -40,7 +40,7 @@ void main() {
   });
 
   test('Mock datasource only accepts documented test credentials', () async {
-    const source = MockServerDataSource();
+    final source = MockServerDataSource();
     expect((await source.checkAccount('test', '123456')).ok, isTrue);
     expect((await source.checkAccount('test', 'wrong')).ok, isFalse);
     expect((await source.getRoleList(1)).single.name, 'TestWarrior');
