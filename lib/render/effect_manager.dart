@@ -4,46 +4,77 @@ import 'package:flame/components.dart';
 
 import 'renderable_entity.dart';
 
-/// A time-limited render entity. Lifetime and dt are expressed in seconds.
+/// Pooled render entity. The position provider supports a moving host Actor.
 class TimedEffect extends Component implements RenderableEntity {
   TimedEffect({
-    required this.texture,
-    required this.sourceRect,
-    required this.worldPosition,
-    required this.renderSize,
+    required ui.Image texture,
+    required ui.Rect sourceRect,
+    required ui.Offset worldPosition,
+    required ui.Offset renderSize,
     required double lifetimeSeconds,
-    this.renderOrderBias = 0,
-    this.blendMode = ui.BlendMode.srcOver,
-    this.rotation = 0,
-    this.anchor = ui.Offset.zero,
-  }) : _remainingSeconds = lifetimeSeconds {
+    int renderOrderBias = 0,
+    ui.BlendMode blendMode = ui.BlendMode.srcOver,
+    double rotation = 0,
+    ui.Offset anchor = ui.Offset.zero,
+    ui.Offset Function()? positionProvider,
+    void Function()? onExpired,
+  }) : _worldPosition = worldPosition {
+    reset(texture: texture, sourceRect: sourceRect, worldPosition: worldPosition,
+      renderSize: renderSize, lifetimeSeconds: lifetimeSeconds,
+      renderOrderBias: renderOrderBias, blendMode: blendMode, rotation: rotation,
+      anchor: anchor, positionProvider: positionProvider, onExpired: onExpired);
+  }
+
+  late ui.Image texture;
+  late ui.Rect sourceRect;
+  ui.Offset _worldPosition;
+  late ui.Offset renderSize;
+  late int renderOrderBias;
+  late ui.BlendMode blendMode;
+  late double rotation;
+  late ui.Offset anchor;
+  ui.Offset Function()? positionProvider;
+  void Function()? _onExpired;
+  double _remainingSeconds = 0;
+  bool _expired = false;
+  bool _expiryNotified = false;
+
+  @override
+  ui.Offset get worldPosition => positionProvider?.call() ?? _worldPosition;
+  double get remainingSeconds => _remainingSeconds;
+  bool get isExpired => _expired;
+
+  /// Reset an expired instance before returning it to the active component tree.
+  void reset({
+    required ui.Image texture,
+    required ui.Rect sourceRect,
+    required ui.Offset worldPosition,
+    required ui.Offset renderSize,
+    required double lifetimeSeconds,
+    int renderOrderBias = 0,
+    ui.BlendMode blendMode = ui.BlendMode.srcOver,
+    double rotation = 0,
+    ui.Offset anchor = ui.Offset.zero,
+    ui.Offset Function()? positionProvider,
+    void Function()? onExpired,
+  }) {
     if (!lifetimeSeconds.isFinite || lifetimeSeconds <= 0) {
       throw ArgumentError.value(lifetimeSeconds, 'lifetimeSeconds');
     }
+    this.texture = texture;
+    this.sourceRect = sourceRect;
+    _worldPosition = worldPosition;
+    this.renderSize = renderSize;
+    this.renderOrderBias = renderOrderBias;
+    this.blendMode = blendMode;
+    this.rotation = rotation;
+    this.anchor = anchor;
+    this.positionProvider = positionProvider;
+    _onExpired = onExpired;
+    _remainingSeconds = lifetimeSeconds;
+    _expired = false;
+    _expiryNotified = false;
   }
-
-  @override
-  final ui.Image texture;
-  @override
-  final ui.Rect sourceRect;
-  @override
-  final ui.Offset worldPosition;
-  @override
-  final ui.Offset renderSize;
-  @override
-  final int renderOrderBias;
-  @override
-  final ui.BlendMode blendMode;
-  @override
-  final double rotation;
-  @override
-  final ui.Offset anchor;
-
-  double _remainingSeconds;
-  bool _expired = false;
-
-  double get remainingSeconds => _remainingSeconds;
-  bool get isExpired => _expired;
 
   @override
   RenderLayer get renderLayer => RenderLayer.effect;
@@ -58,24 +89,57 @@ class TimedEffect extends Component implements RenderableEntity {
   void update(double dt) {
     super.update(dt);
     if (_expired) return;
-    if (!dt.isFinite || dt < 0) {
-      throw ArgumentError.value(dt, 'dt', 'must be finite and >= 0 seconds');
-    }
+    if (!dt.isFinite || dt < 0) return;
     _remainingSeconds -= dt;
     if (_remainingSeconds <= 0) {
       _remainingSeconds = 0;
       _expired = true;
+      if (!_expiryNotified) {
+        _expiryNotified = true;
+        _onExpired?.call();
+      }
       removeFromParent();
     }
   }
 }
 
-/// Flame-owned effect lifecycle. Adding/removing effects follows Component
-/// lifecycle; [collectVisible] exposes the active renderables to SceneRenderer.
+/// Owns a reusable effect pool; expired effects release their frame references.
 class EffectManager extends Component {
   final List<TimedEffect> _effects = <TimedEffect>[];
+  final List<TimedEffect> _pool = <TimedEffect>[];
 
   int get effectCount => _effects.length;
+  int get pooledEffectCount => _pool.length;
+
+  TimedEffect obtainEffect({
+    required ui.Image texture,
+    required ui.Rect sourceRect,
+    required ui.Offset worldPosition,
+    required ui.Offset renderSize,
+    required double lifetimeSeconds,
+    int renderOrderBias = 0,
+    ui.BlendMode blendMode = ui.BlendMode.srcOver,
+    double rotation = 0,
+    ui.Offset anchor = ui.Offset.zero,
+    ui.Offset Function()? positionProvider,
+    void Function()? onExpired,
+  }) {
+    late final TimedEffect effect;
+    if (_pool.isNotEmpty) {
+      effect = _pool.removeLast();
+      effect.reset(texture: texture, sourceRect: sourceRect, worldPosition: worldPosition,
+        renderSize: renderSize, lifetimeSeconds: lifetimeSeconds,
+        renderOrderBias: renderOrderBias, blendMode: blendMode, rotation: rotation,
+        anchor: anchor, positionProvider: positionProvider, onExpired: onExpired);
+    } else {
+      effect = TimedEffect(texture: texture, sourceRect: sourceRect, worldPosition: worldPosition,
+        renderSize: renderSize, lifetimeSeconds: lifetimeSeconds,
+        renderOrderBias: renderOrderBias, blendMode: blendMode, rotation: rotation,
+        anchor: anchor, positionProvider: positionProvider, onExpired: onExpired);
+    }
+    addEffect(effect);
+    return effect;
+  }
 
   void addEffect(TimedEffect effect) {
     _effects.add(effect);
@@ -86,18 +150,24 @@ class EffectManager extends Component {
     for (final effect in _effects) {
       if (effect.isVisible) output.add(effect);
     }
-    _effects.removeWhere((effect) => effect.isExpired);
   }
 
   @override
   void update(double dt) {
     super.update(dt);
-    _effects.removeWhere((effect) => effect.isExpired);
+    for (var i = _effects.length - 1; i >= 0; i--) {
+      final effect = _effects[i];
+      if (effect.isExpired) {
+        _effects.removeAt(i);
+        _pool.add(effect);
+      }
+    }
   }
 
   @override
   void onRemove() {
     _effects.clear();
+    _pool.clear();
     super.onRemove();
   }
 }
