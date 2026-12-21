@@ -45,6 +45,7 @@ class AttackTimeline {
 
   bool start(Actor actor, AttackActionKind kind) {
     // A new request on the same actor interrupts its previous timeline, even while cooldown is active.
+    if (actor.state.isDead) return false;
     if (!actor.canAttack() && !identical(_actor, actor)) return false;
     final timing = timings[kind];
     if (timing.totalFrames <= 0 || timing.frameMilliseconds <= 0) {
@@ -84,5 +85,11 @@ class AttackTimeline {
     if (clearActorState) _actor?.state.setActive(ActorStatus.attack, false);
     _actor = null; _timing = null; _elapsed = 0; _lastFrame = -1; _generation++;
   }
-  void _emitFrame(Actor actor, int frame) { _lastFrame = frame; onFrame?.call(actor, _timing!.startFrame + frame); }
+  void _emitFrame(Actor actor, int frame) {
+    _lastFrame = frame;
+    final absoluteFrame = _timing!.startFrame + frame;
+    actor.animationFrameIndex = absoluteFrame;
+    try { onFrame?.call(actor, absoluteFrame); }
+    catch (error, stack) { GameLogger.instance.error('Attack frame callback failed', error, stack); }
+  }
 }
