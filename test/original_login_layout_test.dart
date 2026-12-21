@@ -6,10 +6,10 @@ import 'package:ybmir2/presentation/original_login_layout.dart';
 void main() {
   group('Delphi original login layout', () {
     test('uses the source-defined login image indices and button positions', () {
-      expect(OriginalLoginLayout.loginBackgroundCustom.imageIndex, 83);
-      expect(OriginalLoginLayout.loginBackgroundAlternate.imageIndex, 22);
+      expect(OriginalLoginLayout.loginBackgroundCustom.frameIndex, 83);
+      expect(OriginalLoginLayout.loginBackgroundAlternate.frameIndex, 22);
       expect(
-        OriginalLoginLayout.loginButtons.map((button) => [button.imageIndex, button.left, button.top]).toList(),
+        OriginalLoginLayout.loginButtons.map((button) => [button.frameIndex, button.left, button.top]).toList(),
         [
           [62, 90, 558],
           [61, 447, 558],
@@ -75,7 +75,7 @@ void main() {
 
     test('character selection buttons use Delphi image indices and coordinates', () {
       expect(
-        OriginalLoginLayout.characterSelectButtons.map((button) => [button.imageIndex, button.left, button.top]).toList(),
+        OriginalLoginLayout.characterSelectButtons.map((button) => [button.frameIndex, button.left, button.top]).toList(),
         [
           [66, 134, 424],
           [67, 602, 424],
