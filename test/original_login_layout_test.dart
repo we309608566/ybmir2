@@ -67,9 +67,33 @@ void main() {
           const Size(80, 24),
           viewportOrigin: const Offset(100, 50),
           loginDialogOrigin: const Offset(300, 200),
+          spriteOrigin: const Offset(7, 3),
         ),
-        const Rect.fromLTWH(325, 407, 80, 24),
+        const Rect.fromLTWH(318, 404, 80, 24),
       );
+    });
+
+    test('aligns rendered button bounds and hit bounds when frame origin is non-zero', () {
+      const spec = OriginalSpriteSpec(
+        id: 'origin-offset-button',
+        library: OriginalImageLibrary.mainImages,
+        frameIndex: 62,
+        left: 169,
+        top: 163,
+        relativeToLoginDialog: true,
+      );
+      final visualRect = spec.rectFor(
+        const Size(90, 28),
+        loginDialogOrigin: const Offset(112, 80),
+        spriteOrigin: const Offset(11, 6),
+      );
+      final pointer = visualRect.topLeft + const Offset(4, 4);
+      expect(visualRect, const Rect.fromLTWH(270, 237, 90, 28));
+      expect(originalSpriteHitTest(bounds: visualRect, point: pointer), isTrue);
+      expect(originalSpriteHitTest(
+        bounds: const Rect.fromLTWH(281, 243, 90, 28),
+        point: pointer,
+      ), isFalse);
     });
 
     test('supports rectangular bounds and explicit alpha-mask hit testing', () {
