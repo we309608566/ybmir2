@@ -79,7 +79,7 @@ Future<WilWixProbeReport> probeWilWix({required String wilPath, String? wixPath}
 
   final countBytes = await _readRange(wix, wixCountOffset, 4);
   final count = ByteData.sublistView(countBytes).getInt32(0, Endian.little);
-  if (count < 0 || count > maxIndexCount) {
+  if (count <= 0 || count > maxIndexCount) {
     return _report(ProbeStatus.indexCorrupt, wilPath, wxPath, 'indexCorrupt: indexCount 非法 ($count)',
       wilLength: wilLength, wixLength: wixLength, magic: magic, header: header, count: count);
   }
