@@ -182,7 +182,7 @@ class PermissionManager {
           final lower = path.toLowerCase();
           final matches = requestedRelative == null
               ? lower.split('/').last == requestedBase
-              : lower.endsWith('/$requestedRelative') || lower.endsWith('/$requestedBase');
+              : lower.endsWith('/$requestedRelative');
           if (matches) {
             GameLogger.instance.info(
                 'Resource found: $requestedName -> $path (searched: ${searched.join(', ')})');
