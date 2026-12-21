@@ -199,6 +199,9 @@ class PermissionManager {
     return null;
   }
 
+  Future<String?> findAudioFile(String fileName) =>
+      findResourceFile(fileName, searchDirectories: const <String>['wav']);
+
   static bool _isAbsolutePath(String path) =>
       path.startsWith('/') || RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
 
