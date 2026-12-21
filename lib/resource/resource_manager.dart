@@ -338,9 +338,6 @@ class ResourceManager {
     onPreloadProgress?.call(1, '资源子目录索引预热完成');
   }
 
-  String _resolveAgainstGameRoot(String path) {
-    return PermissionManager.instance.resolveGamePath(path);
-  }
   static String _frameKey(String path, int index) => '$path#$index';
   static String _fileName(String path) => path.split(RegExp(r'[/\\]')).last;
 
