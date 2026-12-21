@@ -50,6 +50,10 @@ class AttackTimeline {
     if (timing.totalFrames <= 0 || timing.frameMilliseconds <= 0) {
       GameLogger.instance.warn('Invalid attack timing: $kind'); return false;
     }
+    final previousActor = _actor;
+    if (previousActor != null && !identical(previousActor, actor)) {
+      previousActor.state.setActive(ActorStatus.attack, false);
+    }
     _generation++;
     _actor = actor; _timing = timing; _elapsed = 0; _lastFrame = -1;
     _impactFired = false; _effectFired = false;
@@ -64,7 +68,7 @@ class AttackTimeline {
     final actor = _actor, timing = _timing;
     if (actor == null || timing == null) return;
     _elapsed += dt;
-    final frame = (_elapsed * 1000 / timing.frameMilliseconds).floor().clamp(0, timing.totalFrames - 1);
+    final frame = (_elapsed * 1000 / timing.frameMilliseconds).floor().clamp(0, timing.totalFrames - 1).toInt();
     if (frame != _lastFrame) _emitFrame(actor, frame);
     final impact = config.impactFrameIndex;
     if (!_impactFired && impact != null && frame >= impact) { _impactFired = true; onImpact?.call(actor); }
