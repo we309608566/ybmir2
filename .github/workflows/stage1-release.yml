@@ -56,6 +56,34 @@ jobs:
           echo "ChrSel.wil size and SHA256 verified"
       - name: Generate Android host project
         run: flutter create --platforms=android --org com.ybmir2 --project-name ybmir2 .
+      - name: Configure Maven Central mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+          settings = Path("android/settings.gradle.kts")
+          text = settings.read_text()
+          pattern = r"(pluginManagement\\s*\\{.*?repositories\\s*\\{)"
+          updated, count = re.subn(pattern, lambda m: m.group(1) + "\\n        " + mirror, text, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not locate pluginManagement.repositories in android/settings.gradle.kts")
+          settings.write_text(updated)
+
+          root_build = Path("android/build.gradle.kts")
+          if root_build.exists():
+              text = root_build.read_text()
+              if mirror not in text:
+                  pattern = r"(allprojects\\s*\\{.*?repositories\\s*\\{)"
+                  updated, count = re.subn(pattern, lambda m: m.group(1) + "\\n        " + mirror, text, count=1, flags=re.S)
+                  if count:
+                      root_build.write_text(updated)
+          print("Configured Google-hosted Maven Central mirror for Android plugin and project dependencies.")
+          PY
+      - uses: gradle/actions/setup-gradle@v6
       - name: Patch Android host bridge and storage permission
         run: python tool/patch_android_host.py
       - name: Resolve packages
