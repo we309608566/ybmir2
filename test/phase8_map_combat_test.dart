@@ -22,8 +22,22 @@ void main() {
     expect(map.canWalkCell(1, 0), isFalse); expect(map.canWalkCell(0, 1), isFalse);
   });
 
+  test('known 14 and 20 byte MAP cell variants are recognized', () {
+    final map14 = Uint8List(52 + 4 * 14);
+    final d14 = ByteData.sublistView(map14);
+    d14.setUint16(0, 2, Endian.little); d14.setUint16(2, 2, Endian.little);
+    expect(MapDataLoader.parseBytesForTesting(map14)!.cellStride, 14);
+    final map20 = Uint8List(52 + 4 * 20);
+    final d20 = ByteData.sublistView(map20);
+    d20.setUint16(0, 2, Endian.little); d20.setUint16(2, 2, Endian.little);
+    expect(MapDataLoader.parseBytesForTesting(map20)!.cellStride, 20);
+  });
+
   test('unknown MAP cell-size variant is rejected', () {
-    expect(MapDataLoader.parseBytesForTesting(Uint8List(52 + 4 * 13)), isNull);
+    final bytes = Uint8List(52 + 4 * 13);
+    final data = ByteData.sublistView(bytes);
+    data.setUint16(0, 2, Endian.little); data.setUint16(2, 2, Endian.little);
+    expect(MapDataLoader.parseBytesForTesting(bytes), isNull);
   });
 
   test('64px collision checker uses direct cell lookup and rejects out of bounds', () {
