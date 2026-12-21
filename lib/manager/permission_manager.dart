@@ -160,7 +160,7 @@ class PermissionManager {
       throw ArgumentError.value(searchDirectories, 'searchDirectories',
           'only data/map/wav/server are allowed');
     }
-    final normalized = requestedName.replaceAll('\\\\', '/');
+    final normalized = requestedName.replaceAll(r'\', '/');
     if (normalized.startsWith('/') ||
         normalized.split('/').any((part) => part == '..')) {
       throw ArgumentError.value(requestedName, 'requestedName',
@@ -178,7 +178,7 @@ class PermissionManager {
       try {
         await for (final entity in directory.list(recursive: true, followLinks: false)) {
           if (entity is! File) continue;
-          final path = entity.path.replaceAll('\\\\', '/');
+          final path = entity.path.replaceAll(r'\', '/');
           final lower = path.toLowerCase();
           final matches = requestedRelative == null
               ? lower.split('/').last == requestedBase
