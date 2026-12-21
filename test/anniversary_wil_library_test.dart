@@ -75,6 +75,41 @@ void main() {
     expect(frame.rgba.sublist(12, 16), [40, 50, 60, 255]);
   });
 
+
+  test('matches anniversary reader RGB565 expansion and 12-byte frame header', () async {
+    const offset = 1088;
+    final data = Uint8List(offset + 16);
+    data.setRange(0, 5, '#ILIB'.codeUnits);
+    final d = ByteData.sublistView(data);
+    d.setInt32(40, 0, Endian.little); // btVersion 0 uses a 12-byte record header.
+    d.setInt32(44, 1, Endian.little);
+    d.setInt32(48, 257, Endian.little); // 16-bit pixel branch.
+    d.setInt32(52, 1024, Endian.little);
+    d.setInt16(offset, 1, Endian.little);
+    d.setInt16(offset + 2, 1, Endian.little);
+    d.setInt16(offset + 4, -2, Endian.little);
+    d.setInt16(offset + 6, 3, Endian.little);
+    // Two reserved bytes complete the 12-byte frame header; green RGB565 follows.
+    data[offset + 12] = 0xe0;
+    data[offset + 13] = 0x07;
+    await wil.writeAsBytes(data);
+
+    final index = Uint8List(52);
+    index.setRange(0, 5, '#INDX'.codeUnits);
+    final ix = ByteData.sublistView(index);
+    ix.setInt32(44, 1, Endian.little);
+    ix.setUint32(48, offset, Endian.little);
+    await wix.writeAsBytes(index);
+
+    final library = await AnniversaryWilLibrary.open(wilFile: wil, wixFile: wix);
+    expect(library.btVersion, 0);
+    final frame = await library.decodeFrame(0);
+    expect(frame, isNotNull);
+    expect(frame!.hotX, -2);
+    expect(frame.hotY, 3);
+    expect(frame.rgba, [0, 255, 0, 255]);
+  });
+
   test('rejects WIX/WIL count mismatch', () async {
     await writePair();
     final bytes = await wix.readAsBytes();
