@@ -39,7 +39,7 @@ class PerformanceStatCollector {
   })  : _spaceGrid = spaceGrid,
         _sceneRenderer = sceneRenderer,
         _resources = resources ?? ResourceManager.instance,
-        _smoothing = smoothing.clamp(0.01, 1.0);
+        _smoothing = smoothing.clamp(0.01, 1.0).toDouble();
 
   final SpaceHashGrid? Function() _spaceGrid;
   final SceneRenderer? Function() _sceneRenderer;
