@@ -72,10 +72,10 @@ class ResourceManager {
   Future<WilFile?> loadWilFile(String wilPath) async {
     late final String path;
     try {
-      final found = await PermissionManager.instance.findResourceFile(
-        wilPath,
-        searchDirectories: const <String>['data', 'map', 'server'],
-      );
+      final isHum = _fileName(wilPath).toLowerCase() == 'hum.wil';
+      // Hum character sprites and their WIX index must be paired under data/ only.
+      final searchDirectories = isHum ? const <String>['data'] : const <String>['data', 'map', 'server'];
+      final found = await PermissionManager.instance.findResourceFile(wilPath, searchDirectories: searchDirectories);
       if (found == null) return null;
       path = found;
     } catch (error, stackTrace) {
@@ -102,7 +102,7 @@ class ResourceManager {
     try {
       final data = await Isolate.run<Map<String, Object?>>(() => _readWilMetadata(path));
       if (data['ok'] != true) {
-        GameLogger.instance.error('WIL metadata rejected: $path (${data['error'] ?? 'unknown format'})');
+        GameLogger.instance.error('WIL metadata rejected: $path; reason=${data['error'] ?? 'unknown format'}; diagnostics=${data['diagnostic'] ?? 'unavailable'}');
         return null;
       }
       final offsets = (data['offsets'] as List<Object?>).cast<int>().toList(growable: false);
@@ -353,48 +353,43 @@ class ResourceManager {
   }
 }
 
-/// Parses supported classic Delphi WIL and MirGo #ILIB variants on a worker.
+/// Parses the Delphi WIL/WIX layout on a worker isolate. Unknown signatures
+/// are diagnosed and rejected; no guessed layout is attempted.
 Map<String, Object?> _readWilMetadata(String requestedPath) {
   RandomAccessFile? wil;
   RandomAccessFile? wix;
+  String diagnostic = 'requested=$requestedPath';
+  Map<String, Object?> fail(String reason) => <String, Object?>{'ok': false, 'error': reason, 'diagnostic': diagnostic};
+  String hex(Uint8List bytes) => bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
   try {
     final wilPath = _resolveFileCaseInsensitive(requestedPath, '.wil');
     final source = File(wilPath);
-    if (!source.existsSync()) return <String, Object?>{'ok': false, 'error': 'WIL file not found'};
+    if (!source.existsSync()) return fail('WIL_FILE_NOT_FOUND');
     wil = source.openSync(mode: FileMode.read);
     final fileLength = wil.lengthSync();
-    if (fileLength < 53) return <String, Object?>{'ok': false, 'error': 'WIL header truncated'};
+    final prefix = _readAt(wil, 0, fileLength < 16 ? fileLength : 16);
+    final marker = String.fromCharCodes(prefix);
+    diagnostic = 'wil=$wilPath; wilLength=$fileLength; headerBytes="${hex(prefix)}"; marker="$marker"';
+    if (fileLength < 53) return fail('WIL_HEADER_TRUNCATED');
 
-    final magic = String.fromCharCodes(_readAt(wil, 0, 5));
-    if (magic == 'WILI') {
-      return <String, Object?>{'ok': false, 'error': 'WILI variant is not implemented; verify its header/index specification first'};
-    }
-    final isILib = magic == '#ILIB';
-    int count;
-    int colorCount;
-    int version;
-    int paletteOffset;
-    if (isILib) {
-      final bytes = _readAt(wil, 40, 16);
-      final header = ByteData.sublistView(bytes);
-      final versionFlag = header.getInt32(0, Endian.little);
-      count = header.getInt32(4, Endian.little);
-      colorCount = header.getInt32(8, Endian.little);
-      version = versionFlag == 0 ? 0 : 1;
-      paletteOffset = 56;
-    } else {
-      // Delphi ShortString[40] occupies 41 bytes; four Int32 follow it.
-      final bytes = _readAt(wil, 41, 16);
-      final header = ByteData.sublistView(bytes);
-      count = header.getInt32(0, Endian.little);
-      colorCount = header.getInt32(4, Endian.little);
-      final versionFlag = header.getInt32(12, Endian.little);
-      version = versionFlag == 0 ? 1 : 0;
-      paletteOffset = versionFlag == 0 ? 53 : 57;
-    }
-    if (count <= 0 || count > 100000) return <String, Object?>{'ok': false, 'error': 'invalid image count: $count'};
-    if (colorCount <= 0 || colorCount > 65536) return <String, Object?>{'ok': false, 'error': 'invalid color count: $colorCount'};
-    if (paletteOffset + 1024 > fileLength) return <String, Object?>{'ok': false, 'error': 'palette truncated'};
+    // Delphi TWMImageHeader = ShortString[40] + four Int32 fields.
+    // Delphi Windows x86 stores these integer fields in little-endian order.
+    final titleLength = prefix[0];
+    if (titleLength > 40) return fail('WIL_HEADER_UNRECOGNIZED: invalid Delphi ShortString length=$titleLength');
+    final fixedHeader = _readAt(wil, 41, 16);
+    final header = ByteData.sublistView(fixedHeader);
+    final count = header.getInt32(0, Endian.little);
+    final colorCount = header.getInt32(4, Endian.little);
+    final paletteSize = header.getInt32(8, Endian.little);
+    final versionFlag = header.getInt32(12, Endian.little);
+    final hasVersionField = versionFlag != 0;
+    final version = hasVersionField ? 0 : 1;
+    final paletteOffset = hasVersionField ? 57 : 53;
+    diagnostic += '; delphiHeader=true; titleLength=$titleLength; imageCount=$count; colorCount=$colorCount; paletteSize=$paletteSize; verFlag=$versionFlag; endian=little; paletteOffset=$paletteOffset';
+    if (count <= 0 || count > 100000) return fail('WIL_HEADER_UNRECOGNIZED: invalid image count=$count');
+    if (colorCount <= 0 || colorCount > 256) return fail('WIL_HEADER_UNRECOGNIZED: invalid color count=$colorCount');
+    if (paletteSize != 0 && paletteSize != 1024) return fail('WIL_HEADER_UNRECOGNIZED: unsupported paletteSize=$paletteSize');
+    if (paletteOffset + 1024 > fileLength) return fail('WIL_PALETTE_OUT_OF_BOUNDS: paletteOffset=$paletteOffset paletteLength=1024 fileLength=$fileLength');
 
     final rawPalette = _readAt(wil, paletteOffset, 1024);
     final palette = Uint8List(1024);
@@ -407,40 +402,49 @@ Map<String, Object?> _readWilMetadata(String requestedPath) {
     }
 
     final wixPath = _resolveFileCaseInsensitive(_replaceExtension(wilPath, '.wix'), '.wix');
-    final wixSource = File(wixPath);
-    if (!wixSource.existsSync()) return <String, Object?>{'ok': false, 'error': 'matching WIX not found'};
-    wix = wixSource.openSync(mode: FileMode.read);
-    final wixLength = wix.lengthSync();
-    final wixMagic = String.fromCharCodes(_readAt(wix, 0, 5));
-    final isIIndex = wixMagic == '#INDX';
-    final countOffset = isIIndex ? 44 : 41;
-    final countBytes = _readAt(wix, countOffset, 4);
-    final indexCount = ByteData.sublistView(countBytes).getInt32(0, Endian.little);
-    if (indexCount != count) {
-      return <String, Object?>{'ok': false, 'error': 'WIX/WIL frame count mismatch: $indexCount/$count'};
+    if (!File(wixPath).existsSync()) {
+      diagnostic += '; expectedWix=$wixPath; wixExists=false';
+      return fail('WIX_FILE_MISSING');
     }
-    // Classic WIX without VerFlag rewinds the four bytes read as that field.
-    final offsetsStart = countOffset + 4 + (!isIIndex && version == 1 ? 0 : 4);
-    final offsetsLength = count * 4;
-    if (offsetsStart + offsetsLength > wixLength) return <String, Object?>{'ok': false, 'error': 'WIX offsets truncated'};
-    final offsetBytes = _readAt(wix, offsetsStart, offsetsLength);
+    wix = File(wixPath).openSync(mode: FileMode.read);
+    final wixLength = wix.lengthSync();
+    if (wixLength < 45) {
+      diagnostic += '; wix=$wixPath; wixLength=$wixLength';
+      return fail('WIX_HEADER_TRUNCATED');
+    }
+    final wixPrefix = _readAt(wix, 0, wixLength < 16 ? wixLength : 16);
+    final wixTitleLength = wixPrefix[0];
+    if (wixTitleLength > 40) {
+      diagnostic += '; wix=$wixPath; wixLength=$wixLength; wixHeaderBytes="${hex(wixPrefix)}"';
+      return fail('WIX_HEADER_UNRECOGNIZED');
+    }
+    final countBytes = _readAt(wix, 41, 4);
+    final indexCount = ByteData.sublistView(countBytes).getInt32(0, Endian.little);
+    final offsetsStart = hasVersionField ? 49 : 45;
+    final firstOffset = indexCount > 0 && offsetsStart + 4 <= wixLength
+        ? ByteData.sublistView(_readAt(wix, offsetsStart, 4)).getInt32(0, Endian.little) : null;
+    diagnostic += '; wix=$wixPath; wixLength=$wixLength; wixHeaderBytes="${hex(wixPrefix)}"; wixIndexCount=$indexCount; firstFrameOffset=$firstOffset; wixOffsetsStart=$offsetsStart';
+    if (indexCount != count) return fail('WIX_WIL_COUNT_MISMATCH: wixIndexCount=$indexCount wilImageCount=$count');
+    if (offsetsStart + count * 4 > wixLength) return fail('WIX_INDEX_OUT_OF_BOUNDS: offsetsStart=$offsetsStart indexCount=$count requiredBytes=${count * 4} wixLength=$wixLength');
+
+    final offsetBytes = _readAt(wix, offsetsStart, count * 4);
     final offsetData = ByteData.sublistView(offsetBytes);
     final offsets = List<int>.generate(count, (i) => offsetData.getInt32(i * 4, Endian.little), growable: false);
+    final minimumFrameHeader = version == 0 ? 12 : 8;
     for (var i = 0; i < offsets.length; i++) {
       final offset = offsets[i];
       if (offset == 0) continue;
-      final minimumHeader = version == 0 ? 12 : 8;
-      if (offset < paletteOffset + 1024 || offset + minimumHeader > fileLength) {
-        return <String, Object?>{'ok': false, 'error': 'invalid frame offset[$i]=$offset'};
+      if (offset < paletteOffset + 1024 || offset < 0 || offset + minimumFrameHeader > fileLength) {
+        diagnostic += '; invalidIndex=$i; invalidOffset=$offset; minAllowed=${paletteOffset + 1024}; frameHeaderBytes=$minimumFrameHeader; fileLength=$fileLength';
+        return fail('WIX_INDEX_OUT_OF_BOUNDS: index=$i offset=$offset');
       }
     }
-    return <String, Object?>{
-      'ok': true, 'wilPath': wilPath, 'wixPath': wixPath, 'frameCount': count,
+    diagnostic += '; validOffsets=${offsets.length}; firstFrameOffset=$firstOffset';
+    return <String, Object?>{'ok': true, 'wilPath': wilPath, 'wixPath': wixPath, 'frameCount': count,
       'colorCount': colorCount, 'version': version, 'paletteOffset': paletteOffset,
-      'fileLength': fileLength, 'palette': palette, 'offsets': offsets,
-    };
+      'fileLength': fileLength, 'palette': palette, 'offsets': offsets, 'diagnostic': diagnostic};
   } catch (error) {
-    return <String, Object?>{'ok': false, 'error': error.toString()};
+    return fail('WIL_INDEX_PARSE_EXCEPTION: $error');
   } finally {
     try { wil?.closeSync(); } catch (_) {}
     try { wix?.closeSync(); } catch (_) {}
