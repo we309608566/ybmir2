@@ -34,6 +34,13 @@ jobs:
           if-no-files-found: error
       - name: Build release APK (ARM)
         run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+      - name: Verify standalone ARM APKs
+        run: |
+          set -euo pipefail
+          test -s build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          test -s build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          file build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          file build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
       - name: Upload release APKs
         uses: actions/upload-artifact@v4
         with:
@@ -46,10 +53,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test -s build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          test -s build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-          gh release create v0.9.0 \
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk#ybmir2-arm64-v8a.apk \
-            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk#ybmir2-armeabi-v7a.apk \
-            --title "ybmir2 v0.9.0" \
-            --notes "Android ARM APKs built from commit ${GITHUB_SHA}. CI analyze and tests passed. Signature status: verify APK signing before installation; no production signing key is configured by this workflow."
+          TAG="v0.9.1"
+          ARM64="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          ARM32="build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk"
+          test -s "$ARM64"
+          test -s "$ARM32"
+          NOTES="Standalone ARM APKs built from commit ${GITHUB_SHA}. CI analyze and tests passed. Signature status: no production signing key is configured by this workflow; verify signing before installation."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ARM64" "$ARM32" --clobber
+            gh release edit "$TAG" --title "ybmir2 v0.9.1" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$ARM64" "$ARM32" --title "ybmir2 v0.9.1" --notes "$NOTES"
+          fi
