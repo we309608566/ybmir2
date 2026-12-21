@@ -12,6 +12,7 @@ import 'core/authority/data_source/server_data_source.dart';
 import 'core/authority/tick/authority_tick_loop.dart';
 import 'core/render/render_manager.dart';
 import 'core/resource/resource_directory_scanner.dart';
+import 'core/resource/resource_manager.dart';
 import 'presentation/presentation_engine.dart';
 import 'platform/native_bridge.dart';
 
@@ -46,6 +47,7 @@ class _BootstrapPageState extends State<BootstrapPage> {
   bool ready = false;
   bool checking = false;
   ResourceDirectoryReport? resourceReport;
+  final ResourceManager resourceManager = ResourceManager();
 
   Future<void> check() async {
     if (checking) return;
@@ -72,12 +74,18 @@ class _BootstrapPageState extends State<BootstrapPage> {
         });
         return;
       }
+      final libraryCount = await resourceManager.initializeDataLibraries();
       if (mounted) setState(() {
         resourceReport = report;
         final types = report.extensionCounts.entries
             .map((entry) => '${entry.key}=${entry.value}')
             .join(' · ');
-        status = '资源目录扫描通过：${report.totalFiles} 个文件\\n$types';
+        final decodedFrames = resourceManager.diagnostics
+            .where((line) => line.startsWith('WIL_FRAME_DECODED'))
+            .length;
+        status = '本地资源读取完成：${report.totalFiles} 个文件\\n'
+            '已打开十周年 WIL/WIX：$libraryCount 组\\n'
+            'Prguse 实际解码帧：$decodedFrames\\n$types';
         ready = true;
       });
     } on FileSystemException catch (error) {
