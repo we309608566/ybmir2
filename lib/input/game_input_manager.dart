@@ -5,6 +5,7 @@ import 'package:vector_math/vector_math_64.dart' as vm64;
 
 import '../world/player_actor.dart';
 import '../combat/attack_timeline.dart';
+import '../map/map_collision_checker.dart';
 import 'attack_button.dart';
 import 'hot_zone.dart';
 import 'touch_hierarchy.dart';
@@ -27,8 +28,14 @@ class GameInputManager {
   bool _debugTogglePending = false;
   PlayerActor? player;
   AttackTimeline? attackTimeline;
+  MapCollisionChecker? collisionChecker;
 
   void attachAttackTimeline(AttackTimeline timeline) { attackTimeline = timeline; }
+  void attachCollisionChecker(MapCollisionChecker checker) { collisionChecker = checker; }
+
+  /// Optional client-side joystick destination preview; never mutates Actor position.
+  bool canWalkPreview(vm64.Vector2 candidateWorldPosition) =>
+      collisionChecker?.canWalkAt(candidateWorldPosition) ?? true;
 
   void attach(PlayerActor target) {
     player = target;
@@ -108,6 +115,7 @@ class GameInputManager {
         // Backward-compatible phase 5 behavior when no phase 8 timeline is attached.
         attackButton.pointerUp();
         target.startAttackCooldown();
+        target.state.setActive(ActorStatus.attack, true, duration: target.attackSpeed);
       }
     }
     attackTimeline?.tick(1.0 / 20.0);
