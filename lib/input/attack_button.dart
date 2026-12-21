@@ -36,7 +36,14 @@ class AttackButton implements HotZone {
 
   void pointerUp() => isPressed = false;
 
-  /// Called only from the fixed-rate game logic tick.
+  /// Consume one queued press for an external attack timeline.
+  bool takePendingPress() {
+    final pending = _pendingPress;
+    _pendingPress = false;
+    return pending;
+  }
+
+  /// Called only from the fixed-rate game logic tick when no timeline is attached.
   void consumeInput(PlayerActor player) {
     if (!_pendingPress) return;
     _pendingPress = false;
