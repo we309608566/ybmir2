@@ -72,9 +72,17 @@ class AttackTimeline {
     final frame = (_elapsed * 1000 / timing.frameMilliseconds).floor().clamp(0, timing.totalFrames - 1).toInt();
     if (frame != _lastFrame) _emitFrame(actor, frame);
     final impact = config.impactFrameIndex;
-    if (!_impactFired && impact != null && frame >= impact) { _impactFired = true; onImpact?.call(actor); }
+    if (!_impactFired && impact != null && frame >= impact) {
+      _impactFired = true;
+      try { onImpact?.call(actor); }
+      catch (error, stack) { GameLogger.instance.error('Attack impact callback failed', error, stack); }
+    }
     final effect = config.effectFrameIndex;
-    if (!_effectFired && effect != null && frame >= effect) { _effectFired = true; onEffectTrigger?.call(actor); }
+    if (!_effectFired && effect != null && frame >= effect) {
+      _effectFired = true;
+      try { onEffectTrigger?.call(actor); }
+      catch (error, stack) { GameLogger.instance.error('Attack effect callback failed', error, stack); }
+    }
     if (_elapsed >= timing.totalSeconds) {
       actor.state.setActive(ActorStatus.attack, false);
       _actor = null; _timing = null;
