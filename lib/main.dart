@@ -16,7 +16,7 @@ import 'core/resource/resource_manager.dart';
 import 'presentation/presentation_engine.dart';
 import 'platform/native_bridge.dart';
 
-Future<void> main() async {
+const bool enableMockLogin = bool.fromEnvironment(\n  'ENABLE_MOCK_LOGIN',\n  defaultValue: false,\n);\n\nFuture<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.landscapeLeft,
@@ -74,7 +74,7 @@ class _BootstrapPageState extends State<BootstrapPage> {
         });
         return;
       }
-      final libraryCount = await resourceManager.initializeDataLibraries();
+      await resourceManager.preloadLoginResources();
       if (mounted) setState(() {
         resourceReport = report;
         final types = report.extensionCounts.entries
