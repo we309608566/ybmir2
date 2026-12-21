@@ -289,7 +289,30 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       rect: rect,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _sending ? null : () => _activateButton(spec.id),
+        onTapUp: _sending
+            ? null
+            : (details) {
+                final frame = _frames[spec.id]!;
+                final hit = originalSpriteHitTest(
+                  bounds: Rect.fromLTWH(
+                    0,
+                    0,
+                    frame.width.toDouble(),
+                    frame.height.toDouble(),
+                  ),
+                  point: details.localPosition,
+                  wilPixelValueAt: (x, y) {
+                    if (x < 0 || y < 0 || x >= frame.width || y >= frame.height) {
+                      return 0;
+                    }
+                    final alphaOffset = (y * frame.width + x) * 4 + 3;
+                    return frame.rgba[alphaOffset];
+                  },
+                );
+                if (hit) {
+                  _activateButton(spec.id);
+                }
+              },
         child: const SizedBox.expand(),
       ),
     );
