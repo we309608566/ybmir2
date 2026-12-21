@@ -65,9 +65,9 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
           OriginalImageLibrary.mainImages => 'WMainImages',
           OriginalImageLibrary.characterSelectionImages => 'WChrSelImages',
         };
-        final frame = await widget.resourceManager.getFrame(library, spec.imageIndex);
+        final frame = await widget.resourceManager.getFrame(library, spec.frameIndex);
         if (frame == null) {
-          throw StateError('原版登录素材缺失：$library[${spec.imageIndex}]');
+          throw StateError('原版登录素材缺失：$library[${spec.frameIndex}]');
         }
         _frames[spec.id] = frame;
         final buffer = await ui.ImmutableBuffer.fromUint8List(frame.rgba);
