@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'build_config.dart';
 import '../manager/game_logger.dart';
 import '../manager/permission_manager.dart';
@@ -103,8 +101,9 @@ class GameBootOrchestrator {
       await (_initializeResources?.call() ?? Future<void>.value());
 
       stage = BootStage.resourcePreload;
-      if (_preloadResources != null) {
-        await _preloadResources!();
+      final preloadResources = _preloadResources;
+      if (preloadResources != null) {
+        await preloadResources();
       } else {
         // Do not claim a successful warm-up if the required Hum index is invalid.
         final hum = await _resources.loadWilFile('Hum.wil');
