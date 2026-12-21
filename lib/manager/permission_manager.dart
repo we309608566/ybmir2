@@ -13,6 +13,7 @@ class PermissionManager {
 
   static const String defaultGameRootPath = '/storage/emulated/0/mir2';
   static const String serverDirectoryName = 'server';
+  static const List<String> resourceDirectories = <String>['data', 'map', 'wav', 'server'];
 
   bool hasAllFileAccessPermission = false;
   String? gameRootPath;
@@ -119,23 +120,21 @@ class PermissionManager {
         GameLogger.instance.warn(statusText.value);
         return false;
       }
-      final humExists = await File('$defaultGameRootPath/Hum.wil').exists();
-      final mapExists = await Directory('$defaultGameRootPath/map').exists();
-      final serverExists =
-          await Directory('$defaultGameRootPath/server').exists();
-      if (!humExists || !mapExists || !serverExists) {
-        final missing = <String>[
-          if (!humExists) 'Hum.wil',
-          if (!mapExists) 'map/',
-          if (!serverExists) 'server/',
-        ];
+      final requiredDirectories = <String>['data', 'map', 'server'];
+      final missing = <String>[];
+      for (final name in requiredDirectories) {
+        if (!await Directory('$defaultGameRootPath/$name').exists()) {
+          missing.add('$name/');
+        }
+      }
+      if (missing.isNotEmpty) {
         statusText.value =
-            '$defaultGameRootPath 校验失败，缺少：${missing.join('、')}';
+            '$defaultGameRootPath 校验失败，缺少必要目录：${missing.join('、')}';
         GameLogger.instance.warn(statusText.value);
         return false;
       }
       statusText.value =
-          '游戏目录校验通过：$defaultGameRootPath（资源与 server 配置均从此目录读取）';
+          '游戏目录校验通过：$defaultGameRootPath（资源只在 data/map/wav/server 子目录搜索）';
       GameLogger.instance.info(statusText.value);
       return true;
     } catch (error, stackTrace) {
@@ -143,6 +142,61 @@ class PermissionManager {
       GameLogger.instance.error(statusText.value, error, stackTrace);
       return false;
     }
+  }
+
+  /// Searches only the four approved resource folders, recursively.
+  /// The game root itself is intentionally never a search location.
+  Future<String?> findResourceFile(
+    String requestedName, {
+    required List<String> searchDirectories,
+  }) async {
+    final root = gameRootPath;
+    if (root == null || root.isEmpty) {
+      throw StateError('gameRootPath is not configured');
+    }
+    final allowed = <String>{'data', 'map', 'wav', 'server'};
+    final dirs = searchDirectories.toSet().toList(growable: false);
+    if (dirs.isEmpty || dirs.any((dir) => !allowed.contains(dir))) {
+      throw ArgumentError.value(searchDirectories, 'searchDirectories',
+          'only data/map/wav/server are allowed');
+    }
+    final normalized = requestedName.replaceAll('\\\\', '/');
+    if (normalized.startsWith('/') ||
+        normalized.split('/').any((part) => part == '..')) {
+      throw ArgumentError.value(requestedName, 'requestedName',
+          'absolute paths and parent traversal are not allowed');
+    }
+    final requestedBase = normalized.split('/').last.toLowerCase();
+    final requestedRelative = normalized.contains('/')
+        ? normalized.substring(normalized.indexOf('/') + 1).toLowerCase()
+        : null;
+    final searched = <String>[];
+    for (final dirName in dirs) {
+      final directory = Directory('$root/$dirName');
+      searched.add(directory.path);
+      if (!await directory.exists()) continue;
+      try {
+        await for (final entity in directory.list(recursive: true, followLinks: false)) {
+          if (entity is! File) continue;
+          final path = entity.path.replaceAll('\\\\', '/');
+          final lower = path.toLowerCase();
+          final matches = requestedRelative == null
+              ? lower.split('/').last == requestedBase
+              : lower.endsWith('/$requestedRelative') || lower.endsWith('/$requestedBase');
+          if (matches) {
+            GameLogger.instance.info(
+                'Resource found: $requestedName -> $path (searched: ${searched.join(', ')})');
+            return path;
+          }
+        }
+      } catch (error, stackTrace) {
+        GameLogger.instance.warn('Resource directory search failed: ${directory.path}: $error');
+        GameLogger.instance.error('Resource search stack', error, stackTrace);
+      }
+    }
+    GameLogger.instance.warn(
+        'Resource not found: $requestedName; searched subdirectories: ${searched.join(', ')}');
+    return null;
   }
 
   static bool _isAbsolutePath(String path) =>
