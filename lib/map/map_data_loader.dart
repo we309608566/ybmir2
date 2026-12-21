@@ -50,10 +50,10 @@ class MapData {
     ui.Offset worldOrigin = ui.Offset.zero,
   }) {
     if (tileWidth <= 0 || tileHeight <= 0) { layer.clear(); return; }
-    final left = (((visibleWorldRect.left - worldOrigin.dx) / tileWidth).floor()).clamp(0, width);
-    final top = (((visibleWorldRect.top - worldOrigin.dy) / tileHeight).floor()).clamp(0, height);
-    final right = (((visibleWorldRect.right - worldOrigin.dx) / tileWidth).ceil()).clamp(0, width);
-    final bottom = (((visibleWorldRect.bottom - worldOrigin.dy) / tileHeight).ceil()).clamp(0, height);
+    final left = ((((visibleWorldRect.left - worldOrigin.dx) / tileWidth).floor()).clamp(0, width)).toInt();
+    final top = ((((visibleWorldRect.top - worldOrigin.dy) / tileHeight).floor()).clamp(0, height)).toInt();
+    final right = ((((visibleWorldRect.right - worldOrigin.dx) / tileWidth).ceil()).clamp(0, width)).toInt();
+    final bottom = ((((visibleWorldRect.bottom - worldOrigin.dy) / tileHeight).ceil()).clamp(0, height)).toInt();
     final items = <TileBatchItem>[];
     for (var y = top; y < bottom; y++) {
       for (var x = left; x < right; x++) {
