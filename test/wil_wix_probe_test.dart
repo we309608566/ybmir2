@@ -13,37 +13,62 @@ void main() {
     temp = await Directory.systemTemp.createTemp('wil_wix_probe_');
     wil = File('${temp.path}/Hum.wil');
     wix = File('${temp.path}/Hum.wix');
-    final bytes = Uint8List(256);
-    bytes.setRange(0, 4, [0x57, 0x49, 0x4c, 0x30]);
-    await wil.writeAsBytes(bytes);
+    await writePair(versioned: true, offsets: [1100, 1200, 0]);
   });
 
   tearDown(() async {
     if (await temp.exists()) await temp.delete(recursive: true);
   });
 
-  Future<void> writeIndex(List<int> offsets) async {
-    final title = '#INDX v1.0-WEMADE Entertainment inc.';
-    final bytes = Uint8List(44 + offsets.length * 4);
-    bytes.setRange(0, title.length, title.codeUnits);
-    final data = ByteData.sublistView(bytes);
-    for (var i = 0; i < offsets.length; i++) {
-      data.setUint32(44 + i * 4, offsets[i], Endian.little);
+  Future<void> writePair({required bool versioned, required List<int> offsets}) async {
+    const wilLength = 4096;
+    final wilBytes = Uint8List(wilLength);
+    _writeShortString(wilBytes, 0, 'WEMADE Entertainment inc.');
+    final wilData = ByteData.sublistView(wilBytes);
+    wilData.setInt32(41, offsets.length, Endian.little);
+    wilData.setInt32(45, 256, Endian.little);
+    wilData.setInt32(49, 256, Endian.little);
+    wilData.setInt32(53, versioned ? 1 : 0, Endian.little);
+    final paletteOffset = versioned ? 57 : 53;
+    // Each non-empty fixture frame has enough bytes for the Delphi frame header.
+    for (final offset in offsets.where((value) => value != 0)) {
+      if (offset >= 0 && offset + 12 <= wilBytes.length) {
+        ByteData.sublistView(wilBytes).setInt16(offset, 1, Endian.little);
+        ByteData.sublistView(wilBytes).setInt16(offset + 2, 1, Endian.little);
+      }
     }
-    await wix.writeAsBytes(bytes);
+    await wil.writeAsBytes(wilBytes);
+
+    final wixHeaderLength = versioned ? 49 : 45;
+    final wixBytes = Uint8List(wixHeaderLength + offsets.length * 4);
+    _writeShortString(wixBytes, 0, '#INDX v1.0-WEMADE Entertainment inc.');
+    final wixData = ByteData.sublistView(wixBytes);
+    wixData.setInt32(41, offsets.length, Endian.little);
+    if (versioned) wixData.setInt32(45, 1, Endian.little);
+    for (var i = 0; i < offsets.length; i++) {
+      wixData.setInt32(wixHeaderLength + i * 4, offsets[i], Endian.little);
+    }
+    await wix.writeAsBytes(wixBytes);
   }
 
-  test('reads little-endian uint32 offsets beginning exactly at byte 44', () async {
-    await writeIndex([64, 128, 0]);
+  test('reads Delphi versioned WIL/WIX header and little-endian Int32 offsets', () async {
     final result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
     expect(result.status, ProbeStatus.ok);
-    expect(result.indexCount, 3);
-    expect(result.offsets, [64, 128, 0]);
-    expect(result.toJson()['layout'], 'uint32-offset-table-at-byte-44');
+    expect(result.version, 0);
+    expect(result.wilImageCount, 3);
+    expect(result.wixIndexCount, 3);
+    expect(result.offsets, [1100, 1200, 0]);
+  });
+
+  test('reads Delphi legacy 53-byte WIL and 45-byte WIX headers', () async {
+    await writePair(versioned: false, offsets: [1080, 1200, 0]);
+    final result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
+    expect(result.status, ProbeStatus.ok);
+    expect(result.version, 1);
+    expect(result.offsets, [1080, 1200, 0]);
   });
 
   test('rejects WILI without guessing a layout', () async {
-    await writeIndex([64]);
     final bytes = await wil.readAsBytes();
     bytes.setRange(0, 4, [0x57, 0x49, 0x4c, 0x49]);
     await wil.writeAsBytes(bytes);
@@ -52,19 +77,28 @@ void main() {
     expect(result.message, contains('WILI'));
   });
 
-  test('rejects partial uint32 entries and offsets outside WIL', () async {
-    await writeIndex([64]);
+  test('rejects truncated indexes and offsets outside the paired WIL', () async {
     await wix.writeAsBytes([...await wix.readAsBytes(), 0x01]);
     var result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
     expect(result.status, ProbeStatus.indexCorrupt);
-    await writeIndex([0x1000]);
+    await writePair(versioned: true, offsets: [0x7000, 1200, 0]);
     result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
     expect(result.status, ProbeStatus.indexCorrupt);
   });
 
-  test('reports missing WIX as a missing-pair status', () async {
-    final result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
+  test('distinguishes missing WIL and missing WIX', () async {
+    await wix.delete();
+    var result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
+    expect(result.status, ProbeStatus.wixMissing);
+    await wil.delete();
+    result = await probeWilWix(wilPath: wil.path, wixPath: wix.path);
     expect(result.status, ProbeStatus.fileMissing);
-    expect(result.message, contains('WIX'));
   });
+}
+
+void _writeShortString(Uint8List bytes, int offset, String value) {
+  final encoded = value.codeUnits;
+  if (encoded.length > 40) throw ArgumentError('Delphi ShortString[40] overflow');
+  bytes[offset] = encoded.length;
+  bytes.setRange(offset + 1, offset + 1 + encoded.length, encoded);
 }
