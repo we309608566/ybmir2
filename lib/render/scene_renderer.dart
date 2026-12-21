@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 import 'renderable_entity.dart';
 import 'effect_manager.dart';
 import 'tile_batch_layer.dart';
+import '../debug/debug_switch.dart';
 
 typedef VisibleRenderableProvider = Iterable<RenderableEntity> Function();
 
@@ -28,10 +29,12 @@ class SceneRenderer extends Component {
   final List<RenderableEntity> _collected = <RenderableEntity>[];
   int lastVisibleEntityCount = 0;
   int lastBatchCount = 0;
+  double lastRenderMs = 0;
 
   @override
   void render(ui.Canvas canvas) {
     super.render(canvas);
+    final watch = DebugSwitch.instance.enableDebugPanel ? (Stopwatch()..start()) : null;
     _collected
       ..clear()
       ..addAll(visibleEntities());
@@ -65,6 +68,10 @@ class SceneRenderer extends Component {
 
     // Layer 4: UI hot zones are never world-sorted and always submitted last.
     _drawGroups(canvas, uiEntities);
+    if (watch != null) {
+      watch.stop();
+      lastRenderMs = watch.elapsedMicroseconds / 1000.0;
+    }
   }
 
   void _drawGroups(ui.Canvas canvas, List<RenderableEntity> entities) {
