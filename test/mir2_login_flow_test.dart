@@ -49,13 +49,13 @@ void main() {
       );
 
       flow.login('tester', 'secret');
-      flow.onPacket(serverPacket(529, '一区/1/二区/3'));
-      expect(servers!.map((e) => e.name), ['一区', '二区']);
-      flow.selectServer('一区');
+      flow.onPacket(serverPacket(529, 'Server1/1/Server2/3'));
+      expect(servers!.map((e) => e.name), ['Server1', 'Server2']);
+      flow.selectServer('Server1');
 
       final select = Mir2LegacyCodec.decodeMessage(sent.last, DateTime.utc(2026));
       expect(select.packetId, 104);
-      expect(Mir2LegacyCodec.decodeString(select.payload), '一区');
+      expect(Mir2LegacyCodec.decodeString(select.payload), 'Server1');
 
       flow.onPacket(serverPacket(530, '127.0.0.1/7100/98765'));
       expect(connects, ['127.0.0.1:7100']);
@@ -83,7 +83,7 @@ void main() {
       );
       flow.login('tester', 'secret');
       flow.onPacket(serverPacket(529, '一区/1'));
-      flow.selectServer('一区');
+      flow.selectServer('Server1');
       flow.onPacket(serverPacket(530, '127.0.0.1/7100/98765'));
       flow.onSelectGateConnected();
       flow.onPacket(serverPacket(520, '*hero/0/1/10/0'));
