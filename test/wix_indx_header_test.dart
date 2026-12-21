@@ -73,7 +73,7 @@ Uint8List _makeWil() {
   header.setInt32(41, 1, Endian.little);
   header.setInt32(45, 256, Endian.little);
   header.setInt32(49, 1024, Endian.little);
-  header.setInt32(53 - 4, 0, Endian.little);
+  // Version flag at offset 53 remains zero (legacy 8-byte frame header).
   // The frame entry is a minimal 8-byte header; pixel decode is not part of
   // this index parser test.
   header.setInt16(paletteOffset + 1024, 1, Endian.little);
