@@ -36,4 +36,20 @@ if "android.permission.MANAGE_EXTERNAL_STORAGE" not in xml:
     xml = xml.replace(marker, permission + "\n    " + marker, 1)
     manifest.write_text(xml, encoding="utf-8")
 
-print(f"Patched {activity_target.relative_to(root)} and MANAGE_EXTERNAL_STORAGE permission.")
+# Enforce landscape at the Android activity level before Flutter starts.
+activity_pattern = r'(<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*)(>)'
+xml, activity_matches = re.subn(
+    activity_pattern,
+    lambda match: re.sub(
+        r'\\s+android:screenOrientation="[^"]*"',
+        '',
+        match.group(1),
+    ) + ' android:screenOrientation="landscape"' + match.group(2),
+    xml,
+    count=1,
+)
+if activity_matches != 1:
+    raise SystemExit("Could not find generated MainActivity to enforce landscape orientation")
+manifest.write_text(xml, encoding="utf-8")
+
+print(f"Patched {activity_target.relative_to(root)}, storage permission, and landscape orientation.")
