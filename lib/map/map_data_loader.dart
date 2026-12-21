@@ -23,9 +23,11 @@ class MapTile {
 
 class MapData {
   MapData({required this.path, required this.title, required this.width, required this.height,
-    required this.tiles, required this.blocked, required this.doorIndices, required this.doorOffsets});
+    required this.tiles, required this.blocked, required this.doorIndices, required this.doorOffsets, required this.cellStride});
   final String path, title;
   final int width, height;
+  /// Verified MirGo/Delphi record stride: 12, 14 or 20 bytes.
+  final int cellStride;
   final List<MapTile> tiles;
   final Uint8List blocked, doorIndices, doorOffsets;
   int get cellCount => width * height;
@@ -145,7 +147,8 @@ MapData? _parseMapFile(String path) {
 }
 
 MapData? _parseMapBytes(Uint8List bytes, String path) {
-  const headerSize = 52, cellSize = 12;
+  const headerSize = 52;
+  const supportedCellStrides = <int>{12, 14, 20};
   if (bytes.length < headerSize) return null;
   final header = bytes.sublist(0, headerSize);
   final data = ByteData.sublistView(header);
@@ -154,7 +157,11 @@ MapData? _parseMapBytes(Uint8List bytes, String path) {
   final titleLength = header[4];
   if (width == 0 || height == 0 || titleLength > 16) return null;
   final count = width * height;
-  if (count > 16000000 || bytes.length != headerSize + count * cellSize) return null;
+  if (count > 16000000) return null;
+  final remaining = bytes.length - headerSize;
+  if (remaining < 0 || remaining % count != 0) return null;
+  final cellStride = remaining ~/ count;
+  if (!supportedCellStrides.contains(cellStride)) return null;
   final title = String.fromCharCodes(header.sublist(5, 5 + titleLength));
   final raw = bytes.sublist(headerSize);
   final rawData = ByteData.sublistView(raw);
@@ -167,7 +174,7 @@ MapData? _parseMapBytes(Uint8List bytes, String path) {
   // Runtime arrays are normalized to row-major for direct O(1) access.
   for (var x = 0; x < width; x++) {
     for (var y = 0; y < height; y++) {
-      final src = (x * height + y) * cellSize, dst = y * width + x;
+      final src = (x * height + y) * cellStride, dst = y * width + x;
       final bk = rawData.getUint16(src, Endian.little);
       final mid = rawData.getUint16(src + 2, Endian.little);
       final fr = rawData.getUint16(src + 4, Endian.little);
@@ -185,6 +192,6 @@ MapData? _parseMapBytes(Uint8List bytes, String path) {
       );
     }
   }
-  return MapData(path: path, title: title, width: width, height: height,
+  return MapData(path: path, title: title, width: width, height: height, cellStride: cellStride,
     tiles: tiles, blocked: blocked, doorIndices: doors, doorOffsets: offsets);
 }
