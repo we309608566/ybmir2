@@ -473,7 +473,7 @@ Map<String, Object?> _readWilMetadata(String requestedPath) {
       }
       final countBytes = _readAt(wix, 41, 4);
       indexCount = ByteData.sublistView(countBytes).getInt32(0, Endian.little);
-      offsetsStart = hasVersionField ? 49 : 45;
+      offsetsStart = version == 0 ? 49 : 45;
       diagnostic += '; wixFormat=DelphiShortString; wixTitleLength=$wixTitleLength';
     }
     if (indexCount < 0 || indexCount > 100000) {
