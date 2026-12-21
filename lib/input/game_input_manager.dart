@@ -4,6 +4,8 @@ import 'package:flame/components.dart';
 import 'package:vector_math/vector_math_64.dart' as vm64;
 
 import '../world/player_actor.dart';
+import '../debug/debug_overlay_panel.dart';
+import '../debug/debug_switch.dart';
 import '../combat/attack_timeline.dart';
 import '../map/map_collision_checker.dart';
 import 'attack_button.dart';
@@ -30,9 +32,16 @@ class GameInputManager {
   PlayerActor? player;
   AttackTimeline attackTimeline = AttackTimeline();
   MapCollisionChecker? collisionChecker;
+  DebugOverlayPanel? debugPanel;
 
   void attachAttackTimeline(AttackTimeline timeline) { attackTimeline = timeline; }
   void attachCollisionChecker(MapCollisionChecker checker) { collisionChecker = checker; }
+
+  void attachDebugPanel(DebugOverlayPanel panel) {
+    debugPanel = panel;
+    hierarchy.remove(panel, TouchLayer.modalMask);
+    hierarchy.add(panel, TouchLayer.modalMask);
+  }
 
   /// Optional client-side joystick destination preview; never mutates Actor position.
   bool canWalkPreview(vm64.Vector2 candidateWorldPosition) =>
@@ -64,6 +73,7 @@ class GameInputManager {
     }
     if (!hierarchy.isUiZone(zone)) return;
     _capturedZone = zone;
+    if (identical(zone, debugPanel)) debugPanel?.pointerDown(_pointerPosition);
     if (identical(zone, joystick)) joystick.pointerDown(_pointerPosition);
     if (identical(zone, attackButton)) attackButton.pointerDown();
     if (identical(zone, debugButton)) queueDebugToggle();
@@ -72,11 +82,13 @@ class GameInputManager {
   void onTapMove(vm64.Vector2 position) {
     _pointerPosition.setFrom(position);
     final zone = _capturedZone;
+    if (identical(zone, debugPanel)) debugPanel?.pointerMove(_pointerPosition);
     if (identical(zone, joystick)) joystick.pointerMove(_pointerPosition);
   }
 
   void onTapUp() {
     final zone = _capturedZone;
+    if (identical(zone, debugPanel)) debugPanel?.pointerUp();
     if (identical(zone, joystick)) joystick.pointerUp();
     if (identical(zone, attackButton)) attackButton.pointerUp();
     _capturedZone = null;
@@ -121,6 +133,12 @@ class GameInputManager {
         target.state.isIdle = true;
       }
     }
+    if (takeDebugToggle() && DebugSwitch.instance.enableDebugPanel) {
+      final panel = debugPanel;
+      if (panel != null) {
+        if (panel.visible) panel.close(); else panel.open();
+      }
+    }
     if (attackButton.takePendingPress()) {
       attackTimeline.start(target, AttackActionKind.normal);
     }
@@ -133,6 +151,7 @@ class GameInputManager {
     joystick.render(canvas);
     attackButton.render(canvas);
     debugButton.render(canvas);
+    debugPanel?.render(canvas);
   }
 }
 
@@ -150,6 +169,7 @@ class InputHud extends Component {
     _width = size.x;
     _height = size.y;
     inputManager.layout(_width, _height);
+    inputManager.debugPanel?.layout(_width, _height);
   }
 
   @override
