@@ -47,7 +47,7 @@ class AttackTimeline {
     // A new request on the same actor interrupts its previous timeline, even while cooldown is active.
     if (actor.state.isDead) return false;
     if (!actor.canAttack() && !identical(_actor, actor)) return false;
-    final timing = timings[kind];
+    final timing = timings[kind]!;
     if (timing.totalFrames <= 0 || timing.frameMilliseconds <= 0) {
       GameLogger.instance.warn('Invalid attack timing: $kind'); return false;
     }
