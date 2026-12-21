@@ -3,30 +3,36 @@ import 'dart:io';
 
 import '../../common/game_const.dart';
 import 'anniversary_wil_library.dart';
+import 'wil_format_detector.dart';
 
 enum ResourceKind { data, map, wav, server }
 
-/// Resolves resources only inside their designated original resource folders.
-///
-/// WIL/WIX pairs in /mir2/data are opened from the device filesystem. Frame
-/// decoding remains lazy so a large library is not decoded into memory at boot.
+/// Resource paths remain case-preserving. Login libraries use Delphi names.
 class ResourceManager {
   final LinkedHashMap<String, Object> _cache = LinkedHashMap();
   final Map<String, AnniversaryWilLibrary> _wilLibraries = {};
+  final Map<String, AnniversaryWilLibrary> _loginLibraries = {};
   final List<String> diagnostics = [];
   int maxEntries = 128;
 
+  static const Map<String, String> loginLibraryFiles = {
+    'Prguse': 'Prguse.wil',
+    // Delphi Share.pas (CUSTOMLIBFILE=0) binds g_WMainImages to Data/Prguse.wil.
+    // Keep a separate logical handle/cache; this is not a fallback lookup.
+    'WMainImages': 'Prguse.wil',
+    'WChrSelImages': 'ChrSel.wil',
+  };
+
   Map<String, AnniversaryWilLibrary> get wilLibraries =>
       Map.unmodifiable(_wilLibraries);
+  Map<String, AnniversaryWilLibrary> get loginLibraries =>
+      Map.unmodifiable(_loginLibraries);
 
   String pathFor(ResourceKind kind, String relativePath) {
     final normalized = relativePath.replaceAll('\\\\', '/');
     if (normalized.startsWith('/') || normalized.split('/').contains('..')) {
-      throw ArgumentError.value(
-        relativePath,
-        'relativePath',
-        'Path traversal is not allowed',
-      );
+      throw ArgumentError.value(relativePath, 'relativePath',
+          'Path traversal is not allowed');
     }
     final base = switch (kind) {
       ResourceKind.data => GameConst.dataPath,
@@ -40,99 +46,129 @@ class ResourceManager {
   Future<bool> exists(ResourceKind kind, String relativePath) async =>
       File(pathFor(kind, relativePath)).exists();
 
-  /// Opens every matching ten-anniversary #ILIB/#INDX pair in data/.
-  /// Unknown or incomplete pairs are reported, never guessed or decoded.
+  /// Opens three logical handles in order. The Delphi source maps Prguse and
+  /// WMainImages to the same physical Prguse.wil pair; WChrSelImages maps to
+  /// ChrSel.wil. A missing/unknown/unsupported library aborts the whole load.
+  Future<void> preloadLoginResources() async {
+    _loginLibraries.clear();
+    diagnostics.clear();
+    for (final entry in loginLibraryFiles.entries) {
+      final name = entry.key;
+      final wilFile = File(pathFor(ResourceKind.data, entry.value));
+      final wixName = entry.value.substring(0, entry.value.length - 4) + '.WIX';
+      final wixFile = File(pathFor(ResourceKind.data, wixName));
+
+      if (!await wilFile.exists()) {
+        diagnostics.add('LOGIN_LIBRARY_FAILED name=$name branch=unknown reason=WIL_MISSING path=${wilFile.path}');
+        _loginLibraries.clear();
+        throw FileSystemException('登录资源库 WIL 文件缺失', wilFile.path);
+      }
+      if (!await wixFile.exists()) {
+        diagnostics.add('LOGIN_LIBRARY_FAILED name=$name branch=unknown reason=WIX_MISSING path=${wixFile.path}');
+        _loginLibraries.clear();
+        throw FileSystemException('登录资源库 WIX 文件缺失', wixFile.path);
+      }
+
+      final branch = await WilFormatDetector.detect(
+        wilFile: wilFile,
+        wixFile: wixFile,
+      );
+      diagnostics.add('LOGIN_LIBRARY_DETECTED name=$name branch=${branch.name}');
+      if (branch != WilFormatBranch.anniversary10) {
+        diagnostics.add('LOGIN_LIBRARY_FAILED name=$name branch=${branch.name} reason=DECODER_UNAVAILABLE');
+        _loginLibraries.clear();
+        throw UnsupportedError(
+          '登录资源库 $name 识别为 ${branch.name}，当前仅启用严格 anniversary10 解码',
+        );
+      }
+
+      try {
+        final library = await AnniversaryWilLibrary.open(
+          wilFile: wilFile,
+          wixFile: wixFile,
+        );
+        _loginLibraries[name] = library;
+        diagnostics.add(
+          'LOGIN_LIBRARY_READY name=$name branch=anniversary10 '
+          'frameCount=${library.imageCount} path=${wilFile.path}',
+        );
+      } on Object catch (error) {
+        diagnostics.add('LOGIN_LIBRARY_FAILED name=$name branch=anniversary10 error=$error');
+        _loginLibraries.clear();
+        rethrow;
+      }
+    }
+    diagnostics.add('LOGIN_LIBRARIES_READY count=${_loginLibraries.length}');
+  }
+
+  /// Missing library or out-of-range frame returns null with a diagnostic.
+  /// No lookup is attempted against another library name.
+  Future<AnniversaryWilFrame?> getFrame(String libraryName, int frameIndex) async {
+    final library = _loginLibraries[libraryName];
+    if (library == null) {
+      diagnostics.add('LOGIN_FRAME_MISSING library=$libraryName index=$frameIndex reason=LIBRARY_NOT_LOADED');
+      return null;
+    }
+    if (frameIndex < 0 || frameIndex >= library.imageCount) {
+      diagnostics.add('LOGIN_FRAME_MISSING library=$libraryName index=$frameIndex reason=INDEX_OUT_OF_RANGE frameCount=${library.imageCount}');
+      return null;
+    }
+    final frame = await library.decodeFrame(frameIndex);
+    if (frame == null) {
+      diagnostics.add('LOGIN_FRAME_EMPTY library=$libraryName index=$frameIndex');
+    } else {
+      diagnostics.add('LOGIN_FRAME_DECODED library=$libraryName index=$frameIndex size=${frame.width}x${frame.height} origin=${frame.hotX},${frame.hotY}');
+    }
+    return frame;
+  }
+
+  /// Opens other recognized ten-anniversary pairs for diagnostics. Paths and
+  /// case are preserved; this method is not used as the login preload gate.
   Future<int> initializeDataLibraries() async {
     _wilLibraries.clear();
-    diagnostics.clear();
     final dataDirectory = Directory(GameConst.dataPath);
     if (!await dataDirectory.exists()) {
       diagnostics.add('DATA_DIRECTORY_MISSING path=${dataDirectory.path}');
       return 0;
     }
-
     final filesByPath = <String, File>{};
-    await for (final entity
-        in dataDirectory.list(recursive: true, followLinks: false)) {
+    await for (final entity in dataDirectory.list(recursive: true, followLinks: false)) {
       if (entity is File) {
-        final relative = _relativeTo(dataDirectory.path, entity.path);
-        filesByPath[relative.toLowerCase()] = entity;
+        filesByPath[_relativeTo(dataDirectory.path, entity.path)] = entity;
       }
     }
-
     final wilFiles = filesByPath.entries
-        .where((entry) => entry.key.endsWith('.wil'))
+        .where((entry) => entry.key.toLowerCase().endsWith('.wil'))
         .toList(growable: false)
       ..sort((a, b) => a.key.compareTo(b.key));
-
     for (final entry in wilFiles) {
-      final wilPath = entry.key;
-      final wixPath = wilPath.substring(0, wilPath.length - 4) + '.wix';
+      final wixPath = entry.key.substring(0, entry.key.length - 4) + '.WIX';
       final wixFile = filesByPath[wixPath];
       if (wixFile == null) {
-        diagnostics.add('WIX_PAIR_MISSING wil=$wilPath expected=$wixPath');
+        diagnostics.add('WIX_PAIR_MISSING wil=${entry.key} expected=$wixPath');
         continue;
       }
-      final wilFile = entry.value;
-      try {
-        final raf = await wilFile.open();
-        late final String magic;
-        try {
-          final header = await raf.read(5);
-          magic = String.fromCharCodes(header);
-        } finally {
-          await raf.close();
-        }
-        if (magic != '#ILIB') {
-          diagnostics.add('WIL_FORMAT_UNSUPPORTED path=$wilPath magic=$magic');
-          continue;
-        }
-        final library = await AnniversaryWilLibrary.open(
-          wilFile: wilFile,
-          wixFile: wixFile,
-        );
-        _wilLibraries[wilPath] = library;
-        diagnostics.add('WIL_LIBRARY_OPENED ${library.diagnostic}');
-      } on Object catch (error) {
-        diagnostics.add('WIL_LIBRARY_FAILED path=$wilPath error=$error');
-      }
-    }
-    // Verified ten-anniversary Prguse control frames: decode from the user's
-    // local files at startup; do not invent indices for other libraries.
-    for (final entry in _wilLibraries.entries) {
-      final basename = entry.key.split('/').last;
-      if (basename != 'prguse.wil') continue;
-      for (final index in const [66, 67, 68, 69, 70, 72]) {
-        try {
-          final frame = await entry.value.decodeFrame(index);
-          if (frame == null) {
-            diagnostics.add('WIL_FRAME_EMPTY file=${entry.key} index=$index');
-            continue;
-          }
-          putCached('${entry.key}#$index', frame);
-          diagnostics.add(
-            'WIL_FRAME_DECODED file=${entry.key} index=$index '
-            'size=${frame.width}x${frame.height} hot=${frame.hotX},${frame.hotY}',
-          );
-        } on Object catch (error) {
-          diagnostics.add(
-            'WIL_FRAME_FAILED file=${entry.key} index=$index error=$error',
-          );
-        }
-      }
+      final branch = await WilFormatDetector.detect(wilFile: entry.value, wixFile: wixFile);
+      diagnostics.add('WIL_FORMAT_DETECTED path=${entry.key} branch=${branch.name}');
+      if (branch != WilFormatBranch.anniversary10) continue;
+      final library = await AnniversaryWilLibrary.open(wilFile: entry.value, wixFile: wixFile);
+      _wilLibraries[entry.key] = library;
+      diagnostics.add('WIL_LIBRARY_OPENED ${library.diagnostic}');
     }
     diagnostics.add('WIL_LIBRARY_COUNT count=${_wilLibraries.length}');
     return _wilLibraries.length;
   }
 
-  Future<AnniversaryWilFrame?> decodeWilFrame(
-    String relativeWilPath,
-    int frameIndex,
-  ) async {
-    final key = relativeWilPath.replaceAll('\\\\', '/').toLowerCase();
+  Future<AnniversaryWilFrame?> decodeWilFrame(String relativeWilPath, int frameIndex) async {
+    final key = relativeWilPath.replaceAll('\\\\', '/');
     final library = _wilLibraries[key];
     if (library == null) {
-      throw StateError('WIL library is not opened: $relativeWilPath');
+      diagnostics.add('WIL_LIBRARY_NOT_OPEN path=$key index=$frameIndex');
+      return null;
+    }
+    if (frameIndex < 0 || frameIndex >= library.imageCount) {
+      diagnostics.add('WIL_FRAME_OUT_OF_RANGE path=$key index=$frameIndex frameCount=${library.imageCount}');
+      return null;
     }
     return library.decodeFrame(frameIndex);
   }
@@ -160,6 +196,7 @@ class ResourceManager {
   void clear() {
     _cache.clear();
     _wilLibraries.clear();
+    _loginLibraries.clear();
     diagnostics.clear();
   }
 }
