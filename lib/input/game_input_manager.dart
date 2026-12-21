@@ -54,8 +54,10 @@ class GameInputManager {
       ..remove(attackButton, TouchLayer.uiButton)
       ..remove(debugButton, TouchLayer.uiButton)
       ..add(joystick, TouchLayer.uiButton)
-      ..add(attackButton, TouchLayer.uiButton)
-      ..add(debugButton, TouchLayer.uiButton);
+      ..add(attackButton, TouchLayer.uiButton);
+    if (DebugSwitch.instance.enableDebugPanel) {
+      hierarchy.add(debugButton, TouchLayer.uiButton);
+    }
   }
 
   void layout(double width, double height) {
@@ -150,8 +152,10 @@ class GameInputManager {
   void renderHud(ui.Canvas canvas) {
     joystick.render(canvas);
     attackButton.render(canvas);
-    debugButton.render(canvas);
-    debugPanel?.render(canvas);
+    if (DebugSwitch.instance.enableDebugPanel) {
+      debugButton.render(canvas);
+      debugPanel?.render(canvas);
+    }
   }
 }
 
