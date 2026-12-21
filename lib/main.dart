@@ -14,7 +14,14 @@ import 'core/resource/resource_directory_scanner.dart';
 import 'presentation/presentation_engine.dart';
 import 'platform/native_bridge.dart';
 
-void main() => runApp(const Mir2App());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations(const [
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+  runApp(const Mir2App());
+}
 
 class Mir2App extends StatelessWidget {
   const Mir2App({super.key});
