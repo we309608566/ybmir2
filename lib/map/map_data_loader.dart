@@ -1,6 +1,9 @@
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import '../render/tile_batch_layer.dart';
 
 import '../manager/game_logger.dart';
 import '../manager/permission_manager.dart';
@@ -34,6 +37,34 @@ class MapData {
     if (blocked[i] != 0) return false;
     final door = doorIndices[i];
     return (door & 0x80) == 0 || (doorOffsets[i] & 0x80) != 0;
+  }
+
+  /// Rebuilds only visible background tiles into Stage 4's shared static batch.
+  /// Resolver must be a cache-only lookup; it must not perform file IO or decode.
+  void updateVisibleGroundBatch({
+    required TileBatchLayer layer,
+    required ui.Rect visibleWorldRect,
+    required TileBatchItem? Function(int imageIndex, int mapX, int mapY, ui.Offset destination) resolve,
+    required double tileWidth,
+    required double tileHeight,
+    ui.Offset worldOrigin = ui.Offset.zero,
+  }) {
+    if (tileWidth <= 0 || tileHeight <= 0) { layer.clear(); return; }
+    final left = (((visibleWorldRect.left - worldOrigin.dx) / tileWidth).floor()).clamp(0, width);
+    final top = (((visibleWorldRect.top - worldOrigin.dy) / tileHeight).floor()).clamp(0, height);
+    final right = (((visibleWorldRect.right - worldOrigin.dx) / tileWidth).ceil()).clamp(0, width);
+    final bottom = (((visibleWorldRect.bottom - worldOrigin.dy) / tileHeight).ceil()).clamp(0, height);
+    final items = <TileBatchItem>[];
+    for (var y = top; y < bottom; y++) {
+      for (var x = left; x < right; x++) {
+        final imageIndex = tiles[indexOf(x, y)].backImage;
+        if (imageIndex < 0) continue;
+        final destination = ui.Offset(worldOrigin.dx + x * tileWidth, worldOrigin.dy + y * tileHeight);
+        final item = resolve(imageIndex, x, y, destination);
+        if (item != null) items.add(item);
+      }
+    }
+    layer.replaceVisibleTiles(items);
   }
 }
 
