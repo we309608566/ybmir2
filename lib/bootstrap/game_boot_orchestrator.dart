@@ -119,10 +119,11 @@ class GameBootOrchestrator {
     }
   }
 
-  /// Full ordered boot. A missing hook is treated as an already-composed
-  /// subsystem, allowing callers to integrate only the systems they own.
+  /// Full ordered boot. Every runtime subsystem must be explicitly wired;
+  /// partial wiring is rejected before permissions or resources are touched.
   Future<BootResult> boot() async {
     final missingHooks = <String>[
+      if (_initializeResources == null) '资源管理器',
       if (_initializeInput == null) '输入系统',
       if (_initializeWorld == null) '世界系统',
       if (_initializeNetwork == null) '网络系统',
