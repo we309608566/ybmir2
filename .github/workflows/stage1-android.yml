@@ -22,7 +22,18 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Checkout ten-anniversary reference assets\n        uses: actions/checkout@v4\n        with:\n          repository: we309608566/mir2\n          ref: 1e306daad5c380ed41c20e3cb40b6f80bf9091c6\n          path: reference-mir2\n          lfs: true\n      - name: Generate Android host project
+      - name: Checkout ten-anniversary reference assets
+        uses: actions/checkout@v4
+        with:
+          repository: we309608566/mir2
+          ref: 1e306daad5c380ed41c20e3cb40b6f80bf9091c6
+          path: reference-mir2
+          sparse-checkout: |
+            Data/Prguse.wil
+            Data/Prguse.WIX
+          sparse-checkout-cone-mode: false
+          lfs: true
+      - name: Generate Android host project
         run: flutter create --platforms=android --org com.ybmir2 --project-name ybmir2 .
       - name: Patch Android host bridge and storage permission
         run: python tool/patch_android_host.py
@@ -30,7 +41,9 @@ jobs:
         run: flutter pub get
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
-      - name: Run contract tests
+      - name: Run contract tests against synthetic and real LFS assets
+        env:
+          MIR2_ASSET_ROOT: reference-mir2/Data
         run: flutter test
       - name: Build debug APK
         run: flutter build apk --debug
