@@ -86,9 +86,14 @@ class MapDataLoader {
   Future<MapData?> loadMap(String relativeOrAbsolutePath) async {
     late final String path;
     try {
-      path = PermissionManager.instance.resolveGamePath(relativeOrAbsolutePath);
+      final found = await PermissionManager.instance.findResourceFile(
+        relativeOrAbsolutePath,
+        searchDirectories: const <String>['map'],
+      );
+      if (found == null) return null;
+      path = found;
     } catch (error, stack) {
-      GameLogger.instance.error('Map path rejected: $relativeOrAbsolutePath', error, stack);
+      GameLogger.instance.error('Map file not found in map/: $relativeOrAbsolutePath', error, stack);
       return null;
     }
     final cached = _cache[path];
