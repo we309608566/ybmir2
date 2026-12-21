@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -31,7 +32,17 @@ class _BootstrapPageState extends State<BootstrapPage> {
       setState(() { status = '必须授予“所有文件访问权限”后才能进入游戏'; ready = false; });
       return;
     }
-    setState(() { status = '权限已授予。资源目录校验待接入'; ready = true; });
+    const root = '/storage/emulated/0/mir2';
+    const required = ['data', 'map', 'wav', 'server'];
+    final missing = <String>[];
+    for (final name in required) {
+      if (!await Directory('$root/$name').exists()) missing.add(name);
+    }
+    if (missing.isNotEmpty) {
+      setState(() { status = '缺少资源目录：${missing.join(', ')}\n请检查 /mir2 下的目录结构'; ready = false; });
+      return;
+    }
+    setState(() { status = '权限与 /mir2/data、map、wav、server 目录检查通过'; ready = true; });
   }
   @override
   void initState() { super.initState(); unawaited(check()); }
@@ -74,6 +85,7 @@ class MockAuthority {
         return GameMessage('ENTER_RESULT', {'ok': true, 'role': request.payload['role']});
       case 'MOVE':
       case 'ATTACK':
+      case 'MOVE_MODE':
         return GameMessage('ACTION_ACK', {'type': request.type, 'accepted': true});
       default:
         return const GameMessage('ERROR', {'reason': 'unknown message'});
@@ -125,7 +137,7 @@ class _LoginPageState extends State<LoginPage> {
           if (r.payload['ok'] == true && mounted) setState(() => entered = true);
         }),
       ] else
-        const Expanded(child: GameViewport()),
+        Expanded(child: GameViewport(onRequest: request)),
       const SizedBox(height: 10),
       Container(width: double.infinity, padding: const EdgeInsets.all(10), color: Colors.black54,
         child: Text('调试消息：$log', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11))),
@@ -133,17 +145,20 @@ class _LoginPageState extends State<LoginPage> {
   );
 }
 class GameViewport extends StatefulWidget {
-  const GameViewport({super.key});
+  const GameViewport({super.key, required this.onRequest});
+  final Future<GameMessage> Function(String, Map<String, Object?>) onRequest;
   @override
   State<GameViewport> createState() => _GameViewportState();
 }
 class _GameViewportState extends State<GameViewport> {
   Offset stick = Offset.zero;
   String lastAction = '等待输入';
+  bool running = false;
   void move(Offset p) {
     final delta = p - const Offset(58, 58);
     final normalized = delta.distance > 42 ? delta / delta.distance * 42 : delta;
     setState(() { stick = normalized; lastAction = 'MOVE 请求：${normalized.dx.toStringAsFixed(1)}, ${normalized.dy.toStringAsFixed(1)}'; });
+    widget.onRequest('MOVE', {'x': normalized.dx, 'y': normalized.dy, 'running': running});
   }
   @override
   Widget build(BuildContext context) => Column(children: [
@@ -156,8 +171,8 @@ class _GameViewportState extends State<GameViewport> {
         child: SizedBox(width: 116, height: 116, child: CustomPaint(painter: _StickPainter(stick))),
       )),
       Positioned(right: 18, bottom: 24, child: Column(children: [
-        FilledButton(onPressed: () => setState(() => lastAction = 'ATTACK 请求已发送，等待 Authority ACK'), child: const Text('攻击')),
-        OutlinedButton(onPressed: () => setState(() => lastAction = '行走 / 跑步切换请求'), child: const Text('行走 / 跑步')),
+        FilledButton(onPressed: () async { final r = await widget.onRequest('ATTACK', {}); if (mounted) setState(() => lastAction = '攻击 ACK：${r.payload}'); }, child: const Text('攻击')),
+        OutlinedButton(onPressed: () async { running = !running; final r = await widget.onRequest('MOVE_MODE', {'running': running}); if (mounted) setState(() => lastAction = '移动模式：${running ? '跑步' : '行走'} · ${r.type}'); }, child: const Text('行走 / 跑步')),
       ])),
       Positioned(left: 12, bottom: 138, child: Text(lastAction, style: const TextStyle(fontSize: 11))),
     ])),
