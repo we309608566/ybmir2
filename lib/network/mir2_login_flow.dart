@@ -168,6 +168,15 @@ class Mir2LoginFlow {
     _send(cmDelChr, body: name);
   }
 
+  void _queryCharacters() {
+    final certification = _certification;
+    if (certification == null) {
+      throw StateError('Cannot query characters before server certification');
+    }
+    _send(cmQueryChr, body: '$_account/$certification');
+    _setStage(Mir2LoginStage.awaitingCharacterList);
+  }
+
   void selectCharacter(String name) {
     if (_stage != Mir2LoginStage.choosingCharacter || name.isEmpty) {
       throw StateError('Character selection is not currently available');
@@ -199,8 +208,14 @@ class Mir2LoginFlow {
             }
           }
           if (servers.isEmpty) throw const FormatException('Server list is empty');
-          onServers?.call(List.unmodifiable(servers));
-          _setStage(Mir2LoginStage.choosingServer);
+          if (_stage == Mir2LoginStage.awaitingCharacterList) {
+            // Selected-gate re-authentication succeeded: Delphi waits for the
+            // door transition, then sends CM_QUERYCHR(LoginId/Certification).
+            _queryCharacters();
+          } else {
+            onServers?.call(List.unmodifiable(servers));
+            _setStage(Mir2LoginStage.choosingServer);
+          }
           break;
         case smSelectServerOk:
           final endpoint = Mir2Endpoint.parse(body, withCertification: true);
@@ -215,7 +230,7 @@ class Mir2LoginFlow {
         case smNewChrSuccess:
         case smDelChrSuccess:
           // Delphi refreshes the character list after either mutation.
-          _send(cmQueryChr, body: '$_account/${_certification ?? ''}');
+          _queryCharacters();
           break;
         case smQueryChrFail:
           onCharacters?.call('');
