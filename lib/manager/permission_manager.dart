@@ -78,7 +78,7 @@ class PermissionManager {
       return false;
     }
     gameRootPath = defaultGameRootPath;
-    statusText.value = '资源搜索目录：$defaultGameRootPath（包含 server/）';
+    statusText.value = '资源搜索目录：$defaultGameRootPath（包含 data/map/wav/server）';
     return true;
   }
 
@@ -120,7 +120,8 @@ class PermissionManager {
         GameLogger.instance.warn(statusText.value);
         return false;
       }
-      final requiredDirectories = <String>['data', 'map', 'server'];
+      // Stage 10 contract: all four typed resource directories are mandatory.
+      final requiredDirectories = resourceDirectories;
       final missing = <String>[];
       for (final name in requiredDirectories) {
         if (!await Directory('$defaultGameRootPath/$name').exists()) {
@@ -134,7 +135,7 @@ class PermissionManager {
         return false;
       }
       statusText.value =
-          '游戏目录校验通过：$defaultGameRootPath（资源只在 data/map/wav/server 子目录搜索）';
+          '游戏目录校验通过：$defaultGameRootPath（data/map/wav/server 四类目录均存在）';
       GameLogger.instance.info(statusText.value);
       return true;
     } catch (error, stackTrace) {
@@ -144,8 +145,8 @@ class PermissionManager {
     }
   }
 
-  /// Searches only the four approved resource folders, recursively.
-  /// The game root itself is intentionally never a search location.
+  /// Searches only the explicitly selected resource folders. The game root
+  /// itself is intentionally never a search location.
   Future<String?> findResourceFile(
     String requestedName, {
     required List<String> searchDirectories,
@@ -160,7 +161,7 @@ class PermissionManager {
       throw ArgumentError.value(searchDirectories, 'searchDirectories',
           'only data/map/wav/server are allowed');
     }
-    final normalized = requestedName.replaceAll(r'\', '/');
+    final normalized = requestedName.replaceAll(r'\\', '/');
     if (normalized.startsWith('/') ||
         normalized.split('/').any((part) => part == '..')) {
       throw ArgumentError.value(requestedName, 'requestedName',
@@ -178,7 +179,7 @@ class PermissionManager {
       try {
         await for (final entity in directory.list(recursive: true, followLinks: false)) {
           if (entity is! File) continue;
-          final path = entity.path.replaceAll(r'\', '/');
+          final path = entity.path.replaceAll(r'\\', '/');
           final lower = path.toLowerCase();
           final matches = requestedRelative == null
               ? lower.split('/').last == requestedBase
@@ -203,10 +204,10 @@ class PermissionManager {
       findResourceFile(fileName, searchDirectories: const <String>['wav']);
 
   static bool _isAbsolutePath(String path) =>
-      path.startsWith('/') || RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
+      path.startsWith('/') || RegExp(r'^[A-Za-z]:[\\\\/]').hasMatch(path);
 
   static String _normalizeAbsolute(String path) {
-    final slashPath = path.replaceAll('\\', '/');
+    final slashPath = path.replaceAll('\\\\', '/');
     final driveMatch = RegExp(r'^[A-Za-z]:').firstMatch(slashPath);
     final prefix = driveMatch?.group(0) ??
         (slashPath.startsWith('/') ? '/' : '');
