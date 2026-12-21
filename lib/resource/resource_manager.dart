@@ -410,24 +410,55 @@ Map<String, Object?> _readWilMetadata(String requestedPath) {
     }
     wix = File(wixPath).openSync(mode: FileMode.read);
     final wixLength = wix.lengthSync();
-    if (wixLength < 45) {
+    if (wixLength < 5) {
       diagnostic += '; wix=$wixPath; wixLength=$wixLength';
       return fail('WIX_HEADER_TRUNCATED');
     }
-    final wixPrefix = _readAt(wix, 0, wixLength < 16 ? wixLength : 16);
-    final wixTitleLength = wixPrefix[0];
-    if (wixTitleLength > 40) {
-      diagnostic += '; wix=$wixPath; wixLength=$wixLength; wixHeaderBytes="${hex(wixPrefix)}"';
-      return fail('WIX_HEADER_UNRECOGNIZED');
+    // The #INDX variant has a fixed 44-byte ASCII title, followed by a
+    // little-endian Int32 count and 4-byte absolute frame positions.
+    // Keep the legacy Delphi ShortString layout as a separate, explicit path.
+    final wixPrefix = _readAt(wix, 0, wixLength < 44 ? wixLength : 44);
+    final wixMarker = wixPrefix.length >= 5
+        ? String.fromCharCodes(wixPrefix.sublist(0, 5))
+        : '';
+    final bool isIndxHeader = wixMarker == '#INDX';
+    final int offsetsStart;
+    final int indexCount;
+    if (isIndxHeader) {
+      if (wixLength < 48) {
+        diagnostic += '; wix=$wixPath; wixLength=$wixLength; wixHeaderBytes="${hex(wixPrefix)}"; wixFormat=#INDX';
+        return fail('WIX_HEADER_TRUNCATED: #INDX requires 44-byte title and 4-byte count');
+      }
+      final countBytes = _readAt(wix, 44, 4);
+      indexCount = ByteData.sublistView(countBytes).getInt32(0, Endian.little);
+      offsetsStart = 48;
+      diagnostic += '; wixFormat=#INDX; wixTitleBytes=44; wixHeaderBytes="${hex(wixPrefix)}"';
+    } else {
+      if (wixLength < 45) {
+        diagnostic += '; wix=$wixPath; wixLength=$wixLength; wixHeaderBytes="${hex(wixPrefix)}"';
+        return fail('WIX_HEADER_TRUNCATED');
+      }
+      final wixTitleLength = wixPrefix[0];
+      if (wixTitleLength > 40) {
+        diagnostic += '; wix=$wixPath; wixLength=$wixLength; wixHeaderBytes="${hex(wixPrefix)}"';
+        return fail('WIX_HEADER_UNRECOGNIZED');
+      }
+      final countBytes = _readAt(wix, 41, 4);
+      indexCount = ByteData.sublistView(countBytes).getInt32(0, Endian.little);
+      offsetsStart = hasVersionField ? 49 : 45;
+      diagnostic += '; wixFormat=DelphiShortString; wixTitleLength=$wixTitleLength';
     }
-    final countBytes = _readAt(wix, 41, 4);
-    final indexCount = ByteData.sublistView(countBytes).getInt32(0, Endian.little);
-    final offsetsStart = hasVersionField ? 49 : 45;
+    if (indexCount < 0 || indexCount > 100000) {
+      diagnostic += '; wixIndexCount=$indexCount; wixOffsetsStart=$offsetsStart';
+      return fail('INDEX_CORRUPT: invalid WIX index count=$indexCount');
+    }
     final firstOffset = indexCount > 0 && offsetsStart + 4 <= wixLength
         ? ByteData.sublistView(_readAt(wix, offsetsStart, 4)).getInt32(0, Endian.little) : null;
-    diagnostic += '; wix=$wixPath; wixLength=$wixLength; wixHeaderBytes="${hex(wixPrefix)}"; wixIndexCount=$indexCount; firstFrameOffset=$firstOffset; wixOffsetsStart=$offsetsStart';
+    diagnostic += '; wix=$wixPath; wixLength=$wixLength; wixIndexCount=$indexCount; firstFrameOffset=$firstOffset; wixOffsetsStart=$offsetsStart';
     if (indexCount != count) return fail('WIX_WIL_COUNT_MISMATCH: wixIndexCount=$indexCount wilImageCount=$count');
-    if (offsetsStart + count * 4 > wixLength) return fail('WIX_INDEX_OUT_OF_BOUNDS: offsetsStart=$offsetsStart indexCount=$count requiredBytes=${count * 4} wixLength=$wixLength');
+    if (count > (wixLength - offsetsStart) ~/ 4) {
+      return fail('INDEX_CORRUPT: WIX index table exceeds file; offsetsStart=$offsetsStart indexCount=$count wixLength=$wixLength');
+    }
 
     final offsetBytes = _readAt(wix, offsetsStart, count * 4);
     final offsetData = ByteData.sublistView(offsetBytes);
