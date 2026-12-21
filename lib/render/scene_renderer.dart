@@ -6,6 +6,7 @@ import 'renderable_entity.dart';
 import 'effect_manager.dart';
 import 'tile_batch_layer.dart';
 import '../debug/debug_switch.dart';
+import '../manager/game_logger.dart';
 
 typedef VisibleRenderableProvider = Iterable<RenderableEntity> Function();
 
@@ -34,6 +35,14 @@ class SceneRenderer extends Component {
   @override
   void render(ui.Canvas canvas) {
     super.render(canvas);
+    try {
+      _renderScene(canvas);
+    } catch (error, stackTrace) {
+      GameLogger.instance.error('Scene render failed; frame skipped', error, stackTrace);
+    }
+  }
+
+  void _renderScene(ui.Canvas canvas) {
     final watch = DebugSwitch.instance.enableDebugPanel ? (Stopwatch()..start()) : null;
     _collected
       ..clear()
