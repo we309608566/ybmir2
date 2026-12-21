@@ -28,6 +28,7 @@ jobs:
           repository: we309608566/mir2
           ref: 1e306daad5c380ed41c20e3cb40b6f80bf9091c6
           path: reference-mir2
+          token: ${{ secrets.MIR2_REPO_TOKEN }}
           sparse-checkout: |
             Data/Prguse.wil
             Data/Prguse.WIX
