@@ -77,7 +77,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
         if (mounted) {
           setState(() {
             _sending = false;
-            _status = 'RunGate 已确认登录；游戏场景渲染接入仍待完成';
+            _status = '已收到原版 SM_LOGON 自身角色消息；地图场景渲染仍待接入';
           });
         }
       },
