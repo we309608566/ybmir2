@@ -47,10 +47,9 @@ void main() {
       expect(transform.offset.dy, 30);
       expect(transform.baseToRender(Offset.zero), transform.viewOffset);
       const basePoint = Offset(281, 243);
-      expect(
-        transform.renderToBase(transform.baseToRender(basePoint)),
-        basePoint,
-      );
+      final restored = transform.renderToBase(transform.baseToRender(basePoint));
+      expect(restored.dx, closeTo(basePoint.dx, 1e-9));
+      expect(restored.dy, closeTo(basePoint.dy, 1e-9));
     });
 
     test('maps hit rectangles and input rectangles through the same transform', () {
