@@ -112,6 +112,20 @@ class DelphiPreGameFlowController {
     _session.changePassword(account, oldPassword, newPassword);
   }
 
+  void changePasswordBytes({
+    required Uint8List accountBytes,
+    required Uint8List oldPasswordBytes,
+    required Uint8List newPasswordBytes,
+  }) {
+    _requireConnected();
+    coordinator.openPasswordChange();
+    _session.changePasswordBytes(
+      accountBytes,
+      oldPasswordBytes,
+      newPasswordBytes,
+    );
+  }
+
   void selectServer(String serverName) {
     _requireConnected();
     coordinator.gatewayConnecting(serverName);
