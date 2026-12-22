@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ybmir2/core/network/delphi_legacy_protocol.dart';
 import 'package:ybmir2/core/network/delphi_login_responses.dart';
@@ -31,6 +33,26 @@ void main() {
       expect(servers[0].status, 1);
       expect(String.fromCharCodes(servers[1].nameBytes), 'Realm B');
       expect(servers[1].status, 0);
+    });
+
+    test('preserves non-ASCII server-name bytes without UTF-8 corruption', () {
+      final payload = DelphiLegacyProtocolCodec.encodePayload(
+        const DelphiDefaultMessage(
+          recog: 0,
+          ident: DelphiMessageIds.passwordAcceptedServerList,
+          series: 1,
+        ),
+        body: Uint8List.fromList([0xd6, 0xd0, 0xb9, 0xfa, 0x2f, 0x31, 0x2f]),
+      );
+      final decoded = DelphiLegacyProtocolCodec.decodePayload(
+        sequence: 1,
+        payload: payload,
+      );
+      final servers = DelphiLoginResponseParser.parseServerList(decoded);
+
+      expect(servers, hasLength(1));
+      expect(servers.single.nameBytes, [0xd6, 0xd0, 0xb9, 0xfa]);
+      expect(servers.single.status, 1);
     });
 
     test('rejects a server list whose body is shorter than Series', () {
