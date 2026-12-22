@@ -98,14 +98,8 @@ void main() {
       expect(password.password, isTrue);
     });
 
-    test('centers the original dialog and backdrop in the base canvas', () {
-      expect(
-        OriginalLoginLayout.centeredBackgroundRect(
-          OriginalLoginLayout.logicalSize,
-          const Size(800, 600),
-        ),
-        const Rect.fromLTWH(0, 0, 800, 600),
-      );
+    test('anchors the login background at base origin and centers only the dialog', () {
+      expect(OriginalLoginLayout.loginBackground.controlBaseAnchor, Offset.zero);
       expect(
         OriginalLoginLayout.centeredDialogRect(const Size(400, 300)),
         const Rect.fromLTWH(200, 150, 400, 300),
