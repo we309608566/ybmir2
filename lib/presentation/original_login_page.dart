@@ -464,14 +464,15 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                 child: const Text('取消'),
               ),
               FilledButton(
-                onPressed: () {
+                onPressed: () async {
                   if (name.text.trim().isEmpty) {
                     _setFlowError('请输入角色名称。');
                     return;
                   }
                   try {
+                    final nameBytes = await _encodeAnsi(name.text.trim());
                     _flowController.createCharacterBytes(
-                      nameBytes: DelphiLegacyProtocolCodec.asciiBody(name.text.trim()),
+                      nameBytes: nameBytes,
                       hair: Random().nextInt(5) + 1,
                       job: job,
                       sex: sex,
@@ -564,9 +565,9 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
         ),
         actions: [
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
               try {
-                _flowController.updateAccount(DelphiUserEntryData(
+                final data = DelphiUserEntryData(
                   account: account.text,
                   password: password.text,
                   userName: userName.text,
@@ -579,7 +580,13 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                   phone: phone.text,
                   email: email.text,
                   mobilePhone: mobilePhone.text,
-                ));
+                );
+                final ansiFields = await _encodeAccountFields(data);
+                final record = DelphiAccountRecordBuilder.build(
+                  data,
+                  ansiFields: ansiFields,
+                );
+                _flowController.updateAccountRecord(record);
                 Navigator.of(dialogContext).pop();
                 _setFlowStatus('账号资料更新请求已发送，等待服务器确认…');
               } on Object catch (error) {
@@ -756,7 +763,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
               child: const Text('取消'),
             ),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 if (password.text != confirm.text) {
                   _setFlowError('两次输入的密码不一致。');
                   return;
@@ -776,7 +783,12 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                     email: email.text,
                     mobilePhone: mobilePhone.text,
                   );
-                  _flowController.registerAccount(data);
+                  final ansiFields = await _encodeAccountFields(data);
+                  final record = DelphiAccountRecordBuilder.build(
+                    data,
+                    ansiFields: ansiFields,
+                  );
+                  _flowController.registerAccountRecord(record);
                   Navigator.of(dialogContext).pop();
                   _setFlowStatus('注册请求已发送，等待服务器确认…');
                 } on Object catch (error) {
@@ -827,16 +839,19 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
               child: const Text('取消'),
             ),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 if (newPassword.text != confirm.text) {
                   _setFlowError('新密码确认不一致。');
                   return;
                 }
                 try {
-                  _flowController.changePassword(
-                    account.text.trim(),
-                    oldPassword.text,
-                    newPassword.text,
+                  final accountBytes = await _encodeAnsi(account.text.trim());
+                  final oldBytes = await _encodeAnsi(oldPassword.text);
+                  final newBytes = await _encodeAnsi(newPassword.text);
+                  _flowController.changePasswordBytes(
+                    accountBytes: accountBytes,
+                    oldPasswordBytes: oldBytes,
+                    newPasswordBytes: newBytes,
                   );
                   Navigator.of(dialogContext).pop();
                   _setFlowStatus('修改密码请求已发送，等待服务器确认…');
@@ -893,7 +908,13 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       _status = '正在提交登录请求…';
     });
     try {
-      _flowController.login(account, password);
+      final accountBytes = await _encodeAnsi(account);
+      final passwordBytes = await _encodeAnsi(password);
+      _flowController.loginBytes(
+        account: account,
+        accountBytes: accountBytes,
+        passwordBytes: passwordBytes,
+      );
       _log('DELPHI_LOGIN_REQUEST_SENT accountLength=${account.length}');
     } on Object catch (error) {
       if (mounted) {
