@@ -11,11 +11,7 @@ class IniDocument {
   static IniDocument parse(String source) {
     final sections = <String, Map<String, String>>{'': <String, String>{}};
     var currentSection = '';
-    final lines = source.replaceAll('\r
-', '
-').replaceAll('\r', '
-').split('
-');
+    final lines = source.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
 
     for (var index = 0; index < lines.length; index++) {
       final raw = lines[index];
