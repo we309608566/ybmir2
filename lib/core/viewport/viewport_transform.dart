@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/painting.dart';
+
 /// The single coordinate bridge between the original logical canvas,
 /// dialog-client coordinates, and the Android render viewport.
 ///
