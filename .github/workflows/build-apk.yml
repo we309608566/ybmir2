@@ -1,0 +1,39 @@
+name: Build current YBMir2 APK
+on:
+  push:
+    branches: [build/current-batch-a-apk]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.16.9'
+          channel: stable
+          cache: true
+      - name: Generate Android platform
+        run: flutter create --platforms=android --org com.ybmir2 .
+      - name: Configure landscape
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text()
+          s=s.replace('<application', '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\\n    <application', 1)
+          s=s.replace('android:name=".MainActivity" android:exported="true"', 'android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape"', 1)
+          p.write_text(s)
+          PY
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ybmir2-current-batch-a-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
