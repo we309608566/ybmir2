@@ -1,5 +1,5 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:ybmir2/bootstrap.dart';
 import 'package:ybmir2/main.dart';
 
@@ -8,14 +8,14 @@ void main() {
     expect(Bootstrap.root, '/storage/emulated/0/mir2/');
   });
 
-  testWidgets('batch A status page is scrollable and shows checks', (tester) async {
-    await tester.view.setPhysicalSize(const Size(800, 360));
-    await tester.view.setDevicePixelRatio(1);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('batch A status page is scrollable and shows checks', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 360));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: BatchAHomePage(
           results: [
             ('资源目录与存储权限', true, '/storage/emulated/0/mir2/'),
