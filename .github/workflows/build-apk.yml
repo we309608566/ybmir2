@@ -17,14 +17,17 @@ jobs:
           cache: true
       - name: Generate Android platform
         run: flutter create --platforms=android --org com.ybmir2 .
-      - name: Configure landscape
+      - name: Configure landscape and external storage
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          permission = '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />'
-          s = s.replace("<application", permission + chr(10) + "    <application", 1)
+          permissions = '\n'.join([
+              '<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />',
+              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />'
+          ])
+          s = s.replace("<application", permissions + chr(10) + "    <application", 1)
           s = s.replace('android:name=".MainActivity" android:exported="true"', 'android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape"', 1)
           p.write_text(s)
           PY
