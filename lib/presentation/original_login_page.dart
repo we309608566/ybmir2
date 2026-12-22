@@ -899,6 +899,8 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                         images: _images,
                         doorFrameIndex: _doorFrameIndex,
                         doorFinished: _doorFinished,
+                        characterSlots: List<DelphiCharacterSlot>.of(_characterSlots),
+                        selectedCharacterIndex: _selectedCharacterIndex,
                       ),
                     ),
                   ),
@@ -936,6 +938,9 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                   if (!_doorFinished && _doorFrameIndex < 0)
                     for (final spec in OriginalLoginLayout.loginButtons)
                       _buildButtonHitTarget(spec),
+                  if (_doorFinished)
+                    for (final spec in OriginalLoginLayout.characterSelectButtons)
+                      _buildCharacterButtonHitTarget(spec),
                   Positioned(
                     left: 8,
                     bottom: 4,
@@ -953,6 +958,100 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
         ),
       ),
     );
+  }
+
+  Widget _buildCharacterButtonHitTarget(OriginalSpriteSpec spec) {
+    final frame = _frames[spec.id];
+    if (frame == null) return const SizedBox.shrink();
+    final rect = spec.hitRectFor(
+      Size(frame.width.toDouble(), frame.height.toDouble()),
+    );
+    return Positioned.fromRect(
+      rect: rect,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _activateCharacterButton(spec.id),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+
+  void _activateCharacterButton(String id) {
+    switch (id) {
+      case 'character-slot-1':
+      case 'character-slot-2':
+        final index = id == 'character-slot-1' ? 0 : 1;
+        if (index >= _characterSlots.length ||
+            _characterSlots[index].nameBytes.isEmpty) {
+          _setFlowStatus('该角色槽位为空');
+          return;
+        }
+        setState(() => _selectedCharacterIndex = index);
+        _flowController.selectCharacterBytes(
+          slotIndex: index,
+          nameBytes: _characterSlots[index].nameBytes,
+        );
+        break;
+      case 'character-start':
+        if (_selectedCharacterIndex == null) {
+          _setFlowStatus('请先选择一个角色');
+          return;
+        }
+        try {
+          _flowController.startSelectedCharacter();
+          _setFlowStatus('已发送进入角色请求，等待角色网关响应…');
+        } on Object catch (error) {
+          _setFlowError('进入游戏请求失败：$error');
+        }
+        break;
+      case 'character-create':
+        if (_characterSlots.where((slot) => slot.nameBytes.isNotEmpty).length >= 2) {
+          _setFlowStatus('每个账号最多创建两个角色');
+          return;
+        }
+        unawaited(_showCreateCharacterDialog());
+        break;
+      case 'character-delete':
+        _deleteSelectedCharacter();
+        break;
+      case 'character-exit':
+        unawaited(SystemNavigator.pop());
+        break;
+    }
+  }
+
+  Future<void> _deleteSelectedCharacter() async {
+    final index = _selectedCharacterIndex;
+    if (index == null ||
+        index >= _characterSlots.length ||
+        _characterSlots[index].nameBytes.isEmpty) {
+      _setFlowStatus('请先选择要删除的角色');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除角色'),
+        content: Text('确认删除角色槽位 ${index + 1}？此操作不可恢复。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('确认删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      _flowController.deleteCharacterBytes(_characterSlots[index].nameBytes);
+      _setFlowStatus('删除角色请求已发送，等待服务器确认…');
+    } on Object catch (error) {
+      _setFlowError('删除角色请求失败：$error');
+    }
   }
 
   Widget _buildButtonHitTarget(OriginalSpriteSpec spec) {
