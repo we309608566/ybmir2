@@ -6,11 +6,11 @@ import 'package:flutter/services.dart';
 
 import '../core/bus/game_message.dart';
 import '../core/bus/message_bus.dart';
-import '../common/game_const.dart';
 import '../core/resource/anniversary_wil_library.dart';
 import '../core/resource/resource_manager.dart';
 import '../platform/native_bridge.dart';
 import 'original_login_layout.dart';
+import 'viewport_transform.dart';
 
 /// Original Delphi login scene. All images are decoded before the first paint;
 /// paint() only draws already-decoded ui.Image instances and performs no I/O.
@@ -24,12 +24,19 @@ class OriginalLoginPage extends StatefulWidget {
 }
 
 class _OriginalLoginPageState extends State<OriginalLoginPage> {
-  static const _frameSpecs = <OriginalSpriteSpec>[
+  static final List<OriginalSpriteSpec> _frameSpecs = <OriginalSpriteSpec>[
     OriginalLoginLayout.loginBackground,
     OriginalLoginLayout.loginDialog,
-    ...OriginalLoginLayout.loginButtons,
+    ...OriginalLoginLayout.loginButtons.map(
+      (button) => OriginalSpriteSpec(
+        id: button.id,
+        frameRef: button.frameRef,
+        controlBaseAnchor: button.dialogOffset,
+      ),
+    ),
   ];
 
+  final GlobalKey _sceneKey = GlobalKey();
   final _account = TextEditingController();
   final _password = TextEditingController();
   final _accountFocus = FocusNode();
@@ -55,19 +62,24 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   }
 
   void _log(String line) {
-    unawaited(NativeBridgeLog.write(line));
+    unawaited(NativeBridge.writeLog(line));
   }
 
   Future<void> _precacheAssets() async {
     try {
       for (final spec in _frameSpecs) {
-        final library = switch (spec.library) {
+        final library = switch (spec.frameRef.library) {
           OriginalImageLibrary.mainImages => 'WMainImages',
           OriginalImageLibrary.characterSelectionImages => 'WChrSelImages',
         };
-        final frame = await widget.resourceManager.getFrame(library, spec.frameIndex);
+        final frame = await widget.resourceManager.getFrame(
+          library,
+          spec.frameRef.frameIndex,
+        );
         if (frame == null) {
-          throw StateError('原版登录素材缺失：$library[${spec.frameIndex}]');
+          throw StateError(
+            '原版登录素材缺失：$library[${spec.frameRef.frameIndex}]',
+          );
         }
         _frames[spec.id] = frame;
         final buffer = await ui.ImmutableBuffer.fromUint8List(frame.rgba);
@@ -110,21 +122,8 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
 
   Rect _dialogRect() {
     final frame = _frames['login-dialog']!;
-    return Rect.fromLTWH(
-      (OriginalLoginLayout.logicalWidth - frame.width) / 2,
-      (OriginalLoginLayout.logicalHeight - frame.height) / 2,
-      frame.width.toDouble(),
-      frame.height.toDouble(),
-    );
-  }
-
-  Rect _buttonHitRect(OriginalSpriteSpec spec) {
-    final frame = _frames[spec.id]!;
-    final dialog = _dialogRect();
-    return spec.rectFor(
+    return OriginalLoginLayout.centeredDialogRect(
       Size(frame.width.toDouble(), frame.height.toDouble()),
-      loginDialogOrigin: dialog.topLeft,
-      spriteOrigin: frame.origin,
     );
   }
 
@@ -194,19 +193,90 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     super.dispose();
   }
 
+  Widget _buildInputField(
+    OriginalInputFieldSpec field,
+    ViewportTransform transform,
+  ) {
+    final rect = transform.baseRectToRender(field.rect);
+    return Positioned.fromRect(
+      rect: rect,
+      child: FittedBox(
+        fit: BoxFit.fill,
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: field.width,
+          height: field.height,
+          child: TextField(
+            controller: field.password ? _password : _account,
+            focusNode: field.password ? _passwordFocus : _accountFocus,
+            obscureText: field.password,
+            maxLength: field.maxLength,
+            onSubmitted: field.password
+                ? (_) => _submitLogin()
+                : (_) => _passwordFocus.requestFocus(),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              height: 1,
+            ),
+            cursorColor: Colors.white,
+            decoration: const InputDecoration(
+              counterText: '',
+              isDense: true,
+              filled: true,
+              fillColor: Colors.transparent,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildButtonHitTarget(
+    LoginControlRef control,
+    ViewportTransform transform,
+  ) {
+    final renderRect = transform.baseRectToRender(control.hotRect);
+    return Positioned.fromRect(
+      rect: renderRect,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: _sending
+            ? null
+            : (details) {
+                final renderObject =
+                    _sceneKey.currentContext?.findRenderObject();
+                if (renderObject is! RenderBox) return;
+                final renderPoint =
+                    renderObject.globalToLocal(details.globalPosition);
+                final basePoint = transform.renderToBase(renderPoint);
+                if (control.hotRect.contains(basePoint)) {
+                  unawaited(_activateButton(control.id));
+                }
+              },
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return Scaffold(
-        body: Center(child: Text(_status)),
-      );
+      return Scaffold(body: Center(child: Text(_status)));
     }
     if (_error != null) {
       return Scaffold(
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('原版登录界面初始化失败：\n$_error', textAlign: TextAlign.center),
+            child: Text(
+              '原版登录界面初始化失败：\n$_error',
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       );
@@ -215,174 +285,139 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: LayoutBuilder(
-        builder: (context, constraints) => Center(
-          child: FittedBox(
-            fit: BoxFit.contain,
-            child: SizedBox(
-              width: OriginalLoginLayout.logicalWidth,
-              height: OriginalLoginLayout.logicalHeight,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _OriginalLoginPainter(
-                        frames: _frames,
-                        images: _images,
-                      ),
-                    ),
-                  ),
-                  for (final field in OriginalLoginLayout.loginFields)
-                    Positioned(
-                      left: field.left,
-                      top: field.top,
-                      width: field.width,
-                      height: field.height,
-                      child: TextField(
-                        controller: field.password ? _password : _account,
-                        focusNode: field.password ? _passwordFocus : _accountFocus,
-                        obscureText: field.password,
-                        maxLength: field.maxLength,
-                        onSubmitted: field.password ? (_) => _submitLogin() : (_) => _passwordFocus.requestFocus(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          height: 1,
-                        ),
-                        cursorColor: Colors.white,
-                        decoration: const InputDecoration(
-                          counterText: '',
-                          isDense: true,
-                          filled: true,
-                          fillColor: Colors.transparent,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                    ),
-                  for (final spec in OriginalLoginLayout.loginButtons)
-                    _buildButtonHitTarget(spec),
-                  Positioned(
-                    left: 8,
-                    bottom: 4,
-                    child: IgnorePointer(
-                      child: Text(
-                        _status,
-                        style: const TextStyle(color: Colors.white70, fontSize: 10),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        builder: (context, constraints) {
+          final transform = ViewportTransform.contain(
+            baseSize: OriginalLoginLayout.logicalSize,
+            viewportSize: Size(
+              constraints.maxWidth,
+              constraints.maxHeight,
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildButtonHitTarget(OriginalSpriteSpec spec) {
-    final rect = _buttonHitRect(spec);
-    return Positioned.fromRect(
-      rect: rect,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: _sending
-            ? null
-            : (details) {
-                final frame = _frames[spec.id]!;
-                final hit = originalSpriteHitTest(
-                  bounds: Rect.fromLTWH(
-                    0,
-                    0,
-                    frame.width.toDouble(),
-                    frame.height.toDouble(),
+          );
+          final dialogRect = _dialogRect();
+          final controls = OriginalLoginLayout.resolveLoginControls(
+            dialogRect.topLeft,
+          );
+          return Stack(
+            key: _sceneKey,
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _OriginalLoginPainter(
+                    frames: _frames,
+                    images: _images,
+                    transform: transform,
                   ),
-                  point: details.localPosition,
-                  wilPixelValueAt: (x, y) {
-                    if (x < 0 || y < 0 || x >= frame.width || y >= frame.height) {
-                      return 0;
-                    }
-                    final alphaOffset = (y * frame.width + x) * 4 + 3;
-                    return frame.rgba[alphaOffset];
-                  },
-                );
-                if (hit) {
-                  unawaited(_activateButton(spec.id));
-                }
-              },
-        child: const SizedBox.expand(),
+                ),
+              ),
+              for (final field in OriginalLoginLayout.loginFields)
+                _buildInputField(field, transform),
+              for (final control in controls)
+                _buildButtonHitTarget(control, transform),
+              Positioned(
+                left: 8,
+                bottom: 4,
+                child: IgnorePointer(
+                  child: Text(
+                    _status,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
 class _OriginalLoginPainter extends CustomPainter {
-  const _OriginalLoginPainter({required this.frames, required this.images});
+  const _OriginalLoginPainter({
+    required this.frames,
+    required this.images,
+    required this.transform,
+  });
 
   final Map<String, AnniversaryWilFrame> frames;
   final Map<String, ui.Image> images;
+  final ViewportTransform transform;
 
   void _draw(
     Canvas canvas,
     String id,
-    Offset controlPosition, {
-    bool useOrigin = true,
+    Offset controlBaseAnchor, {
+    bool useSpriteOrigin = true,
   }) {
     final image = images[id];
     final frame = frames[id];
     if (image == null || frame == null) return;
-    final origin = useOrigin ? frame.origin : Offset.zero;
+    final spriteOrigin = useSpriteOrigin ? frame.origin : Offset.zero;
     canvas.drawImage(
       image,
-      controlPosition - origin,
+      OriginalLoginLayout.spriteTopLeft(
+        controlBaseAnchor,
+        spriteOrigin,
+      ),
       Paint()..filterQuality = FilterQuality.none,
     );
   }
 
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(transform.offset.dx, transform.offset.dy);
+    canvas.scale(transform.scale);
+
     final background = frames['login-background'];
     if (background != null) {
       final rect = OriginalLoginLayout.centeredBackgroundRect(
-        size,
-        Size(background.width.toDouble(), background.height.toDouble()),
+        OriginalLoginLayout.logicalSize,
+        Size(
+          background.width.toDouble(),
+          background.height.toDouble(),
+        ),
       );
-      _draw(canvas, 'login-background', rect.topLeft, useOrigin: false);
+      _draw(
+        canvas,
+        'login-background',
+        rect.topLeft,
+        useSpriteOrigin: false,
+      );
     }
 
     final dialog = frames['login-dialog'];
-    if (dialog == null) return;
-    final dialogOrigin = Offset(
-      (size.width - dialog.width) / 2,
-      (size.height - dialog.height) / 2,
-    );
-    _draw(canvas, 'login-dialog', dialogOrigin);
-
-    for (final spec in OriginalLoginLayout.loginButtons) {
-      final frame = frames[spec.id];
-      if (frame == null) continue;
-      final visualRect = spec.rectFor(
-        Size(frame.width.toDouble(), frame.height.toDouble()),
-        loginDialogOrigin: dialogOrigin,
-        spriteOrigin: frame.origin,
+    if (dialog != null) {
+      final dialogRect = OriginalLoginLayout.centeredDialogRect(
+        Size(dialog.width.toDouble(), dialog.height.toDouble()),
       );
-      _draw(canvas, spec.id, visualRect.topLeft, useOrigin: false);
+      _draw(canvas, 'login-dialog', dialogRect.topLeft);
+      final controls = OriginalLoginLayout.resolveLoginControls(
+        dialogRect.topLeft,
+      );
+      for (final control in controls) {
+        _draw(canvas, control.id, control.controlBaseAnchor);
+      }
     }
+
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _OriginalLoginPainter oldDelegate) =>
       !identical(oldDelegate.images, images) ||
-      !identical(oldDelegate.frames, frames);
+      !identical(oldDelegate.frames, frames) ||
+      oldDelegate.transform.scale != transform.scale ||
+      oldDelegate.transform.offset != transform.offset ||
+      oldDelegate.transform.viewportSize != transform.viewportSize;
 }
 
-/// Keeps native diagnostic logging behind a tiny adapter so the login page
-/// does not expose platform bridge details to its layout/painter.
+/// Keeps native diagnostic logging behind a tiny adapter.
 class NativeBridgeLog {
   static Future<void> write(String line) async {
-    // NativeBridge.writeLog is imported lazily through the platform adapter.
     await NativeBridge.writeLog(line);
   }
 }
