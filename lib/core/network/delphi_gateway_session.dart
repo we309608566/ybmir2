@@ -79,6 +79,25 @@ class DelphiGatewaySession {
         ),
       );
 
+  void changePasswordBytes(
+    Uint8List accountBytes,
+    Uint8List oldPasswordBytes,
+    Uint8List newPasswordBytes,
+  ) =>
+      _send(
+        DelphiLegacyProtocolCodec.encodePayload(
+          const DelphiDefaultMessage(
+            recog: 0,
+            ident: DelphiMessageIds.changePassword,
+          ),
+          body: DelphiLegacyProtocolCodec.changePasswordBodyBytes(
+            accountBytes,
+            oldPasswordBytes,
+            newPasswordBytes,
+          ),
+        ),
+      );
+
   void queryCharacters(String account, int certification) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
           const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.queryCharacter),
