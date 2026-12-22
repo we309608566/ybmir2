@@ -121,10 +121,9 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   Rect _buttonHitRect(OriginalSpriteSpec spec) {
     final frame = _frames[spec.id]!;
     final dialog = _dialogRect();
-    return spec.rectFor(
+    return spec.hitRectFor(
       Size(frame.width.toDouble(), frame.height.toDouble()),
       loginDialogOrigin: dialog.topLeft,
-      spriteOrigin: frame.origin,
     );
   }
 
@@ -291,24 +290,14 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
         onTapUp: _sending
             ? null
             : (details) {
-                final frame = _frames[spec.id]!;
-                final hit = originalSpriteHitTest(
-                  bounds: Rect.fromLTWH(
-                    0,
-                    0,
-                    frame.width.toDouble(),
-                    frame.height.toDouble(),
-                  ),
-                  point: details.localPosition,
-                  wilPixelValueAt: (x, y) {
-                    if (x < 0 || y < 0 || x >= frame.width || y >= frame.height) {
-                      return 0;
-                    }
-                    final alphaOffset = (y * frame.width + x) * 4 + 3;
-                    return frame.rgba[alphaOffset];
-                  },
-                );
-                if (hit) {
+                // TDControl hit testing is rectangular. The WIL origin and
+                // pixel alpha are rendering metadata, not hot-area geometry.
+                if (Rect.fromLTWH(
+                  0,
+                  0,
+                  rect.width,
+                  rect.height,
+                ).contains(details.localPosition)) {
                   unawaited(_activateButton(spec.id));
                 }
               },
