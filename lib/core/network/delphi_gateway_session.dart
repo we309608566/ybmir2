@@ -44,14 +44,14 @@ class DelphiGatewaySession {
 
   void login(String account, String password) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
-          const DelphiDefaultMessage(ident: DelphiMessageIds.login),
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.login),
           body: DelphiLegacyProtocolCodec.asciiBody('$account/$password'),
         ),
       );
 
   void selectServer(String serverName) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
-          const DelphiDefaultMessage(ident: DelphiMessageIds.selectServer),
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.selectServer),
           body: DelphiLegacyProtocolCodec.asciiBody(serverName),
         ),
       );
@@ -63,7 +63,7 @@ class DelphiGatewaySession {
   ) =>
       _send(
         DelphiLegacyProtocolCodec.encodePayload(
-          const DelphiDefaultMessage(ident: DelphiMessageIds.changePassword),
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.changePassword),
           body: DelphiLegacyProtocolCodec.asciiBody(
             '$account\t$oldPassword\t$newPassword',
           ),
@@ -72,7 +72,7 @@ class DelphiGatewaySession {
 
   void queryCharacters(String account, int certification) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
-          const DelphiDefaultMessage(ident: DelphiMessageIds.queryCharacter),
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.queryCharacter),
           body: DelphiLegacyProtocolCodec.asciiBody('$account/$certification'),
         ),
       );
@@ -86,7 +86,7 @@ class DelphiGatewaySession {
   ) =>
       _send(
         DelphiLegacyProtocolCodec.encodePayload(
-          const DelphiDefaultMessage(ident: DelphiMessageIds.newCharacter),
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.newCharacter),
           body: DelphiLegacyProtocolCodec.asciiBody(
             '$account/$characterName/$hair/$job/$sex',
           ),
@@ -95,14 +95,14 @@ class DelphiGatewaySession {
 
   void deleteCharacter(String characterName) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
-          const DelphiDefaultMessage(ident: DelphiMessageIds.deleteCharacter),
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.deleteCharacter),
           body: DelphiLegacyProtocolCodec.asciiBody(characterName),
         ),
       );
 
   void selectCharacter(String account, String characterName) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
-          const DelphiDefaultMessage(ident: DelphiMessageIds.selectCharacter),
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.selectCharacter),
           body: DelphiLegacyProtocolCodec.asciiBody('$account/$characterName'),
         ),
       );
@@ -111,14 +111,14 @@ class DelphiGatewaySession {
   /// record bytes are accepted until the Windows ANSI record encoder is done.
   void registerAccountRecord(Uint8List recordBytes) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
-          const DelphiDefaultMessage(ident: DelphiMessageIds.registerAccount),
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.registerAccount),
           body: recordBytes,
         ),
       );
 
   void updateAccountRecord(Uint8List recordBytes) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
-          const DelphiDefaultMessage(ident: DelphiMessageIds.updateAccount),
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.updateAccount),
           body: recordBytes,
         ),
       );
