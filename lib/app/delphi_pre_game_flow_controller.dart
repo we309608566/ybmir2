@@ -277,14 +277,15 @@ class DelphiPreGameFlowController {
         _fail(reason, returnTo: ClientFlowStage.changePassword);
         break;
       case DelphiMessageIds.needUpdateAccount:
+        coordinator.openAccountUpdate();
         onAccountUpdateRequired?.call(packet);
         break;
       case DelphiMessageIds.updateAccountSuccess:
-        coordinator.loginAccepted();
+        coordinator.accountUpdateAccepted();
         onStatus?.call('账号资料更新成功。');
         break;
       case DelphiMessageIds.updateAccountFail:
-        coordinator.loginAccepted();
+        coordinator.accountUpdateAccepted();
         onStatus?.call('账号资料更新失败，返回区服选择。');
         break;
       case DelphiMessageIds.sendNotice:
