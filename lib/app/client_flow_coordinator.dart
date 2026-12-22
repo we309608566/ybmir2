@@ -88,6 +88,13 @@ class ClientFlowCoordinator {
   void openPasswordChange() =>
       _emit(_snapshot.copyWith(stage: ClientFlowStage.changePassword));
 
+  void registrationAccepted() => showLogin();
+
+  void passwordChangeAccepted() => _emit(_snapshot.copyWith(
+        stage: ClientFlowStage.login,
+        clearError: true,
+      ));
+
   void loginAccepted() => _emit(_snapshot.copyWith(
         stage: ClientFlowStage.serverList,
         clearError: true,
@@ -97,6 +104,11 @@ class ClientFlowCoordinator {
         stage: ClientFlowStage.connectingGateway,
         selectedServer: serverName,
         clearCharacter: true,
+        clearError: true,
+      ));
+
+  void gatewayConnected() => _emit(_snapshot.copyWith(
+        stage: ClientFlowStage.characterSelection,
         clearError: true,
       ));
 
@@ -117,6 +129,13 @@ class ClientFlowCoordinator {
         stage: ClientFlowStage.characterSelection,
         selectedCharacterId: characterId,
       ));
+
+  void characterOperationCompleted({required bool creating}) => _emit(
+        _snapshot.copyWith(
+          stage: ClientFlowStage.characterSelection,
+          clearError: true,
+        ),
+      );
 
   void enteringGame() => _emit(
         _snapshot.copyWith(stage: ClientFlowStage.enteringGame),
