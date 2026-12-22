@@ -31,6 +31,8 @@ Identifiers are declared in `GameOfMir/Common/Grobal2.pas` lines 114-118 and 171
 
 Evidence: `GameOfMir/MirClient/ClMain.pas` lines 3395-3475. Registration and account update are fixed binary records declared in `Grobal2.pas` lines 592-610. Their Delphi short-string fields require the original Windows ANSI code page and exact record packing; the Flutter codec therefore accepts raw record bytes and does not fabricate a UTF-8 substitute.
 
+The pinned field declarations sum to `TUserEntry=148` bytes and `TUserEntryAdd=143` bytes (291 bytes combined). `IntroScn.pas` lines 1050-1099 validates birthday as `year/month/day` with year >1890 and <=2101, month 1-12 and day 1-31. The non-English branch also validates SSNo as six digits, a hyphen, and seven digits, checking month/day and the first digit of the second segment as sex (lines 634-660). `NewAccountOk` lines 1103-1138 fills the fixed records and sends them. The Flutter record builder mirrors these byte widths and checks; it requires an SSNo value for the Chinese registration path.
+
 ## Verified response identifiers and transition data
 
 Response IDs are declared in `Grobal2.pas` lines 250-270.
