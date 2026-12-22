@@ -941,6 +941,40 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                   if (_doorFinished)
                     for (final spec in OriginalLoginLayout.characterSelectButtons)
                       _buildCharacterButtonHitTarget(spec),
+                  if (_doorFinished)
+                    for (var index = 0;
+                        index < _characterSlots.length && index < 2;
+                        index++)
+                      if (_characterSlots[index].nameBytes.isNotEmpty)
+                        Positioned(
+                          left: index == 0 ? 117 : 671,
+                          top: index == 0 ? 493 : 495,
+                          child: IgnorePointer(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _characterNameLabel(index),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    shadows: [Shadow(blurRadius: 2, color: Colors.black)],
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  '等级：${_characterSlots[index].level}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 11),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  '职业：${_characterJobLabel(_characterSlots[index].job)}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                   Positioned(
                     left: 8,
                     bottom: 4,
@@ -959,6 +993,21 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       ),
     );
   }
+
+  String _characterNameLabel(int index) {
+    final bytes = _characterSlots[index].nameBytes;
+    if (bytes.every((byte) => byte <= 0x7f)) {
+      return String.fromCharCodes(bytes);
+    }
+    return '角色 ${index + 1}';
+  }
+
+  String _characterJobLabel(int job) => switch (job) {
+        0 => '战士',
+        1 => '法师',
+        2 => '道士',
+        _ => '未知',
+      };
 
   Widget _buildCharacterButtonHitTarget(OriginalSpriteSpec spec) {
     final frame = _frames[spec.id];
