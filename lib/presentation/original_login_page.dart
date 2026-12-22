@@ -1086,12 +1086,16 @@ class _OriginalLoginPainter extends CustomPainter {
     required this.images,
     required this.doorFrameIndex,
     required this.doorFinished,
+    required this.characterSlots,
+    required this.selectedCharacterIndex,
   });
 
   final Map<String, AnniversaryWilFrame> frames;
   final Map<String, ui.Image> images;
   final int doorFrameIndex;
   final bool doorFinished;
+  final List<DelphiCharacterSlot> characterSlots;
+  final int? selectedCharacterIndex;
 
   void _draw(
     Canvas canvas,
@@ -1133,7 +1137,50 @@ class _OriginalLoginPainter extends CustomPainter {
       }
       return;
     }
-    if (doorFinished) return;
+    if (doorFinished) {
+      final selectionBackground = frames['character-select-background'];
+      if (selectionBackground != null) {
+        final rect = OriginalLoginLayout.centeredBackgroundRect(
+          size,
+          Size(
+            selectionBackground.width.toDouble(),
+            selectionBackground.height.toDouble(),
+          ),
+        );
+        _draw(
+          canvas,
+          'character-select-background',
+          rect.topLeft,
+          useOrigin: false,
+        );
+      }
+
+      for (var index = 0; index < characterSlots.length && index < 2; index++) {
+        final slot = characterSlots[index];
+        if (slot.nameBytes.isEmpty ||
+            slot.job < 0 ||
+            slot.job > 2 ||
+            slot.sex < 0 ||
+            slot.sex > 1) {
+          continue;
+        }
+        final selected = selectedCharacterIndex == index;
+        final id = 'character-$index-${selected ? 'selected' : 'frozen'}';
+        final position = _characterPosition(index, slot, selected);
+        _draw(canvas, id, position, useOrigin: false);
+      }
+
+      for (final spec in OriginalLoginLayout.characterSelectButtons) {
+        final frame = frames[spec.id];
+        if (frame == null) continue;
+        final rect = spec.rectFor(
+          Size(frame.width.toDouble(), frame.height.toDouble()),
+          spriteOrigin: frame.origin,
+        );
+        _draw(canvas, spec.id, rect.topLeft, useOrigin: false);
+      }
+      return;
+    }
 
     final dialog = frames['login-dialog'];
     if (dialog == null) return;
@@ -1155,12 +1202,48 @@ class _OriginalLoginPainter extends CustomPainter {
     }
   }
 
+  Offset _characterPosition(
+    int index,
+    DelphiCharacterSlot slot,
+    bool selected,
+  ) {
+    late double baseX;
+    late double baseY;
+    late double selectedX;
+    late double selectedY;
+    switch (slot.job) {
+      case 0:
+        baseX = slot.sex == 0 ? 71 : 65;
+        baseY = slot.sex == 0 ? 52 : 55;
+        selectedX = baseX;
+        selectedY = baseY;
+        break;
+      case 1:
+        baseX = slot.sex == 0 ? 77 : 171;
+        baseY = slot.sex == 0 ? 46 : 97;
+        selectedX = slot.sex == 0 ? 77 : 141;
+        selectedY = slot.sex == 0 ? 46 : 83;
+        break;
+      case 2:
+        baseX = slot.sex == 0 ? 85 : 164;
+        baseY = slot.sex == 0 ? 63 : 103;
+        selectedX = slot.sex == 0 ? 85 : 141;
+        selectedY = slot.sex == 0 ? 63 : 83;
+        break;
+    }
+    final x = selected ? selectedX : baseX;
+    final y = selected ? selectedY : baseY;
+    return Offset(x + (index == 1 ? 340 : 0), y + (index == 1 ? 2 : 0));
+  }
+
   @override
   bool shouldRepaint(covariant _OriginalLoginPainter oldDelegate) =>
       !identical(oldDelegate.images, images) ||
       !identical(oldDelegate.frames, frames) ||
       oldDelegate.doorFrameIndex != doorFrameIndex ||
-      oldDelegate.doorFinished != doorFinished;
+      oldDelegate.doorFinished != doorFinished ||
+      oldDelegate.selectedCharacterIndex != selectedCharacterIndex ||
+      !identical(oldDelegate.characterSlots, characterSlots);
 }
 
 /// Keeps native diagnostic logging behind a tiny adapter so the login page
