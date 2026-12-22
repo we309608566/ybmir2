@@ -635,7 +635,9 @@ class _OriginalLoginPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _OriginalLoginPainter oldDelegate) =>
       !identical(oldDelegate.images, images) ||
-      !identical(oldDelegate.frames, frames);
+      !identical(oldDelegate.frames, frames) ||
+      oldDelegate.doorFrameIndex != doorFrameIndex ||
+      oldDelegate.doorFinished != doorFinished;
 }
 
 /// Keeps native diagnostic logging behind a tiny adapter so the login page
