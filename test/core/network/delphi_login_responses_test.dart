@@ -51,7 +51,7 @@ void main() {
       final servers = DelphiLoginResponseParser.parseServerList(decoded);
 
       expect(servers, hasLength(1));
-      expect(servers.single.nameBytes, [0xd6, 0xd0, 0xb9, 0xfa]);
+      expect(servers.single.nameBytes.toList(), [0xd6, 0xd0, 0xb9, 0xfa]);
       expect(servers.single.status, 1);
     });
 
