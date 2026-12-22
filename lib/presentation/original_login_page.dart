@@ -169,6 +169,193 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     }
   }
 
+  Future<void> _connectLoginGateway() async {
+    final app = widget.bootstrapConfig.app;
+    if (app.loginServerAddress.isEmpty ||
+        app.loginServerPort < 1 ||
+        app.loginServerPort > 65535) {
+      if (mounted) {
+        setState(() => _status =
+            '未配置登录网关：请在 mir2.ini 的 [Setup] 设置 ServerAddr 和 ServerPort');
+      }
+      return;
+    }
+    try {
+      await _flowController.connectLoginGateway(
+        app.loginServerAddress,
+        app.loginServerPort,
+      );
+      if (mounted) {
+        setState(() => _status =
+            '已连接登录网关：${app.loginServerAddress}:${app.loginServerPort}');
+      }
+    } on Object catch (error) {
+      _setFlowError('登录网关连接失败：$error');
+    }
+  }
+
+  void _setFlowError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _status = message;
+    });
+    _log('DELPHI_FLOW_ERROR $message');
+  }
+
+  void _setFlowStatus(String message) {
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _status = message;
+    });
+  }
+
+  void _showServerSelection(List<DelphiServerListEntry> servers) {
+    _serverEntries
+      ..clear()
+      ..addAll(servers);
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _status = '登录通过，收到 ${servers.length} 个区服入口';
+    });
+    if (_serverDialogOpen) return;
+    _serverDialogOpen = true;
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('选择服务器'),
+        content: SizedBox(
+          width: 360,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: servers.length,
+            itemBuilder: (context, index) {
+              final configured = widget.bootstrapConfig.servers.servers;
+              final name = index < configured.length
+                  ? configured[index].name
+                  : '区服 ${index + 1}';
+              final entry = servers[index];
+              return ListTile(
+                title: Text(name),
+                subtitle: Text(entry.status == 0 ? '维护中/不可用' : '可连接'),
+                enabled: entry.status != 0,
+                onTap: entry.status == 0
+                    ? null
+                    : () {
+                        Navigator.of(dialogContext).pop();
+                        try {
+                          _flowController.selectServerBytes(
+                            displayName: name,
+                            serverNameBytes: entry.nameBytes,
+                          );
+                          if (mounted) {
+                            setState(() => _status = '正在连接 $name 的角色网关…');
+                          }
+                        } on Object catch (error) {
+                          _setFlowError('选择区服失败：$error');
+                        }
+                      },
+              );
+            },
+          ),
+        ),
+      ),
+    ).whenComplete(() => _serverDialogOpen = false));
+  }
+
+  void _showCharacterSelection(List<DelphiCharacterSlot> characters) {
+    _characterSlots
+      ..clear()
+      ..addAll(characters);
+    if (!mounted) return;
+    setState(() {
+      _status = '角色列表已收到';
+      _sending = false;
+    });
+    final available = characters
+        .asMap()
+        .entries
+        .where((entry) => entry.value.nameBytes.isNotEmpty)
+        .toList(growable: false);
+    if (available.isEmpty) {
+      setState(() => _status = '当前账号没有可选择的角色；创建角色界面仍待接入');
+      return;
+    }
+    if (_characterDialogOpen) return;
+    _characterDialogOpen = true;
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('选择角色'),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final item in available)
+                ListTile(
+                  title: Text('角色 ${item.key + 1}${item.value.selected ? '（当前）' : ''}'),
+                  subtitle: Text(
+                    '等级 ${item.value.level} · 职业 ${item.value.job} · 发型 ${item.value.hair}',
+                  ),
+                  onTap: () {
+                    Navigator.of(dialogContext).pop();
+                    try {
+                      _flowController.selectCharacterBytes(
+                        slotIndex: item.key,
+                        nameBytes: item.value.nameBytes,
+                      );
+                      if (mounted) {
+                        setState(() => _status = '正在请求进入游戏…');
+                      }
+                    } on Object catch (error) {
+                      _setFlowError('选择角色失败：$error');
+                    }
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    ).whenComplete(() => _characterDialogOpen = false));
+  }
+
+  void _playDoorAnimation() {
+    if (!mounted) return;
+    _doorTimer?.cancel();
+    setState(() {
+      _doorFrameIndex = 0;
+      _doorFinished = false;
+      _status = '角色网关已连接，正在播放原版石门动画…';
+    });
+    _doorTimer = Timer.periodic(const Duration(milliseconds: 300), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_doorFrameIndex < 9) {
+        setState(() => _doorFrameIndex++);
+        return;
+      }
+      timer.cancel();
+      _doorTimer = null;
+      setState(() {
+        _doorFrameIndex = -1;
+        _doorFinished = true;
+        _status = '石门动画完成，正在查询角色列表…';
+      });
+      try {
+        _flowController.requestCharacters();
+      } on Object catch (error) {
+        _setFlowError('请求角色列表失败：$error');
+      }
+    });
+  }
+
   Rect _dialogRect() {
     final frame = _frames['login-dialog']!;
     return Rect.fromLTWH(
