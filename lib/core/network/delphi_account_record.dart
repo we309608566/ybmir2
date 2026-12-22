@@ -63,12 +63,12 @@ class DelphiAccountRecordBuilder {
     }
 
     final userEntry = BytesBuilder(copy: false)
-      ..add(_shortString(data.account.toLowerCase(), 10, 'account'))
+      ..add(_shortString(data.account.trim().toLowerCase(), 10, 'account'))
       ..add(_shortString(data.password, 10, 'password'))
-      ..add(_shortString(data.userName, 20, 'userName'))
+      ..add(_shortString(data.userName.trim(), 20, 'userName'))
       ..add(_shortString(data.socialSecurityNumber, 14, 'SSNo'))
       ..add(_shortString(data.phone, 14, 'phone'))
-      ..add(_shortString(data.quiz1, 20, 'quiz1'))
+      ..add(_shortString(data.quiz1.trim(), 20, 'quiz1'))
       ..add(_shortString(data.answer1.trim(), 12, 'answer1'))
       ..add(_shortString(data.email.trim(), 40, 'email'));
 
