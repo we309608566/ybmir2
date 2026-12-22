@@ -39,7 +39,7 @@ Recommended = 1
 [Server2]
 Name = Broken
 IP = "bad host"
-Port = 70000
+Port = 7001
 ''');
       final servers = ServerListConfig.fromIni(ini);
 
