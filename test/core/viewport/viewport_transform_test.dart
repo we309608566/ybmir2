@@ -58,6 +58,55 @@ void main() {
       expect(restored.dy, closeTo(clientPoint.dy, 0.000001));
     });
 
+    test('login client 320x240 has identity round-trip at scale 1', () {
+      final transform = ViewportTransform.fit(
+        screenSize: const Size(320, 240),
+        logicalCanvasSize: const Size(320, 240),
+      );
+      const clientTarget = Offset(120, 90);
+
+      final screenPoint = transform.clientToScreen(clientTarget);
+      final restored = transform.screenToClient(screenPoint);
+
+      expect(transform.scale, 1);
+      expect(transform.renderOrigin, Offset.zero);
+      expect(screenPoint, clientTarget);
+      expect(restored.dx, closeTo(120, 0.5));
+      expect(restored.dy, closeTo(90, 0.5));
+    });
+
+    test('login client 320x240 round-trips at scale 2', () {
+      final transform = ViewportTransform.fit(
+        screenSize: const Size(640, 480),
+        logicalCanvasSize: const Size(320, 240),
+      );
+      const clientTarget = Offset(120, 90);
+
+      final screenPoint = transform.clientToScreen(clientTarget);
+      final restored = transform.screenToClient(screenPoint);
+
+      expect(transform.scale, 2);
+      expect(screenPoint, const Offset(240, 180));
+      expect(restored.dx, closeTo(120, 0.5));
+      expect(restored.dy, closeTo(90, 0.5));
+    });
+
+    test('client round-trip includes viewport and canvas offsets once', () {
+      final transform = ViewportTransform.fit(
+        screenSize: const Size(900, 600),
+        logicalCanvasSize: const Size(320, 240),
+        safeInsets: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+        clientOriginInCanvas: const Offset(24, 16),
+      );
+      const clientTarget = Offset(120, 90);
+
+      final screenPoint = transform.clientToScreen(clientTarget);
+      final restored = transform.screenToClient(screenPoint);
+
+      expect(restored.dx, closeTo(clientTarget.dx, 0.000001));
+      expect(restored.dy, closeTo(clientTarget.dy, 0.000001));
+    });
+
     test('rejects invalid or fully occluded viewports', () {
       expect(
         () => ViewportTransform.fit(
