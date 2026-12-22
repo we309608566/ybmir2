@@ -37,6 +37,8 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     OriginalLoginLayout.loginBackground,
     OriginalLoginLayout.loginDialog,
     ...OriginalLoginLayout.loginButtons,
+    OriginalLoginLayout.characterSelectBackground,
+    ...OriginalLoginLayout.characterSelectButtons,
   ];
 
   final _account = TextEditingController();
@@ -51,7 +53,6 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   int _doorFrameIndex = -1;
   bool _doorFinished = false;
   bool _serverDialogOpen = false;
-  bool _characterDialogOpen = false;
   int? _selectedCharacterIndex;
   final Map<String, AnniversaryWilFrame> _frames = {};
   final Map<String, ui.Image> _images = {};
@@ -268,132 +269,77 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       ..clear()
       ..addAll(characters);
     if (!mounted) return;
-    setState(() {
-      _status = '角色列表已收到';
-      _sending = false;
-    });
     final available = characters
         .asMap()
         .entries
         .where((entry) => entry.value.nameBytes.isNotEmpty)
         .toList(growable: false);
-    if (available.isEmpty) {
-      setState(() {
-        _selectedCharacterIndex = null;
-        _status = '当前账号没有角色，可以创建新角色';
-      });
-    } else {
-      final marked = available.where((entry) => entry.value.selected);
-      final initial = marked.isNotEmpty ? marked.first : available.first;
-      _selectedCharacterIndex = initial.key;
+    final marked = available.where((entry) => entry.value.selected);
+    final initial = marked.isNotEmpty
+        ? marked.first
+        : (available.isNotEmpty ? available.first : null);
+    _selectedCharacterIndex = initial?.key;
+    if (initial != null) {
       _flowController.selectCharacterBytes(
         slotIndex: initial.key,
         nameBytes: initial.value.nameBytes,
       );
     }
-    if (_characterDialogOpen) return;
-    _characterDialogOpen = true;
-    unawaited(showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('选择角色'),
-          content: SizedBox(
-            width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final item in available)
-                  ListTile(
-                    selected: _selectedCharacterIndex == item.key,
-                    title: Text(
-                      '角色 ${item.key + 1}${item.value.selected ? '（服务器标记）' : ''}',
-                    ),
-                    subtitle: Text(
-                      '等级 ${item.value.level} · 职业 ${item.value.job} · 发型 ${item.value.hair}',
-                    ),
-                    trailing: IconButton(
-                      tooltip: '删除角色',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: _selectedCharacterIndex != item.key
-                          ? null
-                          : () async {
-                              final confirmed = await showDialog<bool>(
-                                context: dialogContext,
-                                builder: (confirmContext) => AlertDialog(
-                                  title: const Text('删除角色'),
-                                  content: Text('确认删除角色 ${item.key + 1}？此操作不可恢复。'),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.of(confirmContext).pop(false),
-                                      child: const Text('取消'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () => Navigator.of(confirmContext).pop(true),
-                                      child: const Text('确认删除'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (confirmed == true) {
-                                Navigator.of(dialogContext).pop();
-                                try {
-                                  _flowController.deleteCharacterBytes(item.value.nameBytes);
-                                  _setFlowStatus('删除角色请求已发送，等待服务器确认…');
-                                } on Object catch (error) {
-                                  _setFlowError('删除角色请求失败：$error');
-                                }
-                              }
-                            },
-                    ),
-                    onTap: () {
-                      setDialogState(() => _selectedCharacterIndex = item.key);
-                      try {
-                        _flowController.selectCharacterBytes(
-                          slotIndex: item.key,
-                          nameBytes: item.value.nameBytes,
-                        );
-                        _setFlowStatus('已选择角色 ${item.key + 1}，点击开始进入游戏');
-                      } on Object catch (error) {
-                        _setFlowError('选择角色失败：$error');
-                      }
-                    },
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            if (available.length < 2)
-              TextButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  unawaited(_showCreateCharacterDialog());
-                },
-                child: const Text('创建角色'),
-              ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('返回'),
-            ),
-            FilledButton(
-              onPressed: _selectedCharacterIndex == null
-                  ? null
-                  : () {
-                      Navigator.of(dialogContext).pop();
-                      try {
-                        _flowController.startSelectedCharacter();
-                        _setFlowStatus('已发送进入角色请求，等待角色网关响应…');
-                      } on Object catch (error) {
-                        _setFlowError('进入游戏请求失败：$error');
-                      }
-                    },
-              child: const Text('开始游戏'),
-            ),
-          ],
-        ),
-      ),
-    ).whenComplete(() => _characterDialogOpen = false));
+    setState(() {
+      _status = available.isEmpty
+          ? '角色列表已收到：当前账号没有角色，可以创建新角色'
+          : '角色列表已收到：选择角色后点击开始游戏';
+      _sending = false;
+    });
+    unawaited(_loadCharacterSprites());
+  }
+
+  Future<void> _loadCharacterSprites() async {
+    for (var index = 0; index < _characterSlots.length; index++) {
+      final slot = _characterSlots[index];
+      if (slot.nameBytes.isEmpty) continue;
+      if (slot.job < 0 || slot.job > 2 || slot.sex < 0 || slot.sex > 1) {
+        _log('CHARACTER_SPRITE_SKIPPED slot=$index job=${slot.job} sex=${slot.sex} reason=OUT_OF_SOURCE_RANGE');
+        continue;
+      }
+      for (final selected in [false, true]) {
+        final frameIndex = (selected ? 40 : 60) + slot.job * 40 + slot.sex * 120;
+        final id = 'character-$index-${selected ? 'selected' : 'frozen'}';
+        try {
+          final frame = await widget.resourceManager.getFrame(
+            'WChrSelImages',
+            frameIndex,
+          );
+          if (frame == null) {
+            _log('CHARACTER_SPRITE_MISSING slot=$index frame=$frameIndex');
+            continue;
+          }
+          _frames[id] = frame;
+          final buffer = await ui.ImmutableBuffer.fromUint8List(frame.rgba);
+          final descriptor = ui.ImageDescriptor.raw(
+            buffer,
+            width: frame.width,
+            height: frame.height,
+            rowBytes: frame.width * 4,
+            pixelFormat: ui.PixelFormat.rgba8888,
+          );
+          try {
+            final codec = await descriptor.instantiateCodec();
+            try {
+              _images[id] = (await codec.getNextFrame()).image;
+            } finally {
+              codec.dispose();
+            }
+          } finally {
+            descriptor.dispose();
+            buffer.dispose();
+          }
+        } on Object catch (error) {
+          _log('CHARACTER_SPRITE_DECODE_FAILED slot=$index frame=$frameIndex error=$error');
+        }
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _showCreateCharacterDialog() async {
