@@ -297,6 +297,38 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                   subtitle: Text(
                     '等级 ${item.value.level} · 职业 ${item.value.job} · 发型 ${item.value.hair}',
                   ),
+                  trailing: IconButton(
+                    tooltip: '删除角色',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: dialogContext,
+                        builder: (confirmContext) => AlertDialog(
+                          title: const Text('删除角色'),
+                          content: Text('确认删除角色 ${item.key + 1}？'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(confirmContext).pop(false),
+                              child: const Text('取消'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.of(confirmContext).pop(true),
+                              child: const Text('确认删除'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true) {
+                        Navigator.of(dialogContext).pop();
+                        try {
+                          _flowController.deleteCharacterBytes(item.value.nameBytes);
+                          _setFlowStatus('删除角色请求已发送，等待服务器确认…');
+                        } on Object catch (error) {
+                          _setFlowError('删除角色请求失败：$error');
+                        }
+                      }
+                    },
+                  ),
                   onTap: () {
                     Navigator.of(dialogContext).pop();
                     try {
