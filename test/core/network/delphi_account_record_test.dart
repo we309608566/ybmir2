@@ -26,7 +26,7 @@ void main() {
       expect(bytes.sublist(1, 5), [104, 101, 114, 111]);
       expect(bytes[11], 6); // password field begins after 11-byte account
       expect(bytes[22], 4); // userName field begins after 22 bytes
-      expect(bytes[43], 14); // EnglishVersion TRUE SSNo literal
+      expect(bytes[43], 14); // String[14] SSNo length byte
     });
 
     test('lowercases account and pads unused bytes with zero', () {
