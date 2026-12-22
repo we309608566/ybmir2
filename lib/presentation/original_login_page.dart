@@ -509,6 +509,9 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     final userName = TextEditingController(
       text: existing.asciiOrEmpty(existing.userNameBytes),
     );
+    final socialSecurityNumber = TextEditingController(
+      text: existing.asciiOrEmpty(existing.socialSecurityNumberBytes),
+    );
     final quiz1 = TextEditingController(
       text: existing.asciiOrEmpty(existing.quiz1Bytes),
     );
@@ -540,6 +543,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                 _accountField(account, '账号'),
                 _accountField(password, '密码', obscure: true),
                 _accountField(userName, '姓名'),
+                _accountField(socialSecurityNumber, '身份证号码（6位-7位）'),
                 _accountField(quiz1, '密保问题一'),
                 _accountField(answer1, '密保答案一'),
                 _accountField(quiz2, '密保问题二'),
@@ -564,10 +568,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                   account: account.text,
                   password: password.text,
                   userName: userName.text,
-                  socialSecurityNumber:
-                      existing.asciiOrEmpty(existing.socialSecurityNumberBytes).isEmpty
-                          ? '666666-8888888'
-                          : existing.asciiOrEmpty(existing.socialSecurityNumberBytes),
+                  socialSecurityNumber: socialSecurityNumber.text,
                   quiz1: quiz1.text,
                   answer1: answer1.text,
                   quiz2: quiz2.text,
@@ -589,7 +590,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       ),
     ).whenComplete(() {
       for (final controller in [
-        account, password, userName, quiz1, answer1, quiz2, answer2,
+        account, password, userName, socialSecurityNumber, quiz1, answer1, quiz2, answer2,
         birthday, phone, email, mobilePhone,
       ]) {
         controller.dispose();
@@ -701,6 +702,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     final password = TextEditingController();
     final confirm = TextEditingController();
     final userName = TextEditingController();
+    final socialSecurityNumber = TextEditingController();
     final quiz1 = TextEditingController();
     final answer1 = TextEditingController();
     final quiz2 = TextEditingController();
@@ -726,6 +728,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                   _accountField(password, '密码（至少3位，最多10字节）', obscure: true),
                   _accountField(confirm, '确认密码', obscure: true),
                   _accountField(userName, '姓名（必填）'),
+                  _accountField(socialSecurityNumber, '身份证号码（6位-7位）'),
                   _accountField(quiz1, '密保问题一（必填）'),
                   _accountField(answer1, '密保答案一（必填）'),
                   _accountField(quiz2, '密保问题二（必填）'),
@@ -761,6 +764,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                     account: account.text,
                     password: password.text,
                     userName: userName.text,
+                    socialSecurityNumber: socialSecurityNumber.text,
                     quiz1: quiz1.text,
                     answer1: answer1.text,
                     quiz2: quiz2.text,
@@ -784,7 +788,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       );
     } finally {
       for (final controller in [
-        account, password, confirm, userName, quiz1, answer1, quiz2,
+        account, password, confirm, userName, socialSecurityNumber, quiz1, answer1, quiz2,
         answer2, birthday, phone, email, mobilePhone,
       ]) {
         controller.dispose();
