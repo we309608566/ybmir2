@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 
 typedef HostEventHandler = void Function(String event);
@@ -27,6 +29,40 @@ class NativeBridge {
   static Future<Map<Object?, Object?>?> ping() async {
     final result = await _channel.invokeMapMethod<Object?, Object?>('hostPing');
     return result;
+  }
+
+  static Future<Uint8List> encodeWindowsAnsi(
+    String text, {
+    required String codePage,
+  }) async {
+    final bytes = await _channel.invokeMethod<Uint8List>(
+      'encodeWindowsAnsi',
+      {'text': text, 'codePage': codePage},
+    );
+    if (bytes == null) {
+      throw PlatformException(
+        code: 'ANSI_CODEC_EMPTY',
+        message: 'Native ANSI encoder returned no bytes.',
+      );
+    }
+    return bytes;
+  }
+
+  static Future<String> decodeWindowsAnsi(
+    Uint8List bytes, {
+    required String codePage,
+  }) async {
+    final decoded = await _channel.invokeMethod<String>(
+      'decodeWindowsAnsi',
+      {'bytes': bytes, 'codePage': codePage},
+    );
+    if (decoded == null) {
+      throw PlatformException(
+        code: 'ANSI_CODEC_EMPTY',
+        message: 'Native ANSI decoder returned no text.',
+      );
+    }
+    return decoded;
   }
 
   static Future<void> writeLog(String line) async {
