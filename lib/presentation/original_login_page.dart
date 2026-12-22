@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../app/client_bootstrap_config.dart';
 import '../app/client_flow_coordinator.dart';
 import '../app/delphi_pre_game_flow_controller.dart';
+import '../core/network/delphi_account_record.dart';
 import '../core/network/delphi_login_responses.dart';
 import '../common/game_const.dart';
 import '../core/resource/anniversary_wil_library.dart';
@@ -385,15 +386,186 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
         await SystemNavigator.pop();
         break;
       case 'login-new-account':
-        setState(() => _status = '原版新建账号窗口尚未移植，未伪造操作');
-        _log('ORIGINAL_LOGIN_ACTION_UNAVAILABLE action=new-account');
+        await _showRegistrationDialog();
         break;
       case 'login-change-password':
-        setState(() => _status = '原版修改密码窗口尚未移植，未伪造操作');
-        _log('ORIGINAL_LOGIN_ACTION_UNAVAILABLE action=change-password');
+        await _showPasswordChangeDialog();
         break;
     }
   }
+
+  Future<void> _showRegistrationDialog() async {
+    final account = TextEditingController();
+    final password = TextEditingController();
+    final confirm = TextEditingController();
+    final userName = TextEditingController();
+    final quiz1 = TextEditingController();
+    final answer1 = TextEditingController();
+    final quiz2 = TextEditingController();
+    final answer2 = TextEditingController();
+    final birthday = TextEditingController(text: '1990/01/01');
+    final phone = TextEditingController();
+    final email = TextEditingController();
+    final mobilePhone = TextEditingController();
+
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('新建账号'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _accountField(account, '账号（至少3位，最多10字节）'),
+                  _accountField(password, '密码（至少3位，最多10字节）', obscure: true),
+                  _accountField(confirm, '确认密码', obscure: true),
+                  _accountField(userName, '姓名（必填）'),
+                  _accountField(quiz1, '密保问题一（必填）'),
+                  _accountField(answer1, '密保答案一（必填）'),
+                  _accountField(quiz2, '密保问题二（必填）'),
+                  _accountField(answer2, '密保答案二（必填）'),
+                  _accountField(birthday, '生日（年/月/日）'),
+                  _accountField(phone, '电话（可选）'),
+                  _accountField(mobilePhone, '手机（可选）'),
+                  _accountField(email, '邮箱（可选）'),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      '当前按 Delphi 英文版账号记录规则写入；文本暂限 ASCII，非 ASCII 字符编码待 Windows ANSI 适配。',
+                      style: TextStyle(fontSize: 11, color: Colors.orangeAccent),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (password.text != confirm.text) {
+                  _setFlowError('两次输入的密码不一致。');
+                  return;
+                }
+                try {
+                  final data = DelphiUserEntryData(
+                    account: account.text,
+                    password: password.text,
+                    userName: userName.text,
+                    quiz1: quiz1.text,
+                    answer1: answer1.text,
+                    quiz2: quiz2.text,
+                    answer2: answer2.text,
+                    birthday: birthday.text,
+                    phone: phone.text,
+                    email: email.text,
+                    mobilePhone: mobilePhone.text,
+                  );
+                  _flowController.registerAccount(data);
+                  Navigator.of(dialogContext).pop();
+                  _setFlowStatus('注册请求已发送，等待服务器确认…');
+                } on Object catch (error) {
+                  _setFlowError('注册请求未发送：$error');
+                }
+              },
+              child: const Text('提交注册'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      for (final controller in [
+        account, password, confirm, userName, quiz1, answer1, quiz2,
+        answer2, birthday, phone, email, mobilePhone,
+      ]) {
+        controller.dispose();
+      }
+    }
+  }
+
+  Future<void> _showPasswordChangeDialog() async {
+    final account = TextEditingController(text: _account.text.trim());
+    final oldPassword = TextEditingController();
+    final newPassword = TextEditingController();
+    final confirm = TextEditingController();
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('修改密码'),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _accountField(account, '账号'),
+                _accountField(oldPassword, '当前密码', obscure: true),
+                _accountField(newPassword, '新密码', obscure: true),
+                _accountField(confirm, '确认新密码', obscure: true),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (newPassword.text != confirm.text) {
+                  _setFlowError('新密码确认不一致。');
+                  return;
+                }
+                try {
+                  _flowController.changePassword(
+                    account.text.trim(),
+                    oldPassword.text,
+                    newPassword.text,
+                  );
+                  Navigator.of(dialogContext).pop();
+                  _setFlowStatus('修改密码请求已发送，等待服务器确认…');
+                } on Object catch (error) {
+                  _setFlowError('修改密码请求未发送：$error');
+                }
+              },
+              child: const Text('提交修改'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      account.dispose();
+      oldPassword.dispose();
+      newPassword.dispose();
+      confirm.dispose();
+    }
+  }
+
+  Widget _accountField(
+    TextEditingController controller,
+    String label, {
+    bool obscure = false,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: TextField(
+          controller: controller,
+          obscureText: obscure,
+          decoration: InputDecoration(
+            labelText: label,
+            isDense: true,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      );
 
   Future<void> _submitLogin() async {
     if (_sending) return;
