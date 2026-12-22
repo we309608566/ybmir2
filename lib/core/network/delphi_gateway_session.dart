@@ -58,6 +58,16 @@ class DelphiGatewaySession {
         ),
       );
 
+  void loginBytes(Uint8List accountBytes, Uint8List passwordBytes) => _send(
+        DelphiLegacyProtocolCodec.encodePayload(
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.login),
+          body: DelphiLegacyProtocolCodec.loginBodyBytes(
+            accountBytes,
+            passwordBytes,
+          ),
+        ),
+      );
+
   void selectServer(String serverName) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
           const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.selectServer),
