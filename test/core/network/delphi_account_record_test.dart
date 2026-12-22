@@ -94,6 +94,44 @@ void main() {
       );
     });
 
+    test('validates original SSNo month, day and sex fields', () {
+      expect(
+        () => DelphiAccountRecordBuilder.build(
+          const DelphiUserEntryData(
+            account: 'hero',
+            password: 'secret',
+            userName: 'Hero',
+            socialSecurityNumber: '901301-3234567',
+            quiz1: 'Q1',
+            answer1: 'A1',
+            quiz2: 'Q2',
+            answer2: 'A2',
+            birthday: '1990/01/01',
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('validates original birthday year/month/day limits', () {
+      expect(
+        () => DelphiAccountRecordBuilder.build(
+          const DelphiUserEntryData(
+            account: 'hero',
+            password: 'secret',
+            userName: 'Hero',
+            socialSecurityNumber: '900101-1234567',
+            quiz1: 'Q1',
+            answer1: 'A1',
+            quiz2: 'Q2',
+            answer2: 'A2',
+            birthday: '1890/01/01',
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects fields exceeding the Delphi short-string maximum', () {
       expect(
         () => DelphiAccountRecordBuilder.build(
