@@ -234,18 +234,12 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
             shrinkWrap: true,
             itemCount: servers.length,
             itemBuilder: (context, index) {
-              final configured = widget.bootstrapConfig.servers.servers;
-              final name = index < configured.length
-                  ? configured[index].name
-                  : '区服 ${index + 1}';
+              final name = '区服 ${index + 1}';
               final entry = servers[index];
               return ListTile(
                 title: Text(name),
-                subtitle: Text(entry.status == 0 ? '维护中/不可用' : '可连接'),
-                enabled: entry.status != 0,
-                onTap: entry.status == 0
-                    ? null
-                    : () {
+                subtitle: Text('服务器状态码：${entry.status}'),
+                onTap: () {
                         Navigator.of(dialogContext).pop();
                         try {
                           _flowController.selectServerBytes(
