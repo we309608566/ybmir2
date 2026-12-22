@@ -4,7 +4,7 @@ on:
     branches: [build/current-batch-a-apk]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,3 +45,10 @@ jobs:
           name: ybmir2-current-batch-a-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+      - name: Publish current APK Release
+        if: contains(github.event.head_commit.message, '[publish-apk]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ybmir2-batch-a-0.1.0-${GITHUB_SHA::7}"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "YBMir2 Batch A 0.1.0" --notes "Current YBMir2 batch A Android APK. Built from commit $GITHUB_SHA. Batch A is a framework self-check; real Mir2 protocol and WIL/WIX decoding remain deferred." build/app/outputs/flutter-apk/app-release.apk
