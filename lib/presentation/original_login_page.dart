@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -51,6 +52,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   bool _doorFinished = false;
   bool _serverDialogOpen = false;
   bool _characterDialogOpen = false;
+  int? _selectedCharacterIndex;
   final Map<String, AnniversaryWilFrame> _frames = {};
   final Map<String, ui.Image> _images = {};
   String? _error;
@@ -276,79 +278,217 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
         .where((entry) => entry.value.nameBytes.isNotEmpty)
         .toList(growable: false);
     if (available.isEmpty) {
-      setState(() => _status = '当前账号没有可选择的角色；创建角色界面仍待接入');
-      return;
+      setState(() {
+        _selectedCharacterIndex = null;
+        _status = '当前账号没有角色，可以创建新角色';
+      });
+    } else {
+      final marked = available.where((entry) => entry.value.selected);
+      final initial = marked.isNotEmpty ? marked.first : available.first;
+      _selectedCharacterIndex = initial.key;
+      _flowController.selectCharacterBytes(
+        slotIndex: initial.key,
+        nameBytes: initial.value.nameBytes,
+      );
     }
     if (_characterDialogOpen) return;
     _characterDialogOpen = true;
     unawaited(showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('选择角色'),
-        content: SizedBox(
-          width: 360,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final item in available)
-                ListTile(
-                  title: Text('角色 ${item.key + 1}${item.value.selected ? '（当前）' : ''}'),
-                  subtitle: Text(
-                    '等级 ${item.value.level} · 职业 ${item.value.job} · 发型 ${item.value.hair}',
-                  ),
-                  trailing: IconButton(
-                    tooltip: '删除角色',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () async {
-                      final confirmed = await showDialog<bool>(
-                        context: dialogContext,
-                        builder: (confirmContext) => AlertDialog(
-                          title: const Text('删除角色'),
-                          content: Text('确认删除角色 ${item.key + 1}？'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(confirmContext).pop(false),
-                              child: const Text('取消'),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.of(confirmContext).pop(true),
-                              child: const Text('确认删除'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirmed == true) {
-                        Navigator.of(dialogContext).pop();
-                        try {
-                          _flowController.deleteCharacterBytes(item.value.nameBytes);
-                          _setFlowStatus('删除角色请求已发送，等待服务器确认…');
-                        } on Object catch (error) {
-                          _setFlowError('删除角色请求失败：$error');
-                        }
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('选择角色'),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final item in available)
+                  ListTile(
+                    selected: _selectedCharacterIndex == item.key,
+                    title: Text(
+                      '角色 ${item.key + 1}${item.value.selected ? '（服务器标记）' : ''}',
+                    ),
+                    subtitle: Text(
+                      '等级 ${item.value.level} · 职业 ${item.value.job} · 发型 ${item.value.hair}',
+                    ),
+                    trailing: IconButton(
+                      tooltip: '删除角色',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: _selectedCharacterIndex != item.key
+                          ? null
+                          : () async {
+                              final confirmed = await showDialog<bool>(
+                                context: dialogContext,
+                                builder: (confirmContext) => AlertDialog(
+                                  title: const Text('删除角色'),
+                                  content: Text('确认删除角色 ${item.key + 1}？此操作不可恢复。'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.of(confirmContext).pop(false),
+                                      child: const Text('取消'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () => Navigator.of(confirmContext).pop(true),
+                                      child: const Text('确认删除'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed == true) {
+                                Navigator.of(dialogContext).pop();
+                                try {
+                                  _flowController.deleteCharacterBytes(item.value.nameBytes);
+                                  _setFlowStatus('删除角色请求已发送，等待服务器确认…');
+                                } on Object catch (error) {
+                                  _setFlowError('删除角色请求失败：$error');
+                                }
+                              }
+                            },
+                    ),
+                    onTap: () {
+                      setDialogState(() => _selectedCharacterIndex = item.key);
+                      try {
+                        _flowController.selectCharacterBytes(
+                          slotIndex: item.key,
+                          nameBytes: item.value.nameBytes,
+                        );
+                        _setFlowStatus('已选择角色 ${item.key + 1}，点击开始进入游戏');
+                      } on Object catch (error) {
+                        _setFlowError('选择角色失败：$error');
                       }
                     },
                   ),
-                  onTap: () {
-                    Navigator.of(dialogContext).pop();
-                    try {
-                      _flowController.selectCharacterBytes(
-                        slotIndex: item.key,
-                        nameBytes: item.value.nameBytes,
-                      );
-                      if (mounted) {
-                        setState(() => _status = '正在请求进入游戏…');
-                      }
-                    } on Object catch (error) {
-                      _setFlowError('选择角色失败：$error');
-                    }
-                  },
-                ),
-            ],
+              ],
+            ),
           ),
+          actions: [
+            if (available.length < 2)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  unawaited(_showCreateCharacterDialog());
+                },
+                child: const Text('创建角色'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('返回'),
+            ),
+            FilledButton(
+              onPressed: _selectedCharacterIndex == null
+                  ? null
+                  : () {
+                      Navigator.of(dialogContext).pop();
+                      try {
+                        _flowController.startSelectedCharacter();
+                        _setFlowStatus('已发送进入角色请求，等待角色网关响应…');
+                      } on Object catch (error) {
+                        _setFlowError('进入游戏请求失败：$error');
+                      }
+                    },
+              child: const Text('开始游戏'),
+            ),
+          ],
         ),
       ),
     ).whenComplete(() => _characterDialogOpen = false));
+  }
+
+  Future<void> _showCreateCharacterDialog() async {
+    final name = TextEditingController();
+    var job = 0;
+    var sex = 0;
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('创建角色'),
+            content: SizedBox(
+              width: 360,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _accountField(name, '角色名称'),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<int>(
+                    value: job,
+                    decoration: const InputDecoration(
+                      labelText: '职业',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 0, child: Text('战士')),
+                      DropdownMenuItem(value: 1, child: Text('法师')),
+                      DropdownMenuItem(value: 2, child: Text('道士')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setDialogState(() => job = value);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<int>(
+                    value: sex,
+                    decoration: const InputDecoration(
+                      labelText: '性别',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 0, child: Text('男')),
+                      DropdownMenuItem(value: 1, child: Text('女')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setDialogState(() => sex = value);
+                    },
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      '发型按原版逻辑从 1–5 随机选择；角色名暂限 ASCII，等待 Windows ANSI 编码适配。',
+                      style: TextStyle(fontSize: 11, color: Colors.orangeAccent),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (name.text.trim().isEmpty) {
+                    _setFlowError('请输入角色名称。');
+                    return;
+                  }
+                  try {
+                    _flowController.createCharacterBytes(
+                      nameBytes: DelphiLegacyProtocolCodec.asciiBody(name.text.trim()),
+                      hair: Random().nextInt(5) + 1,
+                      job: job,
+                      sex: sex,
+                    );
+                    Navigator.of(dialogContext).pop();
+                    _setFlowStatus('创建角色请求已发送，等待服务器确认…');
+                  } on Object catch (error) {
+                    _setFlowError('创建角色请求失败：$error');
+                  }
+                },
+                child: const Text('创建'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      name.dispose();
+    }
   }
 
   void _playDoorAnimation() {
