@@ -100,7 +100,7 @@ class _BootstrapPageState extends State<BootstrapPage> {
       });
       if (mounted) {
         final page = enableOriginalLoginUI
-            ? OriginalLoginPage(resourceManager: resourceManager)
+            ? OriginalLoginPage(resourceManager: resourceManager, bootstrapConfig: config)
             : const LoginPage();
         await Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(builder: (_) => page),
