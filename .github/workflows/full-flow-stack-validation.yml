@@ -1,0 +1,46 @@
+name: Full pre-game flow stack validation
+
+on:
+  push:
+    branches:
+      - feature/full-login-flow-stack-20261222
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Analyze, test and build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android host project
+        run: flutter create --platforms=android --org com.ybmir2 --project-name ybmir2 .
+      - name: Patch Android host bridge and storage permission
+        run: python tool/patch_android_host.py
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Format check
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+      - name: Unit tests
+        run: flutter test
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ybmir2-full-flow-stack-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
