@@ -199,13 +199,22 @@ class DelphiPreGameFlowController {
     if (account == null) throw StateError('Login account is not available.');
     _selectedCharacterNameBytes = Uint8List.fromList(nameBytes);
     coordinator.characterSelected(slotIndex);
-    coordinator.enteringGame();
-    _session.selectCharacterBytes(account, nameBytes);
   }
 
   void acknowledgeLoginNotice() {
     _requireConnected();
     _session.acknowledgeLoginNotice();
+  }
+
+  void startSelectedCharacter() {
+    _requireConnected();
+    final account = _account;
+    final nameBytes = _selectedCharacterNameBytes;
+    if (account == null || nameBytes == null) {
+      throw StateError('No character has been selected.');
+    }
+    coordinator.enteringGame();
+    _session.selectCharacterBytes(account, nameBytes);
   }
 
   Future<void> close() => _session.disconnect();
