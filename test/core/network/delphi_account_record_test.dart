@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ybmir2/core/network/delphi_account_record.dart';
 
@@ -73,6 +75,28 @@ void main() {
       expect(entry.asciiOrEmpty(entry.userNameBytes), 'Hero User');
       expect(entry.asciiOrEmpty(entry.quiz1Bytes), 'Question');
       expect(entry.asciiOrEmpty(entry.answer1Bytes), 'Answer');
+    });
+
+    test('accepts native Windows ANSI bytes without UTF-8 conversion', () {
+      final bytes = DelphiAccountRecordBuilder.build(
+        const DelphiUserEntryData(
+          account: 'hero',
+          password: 'secret',
+          userName: '中文',
+          socialSecurityNumber: '900101-1234567',
+          quiz1: 'Q1',
+          answer1: 'A1',
+          quiz2: 'Q2',
+          answer2: 'A2',
+          birthday: '1990/01/01',
+        ),
+        ansiFields: {
+          'userName': Uint8List.fromList([0xd6, 0xd0]),
+        },
+      );
+
+      expect(bytes[22], 2);
+      expect(bytes.sublist(23, 25), [0xd6, 0xd0]);
     });
 
     test('rejects non-ASCII until the Windows ANSI encoder is configured', () {
