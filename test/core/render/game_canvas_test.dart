@@ -48,8 +48,10 @@ void main() {
         ),
       ),
     );
-    final canvasTopLeft = tester.getTopLeft(find.byType(GameCanvas));
-    await tester.tapAt(canvasTopLeft + const Offset(120, 90));
+    // Tap relative to the actual gesture render box. GameCanvas is a
+    // StatelessWidget and its finder origin is not the gesture's local origin.
+    final gestureTopLeft = tester.getTopLeft(find.byType(GestureDetector));
+    await tester.tapAt(gestureTopLeft + const Offset(120, 90));
     expect(received, const Offset(120, 90));
   });
 }
