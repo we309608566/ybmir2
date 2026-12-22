@@ -31,6 +31,8 @@ class DelphiPreGameFlowController {
     this.onGameEntered,
     this.onError,
     this.onStatus,
+    this.onAnnouncement,
+    this.onAccountUpdateRequired,
     this.onUnclassifiedPacket,
   }) {
     _session = DelphiGatewaySession(
@@ -54,6 +56,8 @@ class DelphiPreGameFlowController {
   final DelphiFlowPacketHandler? onGameEntered;
   final DelphiFlowErrorHandler? onError;
   final DelphiFlowErrorHandler? onStatus;
+  final DelphiFlowPacketHandler? onAnnouncement;
+  final DelphiFlowPacketHandler? onAccountUpdateRequired;
   final DelphiFlowPacketHandler? onUnclassifiedPacket;
 
   late final DelphiGatewaySession _session;
@@ -187,6 +191,11 @@ class DelphiPreGameFlowController {
     _session.selectCharacterBytes(account, nameBytes);
   }
 
+  void acknowledgeLoginNotice() {
+    _requireConnected();
+    _session.acknowledgeLoginNotice();
+  }
+
   Future<void> close() => _session.disconnect();
 
   void _handleGatewayState(GatewayState state) {
@@ -266,6 +275,24 @@ class DelphiPreGameFlowController {
           _ => '密码修改失败。',
         };
         _fail(reason, returnTo: ClientFlowStage.changePassword);
+        break;
+      case DelphiMessageIds.needUpdateAccount:
+        onAccountUpdateRequired?.call(packet);
+        break;
+      case DelphiMessageIds.updateAccountSuccess:
+        coordinator.loginAccepted();
+        onStatus?.call('账号资料更新成功。');
+        break;
+      case DelphiMessageIds.updateAccountFail:
+        coordinator.loginAccepted();
+        onStatus?.call('账号资料更新失败，返回区服选择。');
+        break;
+      case DelphiMessageIds.sendNotice:
+        coordinator.showAnnouncement('服务器公告');
+        onAnnouncement?.call(packet);
+        break;
+      case DelphiMessageIds.versionFail:
+        _fail('客户端版本与服务器版本不一致。', returnTo: ClientFlowStage.login);
         break;
       case DelphiMessageIds.passwordAcceptedServerList:
         final servers = DelphiLoginResponseParser.parseServerList(packet);
