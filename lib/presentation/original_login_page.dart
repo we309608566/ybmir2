@@ -430,6 +430,8 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     for (final image in _images.values) {
       image.dispose();
     }
+    _doorTimer?.cancel();
+    unawaited(_flowController.close());
     _account.dispose();
     _password.dispose();
     _accountFocus.dispose();
@@ -471,11 +473,14 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                       painter: _OriginalLoginPainter(
                         frames: _frames,
                         images: _images,
+                        doorFrameIndex: _doorFrameIndex,
+                        doorFinished: _doorFinished,
                       ),
                     ),
                   ),
-                  for (final field in OriginalLoginLayout.loginFields)
-                    Positioned(
+                  if (!_doorFinished && _doorFrameIndex < 0)
+                    for (final field in OriginalLoginLayout.loginFields)
+                      Positioned(
                       left: field.left,
                       top: field.top,
                       width: field.width,
@@ -504,8 +509,9 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
                         ),
                       ),
                     ),
-                  for (final spec in OriginalLoginLayout.loginButtons)
-                    _buildButtonHitTarget(spec),
+                  if (!_doorFinished && _doorFrameIndex < 0)
+                    for (final spec in OriginalLoginLayout.loginButtons)
+                      _buildButtonHitTarget(spec),
                   Positioned(
                     left: 8,
                     bottom: 4,
@@ -552,10 +558,17 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
 }
 
 class _OriginalLoginPainter extends CustomPainter {
-  const _OriginalLoginPainter({required this.frames, required this.images});
+  const _OriginalLoginPainter({
+    required this.frames,
+    required this.images,
+    required this.doorFrameIndex,
+    required this.doorFinished,
+  });
 
   final Map<String, AnniversaryWilFrame> frames;
   final Map<String, ui.Image> images;
+  final int doorFrameIndex;
+  final bool doorFinished;
 
   void _draw(
     Canvas canvas,
@@ -584,6 +597,20 @@ class _OriginalLoginPainter extends CustomPainter {
       );
       _draw(canvas, 'login-background', rect.topLeft, useOrigin: false);
     }
+
+    if (doorFrameIndex >= 0) {
+      final id = 'door-$doorFrameIndex';
+      final door = frames[id];
+      if (door != null) {
+        final position = Offset(
+          (size.width - door.width) / 2 + 1,
+          (size.height - door.height) / 2 - 23,
+        );
+        _draw(canvas, id, position, useOrigin: false);
+      }
+      return;
+    }
+    if (doorFinished) return;
 
     final dialog = frames['login-dialog'];
     if (dialog == null) return;
