@@ -41,7 +41,8 @@ void main() {
         ),
       ),
     );
-    await tester.tapAt(const Offset(120, 90));
+    final canvasTopLeft = tester.getTopLeft(find.byType(GameCanvas));
+    await tester.tapAt(canvasTopLeft + const Offset(120, 90));
     expect(received, const Offset(120, 90));
   });
 }
