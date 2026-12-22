@@ -48,10 +48,13 @@ void main() {
         ),
       ),
     );
-    // Tap relative to the actual gesture render box. GameCanvas is a
-    // StatelessWidget and its finder origin is not the gesture's local origin.
-    final gestureTopLeft = tester.getTopLeft(find.byType(GestureDetector));
-    await tester.tapAt(gestureTopLeft + const Offset(120, 90));
+    // tester.tap(at:) sends a position in the target RenderBox's local
+    // coordinate space. Avoid converting a finder/global origin into a
+    // second coordinate space before GestureDetector.localPosition.
+    await tester.tap(
+      find.byType(GestureDetector),
+      at: const Offset(120, 90),
+    );
     expect(received, const Offset(120, 90));
   });
 }
