@@ -66,6 +66,19 @@ void main() {
       expect(ascii.decode(decoded.body), 'user/pass');
     });
 
+    test('matches the unheaded Delphi run-login payload', () {
+      expect(
+        DelphiLegacyProtocolCodec.runLoginPayload(
+          account: 'user',
+          characterName: 'hero',
+          certification: 123,
+          clientVersion: 20100926,
+          runLoginCode: 7,
+        ),
+        'F^eqXrQnGr]aXbxkHODoGoDlHO<lJODrGoX',
+      );
+    });
+
     test('wraps packets with the legacy single-digit sequence delimiter', () {
       expect(
         DelphiLegacyProtocolCodec.wrapPacket(9, 'PAYLOAD'),
