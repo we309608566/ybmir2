@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/painting.dart';
+
 /// One transform for every login-scene element. The safe-area inset is
 /// represented in the transform origin; callers must not add a second offset.
 class ViewportTransform {
