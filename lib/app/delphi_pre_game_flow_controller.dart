@@ -82,6 +82,16 @@ class DelphiPreGameFlowController {
     _session.login(account, password);
   }
 
+  void loginBytes({
+    required String account,
+    required Uint8List accountBytes,
+    required Uint8List passwordBytes,
+  }) {
+    _requireConnected();
+    _account = account;
+    _session.loginBytes(accountBytes, passwordBytes);
+  }
+
   void registerAccountRecord(Uint8List recordBytes) {
     _requireConnected();
     coordinator.openRegistration();
