@@ -19,7 +19,7 @@ void main() {
       );
 
       expect(bytes.length, DelphiAccountRecordBuilder.combinedSize);
-      expect(DelphiAccountRecordBuilder.userEntrySize, 138);
+      expect(DelphiAccountRecordBuilder.userEntrySize, 148);
       expect(DelphiAccountRecordBuilder.userEntryAddSize, 143);
       expect(bytes[0], 4); // String[10] length byte for account
       expect(bytes.sublist(1, 5), [104, 101, 114, 111]);
