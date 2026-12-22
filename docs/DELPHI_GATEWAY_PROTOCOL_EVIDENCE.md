@@ -1,0 +1,61 @@
+# Delphi login and character gateway protocol evidence
+
+Source of truth: `lzxsz/MIR2`, commit `98711dad31567d9a7e272956f6c5a2487000848`.
+
+This document records only behavior verified in the pinned Delphi source. It does not claim that the Flutter app has completed the network integration.
+
+## Transport framing
+
+- `GameOfMir/MirClient/ClMain.pas` lines 3353-3384: received TCP bytes are accumulated across callbacks; a received `*` is echoed; the client buffers until a complete `#...!` packet exists; outgoing packets are wrapped as `#<sequence><payload>!`, with the one-digit sequence cycling from 1 through 9.
+- `GameOfMir/Common/Grobal2.pas` line 58: `DEFBLOCKSIZE = 16`.
+- `GameOfMir/MirClient/ClMain.pas` lines 4179-4242: the first 16 encoded characters are the default-message header; the remaining characters are the encoded body.
+- `GameOfMir/Common/Grobal2.pas` lines 497-505: `TDefaultMessage` fields are `Recog: Integer`, then `Ident`, `Param`, `Tag`, `Series` as Word. The record is 12 bytes in this Win32 Delphi build; the encoded header is 16 six-bit characters.
+- `GameOfMir/MirClient/EDcode.pas` lines 8-12: `ENDECODEMODE = OLDMODE`. Lines 91-141 and 153-197 define the active six-bit bit-packing transform. Each output character is a six-bit value offset by `$3C`. The NEWMODE lookup-mask transforms are not active in this build.
+- `EDcode.pas` lines 291-326: header and string bodies are encoded separately and concatenated. `EncodeBuffer` lines 329-338 handles fixed binary buffers.
+
+## Verified request identifiers and bodies
+
+Identifiers are declared in `GameOfMir/Common/Grobal2.pas` lines 114-118 and 171-174.
+
+| Request | ID | Body construction in `ClMain.pas` |
+|---|---:|---|
+| Query characters | 100 | `account/certification` |
+| Create character | 101 | `account/name/hair/job/sex` |
+| Delete character | 102 | `characterName` |
+| Select character | 103 | `account/characterName` |
+| Select server | 104 | `serverName` |
+| Login | 2001 | `account/password` |
+| Register account | 2002 | Binary `TUserEntry + TUserEntryAdd` |
+| Change password | 2003 | `account<TAB>oldPassword<TAB>newPassword` |
+| Update account | 2004 | Binary `TUserEntry + TUserEntryAdd` |
+
+Evidence: `GameOfMir/MirClient/ClMain.pas` lines 3395-3475. Registration and account update are fixed binary records declared in `Grobal2.pas` lines 592-610. Their Delphi short-string fields require the original Windows ANSI code page and exact record packing; the Flutter codec therefore accepts raw record bytes and does not fabricate a UTF-8 substitute.
+
+## Verified response identifiers and transition data
+
+Response IDs are declared in `Grobal2.pas` lines 250-270.
+
+- `SM_ID_NOTFOUND=502`, `SM_PASSWD_FAIL=503`, `SM_NEWID_SUCCESS=504`, `SM_NEWID_FAIL=505`.
+- `SM_CHGPASSWD_SUCCESS=506`, `SM_CHGPASSWD_FAIL=507`.
+- `SM_QUERYCHR=520`, `SM_NEWCHR_SUCCESS=521`, `SM_NEWCHR_FAIL=522`, `SM_DELCHR_SUCCESS=523`, `SM_DELCHR_FAIL=524`.
+- `SM_STARTPLAY=525`, `SM_STARTFAIL=526`, `SM_QUERYCHR_FAIL=527`, `SM_OUTOFCONNECTION=528`, `SM_PASSOK_SELECTSERVER=529`, `SM_SELECTSERVER_OK=530`.
+
+Evidence in `ClMain.pas` lines 4245-4380 and 5581-5755:
+
+1. `SM_PASSOK_SELECTSERVER`: the header's `Series` indicates the number of server entries (capped at six); the decoded body contains server-name/status pairs separated by `/`.
+2. `SM_SELECTSERVER_OK`: body contains `runAddress/runPort/certification`; the client closes the current socket and reconnects to the returned character-selection endpoint.
+3. After connecting to the character-selection endpoint, the login scene's stone-door transition begins; the character query follows the source's wait/connection sequence.
+4. `SM_QUERYCHR`: body contains two character slots, each represented by `name/job/hair/level/sex` fields separated by `/`; a leading `*` marks the selected character.
+5. Character creation/deletion success triggers another character query.
+6. `SM_STARTPLAY`: body contains the run-gateway address and port. The client reconnects to that endpoint and sends the run-login string `**account/character/certification/clientVersion/runLoginCode`.
+
+## Initial login endpoint
+
+`ClMain.pas` lines 976-1002 reads the initial login host and port from `Lmir.ini` section `[Setup]`, keys `ServerAddr` and `ServerPort`. Command-line parameters can override the endpoint (lines 1188-1223). The current ybmir2 handbook configuration uses `mir2.ini` and `servers.ini`; mapping its endpoint fields to this Delphi initial-login endpoint still requires an explicit, evidence-backed config contract. Do not silently assume each game-server list entry is the initial LoginGate.
+
+## Current Flutter implementation boundary
+
+- `delphi_legacy_protocol.dart` implements the 12-byte message structure, active OLDMODE six-bit transform, source-compatible packet wrapper, and ASCII request-body builders.
+- `delphi_gateway_session.dart` binds those packets to the raw TCP socket and dispatches decoded response packets.
+- The Windows ANSI conversion for non-ASCII server/character/account text, fixed short-string record construction for register/update, endpoint config mapping, server-response business routing, reconnect sequencing, and UI/coordinator integration remain outstanding.
+- No live Delphi server interoperability test has been run. No APK was built or device-tested.
