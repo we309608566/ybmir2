@@ -56,6 +56,7 @@ class DelphiAccountRecordBuilder {
     if (data.password.length < 3) {
       throw ArgumentError('Password must contain at least 3 characters.');
     }
+    _validateBirthday(data.birthday);
     if (data.quiz1.isEmpty || data.answer1.isEmpty ||
         data.quiz2.isEmpty || data.answer2.isEmpty ||
         data.userName.isEmpty || data.birthday.isEmpty) {
@@ -88,6 +89,24 @@ class DelphiAccountRecordBuilder {
       );
     }
     return Uint8List.fromList([...first, ...second]);
+  }
+
+  static void _validateBirthday(String value) {
+    final fields = value.split('/');
+    if (fields.length != 3) {
+      throw ArgumentError('Birthday must use year/month/day format.');
+    }
+    final year = int.tryParse(fields[0]) ?? 0;
+    final month = int.tryParse(fields[1]) ?? 0;
+    final day = int.tryParse(fields[2]) ?? 0;
+    if (year <= 1890 ||
+        year > 2101 ||
+        month < 1 ||
+        month > 12 ||
+        day < 1 ||
+        day > 31) {
+      throw ArgumentError('Birthday is outside the original client range.');
+    }
   }
 
   static Uint8List _shortString(String value, int maxLength, String field) {
