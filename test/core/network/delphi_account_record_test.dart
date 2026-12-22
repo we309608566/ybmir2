@@ -14,7 +14,7 @@ void main() {
           answer1: 'A1',
           quiz2: 'Q2',
           answer2: 'A2',
-          birthday: '1990-01-01',
+          birthday: '1990/01/01',
         ),
       );
 
@@ -38,7 +38,7 @@ void main() {
           answer1: 'A1',
           quiz2: 'Q2',
           answer2: 'A2',
-          birthday: '1990-01-01',
+          birthday: '1990/01/01',
         ),
       );
 
@@ -59,7 +59,7 @@ void main() {
             answer1: 'A1',
             quiz2: 'Q2',
             answer2: 'A2',
-            birthday: '1990-01-01',
+            birthday: '1990/01/01',
           ),
         ),
         throwsArgumentError,
@@ -77,7 +77,7 @@ void main() {
             answer1: 'A1',
             quiz2: 'Q2',
             answer2: 'A2',
-            birthday: '1990-01-01',
+            birthday: '1990/01/01',
           ),
         ),
         throwsArgumentError,
@@ -95,7 +95,7 @@ void main() {
             answer1: 'A1',
             quiz2: 'Q2',
             answer2: 'A2',
-            birthday: '1990-01-01',
+            birthday: '1990/01/01',
           ),
         ),
         throwsArgumentError,
