@@ -1,0 +1,24 @@
+name: ybmir2
+description: YBMIR2 ten-year anniversary client migration
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.1.0 <4.0.0"
+  flutter: ">=3.16.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flame: 1.10.1
+  permission_handler: 11.0.1
+  sqflite: 2.3.0
+  path: 1.8.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 3.0.1
+
+flutter:
+  uses-material-design: true
