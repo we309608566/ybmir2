@@ -35,7 +35,7 @@ class DelphiMessageIds {
   static const int startPlay = 525;
   static const int startFail = 526;
   static const int characterListFail = 527;
-  static const int outOfConnection = 528;
+  static const int logon = 50;\n  static const int outOfConnection = 528;
   static const int passwordAcceptedServerList = 529;
   static const int selectServerAccepted = 530;
 }
