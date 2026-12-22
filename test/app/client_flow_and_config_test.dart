@@ -28,6 +28,19 @@ IntroFps = 18
       expect(config.warnings, isNotEmpty);
     });
 
+    test('loads the Delphi initial LoginGate endpoint from Setup', () {
+      final config = AppConfig.fromIni(IniDocument.parse('''
+[Setup]
+ServerAddr = 192.0.2.10
+ServerPort = 7000
+'''));
+
+      expect(config.loginServerAddress, '192.0.2.10');
+      expect(config.loginServerPort, 7000);
+      expect(config.clientVersionNumber, 120040918);
+      expect(config.runLoginCode, 9);
+    });
+
     test('loads valid servers and skips invalid endpoints', () {
       final ini = IniDocument.parse('''
 [Server1]
