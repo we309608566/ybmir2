@@ -13,8 +13,8 @@ import '../platform/native_bridge.dart';
 import 'original_login_layout.dart';
 import 'viewport_transform.dart';
 
-/// Original Delphi login scene. All images are decoded before the first paint;
-/// paint() only draws already-decoded ui.Image instances and performs no I/O.
+/// Original Delphi login scene. Every drawable and interactive element shares
+/// one base-canvas transform, including the safe-area origin.
 class OriginalLoginPage extends StatefulWidget {
   const OriginalLoginPage({super.key, required this.resourceManager});
 
@@ -47,6 +47,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   final Map<String, ui.Image> _images = {};
   String? _error;
   String _status = '正在预加载原版登录素材…';
+  String? _lastCoordinateDiagnostic;
   bool _loading = true;
   bool _sending = false;
 
@@ -55,8 +56,6 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     super.initState();
     _messageBus = MessageBus(onLog: _log);
     _messageBus.subscribe(MsgId.reqLogin, (message) {
-      // The local message bus receives the exact request payload. Never write
-      // the password to diagnostic logs.
       _log('ORIGINAL_LOGIN_MESSAGE_DISPATCH accountLength=${(message.payload['account'] as String? ?? '').length}');
     });
     unawaited(_precacheAssets());
@@ -64,6 +63,53 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
 
   void _log(String line) {
     unawaited(NativeBridge.writeLog(line));
+  }
+
+  void _logCoordinateDebug({
+    required ViewportTransform transform,
+    required EdgeInsets safeAreaPadding,
+    required double statusBarHeight,
+    required Rect dialogRect,
+    required List<LoginControlRef> controls,
+  }) {
+    final backgroundDrawPos = transform.baseToRender(Offset.zero);
+    final dialogFrame = _frames['login-dialog']!;
+    final stoneBasePos = OriginalLoginLayout.spriteTopLeft(
+      dialogRect.topLeft,
+      dialogFrame.origin,
+    );
+    final stoneDrawPos = transform.baseToRender(stoneBasePos);
+    final firstInputRect = transform.hotToRenderRect(
+      OriginalLoginLayout.loginFields.first.rect,
+    );
+    final firstControl = controls.first;
+    final firstButtonFrame = _frames[firstControl.id]!;
+    final buttonDrawPos = transform.baseToRender(
+      OriginalLoginLayout.spriteTopLeft(
+        firstControl.controlBaseAnchor,
+        firstButtonFrame.origin,
+      ),
+    );
+    final diagnostic = <String>[
+      '=== Login Coordinate Debug ===',
+      'baseCanvas: ${transform.baseSize}',
+      'viewportSize: ${transform.viewportSize}',
+      'scale: ${transform.scale}',
+      'viewOffset: ${transform.viewOffset}',
+      'safeAreaPadding: $safeAreaPadding',
+      'safeAreaPaddingTop: ${safeAreaPadding.top}',
+      'statusBarHeight: $statusBarHeight',
+      'backgroundDrawPos: $backgroundDrawPos',
+      'stoneDrawPos: $stoneDrawPos',
+      'inputRectRender: $firstInputRect',
+      'buttonHotRectBase: ${firstControl.hotRect}',
+      'buttonDrawPos: $buttonDrawPos',
+      'coordinatePolicy: one transform; no manual/top/status offsets',
+    ].join('\n');
+    if (_lastCoordinateDiagnostic != diagnostic) {
+      _lastCoordinateDiagnostic = diagnostic;
+      _log(diagnostic);
+    }
   }
 
   Future<void> _precacheAssets() async {
@@ -198,7 +244,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     OriginalInputFieldSpec field,
     ViewportTransform transform,
   ) {
-    final rect = transform.baseRectToRender(field.rect);
+    final rect = transform.hotToRenderRect(field.rect);
     return Positioned.fromRect(
       rect: rect,
       child: FittedBox(
@@ -241,7 +287,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     LoginControlRef control,
     ViewportTransform transform,
   ) {
-    final renderRect = transform.baseRectToRender(control.hotRect);
+    final renderRect = transform.hotToRenderRect(control.hotRect);
     return Positioned.fromRect(
       rect: renderRect,
       child: GestureDetector(
@@ -285,18 +331,29 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
 
     return Scaffold(
       backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       body: LayoutBuilder(
         builder: (context, constraints) {
+          final media = MediaQuery.of(context);
+          final safeAreaPadding = media.padding;
           final transform = ViewportTransform.contain(
             baseSize: OriginalLoginLayout.logicalSize,
             viewportSize: Size(
               constraints.maxWidth,
               constraints.maxHeight,
             ),
+            safeAreaInsets: safeAreaPadding,
           );
           final dialogRect = _dialogRect();
           final controls = OriginalLoginLayout.resolveLoginControls(
             dialogRect.topLeft,
+          );
+          _logCoordinateDebug(
+            transform: transform,
+            safeAreaPadding: safeAreaPadding,
+            statusBarHeight: media.viewPadding.top,
+            dialogRect: dialogRect,
+            controls: controls,
           );
           return Stack(
             key: _sceneKey,
@@ -357,22 +414,37 @@ class _OriginalLoginPainter extends CustomPainter {
     final frame = frames[id];
     if (image == null || frame == null) return;
     final spriteOrigin = useSpriteOrigin ? frame.origin : Offset.zero;
-    canvas.drawImage(
+    final baseTopLeft = OriginalLoginLayout.spriteTopLeft(
+      controlBaseAnchor,
+      spriteOrigin,
+    );
+    final renderTopLeft = transform.baseToRender(baseTopLeft);
+    final renderSize = transform.baseSizeToRender(
+      Size(image.width.toDouble(), image.height.toDouble()),
+    );
+    final destination = Rect.fromLTWH(
+      renderTopLeft.dx,
+      renderTopLeft.dy,
+      renderSize.width,
+      renderSize.height,
+    );
+    canvas.drawImageRect(
       image,
-      OriginalLoginLayout.spriteTopLeft(
-        controlBaseAnchor,
-        spriteOrigin,
+      Rect.fromLTWH(
+        0,
+        0,
+        image.width.toDouble(),
+        image.height.toDouble(),
       ),
+      destination,
       Paint()..filterQuality = FilterQuality.none,
     );
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(transform.offset.dx, transform.offset.dy);
-    canvas.scale(transform.scale);
-
+    // Background, stone panel and controls are all expressed in base-canvas
+    // coordinates and independently mapped through this exact transform.
     final background = frames['login-background'];
     if (background != null) {
       final rect = OriginalLoginLayout.centeredBackgroundRect(
@@ -403,8 +475,6 @@ class _OriginalLoginPainter extends CustomPainter {
         _draw(canvas, control.id, control.controlBaseAnchor);
       }
     }
-
-    canvas.restore();
   }
 
   @override
