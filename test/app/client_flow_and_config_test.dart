@@ -28,6 +28,17 @@ IntroFps = 18
       expect(config.warnings, isNotEmpty);
     });
 
+    test('configures the Windows ANSI code page with GBK default', () {
+      final defaultConfig = AppConfig.fromIni(IniDocument.parse(''));
+      final configured = AppConfig.fromIni(IniDocument.parse('''
+[Encoding]
+WindowsAnsiCodePage = GB18030
+'''));
+
+      expect(defaultConfig.windowsAnsiCodePage, 'GBK');
+      expect(configured.windowsAnsiCodePage, 'GB18030');
+    });
+
     test('loads the Delphi initial LoginGate endpoint from Setup', () {
       final config = AppConfig.fromIni(IniDocument.parse('''
 [Setup]
