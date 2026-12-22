@@ -107,6 +107,71 @@ class DelphiGatewaySession {
         ),
       );
 
+  void selectServerBytes(Uint8List serverNameBytes) => _send(
+        DelphiLegacyProtocolCodec.encodePayload(
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.selectServer),
+          body: serverNameBytes,
+        ),
+      );
+
+  void createCharacterBytes(
+    String account,
+    Uint8List characterNameBytes,
+    int hair,
+    int job,
+    int sex,
+  ) =>
+      _send(
+        DelphiLegacyProtocolCodec.encodePayload(
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.newCharacter),
+          body: DelphiLegacyProtocolCodec.newCharacterBodyBytes(
+            account,
+            characterNameBytes,
+            hair,
+            job,
+            sex,
+          ),
+        ),
+      );
+
+  void deleteCharacterBytes(Uint8List characterNameBytes) => _send(
+        DelphiLegacyProtocolCodec.encodePayload(
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.deleteCharacter),
+          body: characterNameBytes,
+        ),
+      );
+
+  void selectCharacterBytes(
+    String account,
+    Uint8List characterNameBytes,
+  ) =>
+      _send(
+        DelphiLegacyProtocolCodec.encodePayload(
+          const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.selectCharacter),
+          body: DelphiLegacyProtocolCodec.selectCharacterBodyBytes(
+            account,
+            characterNameBytes,
+          ),
+        ),
+      );
+
+  void runLoginBytes({
+    required String account,
+    required Uint8List characterNameBytes,
+    required int certification,
+    required int clientVersion,
+    required int runLoginCode,
+  }) =>
+      _send(DelphiLegacyProtocolCodec.encode6Bit(
+        DelphiLegacyProtocolCodec.runLoginBodyBytes(
+          account: account,
+          characterNameBytes: characterNameBytes,
+          certification: certification,
+          clientVersion: clientVersion,
+          runLoginCode: runLoginCode,
+        ),
+      ));
+
   void runLogin({
     required String account,
     required String characterName,
