@@ -50,7 +50,7 @@ void main() {
     });
 
     test('round trips a complete login request payload', () {
-      const message = DelphiDefaultMessage(ident: DelphiMessageIds.login);
+      const message = DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.login);
       final payload = DelphiLegacyProtocolCodec.encodePayload(
         message,
         body: DelphiLegacyProtocolCodec.asciiBody('user/pass'),
