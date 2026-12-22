@@ -447,17 +447,12 @@ class _OriginalLoginPainter extends CustomPainter {
     // coordinates and independently mapped through this exact transform.
     final background = frames['login-background'];
     if (background != null) {
-      final rect = OriginalLoginLayout.centeredBackgroundRect(
-        OriginalLoginLayout.logicalSize,
-        Size(
-          background.width.toDouble(),
-          background.height.toDouble(),
-        ),
-      );
+      // The original background root is the base-canvas origin, not the
+      // center of the device viewport or a separately centered image rect.
       _draw(
         canvas,
         'login-background',
-        rect.topLeft,
+        Offset.zero,
         useSpriteOrigin: false,
       );
     }
