@@ -82,7 +82,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       onError: _setFlowError,
       onStatus: _setFlowStatus,
       onAnnouncement: _showAnnouncement,
-      onAccountUpdateRequired: (_) => _setFlowStatus('服务器要求补全账号资料'),
+      onAccountUpdateRequired: _showAccountUpdateDialog,
     );
     unawaited(_precacheAssets());
   }
@@ -489,6 +489,112 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     } finally {
       name.dispose();
     }
+  }
+
+  void _showAccountUpdateDialog(DecodedDelphiPacket packet) {
+    late final DelphiExistingUserEntry existing;
+    try {
+      existing = DelphiAccountRecordParser.parseUserEntry(packet.body);
+    } on Object catch (error) {
+      _setFlowError('账号资料更新报文无法解析：$error');
+      return;
+    }
+
+    final account = TextEditingController(
+      text: existing.asciiOrEmpty(existing.accountBytes),
+    );
+    final password = TextEditingController(
+      text: existing.asciiOrEmpty(existing.passwordBytes),
+    );
+    final userName = TextEditingController(
+      text: existing.asciiOrEmpty(existing.userNameBytes),
+    );
+    final quiz1 = TextEditingController(
+      text: existing.asciiOrEmpty(existing.quiz1Bytes),
+    );
+    final answer1 = TextEditingController(
+      text: existing.asciiOrEmpty(existing.answer1Bytes),
+    );
+    final quiz2 = TextEditingController();
+    final answer2 = TextEditingController();
+    final birthday = TextEditingController(text: '1990/01/01');
+    final phone = TextEditingController(
+      text: existing.asciiOrEmpty(existing.phoneBytes),
+    );
+    final email = TextEditingController(
+      text: existing.asciiOrEmpty(existing.emailBytes),
+    );
+    final mobilePhone = TextEditingController();
+
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('补全账号资料'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _accountField(account, '账号'),
+                _accountField(password, '密码', obscure: true),
+                _accountField(userName, '姓名'),
+                _accountField(quiz1, '密保问题一'),
+                _accountField(answer1, '密保答案一'),
+                _accountField(quiz2, '密保问题二'),
+                _accountField(answer2, '密保答案二'),
+                _accountField(birthday, '生日（年/月/日）'),
+                _accountField(phone, '电话（可选）'),
+                _accountField(mobilePhone, '手机（可选）'),
+                _accountField(email, '邮箱（可选）'),
+                const Text(
+                  '非 ASCII 原始字段无法自动预填，请按原账号资料补全；提交仍按 Delphi 固定记录格式编码。',
+                  style: TextStyle(fontSize: 11, color: Colors.orangeAccent),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              try {
+                _flowController.updateAccount(DelphiUserEntryData(
+                  account: account.text,
+                  password: password.text,
+                  userName: userName.text,
+                  socialSecurityNumber:
+                      existing.asciiOrEmpty(existing.socialSecurityNumberBytes).isEmpty
+                          ? '666666-8888888'
+                          : existing.asciiOrEmpty(existing.socialSecurityNumberBytes),
+                  quiz1: quiz1.text,
+                  answer1: answer1.text,
+                  quiz2: quiz2.text,
+                  answer2: answer2.text,
+                  birthday: birthday.text,
+                  phone: phone.text,
+                  email: email.text,
+                  mobilePhone: mobilePhone.text,
+                ));
+                Navigator.of(dialogContext).pop();
+                _setFlowStatus('账号资料更新请求已发送，等待服务器确认…');
+              } on Object catch (error) {
+                _setFlowError('账号资料更新失败：$error');
+              }
+            },
+            child: const Text('提交资料'),
+          ),
+        ],
+      ),
+    ).whenComplete(() {
+      for (final controller in [
+        account, password, userName, quiz1, answer1, quiz2, answer2,
+        birthday, phone, email, mobilePhone,
+      ]) {
+        controller.dispose();
+      }
+    }));
   }
 
   void _showAnnouncement(DecodedDelphiPacket packet) {
