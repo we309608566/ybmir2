@@ -79,6 +79,10 @@ class AppConfig {
     required this.bgmEnabled,
     required this.soundEffectEnabled,
     required this.clientVersion,
+    required this.loginServerAddress,
+    required this.loginServerPort,
+    required this.clientVersionNumber,
+    required this.runLoginCode,
     required this.dialogBaseWidth,
     required this.dialogBaseHeight,
     required this.warnings,
@@ -90,6 +94,10 @@ class AppConfig {
   final bool bgmEnabled;
   final bool soundEffectEnabled;
   final String clientVersion;
+  final String loginServerAddress;
+  final int loginServerPort;
+  final int clientVersionNumber;
+  final int runLoginCode;
   final int dialogBaseWidth;
   final int dialogBaseHeight;
   final List<String> warnings;
@@ -142,6 +150,10 @@ class AppConfig {
       bgmEnabled: boolValue('Sound', 'BGM', true),
       soundEffectEnabled: boolValue('Sound', 'SoundEffect', true),
       clientVersion: stringValue('Version', 'ClientVersion', '2.0.1.1'),
+      loginServerAddress: loginServerAddress,
+      loginServerPort: loginServerPort,
+      clientVersionNumber: 120040918,
+      runLoginCode: 9,
       dialogBaseWidth: width > 0 ? width : 320,
       dialogBaseHeight: height > 0 ? height : 240,
       warnings: List.unmodifiable(warnings),
