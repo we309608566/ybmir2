@@ -34,11 +34,28 @@ class OriginalSpriteSpec {
     Offset spriteOrigin = Offset.zero,
   }) {
     final base = relativeToLoginDialog ? loginDialogOrigin : viewportOrigin;
-    // The painter places the decoded bitmap at controlPosition - origin.
-    // Keep the visible rectangle and pointer hit rectangle in that same space.
+    // Visual sprite bounds include the WIL origin offset. This rectangle
+    // is for painting only; it must never be reused as a control hot rectangle.
     return Rect.fromLTWH(
       base.dx + left - spriteOrigin.dx,
       base.dy + top - spriteOrigin.dy,
+      decodedFrameSize.width,
+      decodedFrameSize.height,
+    );
+  }
+
+  /// Delphi control hit bounds are anchored at the control's configured
+  /// Client-space position. WIL origin affects bitmap placement only.
+  /// Width/height are supplied by the decoded control frame at runtime.
+  Rect hitRectFor(
+    Size decodedFrameSize, {
+    Offset viewportOrigin = Offset.zero,
+    Offset loginDialogOrigin = Offset.zero,
+  }) {
+    final base = relativeToLoginDialog ? loginDialogOrigin : viewportOrigin;
+    return Rect.fromLTWH(
+      base.dx + left,
+      base.dy + top,
       decodedFrameSize.width,
       decodedFrameSize.height,
     );
