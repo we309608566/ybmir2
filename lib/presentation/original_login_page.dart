@@ -9,7 +9,6 @@ import '../app/client_bootstrap_config.dart';
 import '../app/client_flow_coordinator.dart';
 import '../app/delphi_pre_game_flow_controller.dart';
 import '../core/network/delphi_account_record.dart';
-import '../core/network/delphi_legacy_protocol.dart';
 import '../core/network/delphi_login_responses.dart';
 import '../core/resource/anniversary_wil_library.dart';
 import '../core/resource/resource_manager.dart';
