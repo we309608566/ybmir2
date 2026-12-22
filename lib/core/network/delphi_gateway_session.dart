@@ -42,6 +42,15 @@ class DelphiGatewaySession {
     await _gateway.disconnect();
   }
 
+  void acknowledgeLoginNotice() => _send(
+        DelphiLegacyProtocolCodec.encodePayload(
+          const DelphiDefaultMessage(
+            recog: 0,
+            ident: DelphiMessageIds.loginNoticeOk,
+          ),
+        ),
+      );
+
   void login(String account, String password) => _send(
         DelphiLegacyProtocolCodec.encodePayload(
           const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.login),
