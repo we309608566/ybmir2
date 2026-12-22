@@ -127,7 +127,7 @@ class AppConfig {
 
     final fps = intValue('Video', 'IntroFps', 15);
     final width = intValue('UI', 'DialogBaseWidth', 320);
-    final height = intValue('UI', 'DialogBaseHeight', 240);
+    final height = intValue('UI', 'DialogBaseHeight', 240);\n    final loginServerAddress = stringValue('Setup', 'ServerAddr', '').trim();\n    final loginServerPort = intValue('Setup', 'ServerPort', 0);\n    if (loginServerAddress.isEmpty ||\n        loginServerPort < 1 ||\n        loginServerPort > 65535) {\n      warnings.add('LOGIN_GATE_ENDPOINT_INVALID; configure [Setup].ServerAddr and [Setup].ServerPort.');\n    }
     return AppConfig(
       dataPath: stringValue('Data', 'DataPath', 'data/'),
       enableIntro: boolValue('Video', 'EnableIntro', true),
