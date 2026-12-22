@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'app/client_bootstrap_config.dart';
 import 'common/game_const.dart';
 import 'common/models.dart';
 import 'core/bus/game_message.dart';
@@ -52,6 +53,7 @@ class _BootstrapPageState extends State<BootstrapPage> {
   bool ready = false;
   bool checking = false;
   ResourceDirectoryReport? resourceReport;
+  ClientBootstrapConfig? bootstrapConfig;
   final ResourceManager resourceManager = ResourceManager();
 
   Future<void> check() async {
@@ -66,11 +68,13 @@ class _BootstrapPageState extends State<BootstrapPage> {
         if (mounted) setState(() { status = '必须授予“所有文件访问权限”才能进入游戏'; ready = false; });
         return;
       }
+      final config = await ClientBootstrapConfig.load(GameConst.rootPath);
       final report = await ResourceDirectoryScanner(
         rootPath: GameConst.rootPath,
       ).scan();
       if (!report.isReady) {
         if (mounted) setState(() {
+          bootstrapConfig = config;
           resourceReport = report;
           status = report.rootExists
               ? '缺少必需目录：\\n${report.missingDirectories.join('\\n')}\\n请检查 /mir2 目录结构。'
@@ -81,11 +85,15 @@ class _BootstrapPageState extends State<BootstrapPage> {
       }
       await resourceManager.preloadLoginResources();
       if (mounted) setState(() {
+        bootstrapConfig = config;
         resourceReport = report;
         final types = report.extensionCounts.entries
             .map((entry) => '${entry.key}=${entry.value}')
             .join(' · ');
         status = '本地资源读取完成：${report.totalFiles} 个文件\\n'
+            '配置版本：${config.app.clientVersion} · Intro=${config.app.enableIntro} · FPS=${config.app.introFps}\\n'
+            '区服配置：${config.servers.servers.length} 个有效入口\\n'
+            '${config.warnings.join('\\n')}\\n'
             '登录逻辑资源库已就绪：${resourceManager.loginLibraries.length} 个\\n'
             '${resourceManager.diagnostics.join('\\n')}\\n$types';
         ready = true;
