@@ -7,7 +7,7 @@ import 'package:ybmir2/core/network/delphi_legacy_protocol.dart';
 void main() {
   group('Delphi 6-bit codec (EDcode.pas OLDMODE)', () {
     test('matches the source-derived 12-byte TDefaultMessage fixture', () {
-      final message = const DelphiDefaultMessage(ident: 2001);
+      final message = const DelphiDefaultMessage(recog: 0, ident: 2001);
       final bytes = DelphiLegacyProtocolCodec.encodeDefaultMessage(message);
 
       expect(bytes.toList(), [
@@ -103,7 +103,9 @@ void main() {
     test('counts acknowledgement markers independently of packet framing', () {
       final stream = DelphiPacketStreamDecoder();
       expect(
-        stream.takeAcknowledgementCount(ascii.encode('*#1X!*')),
+        stream.takeAcknowledgementCount(
+          Uint8List.fromList(ascii.encode('*#1X!*')),
+        ),
         2,
       );
     });
