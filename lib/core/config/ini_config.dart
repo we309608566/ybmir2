@@ -83,6 +83,7 @@ class AppConfig {
     required this.loginServerPort,
     required this.clientVersionNumber,
     required this.runLoginCode,
+    required this.windowsAnsiCodePage,
     required this.dialogBaseWidth,
     required this.dialogBaseHeight,
     required this.warnings,
@@ -98,6 +99,7 @@ class AppConfig {
   final int loginServerPort;
   final int clientVersionNumber;
   final int runLoginCode;
+  final String windowsAnsiCodePage;
   final int dialogBaseWidth;
   final int dialogBaseHeight;
   final List<String> warnings;
@@ -154,6 +156,7 @@ class AppConfig {
       loginServerPort: loginServerPort,
       clientVersionNumber: 120040918,
       runLoginCode: 9,
+      windowsAnsiCodePage: stringValue('Encoding', 'WindowsAnsiCodePage', 'GBK'),
       dialogBaseWidth: width > 0 ? width : 320,
       dialogBaseHeight: height > 0 ? height : 240,
       warnings: List.unmodifiable(warnings),
