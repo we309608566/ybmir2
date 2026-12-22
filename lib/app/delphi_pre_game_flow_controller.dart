@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'client_flow_coordinator.dart';
+import '../core/network/delphi_account_record.dart';
 import '../core/network/delphi_gateway_session.dart';
 import '../core/network/delphi_login_responses.dart';
 import '../core/network/delphi_legacy_protocol.dart';
@@ -84,6 +85,14 @@ class DelphiPreGameFlowController {
   void registerAccountRecord(Uint8List recordBytes) {
     _requireConnected();
     _session.registerAccountRecord(recordBytes);
+  }
+
+  void registerAccount(DelphiUserEntryData data) {
+    registerAccountRecord(DelphiAccountRecordBuilder.build(data));
+  }
+
+  void updateAccount(DelphiUserEntryData data) {
+    updateAccountRecord(DelphiAccountRecordBuilder.build(data));
   }
 
   void updateAccountRecord(Uint8List recordBytes) {
