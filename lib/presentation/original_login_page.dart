@@ -81,7 +81,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       },
       onError: _setFlowError,
       onStatus: _setFlowStatus,
-      onAnnouncement: (_) => _setFlowStatus('收到服务器公告数据'),
+      onAnnouncement: _showAnnouncement,
       onAccountUpdateRequired: (_) => _setFlowStatus('服务器要求补全账号资料'),
     );
     unawaited(_precacheAssets());
@@ -489,6 +489,36 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     } finally {
       name.dispose();
     }
+  }
+
+  void _showAnnouncement(DecodedDelphiPacket packet) {
+    if (!mounted) return;
+    final isAscii = packet.body.every((byte) => byte <= 0x7f);
+    final message = isAscii
+        ? String.fromCharCodes(packet.body).trim()
+        : '收到服务器公告。正文使用 Windows ANSI 编码，当前保留原始字节，尚未进行有损转换。';
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('服务器公告'),
+        content: Text(message.isEmpty ? '服务器发送了空公告。' : message),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              try {
+                _flowController.acknowledgeLoginNotice();
+                _setFlowStatus('已确认服务器公告');
+              } on Object catch (error) {
+                _setFlowError('公告确认请求失败：$error');
+              }
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    ));
   }
 
   void _playDoorAnimation() {
