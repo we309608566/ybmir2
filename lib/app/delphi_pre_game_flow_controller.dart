@@ -202,7 +202,7 @@ class DelphiPreGameFlowController {
         break;
       case DelphiMessageIds.registerSuccess:
         coordinator.registrationAccepted();
-        onError?.call('账号注册成功。');
+        onStatus?.call('账号注册成功。');
         break;
       case DelphiMessageIds.registerFail:
         final reason = switch (packet.message.recog) {
@@ -214,7 +214,7 @@ class DelphiPreGameFlowController {
         break;
       case DelphiMessageIds.changePasswordSuccess:
         coordinator.passwordChangeAccepted();
-        onError?.call('密码修改成功。');
+        onStatus?.call('密码修改成功。');
         break;
       case DelphiMessageIds.changePasswordFail:
         final reason = switch (packet.message.recog) {
@@ -283,7 +283,7 @@ class DelphiPreGameFlowController {
       case DelphiMessageIds.outOfConnection:
         _fail('服务器已断开连接。');
         break;
-      case 10: // SM_LOGON is verified in ClMain.DecodeMessagePacket.
+      case DelphiMessageIds.logon:
         coordinator.gameEntered();
         onGameEntered?.call(packet);
         break;
