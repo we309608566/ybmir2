@@ -252,6 +252,16 @@ class DelphiLegacyProtocolCodec {
         '**$account/$characterName/$certification/$clientVersion/$runLoginCode',
       ));
 
+  static Uint8List loginBodyBytes(
+    Uint8List accountBytes,
+    Uint8List passwordBytes,
+  ) =>
+      _concatBytes([
+        accountBytes,
+        Uint8List.fromList([0x2f]),
+        passwordBytes,
+      ]);
+
   static Uint8List changePasswordBodyBytes(
     Uint8List accountBytes,
     Uint8List oldPasswordBytes,
