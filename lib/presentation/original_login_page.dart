@@ -48,6 +48,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   late final ClientFlowCoordinator _flowCoordinator;
   late final DelphiPreGameFlowController _flowController;
   final List<DelphiServerListEntry> _serverEntries = [];
+  final Map<int, String> _decodedCharacterNames = {};
   final List<DelphiCharacterSlot> _characterSlots = [];
   Timer? _doorTimer;
   int _doorFrameIndex = -1;
@@ -69,7 +70,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       coordinator: _flowCoordinator,
       clientVersion: widget.bootstrapConfig.app.clientVersionNumber,
       runLoginCode: widget.bootstrapConfig.app.runLoginCode,
-      onServerList: _showServerSelection,
+      onServerList: (servers) => unawaited(_showServerSelection(servers)),
       onCharacterList: _showCharacterSelection,
       onCharacterGatewayReady: _playDoorAnimation,
       onGameEntered: (_) {
@@ -173,6 +174,44 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     }
   }
 
+  Future<Uint8List> _encodeAnsi(String value) =>
+      NativeBridge.encodeWindowsAnsi(
+        value,
+        codePage: widget.bootstrapConfig.app.windowsAnsiCodePage,
+      );
+
+  Future<String> _decodeAnsi(Uint8List bytes) =>
+      NativeBridge.decodeWindowsAnsi(
+        bytes,
+        codePage: widget.bootstrapConfig.app.windowsAnsiCodePage,
+      );
+
+  Future<Map<String, Uint8List>> _encodeAccountFields(
+    DelphiUserEntryData data,
+  ) async {
+    final values = <String, String>{
+      'account': data.account.trim().toLowerCase(),
+      'password': data.password,
+      'userName': data.userName.trim(),
+      'socialSecurityNumber': data.socialSecurityNumber,
+      'phone': data.phone,
+      'quiz1': data.quiz1.trim(),
+      'answer1': data.answer1.trim(),
+      'email': data.email.trim(),
+      'quiz2': data.quiz2,
+      'answer2': data.answer2.trim(),
+      'birthday': data.birthday,
+      'mobilePhone': data.mobilePhone,
+      'memo': data.memo,
+      'memo2': data.memo2,
+    };
+    final encoded = <String, Uint8List>{};
+    for (final entry in values.entries) {
+      encoded[entry.key] = await _encodeAnsi(entry.value);
+    }
+    return encoded;
+  }
+
   Future<void> _connectLoginGateway() async {
     final app = widget.bootstrapConfig.app;
     if (app.loginServerAddress.isEmpty ||
@@ -215,7 +254,16 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     });
   }
 
-  void _showServerSelection(List<DelphiServerListEntry> servers) {
+  Future<void> _showServerSelection(List<DelphiServerListEntry> servers) async {
+    final decodedNames = <String>[];
+    for (final entry in servers) {
+      try {
+        decodedNames.add(await _decodeAnsi(entry.nameBytes));
+      } on Object catch (error) {
+        _log('SERVER_NAME_DECODE_FAILED error=$error');
+        decodedNames.add('');
+      }
+    }
     _serverEntries
       ..clear()
       ..addAll(servers);
@@ -237,7 +285,9 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
             shrinkWrap: true,
             itemCount: servers.length,
             itemBuilder: (context, index) {
-              final name = '区服 ${index + 1}';
+              final name = decodedNames[index].isEmpty
+                  ? '区服 ${index + 1}'
+                  : decodedNames[index];
               final entry = servers[index];
               return ListTile(
                 title: Text(name),
@@ -295,9 +345,15 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   }
 
   Future<void> _loadCharacterSprites() async {
+    _decodedCharacterNames.clear();
     for (var index = 0; index < _characterSlots.length; index++) {
       final slot = _characterSlots[index];
       if (slot.nameBytes.isEmpty) continue;
+      try {
+        _decodedCharacterNames[index] = await _decodeAnsi(slot.nameBytes);
+      } on Object catch (error) {
+        _log('CHARACTER_NAME_DECODE_FAILED slot=$index error=$error');
+      }
       if (slot.job < 0 || slot.job > 2 || slot.sex < 0 || slot.sex > 1) {
         _log('CHARACTER_SPRITE_SKIPPED slot=$index job=${slot.job} sex=${slot.sex} reason=OUT_OF_SOURCE_RANGE');
         continue;
@@ -994,13 +1050,10 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     );
   }
 
-  String _characterNameLabel(int index) {
-    final bytes = _characterSlots[index].nameBytes;
-    if (bytes.every((byte) => byte <= 0x7f)) {
-      return String.fromCharCodes(bytes);
-    }
-    return '角色 ${index + 1}';
-  }
+  String _characterNameLabel(int index) =>
+      _decodedCharacterNames[index]?.isNotEmpty == true
+          ? _decodedCharacterNames[index]!
+          : '角色 ${index + 1}';
 
   String _characterJobLabel(int job) => switch (job) {
         0 => '战士',
