@@ -30,6 +30,7 @@ class DelphiPreGameFlowController {
     this.onCharacterGatewayReady,
     this.onGameEntered,
     this.onError,
+    this.onStatus,
     this.onUnclassifiedPacket,
   }) {
     _session = DelphiGatewaySession(
@@ -52,6 +53,7 @@ class DelphiPreGameFlowController {
   final void Function()? onCharacterGatewayReady;
   final DelphiFlowPacketHandler? onGameEntered;
   final DelphiFlowErrorHandler? onError;
+  final DelphiFlowErrorHandler? onStatus;
   final DelphiFlowPacketHandler? onUnclassifiedPacket;
 
   late final DelphiGatewaySession _session;
@@ -169,10 +171,10 @@ class DelphiPreGameFlowController {
     _requireConnected();
     final account = _account;
     if (account == null) throw StateError('Login account is not available.');
-    _selectedCharacter = name;
-    coordinator.characterSelected(slotIndex);
-    coordinator.enteringGame();
-    _session.selectCharacter(account, name);
+    selectCharacterBytes(
+      slotIndex: slotIndex,
+      nameBytes: DelphiLegacyProtocolCodec.asciiBody(name),
+    );
   }
 
   void selectCharacterBytes({
@@ -204,15 +206,15 @@ class DelphiPreGameFlowController {
         break;
       case _GatewayPurpose.run:
         final account = _account;
-        final character = _selectedCharacter;
+        final characterNameBytes = _selectedCharacterNameBytes;
         final certification = _certification;
-        if (account == null || character == null || certification == null) {
+        if (account == null || characterNameBytes == null || certification == null) {
           onError?.call('RunGate 已连接，但登录上下文不完整。');
           return;
         }
-        _session.runLogin(
+        _session.runLoginBytes(
           account: account,
-          characterName: character,
+          characterNameBytes: characterNameBytes,
           certification: certification,
           clientVersion: clientVersion,
           runLoginCode: runLoginCode,
