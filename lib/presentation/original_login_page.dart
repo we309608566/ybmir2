@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../core/bus/game_message.dart';
 import '../core/bus/message_bus.dart';
+import '../common/game_const.dart';
 import '../core/resource/anniversary_wil_library.dart';
 import '../core/resource/resource_manager.dart';
 import '../platform/native_bridge.dart';
