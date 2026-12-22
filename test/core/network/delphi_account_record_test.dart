@@ -48,6 +48,30 @@ void main() {
       expect(bytes[6], 0);
     });
 
+    test('parses the original TUserEntry fields for account update', () {
+      final combined = DelphiAccountRecordBuilder.build(
+        const DelphiUserEntryData(
+          account: 'hero',
+          password: 'secret',
+          userName: 'Hero User',
+          quiz1: 'Question',
+          answer1: 'Answer',
+          quiz2: 'Question 2',
+          answer2: 'Answer 2',
+          birthday: '1990/01/01',
+        ),
+      );
+      final entry = DelphiAccountRecordParser.parseUserEntry(
+        combined.sublist(0, DelphiAccountRecordBuilder.userEntrySize),
+      );
+
+      expect(entry.asciiOrEmpty(entry.accountBytes), 'hero');
+      expect(entry.asciiOrEmpty(entry.passwordBytes), 'secret');
+      expect(entry.asciiOrEmpty(entry.userNameBytes), 'Hero User');
+      expect(entry.asciiOrEmpty(entry.quiz1Bytes), 'Question');
+      expect(entry.asciiOrEmpty(entry.answer1Bytes), 'Answer');
+    });
+
     test('rejects non-ASCII until the Windows ANSI encoder is configured', () {
       expect(
         () => DelphiAccountRecordBuilder.build(
