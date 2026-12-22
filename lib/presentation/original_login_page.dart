@@ -83,7 +83,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       onError: _setFlowError,
       onStatus: _setFlowStatus,
       onAnnouncement: _showAnnouncement,
-      onAccountUpdateRequired: _showAccountUpdateDialog,
+      onAccountUpdateRequired: (packet) => unawaited(_showAccountUpdateDialog(packet)),
     );
     unawaited(_precacheAssets());
   }
@@ -493,7 +493,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     }
   }
 
-  void _showAccountUpdateDialog(DecodedDelphiPacket packet) {
+  Future<void> _showAccountUpdateDialog(DecodedDelphiPacket packet) async {
     late final DelphiExistingUserEntry existing;
     try {
       existing = DelphiAccountRecordParser.parseUserEntry(packet.body);
@@ -503,31 +503,31 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
     }
 
     final account = TextEditingController(
-      text: existing.asciiOrEmpty(existing.accountBytes),
+      text: await _decodeAnsi(existing.accountBytes),
     );
     final password = TextEditingController(
-      text: existing.asciiOrEmpty(existing.passwordBytes),
+      text: await _decodeAnsi(existing.passwordBytes),
     );
     final userName = TextEditingController(
-      text: existing.asciiOrEmpty(existing.userNameBytes),
+      text: await _decodeAnsi(existing.userNameBytes),
     );
     final socialSecurityNumber = TextEditingController(
       text: existing.asciiOrEmpty(existing.socialSecurityNumberBytes),
     );
     final quiz1 = TextEditingController(
-      text: existing.asciiOrEmpty(existing.quiz1Bytes),
+      text: await _decodeAnsi(existing.quiz1Bytes),
     );
     final answer1 = TextEditingController(
-      text: existing.asciiOrEmpty(existing.answer1Bytes),
+      text: await _decodeAnsi(existing.answer1Bytes),
     );
     final quiz2 = TextEditingController();
     final answer2 = TextEditingController();
     final birthday = TextEditingController(text: '1990/01/01');
     final phone = TextEditingController(
-      text: existing.asciiOrEmpty(existing.phoneBytes),
+      text: await _decodeAnsi(existing.phoneBytes),
     );
     final email = TextEditingController(
-      text: existing.asciiOrEmpty(existing.emailBytes),
+      text: await _decodeAnsi(existing.emailBytes),
     );
     final mobilePhone = TextEditingController();
 
