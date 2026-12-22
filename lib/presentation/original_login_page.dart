@@ -11,7 +11,6 @@ import '../app/delphi_pre_game_flow_controller.dart';
 import '../core/network/delphi_account_record.dart';
 import '../core/network/delphi_legacy_protocol.dart';
 import '../core/network/delphi_login_responses.dart';
-import '../common/game_const.dart';
 import '../core/resource/anniversary_wil_library.dart';
 import '../core/resource/resource_manager.dart';
 import '../platform/native_bridge.dart';
