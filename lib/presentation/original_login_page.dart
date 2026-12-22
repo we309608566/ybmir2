@@ -47,6 +47,7 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   final List<DelphiCharacterSlot> _characterSlots = [];
   Timer? _doorTimer;
   int _doorFrameIndex = -1;
+  bool _doorFinished = false;
   bool _serverDialogOpen = false;
   bool _characterDialogOpen = false;
   final Map<String, AnniversaryWilFrame> _frames = {};
@@ -120,12 +121,43 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
           buffer.dispose();
         }
       }
+      for (var index = 0; index < 10; index++) {
+        final id = 'door-$index';
+        final frame = await widget.resourceManager.getFrame(
+          'WChrSelImages',
+          23 + index,
+        );
+        if (frame == null) {
+          throw StateError('原版石门动画帧缺失：WChrSelImages[${23 + index}]');
+        }
+        _frames[id] = frame;
+        final buffer = await ui.ImmutableBuffer.fromUint8List(frame.rgba);
+        final descriptor = ui.ImageDescriptor.raw(
+          buffer,
+          width: frame.width,
+          height: frame.height,
+          rowBytes: frame.width * 4,
+          pixelFormat: ui.PixelFormat.rgba8888,
+        );
+        try {
+          final codec = await descriptor.instantiateCodec();
+          try {
+            _images[id] = (await codec.getNextFrame()).image;
+          } finally {
+            codec.dispose();
+          }
+        } finally {
+          descriptor.dispose();
+          buffer.dispose();
+        }
+      }
       if (!mounted) return;
       setState(() {
         _loading = false;
         _status = '原版登录素材已就绪';
       });
       _log('ORIGINAL_LOGIN_ASSETS_READY count=${_images.length}');
+      unawaited(_connectLoginGateway());
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -193,20 +225,16 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
       _sending = true;
       _status = '正在提交登录请求…';
     });
-    final message = GameMessage(
-      id: MsgId.reqLogin,
-      payload: <String, Object?>{
-        'account': account,
-        'password': password,
-      },
-    );
-    _messageBus.enqueue(message);
-    _messageBus.flush();
-    if (mounted) {
-      setState(() {
-        _sending = false;
-        _status = '登录请求已交给本地 MessageBus；服务器传输尚未接入';
-      });
+    try {
+      _flowController.login(account, password);
+      _log('DELPHI_LOGIN_REQUEST_SENT accountLength=${account.length}');
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _status = '登录请求发送失败：$error';
+        });
+      }
     }
   }
 
