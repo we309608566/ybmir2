@@ -35,6 +35,25 @@ void main() {
       expect(restored.dy, closeTo(basePoint.dy, 1e-10));
     });
 
+    test('includes all safe-area insets in the one shared view offset', () {
+      final transform = ViewportTransform.contain(
+        baseSize: const Size(800, 600),
+        viewportSize: const Size(1200, 800),
+        safeAreaInsets: const EdgeInsets.fromLTRB(20, 30, 10, 10),
+      );
+
+      expect(transform.contentViewportSize, const Size(1170, 760));
+      expect(transform.scale, closeTo(760 / 600, 1e-10));
+      expect(transform.offset.dx, closeTo(20 + (1170 - 800 * 760 / 600) / 2, 1e-10));
+      expect(transform.offset.dy, 30);
+      expect(transform.baseToRender(Offset.zero), transform.viewOffset);
+      const basePoint = Offset(281, 243);
+      expect(
+        transform.renderToBase(transform.baseToRender(basePoint)),
+        basePoint,
+      );
+    });
+
     test('maps hit rectangles and input rectangles through the same transform', () {
       final transform = ViewportTransform.contain(
         baseSize: const Size(800, 600),
@@ -45,20 +64,28 @@ void main() {
       expect(transform.scale, 1.5);
       expect(transform.offset, const Offset(200, 0));
       expect(
-        transform.baseRectToRender(baseRect),
+        transform.hotToRenderRect(baseRect),
         const Rect.fromLTWH(621.5, 364.5, 114, 49.5),
       );
       expect(
-        transform.baseRectToRender(inputRect),
+        transform.hotToRenderRect(inputRect),
         const Rect.fromLTWH(725, 387, 168, 24),
       );
     });
 
-    test('rejects empty or non-finite viewport sizes', () {
+    test('rejects empty or non-finite viewport sizes and consuming insets', () {
       expect(
         () => ViewportTransform.contain(
           baseSize: const Size(800, 600),
           viewportSize: Size.zero,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => ViewportTransform.contain(
+          baseSize: const Size(800, 600),
+          viewportSize: const Size(800, 600),
+          safeAreaInsets: const EdgeInsets.all(400),
         ),
         throwsArgumentError,
       );
