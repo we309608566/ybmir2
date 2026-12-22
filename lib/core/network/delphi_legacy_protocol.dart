@@ -232,6 +232,19 @@ class DelphiLegacyProtocolCodec {
     );
   }
 
+  /// Run-gateway authentication is a legacy encoded string packet without
+  /// a TDefaultMessage header (ClMain.SendRunLogin).
+  static String runLoginPayload({
+    required String account,
+    required String characterName,
+    required int certification,
+    required int clientVersion,
+    required int runLoginCode,
+  }) =>
+      encode6Bit(asciiBody(
+        '**$account/$characterName/$certification/$clientVersion/$runLoginCode',
+      ));
+
   static String selectServerRequest(String serverName, {int sequence = 1}) {
     return wrapPacket(
       sequence,
