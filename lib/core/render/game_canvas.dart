@@ -22,7 +22,9 @@ class GameCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final safeInsets = MediaQuery.paddingOf(context);
+    // GestureDetector.localPosition and the painter share this widget-local
+    // coordinate space. SafeArea/window offsets belong to the parent layout;
+    // applying MediaQuery.padding here would subtract them a second time.
     return LayoutBuilder(
       builder: (context, constraints) {
         final screenSize = Size(constraints.maxWidth, constraints.maxHeight);
@@ -35,14 +37,14 @@ class GameCanvas extends StatelessWidget {
         final transform = ViewportTransform.fit(
           screenSize: screenSize,
           logicalCanvasSize: logicalCanvasSize,
-          safeInsets: safeInsets,
+          safeInsets: EdgeInsets.zero,
         );
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: onTap == null
               ? null
               : (details) {
-                  final point = transform.screenToBase(details.localPosition);
+                  final point = transform.screenToClient(details.localPosition);
                   final bounds = Rect.fromLTWH(
                     0, 0, logicalCanvasSize.width, logicalCanvasSize.height);
                   if (bounds.contains(point)) onTap!(point);
