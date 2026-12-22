@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ybmir2/app/client_flow_coordinator.dart';
 import 'package:ybmir2/app/delphi_pre_game_flow_controller.dart';
-import 'package:ybmir2/core/network/delphi_legacy_protocol.dart';
+import 'package:ybmir2/core/network/delphi_legacy_protocol.dart';\nimport 'package:ybmir2/core/network/delphi_login_responses.dart';
 
 void main() {
   test('controller sends login over TCP and routes server-list response',
