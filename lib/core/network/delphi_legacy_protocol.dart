@@ -12,7 +12,8 @@ class DelphiMessageIds {
   static const int newCharacter = 101;
   static const int deleteCharacter = 102;
   static const int selectCharacter = 103;
-  static const int selectServer = 104;\n  static const int loginNoticeOk = 1018;
+  static const int selectServer = 104;
+  static const int loginNoticeOk = 1018;
 
   static const int login = 2001;
   static const int registerAccount = 2002;
@@ -20,7 +21,12 @@ class DelphiMessageIds {
   static const int updateAccount = 2004;
 
   static const int certificationSuccess = 500;
-  static const int certificationFail = 501;\n  static const int needUpdateAccount = 531;\n  static const int updateAccountSuccess = 532;\n  static const int updateAccountFail = 533;\n  static const int sendNotice = 658;\n  static const int versionFail = 1106;
+  static const int certificationFail = 501;
+  static const int needUpdateAccount = 531;
+  static const int updateAccountSuccess = 532;
+  static const int updateAccountFail = 533;
+  static const int sendNotice = 658;
+  static const int versionFail = 1106;
   static const int accountNotFound = 502;
   static const int passwordFail = 503;
   static const int registerSuccess = 504;
