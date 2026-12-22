@@ -226,7 +226,7 @@ class DelphiLegacyProtocolCodec {
     return wrapPacket(
       sequence,
       encodePayload(
-        const DelphiDefaultMessage(ident: DelphiMessageIds.login),
+        const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.login),
         body: body,
       ),
     );
@@ -236,7 +236,7 @@ class DelphiLegacyProtocolCodec {
     return wrapPacket(
       sequence,
       encodePayload(
-        const DelphiDefaultMessage(ident: DelphiMessageIds.selectServer),
+        const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.selectServer),
         body: asciiBody(serverName),
       ),
     );
@@ -251,7 +251,7 @@ class DelphiLegacyProtocolCodec {
     return wrapPacket(
       sequence,
       encodePayload(
-        const DelphiDefaultMessage(ident: DelphiMessageIds.changePassword),
+        const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.changePassword),
         body: asciiBody('$account\t$oldPassword\t$newPassword'),
       ),
     );
@@ -265,7 +265,7 @@ class DelphiLegacyProtocolCodec {
     return wrapPacket(
       sequence,
       encodePayload(
-        const DelphiDefaultMessage(ident: DelphiMessageIds.queryCharacter),
+        const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.queryCharacter),
         body: asciiBody('$account/$certification'),
       ),
     );
@@ -282,7 +282,7 @@ class DelphiLegacyProtocolCodec {
     return wrapPacket(
       sequence,
       encodePayload(
-        const DelphiDefaultMessage(ident: DelphiMessageIds.newCharacter),
+        const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.newCharacter),
         body: asciiBody('$account/$name/$hair/$job/$sex'),
       ),
     );
@@ -292,7 +292,7 @@ class DelphiLegacyProtocolCodec {
     return wrapPacket(
       sequence,
       encodePayload(
-        const DelphiDefaultMessage(ident: DelphiMessageIds.deleteCharacter),
+        const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.deleteCharacter),
         body: asciiBody(name),
       ),
     );
@@ -306,7 +306,7 @@ class DelphiLegacyProtocolCodec {
     return wrapPacket(
       sequence,
       encodePayload(
-        const DelphiDefaultMessage(ident: DelphiMessageIds.selectCharacter),
+        const DelphiDefaultMessage(recog: 0, ident: DelphiMessageIds.selectCharacter),
         body: asciiBody('$account/$name'),
       ),
     );
@@ -324,7 +324,7 @@ class DelphiLegacyProtocolCodec {
     return wrapPacket(
       sequence,
       encodePayload(
-        DelphiDefaultMessage(ident: messageId),
+        DelphiDefaultMessage(recog: 0, ident: messageId),
         body: body,
       ),
     );
