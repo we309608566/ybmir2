@@ -36,25 +36,25 @@ void main() {
         ),
         child: Directionality(
           textDirection: TextDirection.ltr,
-          child: SizedBox(
-            width: 640,
-            height: 360,
-            child: GameCanvas(
-              logicalCanvasSize: const Size(640, 360),
-              renderManager: RenderManager(const []),
-              onTap: (point) => received = point,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 640,
+              height: 360,
+              child: GameCanvas(
+                logicalCanvasSize: const Size(640, 360),
+                renderManager: RenderManager(const []),
+                onTap: (point) => received = point,
+              ),
             ),
           ),
         ),
       ),
     );
-    // tester.tap(at:) sends a position in the target RenderBox's local
-    // coordinate space. Avoid converting a finder/global origin into a
-    // second coordinate space before GestureDetector.localPosition.
-    await tester.tap(
-      find.byType(GestureDetector),
-      pointerDownOffset: const Offset(120, 90),
-    );
+    // Align loosens the test view's 800x600 constraints so GameCanvas
+    // receives the intended 640x360 constraints instead of the root size.
+    final gestureTopLeft = tester.getTopLeft(find.byType(GestureDetector));
+    await tester.tapAt(gestureTopLeft + const Offset(120, 90));
     expect(received, const Offset(120, 90));
   });
 }
