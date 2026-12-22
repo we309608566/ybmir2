@@ -1,6 +1,9 @@
 name: Publish APK from successful build
 
 on:
+  push:
+    branches:
+      - publish/login-coordinate-v0.9.6
   workflow_dispatch:
     inputs:
       run_id:
@@ -34,9 +37,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ inputs.run_id }}
-          COMMIT_SHA: ${{ inputs.commit_sha }}
-          TAG: ${{ inputs.tag }}
+          RUN_ID: ${{ inputs.run_id || '51049453310' }}
+          COMMIT_SHA: ${{ inputs.commit_sha || '65ae875359839d95649a5f4c70f378935b745205' }}
+          TAG: ${{ inputs.tag || 'v0.9.6-login-coordinate-test' }}
         run: |
           set -euo pipefail
           run_json="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
@@ -53,10 +56,10 @@ jobs:
       - name: Download exact build artifact
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artifact_name }}
+          name: ${{ inputs.artifact_name || 'ybmir2-login-coordinate-device-test' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ inputs.run_id || '51049453310' }}
           path: release-input
 
       - name: Verify APK and calculate SHA-256
@@ -83,11 +86,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
-          COMMIT_SHA: ${{ inputs.commit_sha }}
+          TAG: ${{ inputs.tag || 'v0.9.6-login-coordinate-test' }}
+          COMMIT_SHA: ${{ inputs.commit_sha || '65ae875359839d95649a5f4c70f378935b745205' }}
           APK_PATH: ${{ steps.apk.outputs.apk_path }}
           APK_SHA: ${{ steps.apk.outputs.sha256 }}
-          RUN_ID: ${{ inputs.run_id }}
+          RUN_ID: ${{ inputs.run_id || '51049453310' }}
         run: |
           set -euo pipefail
           cat > release-notes.md <<EOF
