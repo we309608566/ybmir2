@@ -53,7 +53,7 @@ void main() {
     // second coordinate space before GestureDetector.localPosition.
     await tester.tap(
       find.byType(GestureDetector),
-      at: const Offset(120, 90),
+      pointerDownOffset: const Offset(120, 90),
     );
     expect(received, const Offset(120, 90));
   });
