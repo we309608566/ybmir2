@@ -58,7 +58,7 @@ class DelphiPreGameFlowController {
   _GatewayPurpose? _pendingPurpose;
   String? _account;
   String? _selectedServer;
-  String? _selectedCharacter;
+  Uint8List? _selectedCharacterNameBytes;
   int? _certification;
   bool? _pendingCharacterCreate;
 
@@ -102,6 +102,37 @@ class DelphiPreGameFlowController {
     _session.selectServer(serverName);
   }
 
+  void selectServerBytes({
+    required String displayName,
+    required Uint8List serverNameBytes,
+  }) {
+    _requireConnected();
+    _selectedServer = displayName;
+    coordinator.gatewayConnecting(displayName);
+    _session.selectServerBytes(serverNameBytes);
+  }
+
+  void createCharacterBytes({
+    required Uint8List nameBytes,
+    required int hair,
+    required int job,
+    required int sex,
+  }) {
+    _requireConnected();
+    final account = _account;
+    if (account == null) throw StateError('Login account is not available.');
+    coordinator.characterOperationStarted(creating: true);
+    _pendingCharacterCreate = true;
+    _session.createCharacterBytes(account, nameBytes, hair, job, sex);
+  }
+
+  void deleteCharacterBytes(Uint8List nameBytes) {
+    _requireConnected();
+    coordinator.characterOperationStarted(creating: false);
+    _pendingCharacterCreate = false;
+    _session.deleteCharacterBytes(nameBytes);
+  }
+
   /// Call after the original stone-door animation completes.
   void requestCharacters() {
     _requireConnected();
@@ -142,6 +173,19 @@ class DelphiPreGameFlowController {
     coordinator.characterSelected(slotIndex);
     coordinator.enteringGame();
     _session.selectCharacter(account, name);
+  }
+
+  void selectCharacterBytes({
+    required int slotIndex,
+    required Uint8List nameBytes,
+  }) {
+    _requireConnected();
+    final account = _account;
+    if (account == null) throw StateError('Login account is not available.');
+    _selectedCharacterNameBytes = Uint8List.fromList(nameBytes);
+    coordinator.characterSelected(slotIndex);
+    coordinator.enteringGame();
+    _session.selectCharacterBytes(account, nameBytes);
   }
 
   Future<void> close() => _session.disconnect();
