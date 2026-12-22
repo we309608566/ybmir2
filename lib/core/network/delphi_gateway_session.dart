@@ -107,6 +107,21 @@ class DelphiGatewaySession {
         ),
       );
 
+  void runLogin({
+    required String account,
+    required String characterName,
+    required int certification,
+    required int clientVersion,
+    required int runLoginCode,
+  }) =>
+      _send(DelphiLegacyProtocolCodec.runLoginPayload(
+        account: account,
+        characterName: characterName,
+        certification: certification,
+        clientVersion: clientVersion,
+        runLoginCode: runLoginCode,
+      ));
+
   /// Registration/update bodies are fixed Delphi short-string records. Raw
   /// record bytes are accepted until the Windows ANSI record encoder is done.
   void registerAccountRecord(Uint8List recordBytes) => _send(
