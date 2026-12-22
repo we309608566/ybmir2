@@ -6,6 +6,7 @@ enum ClientFlowStage {
   intro,
   login,
   registerAccount,
+  updateAccount,
   changePassword,
   serverList,
   connectingGateway,
@@ -85,6 +86,14 @@ class ClientFlowCoordinator {
       ));
   void openRegistration() =>
       _emit(_snapshot.copyWith(stage: ClientFlowStage.registerAccount));
+  void openAccountUpdate() =>
+      _emit(_snapshot.copyWith(stage: ClientFlowStage.updateAccount));
+
+  void accountUpdateAccepted() => _emit(_snapshot.copyWith(
+        stage: ClientFlowStage.serverList,
+        clearError: true,
+      ));
+
   void openPasswordChange() =>
       _emit(_snapshot.copyWith(stage: ClientFlowStage.changePassword));
 
