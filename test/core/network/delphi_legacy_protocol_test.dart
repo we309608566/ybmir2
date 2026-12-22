@@ -10,13 +10,13 @@ void main() {
       final message = const DelphiDefaultMessage(ident: 2001);
       final bytes = DelphiLegacyProtocolCodec.encodeDefaultMessage(message);
 
-      expect(bytes, Uint8List.fromList([
+      expect(bytes.toList(), [
         0x00, 0x00, 0x00, 0x00,
         0xd1, 0x07,
         0x00, 0x00,
         0x00, 0x00,
         0x00, 0x00,
-      ]));
+      ]);
       expect(
         DelphiLegacyProtocolCodec.encode6Bit(bytes),
         '<<<<<I@C<<<<<<<<',
@@ -25,7 +25,9 @@ void main() {
 
     test('matches the Delphi 6-bit string fixture', () {
       expect(
-        DelphiLegacyProtocolCodec.encode6Bit(ascii.encode('user/pass')),
+        DelphiLegacyProtocolCodec.encode6Bit(
+          Uint8List.fromList(ascii.encode('user/pass')),
+        ),
         'YSIaX^ylTSIo',
       );
     });
