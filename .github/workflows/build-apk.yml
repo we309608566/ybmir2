@@ -1,7 +1,7 @@
 name: Build current YBMir2 APK
 on:
   push:
-    branches: [build/current-batch-a-apk]
+    branches: [main, build/current-batch-a-apk]
   workflow_dispatch:
 permissions:
   contents: write
