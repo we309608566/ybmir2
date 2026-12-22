@@ -1,0 +1,111 @@
+import 'dart:typed_data';
+
+/// Fixed Delphi short-string records from Grobal2.pas at the pinned revision.
+/// Each String[n] occupies n+1 bytes: one length byte followed by n data bytes.
+/// The source calls FillChar(record, SizeOf(record), #0) before assigning fields,
+/// so unused bytes are zero-filled.
+class DelphiUserEntryData {
+  const DelphiUserEntryData({
+    required this.account,
+    required this.password,
+    required this.userName,
+    required this.quiz1,
+    required this.answer1,
+    required this.quiz2,
+    required this.answer2,
+    required this.birthday,
+    this.phone = '',
+    this.email = '',
+    this.mobilePhone = '',
+    this.memo = '',
+    this.memo2 = '',
+    this.socialSecurityNumber = '666666-8888888',
+  });
+
+  final String account;
+  final String password;
+  final String userName;
+  final String socialSecurityNumber;
+  final String phone;
+  final String quiz1;
+  final String answer1;
+  final String email;
+  final String quiz2;
+  final String answer2;
+  final String birthday;
+  final String mobilePhone;
+  final String memo;
+  final String memo2;
+}
+
+class DelphiAccountRecordBuilder {
+  DelphiAccountRecordBuilder._();
+
+  static const int userEntrySize = 138;
+  static const int userEntryAddSize = 143;
+  static const int combinedSize = userEntrySize + userEntryAddSize;
+
+  /// Returns TUserEntry followed immediately by TUserEntryAdd, exactly as
+  /// ClMain.SendNewAccount / SendUpdateAccount pass to EncodeBuffer.
+  /// ASCII is enforced until a verified Windows ANSI code-page encoder is
+  /// configured; no UTF-8 substitution is performed.
+  static Uint8List build(DelphiUserEntryData data) {
+    if (data.account.trim().length < 3) {
+      throw ArgumentError('Account must contain at least 3 characters.');
+    }
+    if (data.password.length < 3) {
+      throw ArgumentError('Password must contain at least 3 characters.');
+    }
+    if (data.quiz1.isEmpty || data.answer1.isEmpty ||
+        data.quiz2.isEmpty || data.answer2.isEmpty ||
+        data.userName.isEmpty || data.birthday.isEmpty) {
+      throw ArgumentError('Required account registration fields are missing.');
+    }
+
+    final userEntry = BytesBuilder(copy: false)
+      ..add(_shortString(data.account.toLowerCase(), 10, 'account'))
+      ..add(_shortString(data.password, 10, 'password'))
+      ..add(_shortString(data.userName, 20, 'userName'))
+      ..add(_shortString(data.socialSecurityNumber, 14, 'SSNo'))
+      ..add(_shortString(data.phone, 14, 'phone'))
+      ..add(_shortString(data.quiz1, 20, 'quiz1'))
+      ..add(_shortString(data.answer1.trim(), 12, 'answer1'))
+      ..add(_shortString(data.email.trim(), 40, 'email'));
+
+    final userEntryAdd = BytesBuilder(copy: false)
+      ..add(_shortString(data.quiz2, 20, 'quiz2'))
+      ..add(_shortString(data.answer2.trim(), 12, 'answer2'))
+      ..add(_shortString(data.birthday, 10, 'birthday'))
+      ..add(_shortString(data.mobilePhone, 15, 'mobilePhone'))
+      ..add(_shortString(data.memo, 40, 'memo'))
+      ..add(_shortString(data.memo2, 40, 'memo2'));
+
+    final first = userEntry.toBytes();
+    final second = userEntryAdd.toBytes();
+    if (first.length != userEntrySize || second.length != userEntryAddSize) {
+      throw StateError(
+        'Delphi account record size mismatch: ${first.length}+${second.length}.',
+      );
+    }
+    return Uint8List.fromList([...first, ...second]);
+  }
+
+  static Uint8List _shortString(String value, int maxLength, String field) {
+    final bytes = <int>[];
+    for (final rune in value.runes) {
+      if (rune > 0x7f) {
+        throw ArgumentError(
+          '$field contains non-ASCII text; Windows ANSI encoding is required.',
+        );
+      }
+      bytes.add(rune);
+    }
+    if (bytes.length > maxLength) {
+      throw ArgumentError('$field exceeds Delphi String[$maxLength].');
+    }
+    final result = Uint8List(maxLength + 1);
+    result[0] = bytes.length;
+    result.setRange(1, bytes.length + 1, bytes);
+    return result;
+  }
+}
