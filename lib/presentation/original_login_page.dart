@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/bus/game_message.dart';
-import '../core/bus/message_bus.dart';
+import '../app/client_bootstrap_config.dart';
+import '../app/client_flow_coordinator.dart';
+import '../app/delphi_pre_game_flow_controller.dart';
+import '../core/network/delphi_login_responses.dart';
 import '../common/game_const.dart';
 import '../core/resource/anniversary_wil_library.dart';
 import '../core/resource/resource_manager.dart';
@@ -15,9 +17,14 @@ import 'original_login_layout.dart';
 /// Original Delphi login scene. All images are decoded before the first paint;
 /// paint() only draws already-decoded ui.Image instances and performs no I/O.
 class OriginalLoginPage extends StatefulWidget {
-  const OriginalLoginPage({super.key, required this.resourceManager});
+  const OriginalLoginPage({
+    super.key,
+    required this.resourceManager,
+    required this.bootstrapConfig,
+  });
 
   final ResourceManager resourceManager;
+  final ClientBootstrapConfig bootstrapConfig;
 
   @override
   State<OriginalLoginPage> createState() => _OriginalLoginPageState();
@@ -34,7 +41,14 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   final _password = TextEditingController();
   final _accountFocus = FocusNode();
   final _passwordFocus = FocusNode();
-  late final MessageBus _messageBus;
+  late final ClientFlowCoordinator _flowCoordinator;
+  late final DelphiPreGameFlowController _flowController;
+  final List<DelphiServerListEntry> _serverEntries = [];
+  final List<DelphiCharacterSlot> _characterSlots = [];
+  Timer? _doorTimer;
+  int _doorFrameIndex = -1;
+  bool _serverDialogOpen = false;
+  bool _characterDialogOpen = false;
   final Map<String, AnniversaryWilFrame> _frames = {};
   final Map<String, ui.Image> _images = {};
   String? _error;
@@ -45,12 +59,27 @@ class _OriginalLoginPageState extends State<OriginalLoginPage> {
   @override
   void initState() {
     super.initState();
-    _messageBus = MessageBus(onLog: _log);
-    _messageBus.subscribe(MsgId.reqLogin, (message) {
-      // The local message bus receives the exact request payload. Never write
-      // the password to diagnostic logs.
-      _log('ORIGINAL_LOGIN_MESSAGE_DISPATCH accountLength=${(message.payload['account'] as String? ?? '').length}');
-    });
+    _flowCoordinator = ClientFlowCoordinator();
+    _flowController = DelphiPreGameFlowController(
+      coordinator: _flowCoordinator,
+      clientVersion: widget.bootstrapConfig.app.clientVersionNumber,
+      runLoginCode: widget.bootstrapConfig.app.runLoginCode,
+      onServerList: _showServerSelection,
+      onCharacterList: _showCharacterSelection,
+      onCharacterGatewayReady: _playDoorAnimation,
+      onGameEntered: (_) {
+        if (mounted) {
+          setState(() {
+            _sending = false;
+            _status = 'RunGate 已确认登录；游戏场景渲染接入仍待完成';
+          });
+        }
+      },
+      onError: _setFlowError,
+      onStatus: _setFlowStatus,
+      onAnnouncement: (_) => _setFlowStatus('收到服务器公告数据'),
+      onAccountUpdateRequired: (_) => _setFlowStatus('服务器要求补全账号资料'),
+    );
     unawaited(_precacheAssets());
   }
 
