@@ -59,7 +59,6 @@ class DelphiPreGameFlowController {
   late final DelphiGatewaySession _session;
   _GatewayPurpose? _pendingPurpose;
   String? _account;
-  String? _selectedServer;
   Uint8List? _selectedCharacterNameBytes;
   int? _certification;
   bool? _pendingCharacterCreate;
@@ -99,7 +98,6 @@ class DelphiPreGameFlowController {
 
   void selectServer(String serverName) {
     _requireConnected();
-    _selectedServer = serverName;
     coordinator.gatewayConnecting(serverName);
     _session.selectServer(serverName);
   }
@@ -109,7 +107,6 @@ class DelphiPreGameFlowController {
     required Uint8List serverNameBytes,
   }) {
     _requireConnected();
-    _selectedServer = displayName;
     coordinator.gatewayConnecting(displayName);
     _session.selectServerBytes(serverNameBytes);
   }
