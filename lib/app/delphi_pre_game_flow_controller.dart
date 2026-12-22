@@ -84,6 +84,7 @@ class DelphiPreGameFlowController {
 
   void registerAccountRecord(Uint8List recordBytes) {
     _requireConnected();
+    coordinator.openRegistration();
     _session.registerAccountRecord(recordBytes);
   }
 
@@ -97,6 +98,7 @@ class DelphiPreGameFlowController {
 
   void updateAccountRecord(Uint8List recordBytes) {
     _requireConnected();
+    coordinator.openAccountUpdate();
     _session.updateAccountRecord(recordBytes);
   }
 
@@ -106,6 +108,7 @@ class DelphiPreGameFlowController {
     String newPassword,
   ) {
     _requireConnected();
+    coordinator.openPasswordChange();
     _session.changePassword(account, oldPassword, newPassword);
   }
 
