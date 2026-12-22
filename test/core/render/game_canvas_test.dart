@@ -28,15 +28,22 @@ void main() {
       (tester) async {
     Offset? received;
     await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: SizedBox(
-          width: 640,
-          height: 360,
-          child: GameCanvas(
-            logicalCanvasSize: const Size(640, 360),
-            renderManager: RenderManager(const []),
-            onTap: (point) => received = point,
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(640, 360),
+          padding: EdgeInsets.zero,
+          viewPadding: EdgeInsets.zero,
+        ),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            width: 640,
+            height: 360,
+            child: GameCanvas(
+              logicalCanvasSize: const Size(640, 360),
+              renderManager: RenderManager(const []),
+              onTap: (point) => received = point,
+            ),
           ),
         ),
       ),
