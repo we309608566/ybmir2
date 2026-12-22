@@ -2,7 +2,7 @@ name: Login coordinate model tests
 on:
   push:
     branches:
-      - fix/login-coordinate-model
+      - fix/login-coordinate-model\n      - fix/login-root-coordinate-system
   pull_request:
     branches:
       - stage1-dart
