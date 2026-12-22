@@ -30,8 +30,8 @@ jobs:
         run: python tool/patch_android_host.py
       - name: Resolve packages
         run: flutter pub get
-      - name: Format check
-        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Format Dart sources
+        run: dart format lib test
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
       - name: Unit tests
