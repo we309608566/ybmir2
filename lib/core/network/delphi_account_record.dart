@@ -41,7 +41,7 @@ class DelphiUserEntryData {
 class DelphiAccountRecordBuilder {
   DelphiAccountRecordBuilder._();
 
-  static const int userEntrySize = 138;
+  static const int userEntrySize = 148;
   static const int userEntryAddSize = 143;
   static const int combinedSize = userEntrySize + userEntryAddSize;
 
