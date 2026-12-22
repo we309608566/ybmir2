@@ -49,7 +49,10 @@ class DelphiAccountRecordBuilder {
   /// ClMain.SendNewAccount / SendUpdateAccount pass to EncodeBuffer.
   /// ASCII is enforced until a verified Windows ANSI code-page encoder is
   /// configured; no UTF-8 substitution is performed.
-  static Uint8List build(DelphiUserEntryData data) {
+  static Uint8List build(
+    DelphiUserEntryData data, {
+    Map<String, Uint8List>? ansiFields,
+  }) {
     if (data.account.trim().length < 3) {
       throw ArgumentError('Account must contain at least 3 characters.');
     }
@@ -65,22 +68,22 @@ class DelphiAccountRecordBuilder {
     }
 
     final userEntry = BytesBuilder(copy: false)
-      ..add(_shortString(data.account.trim().toLowerCase(), 10, 'account'))
-      ..add(_shortString(data.password, 10, 'password'))
-      ..add(_shortString(data.userName.trim(), 20, 'userName'))
-      ..add(_shortString(data.socialSecurityNumber, 14, 'SSNo'))
-      ..add(_shortString(data.phone, 14, 'phone'))
-      ..add(_shortString(data.quiz1.trim(), 20, 'quiz1'))
-      ..add(_shortString(data.answer1.trim(), 12, 'answer1'))
-      ..add(_shortString(data.email.trim(), 40, 'email'));
+      ..add(_shortString(data.account.trim().toLowerCase(), 10, 'account', ansiBytes: ansiFields?['account']))
+      ..add(_shortString(data.password, 10, 'password', ansiBytes: ansiFields?['password']))
+      ..add(_shortString(data.userName.trim(), 20, 'userName', ansiBytes: ansiFields?['userName']))
+      ..add(_shortString(data.socialSecurityNumber, 14, 'SSNo', ansiBytes: ansiFields?['socialSecurityNumber']))
+      ..add(_shortString(data.phone, 14, 'phone', ansiBytes: ansiFields?['phone']))
+      ..add(_shortString(data.quiz1.trim(), 20, 'quiz1', ansiBytes: ansiFields?['quiz1']))
+      ..add(_shortString(data.answer1.trim(), 12, 'answer1', ansiBytes: ansiFields?['answer1']))
+      ..add(_shortString(data.email.trim(), 40, 'email', ansiBytes: ansiFields?['email']));
 
     final userEntryAdd = BytesBuilder(copy: false)
-      ..add(_shortString(data.quiz2, 20, 'quiz2'))
-      ..add(_shortString(data.answer2.trim(), 12, 'answer2'))
-      ..add(_shortString(data.birthday, 10, 'birthday'))
-      ..add(_shortString(data.mobilePhone, 15, 'mobilePhone'))
-      ..add(_shortString(data.memo, 40, 'memo'))
-      ..add(_shortString(data.memo2, 40, 'memo2'));
+      ..add(_shortString(data.quiz2, 20, 'quiz2', ansiBytes: ansiFields?['quiz2']))
+      ..add(_shortString(data.answer2.trim(), 12, 'answer2', ansiBytes: ansiFields?['answer2']))
+      ..add(_shortString(data.birthday, 10, 'birthday', ansiBytes: ansiFields?['birthday']))
+      ..add(_shortString(data.mobilePhone, 15, 'mobilePhone', ansiBytes: ansiFields?['mobilePhone']))
+      ..add(_shortString(data.memo, 40, 'memo', ansiBytes: ansiFields?['memo']))
+      ..add(_shortString(data.memo2, 40, 'memo2', ansiBytes: ansiFields?['memo2']));
 
     final first = userEntry.toBytes();
     final second = userEntryAdd.toBytes();
@@ -127,15 +130,22 @@ class DelphiAccountRecordBuilder {
     }
   }
 
-  static Uint8List _shortString(String value, int maxLength, String field) {
-    final bytes = <int>[];
-    for (final rune in value.runes) {
-      if (rune > 0x7f) {
-        throw ArgumentError(
-          '$field contains non-ASCII text; Windows ANSI encoding is required.',
-        );
+  static Uint8List _shortString(
+    String value,
+    int maxLength,
+    String field, {
+    Uint8List? ansiBytes,
+  }) {
+    final bytes = ansiBytes?.toList() ?? <int>[];
+    if (ansiBytes == null) {
+      for (final rune in value.runes) {
+        if (rune > 0x7f) {
+          throw ArgumentError(
+            '$field contains non-ASCII text; Windows ANSI encoding is required.',
+          );
+        }
+        bytes.add(rune);
       }
-      bytes.add(rune);
     }
     if (bytes.length > maxLength) {
       throw ArgumentError('$field exceeds Delphi String[$maxLength].');
