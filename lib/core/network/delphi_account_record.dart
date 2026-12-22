@@ -128,3 +128,65 @@ class DelphiAccountRecordBuilder {
     return result;
   }
 }
+
+class DelphiExistingUserEntry {
+  const DelphiExistingUserEntry({
+    required this.accountBytes,
+    required this.passwordBytes,
+    required this.userNameBytes,
+    required this.socialSecurityNumberBytes,
+    required this.phoneBytes,
+    required this.quiz1Bytes,
+    required this.answer1Bytes,
+    required this.emailBytes,
+  });
+
+  final Uint8List accountBytes;
+  final Uint8List passwordBytes;
+  final Uint8List userNameBytes;
+  final Uint8List socialSecurityNumberBytes;
+  final Uint8List phoneBytes;
+  final Uint8List quiz1Bytes;
+  final Uint8List answer1Bytes;
+  final Uint8List emailBytes;
+
+  String asciiOrEmpty(Uint8List bytes) =>
+      bytes.every((byte) => byte <= 0x7f)
+          ? String.fromCharCodes(bytes)
+          : '';
+}
+
+class DelphiAccountRecordParser {
+  DelphiAccountRecordParser._();
+
+  static DelphiExistingUserEntry parseUserEntry(Uint8List bytes) {
+    if (bytes.length < DelphiAccountRecordBuilder.userEntrySize) {
+      throw FormatException(
+        'TUserEntry requires ${DelphiAccountRecordBuilder.userEntrySize} bytes.',
+      );
+    }
+    var offset = 0;
+    Uint8List field(int maxLength) {
+      final length = bytes[offset];
+      if (length > maxLength || offset + maxLength + 1 > bytes.length) {
+        throw const FormatException('Invalid Delphi short-string field.');
+      }
+      final result = Uint8List.fromList(
+        bytes.sublist(offset + 1, offset + 1 + length),
+      );
+      offset += maxLength + 1;
+      return result;
+    }
+
+    return DelphiExistingUserEntry(
+      accountBytes: field(10),
+      passwordBytes: field(10),
+      userNameBytes: field(20),
+      socialSecurityNumberBytes: field(14),
+      phoneBytes: field(14),
+      quiz1Bytes: field(20),
+      answer1Bytes: field(12),
+      emailBytes: field(40),
+    );
+  }
+}
