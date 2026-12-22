@@ -1,0 +1,70 @@
+name: Read-only login frame dimensions
+on:
+  push:
+    branches:
+      - diagnostic/login-frame-dimensions
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    name: Extract original WMainImages frame dimensions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: diagnostic/login-frame-dimensions
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Checkout pinned ten-anniversary reference assets
+        uses: actions/checkout@v4
+        with:
+          repository: we309608566/mir2
+          ref: 1e306daad5c380ed41c20e3cb40b6f80bf9091c6
+          token: ${{ secrets.MIR2_READ_TOKEN }}
+          path: reference-mir2
+          fetch-depth: 1
+          sparse-checkout: |
+            Data/Prguse.wil
+            Data/Prguse.WIX
+          sparse-checkout-cone-mode: false
+          lfs: true
+      - name: Verify real LFS files and record SHA256
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd reference-mir2/Data
+          for f in Prguse.wil Prguse.WIX; do
+            test -s "$f"
+            if grep -aq '^version https://git-lfs.github.com/spec/v1' "$f"; then
+              echo "ERROR: $f is still an LFS pointer"
+              exit 1
+            fi
+          done
+          mkdir -p "$GITHUB_WORKSPACE/build"
+          sha256sum Prguse.wil Prguse.WIX | tee "$GITHUB_WORKSPACE/build/reference-resource-sha256.txt"
+          stat -c '%n %s bytes' Prguse.wil Prguse.WIX | tee "$GITHUB_WORKSPACE/build/reference-resource-sizes.txt"
+      - name: Resolve Flutter packages
+        run: flutter pub get
+      - name: Decode and verify frames 53, 61, 62, 64
+        env:
+          MIR2_ASSET_ROOT: reference-mir2/Data
+        run: flutter test test/login_frame_diagnostic_test.dart --reporter expanded
+      - name: Upload traceable diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: login-frame-dimensions-${{ github.run_id }}
+          path: |
+            build/login-frame-diagnostics.json
+            build/reference-resource-sha256.txt
+            build/reference-resource-sizes.txt
+          if-no-files-found: warn
+          retention-days: 30
