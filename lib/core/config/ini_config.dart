@@ -174,7 +174,7 @@ class ServerListConfig {
       final name = values['name']?.trim() ?? '';
       final host = values['ip']?.trim() ?? '';
       final port = int.tryParse(values['port'] ?? '');
-      final validHost = host.isNotEmpty && !host.contains(RegExp(r'\\s'));
+      final validHost = host.isNotEmpty && !host.contains(RegExp(r'\s'));
       if (name.isEmpty || !validHost || port == null || port < 1 || port > 65535) {
         warnings.add('Skipped invalid server section [$sectionName].');
         continue;
