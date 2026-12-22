@@ -256,14 +256,6 @@ class OriginalLoginLayout {
     ),
   ];
 
-  static Rect centeredBackgroundRect(Size viewportSize, Size decodedFrameSize) {
-    final origin = Offset(
-      (viewportSize.width - decodedFrameSize.width) / 2,
-      (viewportSize.height - decodedFrameSize.height) / 2,
-    );
-    return origin & decodedFrameSize;
-  }
-
   static Rect centeredDialogRect(Size decodedFrameSize) => Rect.fromLTWH(
         (logicalWidth - decodedFrameSize.width) / 2,
         (logicalHeight - decodedFrameSize.height) / 2,
