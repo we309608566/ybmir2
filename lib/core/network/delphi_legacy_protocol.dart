@@ -245,6 +245,51 @@ class DelphiLegacyProtocolCodec {
         '**$account/$characterName/$certification/$clientVersion/$runLoginCode',
       ));
 
+  static Uint8List selectCharacterBodyBytes(
+    String account,
+    Uint8List characterNameBytes,
+  ) {
+    final prefix = asciiBody('$account/');
+    return _concatBytes([prefix, characterNameBytes]);
+  }
+
+  static Uint8List newCharacterBodyBytes(
+    String account,
+    Uint8List characterNameBytes,
+    int hair,
+    int job,
+    int sex,
+  ) {
+    final prefix = asciiBody('$account/');
+    final suffix = asciiBody('/$hair/$job/$sex');
+    return _concatBytes([prefix, characterNameBytes, suffix]);
+  }
+
+  static Uint8List runLoginBodyBytes({
+    required String account,
+    required Uint8List characterNameBytes,
+    required int certification,
+    required int clientVersion,
+    required int runLoginCode,
+  }) {
+    final prefix = asciiBody('**$account/');
+    final suffix = asciiBody(
+      '/$certification/$clientVersion/$runLoginCode',
+    );
+    return _concatBytes([prefix, characterNameBytes, suffix]);
+  }
+
+  static Uint8List _concatBytes(List<Uint8List> parts) {
+    final length = parts.fold<int>(0, (total, part) => total + part.length);
+    final result = Uint8List(length);
+    var offset = 0;
+    for (final part in parts) {
+      result.setRange(offset, offset + part.length, part);
+      offset += part.length;
+    }
+    return result;
+  }
+
   static String selectServerRequest(String serverName, {int sequence = 1}) {
     return wrapPacket(
       sequence,
