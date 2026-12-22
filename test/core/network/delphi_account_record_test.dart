@@ -3,19 +3,6 @@ import 'package:ybmir2/core/network/delphi_account_record.dart';
 
 void main() {
   group('Delphi TUserEntry records', () {
-    const data = DelphiUserEntryData(
-      account: 'HeroAccount',
-      password: 'secret123',
-      userName: 'Hero User',
-      quiz1: 'First question',
-      answer1: 'first answer',
-      quiz2: 'Second question',
-      answer2: 'second answer',
-      birthday: '1990-01-01',
-      phone: '123456789',
-      email: 'hero@example.com',
-      mobilePhone: '987654321',
-    );
 
     test('uses Delphi short-string layout and exact fixed record sizes', () {
       final bytes = DelphiAccountRecordBuilder.build(
@@ -38,7 +25,7 @@ void main() {
       expect(bytes.sublist(1, 5), [104, 101, 114, 111]);
       expect(bytes[11], 6); // password field begins after 11-byte account
       expect(bytes[22], 4); // userName field begins after 22 bytes
-      expect(bytes[33], 14); // EnglishVersion TRUE SSNo literal
+      expect(bytes[43], 14); // EnglishVersion TRUE SSNo literal
     });
 
     test('lowercases account and pads unused bytes with zero', () {
