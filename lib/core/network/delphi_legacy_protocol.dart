@@ -172,9 +172,10 @@ class DelphiLegacyProtocolCodec {
   /// byte-aligned and can be decoded independently.
   static String encodePayload(
     DelphiDefaultMessage message, {
-    Uint8List body = const <int>[],
+    Uint8List? body,
   }) {
-    return encode6Bit(encodeDefaultMessage(message)) + encode6Bit(body);
+    return encode6Bit(encodeDefaultMessage(message)) +
+        encode6Bit(body ?? Uint8List(0));
   }
 
   static DecodedDelphiPacket decodePayload({
@@ -307,6 +308,24 @@ class DelphiLegacyProtocolCodec {
       encodePayload(
         const DelphiDefaultMessage(ident: DelphiMessageIds.selectCharacter),
         body: asciiBody('$account/$name'),
+      ),
+    );
+  }
+
+  /// Encode a Delphi request whose body is a fixed binary record (for
+  /// example TUserEntry + TUserEntryAdd). The caller must construct the exact
+  /// Delphi short-string record bytes using the original Windows ANSI code
+  /// page; this method only applies the verified 6-bit transport encoding.
+  static String binaryBodyRequest(
+    int messageId,
+    Uint8List body, {
+    int sequence = 1,
+  }) {
+    return wrapPacket(
+      sequence,
+      encodePayload(
+        DelphiDefaultMessage(ident: messageId),
+        body: body,
       ),
     );
   }
