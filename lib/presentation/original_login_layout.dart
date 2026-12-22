@@ -1,48 +1,76 @@
 import 'dart:ui';
 
-/// Coordinates and frame references verified against Delphi commit
-/// 98711dad31567d9a7e272956f6c5a2487000848:
-/// GameOfMir/MirClient/IntroScn.pas and FState.pas.
-///
-/// Coordinates are in the original 800x600 logical client space. Button
-/// positions are relative to the centered login dialog (WMainImages[60]),
-/// not to the screen. Sprite origin/hotspot metadata remains separate from
-/// the clickable bounds, which are derived from the decoded frame dimensions.
+/// Image-library identity is kept separate from the control's geometry.
 enum OriginalImageLibrary { mainImages, characterSelectionImages }
 
+class OriginalFrameRef {
+  const OriginalFrameRef({
+    required this.library,
+    required this.frameIndex,
+  });
+
+  final OriginalImageLibrary library;
+  final int frameIndex;
+}
+
+/// A drawable frame placed by its GUI control anchor in 800x600 base space.
 class OriginalSpriteSpec {
   const OriginalSpriteSpec({
     required this.id,
-    required this.library,
-    required this.frameIndex,
-    required this.left,
-    required this.top,
-    this.relativeToLoginDialog = false,
+    required this.frameRef,
+    required this.controlBaseAnchor,
   });
 
   final String id;
-  final OriginalImageLibrary library;
-  final int frameIndex;
-  final double left;
-  final double top;
-  final bool relativeToLoginDialog;
+  final OriginalFrameRef frameRef;
+  final Offset controlBaseAnchor;
+}
 
-  Rect rectFor(
-    Size decodedFrameSize, {
-    Offset viewportOrigin = Offset.zero,
-    Offset loginDialogOrigin = Offset.zero,
-    Offset spriteOrigin = Offset.zero,
-  }) {
-    final base = relativeToLoginDialog ? loginDialogOrigin : viewportOrigin;
-    // The painter places the decoded bitmap at controlPosition - origin.
-    // Keep the visible rectangle and pointer hit rectangle in that same space.
-    return Rect.fromLTWH(
-      base.dx + left - spriteOrigin.dx,
-      base.dy + top - spriteOrigin.dy,
-      decodedFrameSize.width,
-      decodedFrameSize.height,
+/// Source-relative button data. dialogOffset is resolved into an absolute
+/// base-canvas anchor once the original dialog frame has been centered.
+class LoginButtonSpec {
+  const LoginButtonSpec({
+    required this.id,
+    required this.frameRef,
+    required this.dialogOffset,
+    required this.hotRectSize,
+  });
+
+  final String id;
+  final OriginalFrameRef frameRef;
+  final Offset dialogOffset;
+  final Size hotRectSize;
+
+  LoginControlRef resolve(Offset dialogBaseOrigin) {
+    final anchor = dialogBaseOrigin + dialogOffset;
+    return LoginControlRef(
+      id: id,
+      frameRef: frameRef,
+      controlBaseAnchor: anchor,
+      hotRect: Rect.fromLTWH(
+        anchor.dx,
+        anchor.dy,
+        hotRectSize.width,
+        hotRectSize.height,
+      ),
     );
   }
+}
+
+/// Resolved login control. Its immutable hit rectangle is independent of
+/// decoded WIL dimensions, alpha pixels, and sprite origin.
+class LoginControlRef {
+  const LoginControlRef({
+    required this.id,
+    required this.frameRef,
+    required this.controlBaseAnchor,
+    required this.hotRect,
+  });
+
+  final String id;
+  final OriginalFrameRef frameRef;
+  final Offset controlBaseAnchor;
+  final Rect hotRect;
 }
 
 class OriginalInputFieldSpec {
@@ -72,85 +100,97 @@ class OriginalLoginLayout {
 
   static const double logicalWidth = 800;
   static const double logicalHeight = 600;
+  static const Size logicalSize = Size(logicalWidth, logicalHeight);
 
-  /// IntroScn.TLoginScene.PlayScene:
-  /// CUSTOMLIBFILE=1 selects WMainImages[83]; the alternate branch selects
-  /// WChrSelImages[102-80] (=22). Selection is a build/source branch, never
-  /// an automatic substitute when a frame is missing.
   static const OriginalSpriteSpec loginBackgroundCustom = OriginalSpriteSpec(
     id: 'login-background',
-    library: OriginalImageLibrary.mainImages,
-    frameIndex: 83,
-    left: 0,
-    top: 0,
+    frameRef: OriginalFrameRef(
+      library: OriginalImageLibrary.mainImages,
+      frameIndex: 83,
+    ),
+    controlBaseAnchor: Offset.zero,
   );
 
-  /// Share.pas sets CUSTOMLIBFILE=0 in the referenced Delphi revision, so this
-  /// is the active login background for the official Data/Prguse + Data/ChrSel
-  /// resource configuration. The custom branch remains explicit and opt-in.
+  /// Share.pas selects CUSTOMLIBFILE=0: WChrSelImages[22] is the active
+  /// background. The WMainImages[83] branch remains explicit and opt-in.
   static const bool customLibraryFileEnabled = false;
-  static const OriginalSpriteSpec loginBackground = loginBackgroundAlternate;
-
   static const OriginalSpriteSpec loginBackgroundAlternate = OriginalSpriteSpec(
     id: 'login-background',
-    library: OriginalImageLibrary.characterSelectionImages,
-    frameIndex: 22,
-    left: 0,
-    top: 0,
+    frameRef: OriginalFrameRef(
+      library: OriginalImageLibrary.characterSelectionImages,
+      frameIndex: 22,
+    ),
+    controlBaseAnchor: Offset.zero,
   );
+  static const OriginalSpriteSpec loginBackground = loginBackgroundAlternate;
 
-  /// FState.FormCreate: login dialog frame 60 is centered using its decoded
-  /// dimensions. Buttons are children of that dialog and use its origin.
+  /// FState.FormCreate centers WMainImages[60] in the 800x600 base canvas.
+  /// Its decoded origin affects only the sprite draw position.
   static const OriginalSpriteSpec loginDialog = OriginalSpriteSpec(
     id: 'login-dialog',
-    library: OriginalImageLibrary.mainImages,
-    frameIndex: 60,
-    left: 0,
-    top: 0,
+    frameRef: OriginalFrameRef(
+      library: OriginalImageLibrary.mainImages,
+      frameIndex: 60,
+    ),
+    controlBaseAnchor: Offset.zero,
   );
 
-  /// FState.FormCreate exact TDButton offsets. The one-pixel press inset is
-  /// part of the source coordinates for these three buttons; close is not
-  /// inset because its artwork already contains the recessed effect.
-  static const List<OriginalSpriteSpec> loginButtons = <OriginalSpriteSpec>[
-    OriginalSpriteSpec(
+  /// The offsets are the original TDButton child anchors within frame 60.
+  /// Width/height are frozen from the verified ten-anniversary WIL record
+  /// headers (frames 61, 62, 53, 64), not read from WIL at runtime.
+  static const List<LoginButtonSpec> loginButtons = <LoginButtonSpec>[
+    LoginButtonSpec(
       id: 'login-new-account',
-      library: OriginalImageLibrary.mainImages,
-      frameIndex: 61,
-      left: 25,
-      top: 207,
-      relativeToLoginDialog: true,
+      frameRef: OriginalFrameRef(
+        library: OriginalImageLibrary.mainImages,
+        frameIndex: 61,
+      ),
+      dialogOffset: Offset(25, 207),
+      hotRectSize: Size(100, 32),
     ),
-    OriginalSpriteSpec(
+    LoginButtonSpec(
       id: 'login-ok',
-      library: OriginalImageLibrary.mainImages,
-      frameIndex: 62,
-      left: 169,
-      top: 163,
-      relativeToLoginDialog: true,
+      frameRef: OriginalFrameRef(
+        library: OriginalImageLibrary.mainImages,
+        frameIndex: 62,
+      ),
+      dialogOffset: Offset(169, 163),
+      hotRectSize: Size(76, 33),
     ),
-    OriginalSpriteSpec(
+    LoginButtonSpec(
       id: 'login-change-password',
-      library: OriginalImageLibrary.mainImages,
-      frameIndex: 53,
-      left: 130,
-      top: 207,
-      relativeToLoginDialog: true,
+      frameRef: OriginalFrameRef(
+        library: OriginalImageLibrary.mainImages,
+        frameIndex: 53,
+      ),
+      dialogOffset: Offset(130, 207),
+      hotRectSize: Size(128, 33),
     ),
-    OriginalSpriteSpec(
+    LoginButtonSpec(
       id: 'login-close',
-      library: OriginalImageLibrary.mainImages,
-      frameIndex: 64,
-      left: 252,
-      top: 28,
-      relativeToLoginDialog: true,
+      frameRef: OriginalFrameRef(
+        library: OriginalImageLibrary.mainImages,
+        frameIndex: 64,
+      ),
+      dialogOffset: Offset(252, 28),
+      hotRectSize: Size(16, 23),
     ),
   ];
 
-  /// IntroScn.TLoginScene.OpenScene: positions are relative to the screen
-  /// center (cx=SCREENWIDTH div 2, cy=SCREENHEIGHT div 2), with 800x600
-  /// logical dimensions. Delphi uses 112x16 edits; account MaxLength=14,
-  /// password MaxLength=10, and both are borderless black with white text.
+  static List<LoginControlRef> resolveLoginControls(Offset dialogBaseOrigin) =>
+      loginButtons
+          .map((button) => button.resolve(dialogBaseOrigin))
+          .toList(growable: false);
+
+  /// WIL origin is a sprite offset from the GUI anchor, never a hitbox offset.
+  static Offset spriteTopLeft(
+    Offset controlBaseAnchor,
+    Offset spriteOrigin,
+  ) =>
+      controlBaseAnchor + spriteOrigin;
+
+  /// IntroScn.TLoginScene.OpenScene: screen-center-relative edits, 112x16;
+  /// account MaxLength=14 and password MaxLength=10.
   static const List<OriginalInputFieldSpec> loginFields =
       <OriginalInputFieldSpec>[
     OriginalInputFieldSpec(
@@ -175,26 +215,46 @@ class OriginalLoginLayout {
   static const OriginalSpriteSpec characterSelectBackground =
       OriginalSpriteSpec(
     id: 'character-select-background',
-    library: OriginalImageLibrary.mainImages,
-    frameIndex: 65,
-    left: 0,
-    top: 0,
+    frameRef: OriginalFrameRef(
+      library: OriginalImageLibrary.mainImages,
+      frameIndex: 65,
+    ),
+    controlBaseAnchor: Offset.zero,
   );
 
   static const List<OriginalSpriteSpec> characterSelectButtons =
       <OriginalSpriteSpec>[
-    OriginalSpriteSpec(id: 'character-slot-1', library: OriginalImageLibrary.mainImages, frameIndex: 66, left: 134, top: 424),
-    OriginalSpriteSpec(id: 'character-slot-2', library: OriginalImageLibrary.mainImages, frameIndex: 67, left: 602, top: 424),
-    OriginalSpriteSpec(id: 'character-start', library: OriginalImageLibrary.mainImages, frameIndex: 68, left: 374, top: 427),
-    OriginalSpriteSpec(id: 'character-create', library: OriginalImageLibrary.mainImages, frameIndex: 69, left: 349, top: 467),
-    OriginalSpriteSpec(id: 'character-delete', library: OriginalImageLibrary.mainImages, frameIndex: 70, left: 349, top: 505),
-    OriginalSpriteSpec(id: 'character-exit', library: OriginalImageLibrary.mainImages, frameIndex: 72, left: 349, top: 543),
+    OriginalSpriteSpec(
+      id: 'character-slot-1',
+      frameRef: OriginalFrameRef(library: OriginalImageLibrary.mainImages, frameIndex: 66),
+      controlBaseAnchor: Offset(134, 424),
+    ),
+    OriginalSpriteSpec(
+      id: 'character-slot-2',
+      frameRef: OriginalFrameRef(library: OriginalImageLibrary.mainImages, frameIndex: 67),
+      controlBaseAnchor: Offset(602, 424),
+    ),
+    OriginalSpriteSpec(
+      id: 'character-start',
+      frameRef: OriginalFrameRef(library: OriginalImageLibrary.mainImages, frameIndex: 68),
+      controlBaseAnchor: Offset(374, 427),
+    ),
+    OriginalSpriteSpec(
+      id: 'character-create',
+      frameRef: OriginalFrameRef(library: OriginalImageLibrary.mainImages, frameIndex: 69),
+      controlBaseAnchor: Offset(349, 467),
+    ),
+    OriginalSpriteSpec(
+      id: 'character-delete',
+      frameRef: OriginalFrameRef(library: OriginalImageLibrary.mainImages, frameIndex: 70),
+      controlBaseAnchor: Offset(349, 505),
+    ),
+    OriginalSpriteSpec(
+      id: 'character-exit',
+      frameRef: OriginalFrameRef(library: OriginalImageLibrary.mainImages, frameIndex: 72),
+      controlBaseAnchor: Offset(349, 543),
+    ),
   ];
-
-  static Offset centeredViewportOrigin(Size viewportSize) => Offset(
-        (viewportSize.width - logicalWidth) / 2,
-        (viewportSize.height - logicalHeight) / 2,
-      );
 
   static Rect centeredBackgroundRect(Size viewportSize, Size decodedFrameSize) {
     final origin = Offset(
@@ -203,10 +263,17 @@ class OriginalLoginLayout {
     );
     return origin & decodedFrameSize;
   }
+
+  static Rect centeredDialogRect(Size decodedFrameSize) => Rect.fromLTWH(
+        (logicalWidth - decodedFrameSize.width) / 2,
+        (logicalHeight - decodedFrameSize.height) / 2,
+        decodedFrameSize.width,
+        decodedFrameSize.height,
+      );
 }
 
-/// TDControl.InRange semantics: rectangle first, then the explicit real-area
-/// callback or WIL pixel mask. The hit rectangle is never derived from origin.
+/// Generic Delphi TDControl helper retained for the control router. Login
+/// buttons do not use WIL alpha masks; they use their frozen LoginControlRef.
 bool originalSpriteHitTest({
   required Rect bounds,
   required Offset point,
