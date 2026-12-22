@@ -53,7 +53,9 @@ Evidence in `ClMain.pas` lines 4245-4380 and 5581-5755:
 
 ## Initial login endpoint
 
-`ClMain.pas` lines 976-1002 reads the initial login host and port from `Lmir.ini` section `[Setup]`, keys `ServerAddr` and `ServerPort`. Command-line parameters can override the endpoint (lines 1188-1223). The current ybmir2 handbook configuration uses `mir2.ini` and `servers.ini`; mapping its endpoint fields to this Delphi initial-login endpoint still requires an explicit, evidence-backed config contract. Do not silently assume each game-server list entry is the initial LoginGate.
+`ClMain.pas` lines 976-1002 reads the initial login host and port from `Lmir.ini` section `[Setup]`, keys `ServerAddr` and `ServerPort`. Command-line parameters can override the endpoint (lines 1188-1223). The current ybmir2 app maps these source keys into `mir2.ini [Setup].ServerAddr` and `ServerPort`; the display/game-server list in `servers.ini` is not treated as the initial LoginGate. The Flutter bootstrap now reads this endpoint explicitly and refuses to pretend a connection exists when the keys are absent. The pinned source constants are `CLIENT_VERSION_NUMBER=120040918` and `RUNLOGINCODE=9`; these are passed into the run-login payload.
+
+The Android host also exposes a configurable Windows ANSI encoder/decoder. The app setting is `[Encoding].WindowsAnsiCodePage` (default `GBK`, overrideable as `GB18030` or another Android-supported charset). Raw response name bytes are retained until decoded with this configured code page; registration and character names are encoded through the same adapter. This is a deployment locale setting, not a claim that every Windows installation uses GBK.
 
 ## Current Flutter implementation boundary
 
