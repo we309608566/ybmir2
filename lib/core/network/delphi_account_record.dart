@@ -19,7 +19,7 @@ class DelphiUserEntryData {
     this.mobilePhone = '',
     this.memo = '',
     this.memo2 = '',
-    this.socialSecurityNumber = '666666-8888888',
+    required this.socialSecurityNumber,
   });
 
   final String account;
@@ -57,6 +57,7 @@ class DelphiAccountRecordBuilder {
       throw ArgumentError('Password must contain at least 3 characters.');
     }
     _validateBirthday(data.birthday);
+    _validateSocialSecurityNumber(data.socialSecurityNumber);
     if (data.quiz1.isEmpty || data.answer1.isEmpty ||
         data.quiz2.isEmpty || data.answer2.isEmpty ||
         data.userName.isEmpty || data.birthday.isEmpty) {
@@ -89,6 +90,23 @@ class DelphiAccountRecordBuilder {
       );
     }
     return Uint8List.fromList([...first, ...second]);
+  }
+
+  static void _validateSocialSecurityNumber(String value) {
+    final parts = value.split('-');
+    if (parts.length != 2 ||
+        parts[0].length != 6 ||
+        parts[1].length != 7 ||
+        int.tryParse(parts[0]) == null ||
+        int.tryParse(parts[1]) == null) {
+      throw ArgumentError('身份证号码必须为6位-7位数字格式。');
+    }
+    final month = int.tryParse(parts[0].substring(2, 4)) ?? 0;
+    final day = int.tryParse(parts[0].substring(4, 6)) ?? 0;
+    final sex = int.tryParse(parts[1].substring(0, 1)) ?? 0;
+    if (month < 1 || month > 12 || day < 1 || day > 31 || sex < 1 || sex > 2) {
+      throw ArgumentError('身份证号码中的月、日或性别位无效。');
+    }
   }
 
   static void _validateBirthday(String value) {
