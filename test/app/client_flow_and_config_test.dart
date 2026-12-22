@@ -110,6 +110,16 @@ Port = 7001
       expect(flow.snapshot.selectedCharacterId, 42);
     });
 
+    test('supports the Delphi account-update detour before server selection', () {
+      final flow = ClientFlowCoordinator();
+      flow.showLogin();
+      flow.openAccountUpdate();
+      expect(flow.snapshot.stage, ClientFlowStage.updateAccount);
+
+      flow.accountUpdateAccepted();
+      expect(flow.snapshot.stage, ClientFlowStage.serverList);
+    });
+
     test('keeps announcement and error data separate from stage changes', () {
       final flow = ClientFlowCoordinator();
       flow.showLogin();
