@@ -165,9 +165,11 @@ Tests cover interval-boundary rejection, message-class separation, per-session
 separation, shared character-action throttling, disconnect cleanup, and
 isolation between two Store instances.
 
-This is an extracted state primitive only. It is not yet wired into MarfaGo's
-handlers, and no MarfaGo gameplay/server source has yet been imported into
-ybmir2.
+The state implementation is now shared by the vendored server through the
+public nested-module package `github.com/guozi9999/marfago/sessionstate`; the
+root `internal/sessionstate` package re-exports the same Store type so its
+existing deterministic tests exercise the exact implementation used by the
+server.
 
 ## Exact handler call-site map for session-state replacement
 
@@ -209,8 +211,8 @@ unconditionally would change first-query behavior. A direct mapping is:
 Before wiring these replacements, preserve the exact upstream success/failure
 branches and verify the Delphi source references noted in the upstream comments.
 The handlers now exist in the vendored `third_party/marfago/cmd/server`
-package. Their state accesses are not yet replaced with the ybmir2
-`sessionstate.Store`.
+package. Their login, password-change, registration, account-update, and
+character-selection state accesses are wired to the per-runtime Store.
 
 
 ## Account login-lockout state extraction (2026-12-23)
@@ -237,12 +239,8 @@ the same account state is shared across connections and across login /
 password-change flows, while separate Store instances remain isolated.
 Caller-supplied time and lockout duration preserve the upstream distinction
 between configurable login lockout and fixed 180-second password-change
-lockout.
-
-CI run `51351841822` passed unit tests, race tests, and vet for this state
-extraction. The helper is still not wired into upstream authentication
-handlers. Do not claim the account lockout behavior is active in the running
-server until those handlers are migrated and integration-tested.
+lockout. The implementation now lives in the vendored module's public
+`sessionstate` package and is imported by the actual server handlers.
 
 
 ### Named authentication policy adapter
@@ -258,12 +256,8 @@ The extracted account state now also exposes handler-oriented operations in
 
 Tests explicitly verify that one flow's failures are visible to the other,
 while the lockout durations remain distinct, and that either successful flow
-clears the shared state.
-
-CI run `51352169668` passed unit tests, race tests, and vet. This is a named
-policy adapter only; the original `CMIDPassword` and `CMChangePassword`
-branches remain in upstream `cmd/server/main.go` and have not yet been
-rewritten to receive a runtime-owned Store.
+clears the shared state. The vendored `CMIDPassword` and `CMChangePassword`
+branches now call these methods on the Store created by `runServer`.
 
 
 ## Handler extraction dependency map (2026-12-23)
@@ -301,11 +295,12 @@ readiness; `Runtime.Close(ctx)` cancels the loop and waits for the original
 save/stop/deferred-close path. `internal/marfago.LocalServer` implements the
 existing `dualruntime.Server` contract.
 
-The next extraction is now concrete: move package globals (`loginAttempts`,
-`msgThrottles`, `chrTicks`, `chrQueryStates`, deny/block lists, and related
-mutable state) into a per-runtime owner and inject `sessionstate.Store` at the
-actual handler/disconnect call sites. Also make server/map/config roots and
-listen/admin bind addresses explicit options before enabling Android startup.
+The next extraction is now concrete: move remaining package globals (deny/block
+lists, word filter, safe zones, drug recipes, and other mutable tables) into a
+per-runtime owner. The auth/login and session throttle globals have already
+been removed from the active server path and replaced with the runtime Store.
+Also complete Android server/client startup wiring and verify the SQLite CGO
+build before enabling the APK.
 The vendored package must pass compile, race, lifecycle and Android/CGO gates
 before it can be treated as production-ready.
 
@@ -339,16 +334,46 @@ runtime behavior.
 
 Known unresolved integration gates:
 
-1. The original package-global auth/session throttle maps remain global; the
-   previously extracted `sessionstate.Store` has not yet replaced their
-   call sites.
-2. Config and map roots still use desktop defaults unless explicitly passed;
-   the adapter currently accepts paths but does not yet translate the Android
-   `/storage/emulated/0/mir2/server` and `map` layout.
-3. The admin-control listener is still started unconditionally by upstream
-   bootstrap; its bind address/optional behavior must be constrained for
-   Android.
+1. Remaining package-global mutable tables (deny/block lists, word filter,
+   safe zones, drug recipes) are not yet owned by the runtime.
+2. Android config/map roots and relative database paths are now passed through
+   `NewAndroidResourceServer`; this needs validation against the user's actual
+   server files on device.
+3. The admin-control listener is loopback-only (`127.0.0.1:7072`) upstream;
+   it remains enabled, so its local-only assumption still needs Android review.
 4. SQLite uses CGO; NDK cross-build and all target ABI checks remain required.
 5. No protocol compatibility claim is made until the actual handshake and
    login flow are checked against the pinned Delphi source.
 6. No Android Activity wiring or APK release has been completed.
+
+
+## Runtime-owned authentication and session state wired (2026-12-23)
+
+The vendored server now creates one `sessionstate.Store` during each
+`runServer` startup and passes that exact instance into the Connected and
+Authenticated message handlers. The disconnect callback clears the same
+Store's session entries.
+
+The actual message branches now use the Store:
+
+- `CMAddNewUser`, `CMChangePassword`, and `CMUpdateUser` use per-session,
+  per-message throttle buckets.
+- `CMIDPassword` uses `LoginAccountLocked`, `RecordLoginFailure`, and
+  `CompleteLogin`.
+- `CMChangePassword` uses `PasswordChangeAccountLocked`,
+  `RecordPasswordChangeFailure`, and `CompletePasswordChange`; login and
+  password change share account failure state with their original distinct
+  lockout windows.
+- `CMQueryChr`, `CMNewChr`, `CMDelChr`, and `CMSelChr` use the shared
+  character timestamp and query-state operations.
+- Disconnect calls `ClearSession` through `clearSessionThrottles`.
+
+The previous package-global `loginAttempts`, `msgThrottles`, `chrTicks`,
+and `chrQueryStates` maps have been removed from the active server package.
+The Store implementation is a public package in the nested MarfaGo module so
+the server can import it without creating a Go module cycle; the root
+`internal/sessionstate` package re-exports the same type for existing tests.
+
+This is now actual handler integration, not only a tested helper. It still
+requires CI confirmation after the wiring commit and further integration tests
+against a real server configuration/database.
