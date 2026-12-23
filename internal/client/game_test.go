@@ -121,6 +121,27 @@ func TestCharacterVisualSelectionRunsUnfreezeAndFreezeTransitions(t *testing.T) 
 	}
 }
 
+
+func TestDeleteCharacterHostActionRequiresSelectedThawedSlot(t *testing.T) {
+	game := NewGame()
+	game.selectedCharacter = "Warrior"
+	game.characterVisuals[0] = characterVisualState{name: "Warrior", valid: true, selected: true, freezeState: true}
+	game.requestSelectedCharacterDeletion()
+	if got := game.ConsumeHostAction(); got != "" {
+		t.Fatalf("frozen selected character produced delete action %q", got)
+	}
+	game.characterVisuals[0].freezeState = false
+	game.requestSelectedCharacterDeletion()
+	if got := game.ConsumeHostAction(); got != "confirm-character-delete:Warrior" {
+		t.Fatalf("thawed selected character action = %q", got)
+	}
+	game.characterVisuals[0].selected = false
+	game.requestSelectedCharacterDeletion()
+	if got := game.ConsumeHostAction(); got != "" {
+		t.Fatalf("unselected character produced delete action %q", got)
+	}
+}
+
 func TestConsumeHostActionIsOneShot(t *testing.T) {
 	game := NewGame()
 	game.pendingHostAction = "finish-activity"
