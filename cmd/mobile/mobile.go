@@ -329,3 +329,15 @@ func ClientSnapshot() string {
 	}
 	return string(data)
 }
+
+
+// ConsumeHostAction returns a one-shot host action requested by a source UI control.
+func ConsumeHostAction() string {
+	flowMu.Lock()
+	game := localGame
+	flowMu.Unlock()
+	if game == nil {
+		return ""
+	}
+	return game.ConsumeHostAction()
+}
