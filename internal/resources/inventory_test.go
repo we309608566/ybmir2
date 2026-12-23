@@ -45,3 +45,19 @@ func TestScanRequiresAbsoluteRoot(t *testing.T) {
 		t.Fatal("expected relative root to fail")
 	}
 }
+
+func TestScanRejectsSymlinkedCategoryRoot(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	for _, name := range []string{DataDir, MapDir, WavDir} {
+		if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(outside, filepath.Join(root, ServerDir)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Scan(root); err == nil {
+		t.Fatal("expected symlinked server resource directory to be rejected")
+	}
+}
