@@ -710,10 +710,10 @@ func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameass
 	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, x, y) {
 		return false
 	}
+	g.drawCharacterPreviewSprites(screen, assets)
 	for _, button := range loginui.CharacterSelectionButtons {
 		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, button.Anchor.X, button.Anchor.Y) { return false }
 	}
-	g.drawCharacterPreviewSprites(screen, assets)
 	return true
 }
 
@@ -723,8 +723,11 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 	for index, visual := range g.characterVisuals {
 		if !visual.valid { continue }
 		var slot clientflow.CharacterSlot
-		for _, candidate := range slots { if candidate.Valid && candidate.Name == visual.name { slot = candidate; break } }
-		if slot.Job < 0 || slot.Job > 2 || slot.Sex < 0 || slot.Sex > 1 { continue }
+		found := false
+		for _, candidate := range slots {
+			if candidate.Valid && candidate.Name == visual.name { slot, found = candidate, true; break }
+		}
+		if !found || slot.Job < 0 || slot.Job > 2 || slot.Sex < 0 || slot.Sex > 1 { continue }
 		bx, by, fx, fy, ex, ey := characterPreviewOrigins(index, slot.Job, slot.Sex)
 		base := 60 + slot.Job*40 + slot.Sex*120
 		frame, x, y := -1, bx, by
