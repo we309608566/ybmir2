@@ -238,3 +238,38 @@ response construction is inferred. Phase 1 implementation must remain
 blocked from claiming a Delphi-compatible enter-game handshake until this
 handler is found or the project explicitly defines and approves a separate
 gateway abstraction with a documented mapping.
+
+
+## Post-certification character admission and PlayObject attachment
+
+The pinned server code provides additional evidence for the post-certification
+path, without resolving the earlier `CM_SELCHR` / `SM_STARTPLAY` gap:
+
+1. `RunSock.pas / DoClientCertification` validates the decoded
+   `**account/character/session/version/flag` credential and obtains the
+   matching global admission through `FrmIDSoc.GetAdmission`.
+2. On successful admission it calls
+   `FrontEngine.AddToLoadRcdList(account, character, clientIP, ...)`,
+   recording the account, character, session, payment/version metadata, and
+   RunGate socket identifiers.
+3. `FrnEngn.pas / TFrontEngine.AddToLoadRcdList` creates a
+   `TLoadDBInfo` record and queues it. The front-engine worker later calls
+   `LoadHumFromDB`; a failed character-record read schedules an
+   `SM_OUTOFCONNECTION` notification back through RunGate, while a successful
+   read creates `TUserOpenInfo` and passes it to
+   `UserEngine.AddUserOpenInfo`.
+4. `UsrEngn.pas / TUserEngine.AddUserOpenInfo` places that record in
+   `m_LoadPlayList`. `ProcessHumans` processes this list on its periodic
+   load cycle, creates the `TPlayObject`, adds it to the online-player list,
+   and records it in `m_NewHumanList`.
+5. The subsequent `RunSocket.SetGateUserList(gateIndex, socket, PlayObject)`
+   attaches the created `PlayObject` to the matching RunGate user. The
+   RunGate `ExecGateMsg` path then permits normal
+   `UserEngine.ProcessUserMessage` dispatch only when the gate user has a
+   `PlayObject`, a `UserEngine`, and certification state.
+
+This establishes the asynchronous character-load and gate-attachment
+sequence **after** RunGate certification. It does not establish where the
+client's earlier `CM_SELCHR` request is handled or how
+`SM_STARTPLAY` is generated. These remain separate, unresolved protocol
+steps; do not collapse them into the run-login certification request.
