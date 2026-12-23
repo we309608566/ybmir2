@@ -135,6 +135,8 @@ class MainActivity : Activity() {
                         }
                         gameView = view
                         setContentView(view)
+                        // Startup can finish after Activity.onResume; explicitly foreground this view.
+                        view.resumeGame()
                     } catch (e: Exception) {
                         gameView = null
                         showStatus("Ebitengine 游戏视图初始化失败\n${e.message}")
