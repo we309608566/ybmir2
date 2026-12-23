@@ -98,6 +98,7 @@ jobs:
           grep -F 'startLocalServer' build/mobile-api.txt
           grep -F 'connectLocalClient' build/mobile-api.txt
           grep -F 'stopLocalServer' build/mobile-api.txt
+          javap -classpath build/classes.jar com.ybmir2.mobile.EbitenView > build/ebiten-view-api.txt
           grep -F 'EbitenView(android.content.Context)' build/ebiten-view-api.txt
           grep -F 'suspendGame()' build/ebiten-view-api.txt
           grep -F 'resumeGame()' build/ebiten-view-api.txt
