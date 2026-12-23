@@ -103,3 +103,32 @@ func TestControllerNetworkFailureDisconnects(t *testing.T) {
 	if controller.State() != StateDisconnected { t.Fatalf("state = %s", controller.State()) }
 	if controller.LastError() == nil { t.Fatal("expected network error") }
 }
+
+func TestControllerPollConsumesQueuedServerEvents(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	if err := controller.Login("hero", "secret"); err != nil { t.Fatal(err) }
+	transport.events <- event(wire.SMPassOKSelectServer, 1, "Main/1/")
+	if processed := controller.Poll(); processed != 1 {
+		t.Fatalf("Poll() processed %d events, want 1", processed)
+	}
+	if controller.State() != StateServerSelection {
+		t.Fatalf("state = %s, want server-selection", controller.State())
+	}
+}
+
+func TestControllerPollKeepsSocketErrorWhenEventStreamCloses(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	transport.errors <- errors.New("connection reset")
+	close(transport.events)
+	controller.Poll()
+	if controller.State() != StateDisconnected {
+		t.Fatalf("state = %s, want disconnected", controller.State())
+	}
+	if controller.LastError() == nil {
+		t.Fatal("expected the socket error to be retained")
+	}
+}
