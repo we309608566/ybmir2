@@ -42,6 +42,7 @@ class MainActivity : Activity() {
                     "edit-account" -> showCredentialDialog("account")
                     "edit-password" -> showCredentialDialog("password")
                     "edit-character-name" -> showCharacterNameDialog()
+                    "character-slots-full" -> showCharacterSlotsFullDialog()
                 }
                 if (!isFinishing) hostActionHandler.postDelayed(this, 100L)
             }
@@ -221,6 +222,14 @@ class MainActivity : Activity() {
         )
         dialog.show()
         input.requestFocus()
+    }
+
+    private fun showCharacterSlotsFullDialog() {
+        if (isFinishing) return
+        AlertDialog.Builder(this)
+            .setMessage("最多只能创建两个角色")
+            .setPositiveButton("确定", null)
+            .show()
     }
 
     private fun showCharacterNameDialog() {
