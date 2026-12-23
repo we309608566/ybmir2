@@ -63,3 +63,14 @@ PR 分支推送不会自动触发打包；当前可用工具不支持调用 `wor
 - `main` 分支的 `build-apk.yml` 继续使用原有内嵌的 `flutter create`、清单补丁和 APK 打包逻辑。
 - 收到明确授权之前，不发起、不执行该 workflow 的修改。
 - 后续获得明确授权后，再提交 workflow 改动方案，将 CI 切换为调用 `bash scripts/build_android.sh`，实现本地与 CI 构建流程收敛。
+
+## 当前流程卡点记录
+
+- PR #28（引入 `scripts/build_android.sh`）尚未合并至 `main`；统一构建脚本目前只存在于 PR 分支。
+- 当前最新提交没有自动对应的 CI APK 产出；PR 分支推送不会触发 `build-apk.yml`。
+- `.github/workflows/build-apk.yml` 未获准变更，保持原有内嵌的 `flutter create`、清单补丁和 APK 打包逻辑。
+- 真机验证尚未执行，暂无存储权限、资源加载、界面渲染、按钮热区及登录流程的验证结果；验收流程停留在真机验证前置步骤。
+
+推进顺序：先完成 PR #28 评审并合并至 `main`；再按需推送至 `build/current-batch-a-apk` 或 `main` 触发 CI 产出 APK；取得 APK 后执行真机验证；全部验证通过后，再另行讨论是否授权修改 workflow，使 CI 调用 `scripts/build_android.sh`。
+
+没有新的明确授权或 PR 合并通知前，不修改 workflow，也不宣称本地与 CI 构建流程已经统一。
