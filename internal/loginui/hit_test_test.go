@@ -52,7 +52,7 @@ func TestPointerCaptureRequiresReleaseOnSameOpaqueControl(t *testing.T) {
 	if got := capture.Begin(targets, image.Pt(1, 1)); got != "first" {
 		t.Fatalf("second Begin() = %q, want first", got)
 	}
-	if got := capture.End(targets, image.Pt(2, 2)); got != "first" {
+	if got := capture.End(targets, image.Pt(1, 1)); got != "first" {
 		t.Fatalf("release on same control = %q, want first", got)
 	}
 	if got := capture.End(targets, image.Pt(2, 2)); got != "" {
