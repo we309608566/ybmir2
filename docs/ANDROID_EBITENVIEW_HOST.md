@@ -140,3 +140,26 @@ This is a real socket connection path, not a successful login claim. The
 Activity still does not attach the placeholder Ebitengine game or send
 credentials; the login controls, response-state flow, original assets and
 WIL/WIX parsing remain to be implemented and verified.
+
+
+## Installable APK packaging pipeline (2026-12-23)
+
+A tracked Android Gradle application module now exists under `app/`; it
+does not commit a generated `android/` project. CI builds the AAR first,
+copies it to the ignored `app/libs/ybmir2.aar`, then runs
+`gradle :app:assembleDebug`.
+
+Current APK build settings:
+
+- application ID: `com.ybmir2`
+- version: `0.0.1` (versionCode 1)
+- minSdk 23, targetSdk 35
+- APK ABIs: `arm64-v8a` and `armeabi-v7a`
+- debug APK verification checks package ID and APK signature
+- Actions uploads the standalone `app-debug.apk` as the
+  `ybmir2-android-debug-apk` artifact
+
+The AAR still verifies all four ABIs; the installable APK intentionally
+contains only the two ARM ABIs used by supported Android phones. The APK
+workflow is not yet a public Release asset, and no direct APK URL is claimed
+until the current end-to-end build completes and its artifact is inspected.
