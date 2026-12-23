@@ -455,6 +455,21 @@ func (g *Game) drawCharacterCreationDialog(screen *ebiten.Image, assets *gameass
 		_ = g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
 			x+button.Anchor.X, y+button.Anchor.Y)
 	}
+	// DccCloseDirectPaint in the pinned FState.pas paints these WLib frames
+	// over the selected profession and sex controls.
+	selectionOverlays := []struct { selected bool; frame, button int }{
+		{g.characterCreationJob == 0, 55, 0},
+		{g.characterCreationJob == 1, 56, 1},
+		{g.characterCreationJob == 2, 57, 2},
+		{g.characterCreationSex == 0, 58, 3},
+		{g.characterCreationSex == 1, 59, 4},
+	}
+	for _, overlay := range selectionOverlays {
+		if !overlay.selected { continue }
+		button := dialog.Buttons[overlay.button]
+		_ = g.drawSourceFrame(screen, assets, string(loginui.MainImages), overlay.frame,
+			x+button.Anchor.X, y+button.Anchor.Y)
+	}
 	// The original edit control is an opaque black 137×16 field. Text entry is
 	// handled by Android's native IME; a source-compatible game font is still
 	// required before drawing the entered glyphs into this field.
