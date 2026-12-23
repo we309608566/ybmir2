@@ -98,3 +98,42 @@ dependency/state struct and move bootstrap + listener startup behind a
 context-aware constructor, while preserving the existing desktop CLI as a
 thin caller. The game tick and callback semantics must remain unchanged during
 that mechanical extraction; protocol adaptation is a separate later slice.
+
+## Follow-up trace: shutdown and startup failure semantics
+
+The entry-point signal branch currently saves guild state and castle state,
+then calls `server.Stop()` and returns. Deferred cleanup closes the admin
+listener, stops both tickers, and closes SQLite as the function unwinds. This
+ordering is not yet sufficient for an embedded runtime: it does not expose
+cancellation to the world loop, and resource ownership is spread across
+function locals and defers.
+
+The embedded runtime must make the order explicit:
+
+1. Mark the runtime as stopping and reject new client sessions.
+2. Stop the game TCP listener and prevent new callbacks.
+3. Drain/close active sessions while the database and world are still alive;
+   disconnect callbacks persist and remove in-game players.
+4. Stop world and locked-melee scheduling loops and wait for their goroutines.
+5. Persist guild/castle state and remaining player state exactly once.
+6. Close the optional admin listener, then close SQLite and other owned stores.
+7. Return joined errors without skipping later cleanup steps.
+
+Startup must register each acquired resource with the runtime owner immediately.
+If any later initialization step fails, cleanup runs in reverse acquisition
+order. This is why the generic ybmir2 lifecycle seam now calls server shutdown
+even when `Start` returns an error: a concrete server adapter may have
+allocated a database, loaded a world, or opened one listener before a later
+step failed.
+
+## ybmir2 lifecycle seam verification
+
+Commit `6837381` introduced cleanup after a failed server start. Its first
+workflow run exposed an outdated test expectation (the test still expected no
+shutdown call); commit `ff2e628` corrected the expectation and added a test
+that verifies both the startup error and partial-cleanup error remain
+observable. Go core tests and vet passed for `ff2e628` in workflow run
+`51349828360`.
+
+This is lifecycle orchestration only. It does not mean the MarfaGo runtime has
+been extracted or that the server is running inside the Android process.
