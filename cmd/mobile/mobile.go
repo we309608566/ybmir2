@@ -12,6 +12,7 @@ import (
 	"github.com/we309608566/ybmir2/internal/client"
 	"github.com/we309608566/ybmir2/internal/clientflow"
 	"github.com/we309608566/ybmir2/internal/clientnet"
+	"github.com/we309608566/ybmir2/internal/gameassets"
 	"github.com/we309608566/ybmir2/internal/marfago"
 )
 
@@ -254,6 +255,13 @@ func SelectCharacter(name string) string {
 		return err.Error()
 	}
 	return ""
+}
+
+// InspectGameResources reports the active Delphi login libraries found in
+// the selected resource root. It searches only Data/ and never reads the
+// third-party server/ directory. The returned JSON contains no user secrets.
+func InspectGameResources(resourceRoot string) string {
+	return gameassets.InspectJSON(resourceRoot)
 }
 
 // ClientSnapshot returns a JSON view of the current login/character flow.
