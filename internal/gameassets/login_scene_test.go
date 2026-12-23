@@ -5,7 +5,7 @@ import "testing"
 func TestLoginSceneFrameReferencesMatchPinnedDelphiBindings(t *testing.T) {
 	refs := SourceFrameReferences()
 	want := map[string][]int{
-		"Prguse":  {50, 52, 53, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 79, 81, 160, 256},
+		"Prguse":  {50, 52, 53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 79, 81, 160, 256},
 		"Prguse2": {2},
 		"ChrSel":  {22},
 	}
