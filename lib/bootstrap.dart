@@ -12,6 +12,15 @@ import 'core/resource/resource_manager.dart';
 class Bootstrap {
   static const root = '/storage/emulated/0/mir2/';
 
+  static Future<void> validateResourceDirectories(Directory resourceRoot) async {
+    for (final name in ['data', 'map', 'wav', 'server']) {
+      final directory = Directory(p.join(resourceRoot.path, name));
+      if (!await directory.exists()) {
+        throw StateError('资源目录不存在（只读，不自动创建）: ${directory.path}');
+      }
+    }
+  }
+
   static Future<List<(String, bool, String)>> initialize() async {
     final result = <(String, bool, String)>[];
     try {
@@ -21,10 +30,8 @@ class Bootstrap {
           throw StateError('尚未授予所有文件访问权限');
         }
       }
-      for (final name in ['data', 'map', 'wav', 'server']) {
-        await Directory(p.join(root, name)).create(recursive: true);
-      }
-      result.add(('资源目录与存储权限', true, root));
+      await validateResourceDirectories(Directory(root));
+      result.add(('资源目录只读检查', true, root));
     } catch (error) {
       result.add(('资源目录与存储权限', false, error.toString()));
     }
