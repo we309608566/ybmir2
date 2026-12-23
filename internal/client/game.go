@@ -279,8 +279,8 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 		cy := loginui.ScreenHeight/2 + field.CenterOffsetY
 		rect := image.Rect(cx-field.Width/2, cy-field.Height/2, cx+(field.Width+1)/2, cy+(field.Height+1)/2)
 		targets = append(targets, loginui.HitTarget{
-			Name: "field-" + field.Name, Frame: opaqueRect{rect},
-			Origin: image.Point{},
+			Name: "field-" + field.Name, Frame: opaqueRect{image.Rect(0, 0, field.Width, field.Height)},
+			Origin: image.Pt(rect.Min.X, rect.Min.Y),
 		})
 	}
 	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
