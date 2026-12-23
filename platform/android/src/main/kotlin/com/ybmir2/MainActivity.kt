@@ -9,6 +9,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Environment
+import android.text.InputFilter
+import android.text.InputType
+import android.widget.EditText
+import androidx.appcompat.app.AlertDialog
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -35,6 +39,8 @@ class MainActivity : Activity() {
             if (gameView != null && !isFinishing) {
                 when (Mobile.consumeHostAction()) {
                     "finish-activity" -> finish()
+                    "edit-account" -> showCredentialDialog("account")
+                    "edit-password" -> showCredentialDialog("password")
                 }
                 if (!isFinishing) hostActionHandler.postDelayed(this, 100L)
             }
@@ -178,6 +184,42 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun showCredentialDialog(field: String) {
+        if (isFinishing) return
+        val isPassword = field == "password"
+        val input = EditText(this).apply {
+            inputType = if (isPassword) {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            } else {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            }
+            filters = arrayOf(InputFilter.LengthFilter(if (isPassword) 10 else 14))
+            singleLine = true
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (isPassword) "输入密码" else "输入账号")
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text?.toString().orEmpty()
+                if (value.isNotEmpty()) {
+                    Mobile.setLoginField(field, value)
+                    dialog.dismiss()
+                } else {
+                    input.error = "不能为空"
+                }
+            }
+        }
+        dialog.window?.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        )
+        dialog.show()
+        input.requestFocus()
     }
 
     private fun startHostActionPolling() {
