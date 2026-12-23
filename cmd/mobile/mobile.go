@@ -71,23 +71,45 @@ func StartGame() {
 		flowMu.Lock()
 		localGame = game
 		flowMu.Unlock()
-		serverMu.Lock()
-		transport := localClient
-		serverMu.Unlock()
-		if transport != nil {
-			attachClientFlow(transport)
+		flowMu.Lock()
+		controller := localFlow
+		flowMu.Unlock()
+		if controller != nil {
+			game.AttachController(controller)
+		} else {
+			serverMu.Lock()
+			transport := localClient
+			serverMu.Unlock()
+			if transport != nil {
+				attachClientFlow(transport)
+			}
 		}
 		mobile.SetGame(game)
 	})
 }
 
 func attachClientFlow(transport *clientnet.Client) string {
-	controller, err := clientflow.NewController(transport)
-	if err != nil {
-		return err.Error()
+	flowMu.Lock()
+	controller := localFlow
+	flowMu.Unlock()
+	if controller == nil {
+		created, err := clientflow.NewController(transport)
+		if err != nil {
+			return err.Error()
+		}
+		flowMu.Lock()
+		if localFlow == nil {
+			localFlow = created
+		}
+		controller = localFlow
+		game := localGame
+		flowMu.Unlock()
+		if game != nil {
+			game.AttachController(controller)
+		}
+		return ""
 	}
 	flowMu.Lock()
-	localFlow = controller
 	game := localGame
 	flowMu.Unlock()
 	if game != nil {
