@@ -103,7 +103,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
       - name: Publish current APK Release
-        if: contains(github.event.head_commit.message, '[publish-apk]')
+        if: github.ref == 'refs/heads/fix/batch-a-manifest-sqlite' || contains(github.event.head_commit.message, '[publish-apk]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
