@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(mir2_core LANGUAGES CXX)
+add_library(mir2_core SHARED src/mir_packet.cpp src/viewport_transform.cpp src/gui_parser.cpp src/wil_parser.cpp src/net_client.cpp src/scene_manager.cpp src/login_state_machine.cpp src/jni_bridge.cpp)
+target_include_directories(mir2_core PRIVATE include)
+target_compile_features(mir2_core PRIVATE cxx_std_17)
+target_compile_options(mir2_core PRIVATE -Wall -Wextra -Werror=return-type)
+find_library(log-lib log)
+target_link_libraries(mir2_core PRIVATE ${log-lib})
