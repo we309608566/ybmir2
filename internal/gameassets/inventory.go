@@ -147,7 +147,7 @@ func inspectReferencedFrames(file *wil.File, library string) []FrameStatus {
 	var indices []int
 	switch library {
 	case "Prguse":
-		indices = []int{50, 52, 53, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 79, 81, 160, 256}
+		indices = []int{50, 52, 53, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 160, 256}
 	case "Prguse2":
 		indices = []int{2}
 	case "ChrSel":
