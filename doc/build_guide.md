@@ -54,3 +54,12 @@ PR 分支推送不会自动触发打包；当前可用工具不支持调用 `wor
 - 开发自测：本地执行 `scripts/build_android.sh`
 - CI 构建测试包：将变更推送至 `build/current-batch-a-apk`
 - 如果后续需要 PR 自动构建，需要修改 workflow 增加 `pull_request` 触发规则。
+
+## Workflow 修改授权状态
+
+当前未获得修改 `.github/workflows/build-apk.yml` 的授权，CI 流程维持原有内嵌逻辑不变。两套构建流程暂时分开维护，直到另行通知授权统一。
+
+- `scripts/build_android.sh` 当前位于 PR #28，尚未并入 `main`，作为本地开发自测脚本。
+- `main` 分支的 `build-apk.yml` 继续使用原有内嵌的 `flutter create`、清单补丁和 APK 打包逻辑。
+- 收到明确授权之前，不发起、不执行该 workflow 的修改。
+- 后续获得明确授权后，再提交 workflow 改动方案，将 CI 切换为调用 `bash scripts/build_android.sh`，实现本地与 CI 构建流程收敛。
