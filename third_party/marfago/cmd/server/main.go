@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -54,7 +55,8 @@ func loadNoticeText(configDir string) string {
 	return raw.Content
 }
 
-func runServer(ctx context.Context, configDir, mapDir string, ready chan<- error) error {
+func runServer(ctx context.Context, opts Options, ready chan<- error) error {
+	configDir, mapDir := opts.ConfigDir, opts.MapDir
 	reportStartupError := func(err error) error {
 		select { case ready <- err: default: }
 		return err
@@ -65,6 +67,22 @@ func runServer(ctx context.Context, configDir, mapDir string, ready chan<- error
 	if err != nil {
 		log.Logf(log.LevelError, "Server", "failed to load config: %v", err)
 		return reportStartupError(err)
+	}
+	if opts.ListenAddr != "" {
+		config.Server.Listen.Addr = opts.ListenAddr
+	}
+	if opts.LoopbackOnly {
+		_, port, splitErr := net.SplitHostPort(config.GetListenAddr())
+		if splitErr != nil {
+			return reportStartupError(fmt.Errorf("invalid configured listen address %q: %w", config.GetListenAddr(), splitErr))
+		}
+		config.Server.Listen.Addr = net.JoinHostPort("127.0.0.1", port)
+	}
+	if opts.ResolveRelativePaths {
+		dbPath := config.GetDatabasePath()
+		if !filepath.IsAbs(dbPath) {
+			config.Database.Path = filepath.Join(configDir, dbPath)
+		}
 	}
 
 	// 解析 GM 命令名与权限（commands.names/permissions，Command.ini 转译）。
