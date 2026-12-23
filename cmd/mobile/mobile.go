@@ -58,8 +58,9 @@ func StopLocalServer() string {
 	return ""
 }
 
-// StartGame registers the Ebitengine game. Call this only after local server
-// readiness and after the client protocol/rendering integration is complete.
+// StartGame registers the platform-independent Ebitengine client game. The Android
+// host must attach the generated EbitenView to display it. The current Game remains
+// an explicit bootstrap screen until verified resources and protocol scenes are ported.
 func StartGame() {
 	startOnce.Do(func() {
 		mobile.SetGame(client.NewGame())
