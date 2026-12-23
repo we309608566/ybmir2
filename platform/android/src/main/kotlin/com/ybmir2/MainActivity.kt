@@ -196,7 +196,7 @@ class MainActivity : Activity() {
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             }
             filters = arrayOf(InputFilter.LengthFilter(if (isPassword) 10 else 14))
-            singleLine = true
+            setSingleLine(true)
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle(if (isPassword) "输入密码" else "输入账号")
