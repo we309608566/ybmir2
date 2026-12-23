@@ -76,3 +76,36 @@ func TestScanRejectsSymlinkedResourceRoot(t *testing.T) {
 		t.Fatal("expected symlinked resource root to be rejected")
 	}
 }
+
+func TestScanDoesNotFollowNestedSymlinks(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{DataDir, MapDir, WavDir, ServerDir} {
+		if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dataDir := filepath.Join(root, DataDir)
+	external := t.TempDir()
+	externalFile := filepath.Join(external, "outside.wil")
+	if err := os.WriteFile(externalFile, []byte("WILI-external"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(external, filepath.Join(dataDir, "linked-dir")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(externalFile, filepath.Join(dataDir, "linked-file.wil")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dataDir, "inside.dat"), []byte("inside"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := got.Categories[DataDir].Files
+	if len(files) != 1 || files[0].RelativePath != "inside.dat" {
+		t.Fatalf("scanner followed a nested symlink: %+v", files)
+	}
+}
