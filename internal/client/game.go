@@ -741,7 +741,7 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 		case !visual.freezeState: frame = 40 + slot.Job*40 + visual.aniIndex + slot.Sex*120; x, y = fx, fy
 		}
 		if frame >= 0 { _ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y) }
-		if visual.unfreezing && visual.effIndex < 14 { _ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey) }
+		if visual.unfreezing && visual.effIndex < 14 { _ = g.drawAntiBlendSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey) }
 	}
 }
 
@@ -756,10 +756,13 @@ func characterPreviewOrigins(slot, job, sex int) (bx, by, fx, fy, ex, ey int) {
 	return
 }
 
-func (g *Game) drawSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, library string, index, x, y int) bool {
+func (g *Game) sourceTexture(assets *gameassets.LoginSceneAssets, library string, index int) (*ebiten.Image, bool) {
+	if assets == nil {
+		return nil, false
+	}
 	frame, ok := assets.Frame(library, index)
 	if !ok || frame.Image == nil {
-		return false
+		return nil, false
 	}
 	key := gameassets.FrameKey{Library: library, Index: index}
 	g.mu.Lock()
@@ -772,7 +775,26 @@ func (g *Game) drawSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSce
 		g.textures[key] = texture
 	}
 	g.mu.Unlock()
+	return texture, true
+}
+
+func (g *Game) drawSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, library string, index, x, y int) bool {
+	texture, ok := g.sourceTexture(assets, library, index)
+	if !ok {
+		return false
+	}
 	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(float64(x), float64(y))
+	screen.DrawImage(texture, op)
+	return true
+}
+
+func (g *Game) drawAntiBlendSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, library string, index, x, y int) bool {
+	texture, ok := g.sourceTexture(assets, library, index)
+	if !ok {
+		return false
+	}
+	op := &ebiten.DrawImageOptions{Blend: delphiAntiBlend}
 	op.GeoM.Translate(float64(x), float64(y))
 	screen.DrawImage(texture, op)
 	return true

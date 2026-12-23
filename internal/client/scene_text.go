@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"os"
 	"strconv"
+	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -35,7 +36,6 @@ var boldSceneFontPaths = []string{
 	"/system/fonts/NotoSansCJK-Bold.ttc",
 	"/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc",
 	"/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
-	"/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
 }
 
 type sceneTextRenderer struct {
@@ -47,21 +47,38 @@ type sceneTextRenderer struct {
 	options       text.DrawOptions
 }
 
+var (
+	sceneFontOnce       sync.Once
+	sceneRegularSource  *text.GoTextFaceSource
+	sceneBoldSource     *text.GoTextFaceSource
+	sceneFontPath       string
+	sceneFontLoadError  error
+	sceneSyntheticBold  bool
+)
+
 func newSceneTextRenderer() *sceneTextRenderer {
-	renderer := &sceneTextRenderer{}
-	regular, path, err := firstSceneFont(regularSceneFontPaths)
-	if err != nil {
-		renderer.fontError = err
+	sceneFontOnce.Do(func() {
+		sceneRegularSource, sceneFontPath, sceneFontLoadError = firstSceneFont(regularSceneFontPaths)
+		if sceneFontLoadError != nil {
+			return
+		}
+		var err error
+		sceneBoldSource, _, err = firstSceneFont(boldSceneFontPaths)
+		if err != nil {
+			sceneBoldSource = sceneRegularSource
+			sceneSyntheticBold = true
+		}
+	})
+	renderer := &sceneTextRenderer{
+		fontPath: sceneFontPath,
+		fontError: sceneFontLoadError,
+		syntheticBold: sceneSyntheticBold,
+	}
+	if sceneFontLoadError != nil {
 		return renderer
 	}
-	renderer.fontPath = path
-	bold, _, boldErr := firstSceneFont(boldSceneFontPaths)
-	if boldErr != nil {
-		bold = regular
-		renderer.syntheticBold = true
-	}
-	renderer.normalFace = &text.GoTextFace{Source: regular, Size: delphiDefaultFontPixels}
-	renderer.buttonFace = &text.GoTextFace{Source: bold, Size: delphiButtonFontPixels}
+	renderer.normalFace = &text.GoTextFace{Source: sceneRegularSource, Size: delphiDefaultFontPixels}
+	renderer.buttonFace = &text.GoTextFace{Source: sceneBoldSource, Size: delphiButtonFontPixels}
 	return renderer
 }
 
