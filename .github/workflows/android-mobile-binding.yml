@@ -130,6 +130,8 @@ jobs:
           grep -F 'startLocalServer' build/mobile-api.txt
           grep -F 'connectLocalClient' build/mobile-api.txt
           grep -F 'startGame' build/mobile-api.txt
+          grep -F 'loadLoginSceneResources' build/mobile-api.txt
+          grep -F 'inspectGameResources' build/mobile-api.txt
           grep -F 'stopLocalServer' build/mobile-api.txt
           grep -F 'EbitenView(android.content.Context)' build/ebiten-view-api.txt
           grep -F 'suspendGame()' build/ebiten-view-api.txt
