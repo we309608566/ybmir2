@@ -43,17 +43,16 @@ func (r Runtime) Run(ctx context.Context) error {
 		return err
 	}
 	if err := r.Server.Start(ctx); err != nil {
-		return fmt.Errorf("start local server: %w", err)
+		shutdownErr := r.shutdownServer()
+		startErr := fmt.Errorf("start local server: %w", err)
+		if shutdownErr != nil {
+			return errors.Join(startErr, fmt.Errorf("clean up partially started local server: %w", shutdownErr))
+		}
+		return startErr
 	}
 
 	clientErr := r.Client.Run(ctx)
-	timeout := r.ShutdownTimeout
-	if timeout <= 0 {
-		timeout = 10 * time.Second
-	}
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	shutdownErr := r.Server.Shutdown(shutdownCtx)
+	shutdownErr := r.shutdownServer()
 
 	if clientErr != nil && shutdownErr != nil {
 		return errors.Join(fmt.Errorf("run game client: %w", clientErr), fmt.Errorf("stop local server: %w", shutdownErr))
@@ -65,4 +64,14 @@ func (r Runtime) Run(ctx context.Context) error {
 		return fmt.Errorf("stop local server: %w", shutdownErr)
 	}
 	return nil
+}
+
+func (r Runtime) shutdownServer() error {
+	timeout := r.ShutdownTimeout
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return r.Server.Shutdown(shutdownCtx)
 }
