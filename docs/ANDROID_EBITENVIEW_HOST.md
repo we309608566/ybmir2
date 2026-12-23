@@ -33,3 +33,18 @@ attach the current placeholder Ebitengine game or claim the login flow works.
 The local server is not yet an importable runtime and the actual ten-anniversary
 login assets/parser/control data are not yet integrated. The AAR CI is a
 binding build gate only, not an APK build or first-phase acceptance.
+
+## Verified binding artifact inspection
+
+The successful CI artifact from run `51346593907` was downloaded and inspected
+as an archive. Its `classes.jar` contains
+`com/ybmir2/mobile/EbitenView.class`, whose public API includes the
+`EbitenView(Context)` constructor plus `suspendGame()` and
+`resumeGame()`. The AAR also contains `libgojni.so` for
+`armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`.
+
+This confirms the generated view class and native libraries exist in the
+binding artifact. It does not confirm an Android Activity integration, a
+working embedded game server, a packaged APK, or runtime behavior on a device.
+The binding workflow now checks for the view class and all four ABI libraries
+rather than treating a non-empty AAR as sufficient.
