@@ -25,6 +25,12 @@ on:
 permissions:
   contents: read
 
+# Keep one Android NDK/AAR build active per branch to avoid redundant
+# native toolchain builds competing for runner resources.
+concurrency:
+  group: ybmir2-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android-aar:
     runs-on: ubuntu-latest
@@ -120,6 +126,7 @@ jobs:
           javap -classpath build/classes.jar com.ybmir2.mobile.EbitenView > build/ebiten-view-api.txt
           grep -F 'startLocalServer' build/mobile-api.txt
           grep -F 'connectLocalClient' build/mobile-api.txt
+          grep -F 'startGame' build/mobile-api.txt
           grep -F 'stopLocalServer' build/mobile-api.txt
           grep -F 'EbitenView(android.content.Context)' build/ebiten-view-api.txt
           grep -F 'suspendGame()' build/ebiten-view-api.txt
