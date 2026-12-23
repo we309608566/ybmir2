@@ -49,8 +49,6 @@ func Dial(ctx context.Context, address string) (*Client, error) {
 		return nil, fmt.Errorf("clientnet: dial %s: %w", address, err)
 	}
 	c := New(conn)
-	go c.writeLoop()
-	go c.readLoop()
 	go func() {
 		select {
 		case <-ctx.Done():
@@ -64,7 +62,7 @@ func Dial(ctx context.Context, address string) (*Client, error) {
 // New wraps an already-connected socket. It is also useful for deterministic
 // transport tests using net.Pipe.
 func New(conn net.Conn) *Client {
-	return &Client{
+	c := &Client{
 		conn:   conn,
 		sendQ:  make(chan []byte, 256),
 		events: make(chan Event, 128),
@@ -72,6 +70,9 @@ func New(conn net.Conn) *Client {
 		done:   make(chan struct{}),
 		seq:    1,
 	}
+	go c.writeLoop()
+	go c.readLoop()
+	return c
 }
 
 // SendEncoded queues a DefaultMessage and an already 6Bit-encoded body.
