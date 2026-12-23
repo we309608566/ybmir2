@@ -20,6 +20,8 @@ var (
 	startOnce sync.Once
 	serverMu  sync.Mutex
 	flowMu    sync.Mutex
+	assetsMu  sync.RWMutex
+	loginAssets *gameassets.LoginSceneAssets
 	localServer *marfago.LocalServer
 	localClient *clientnet.Client
 	localGame *client.Game
@@ -70,6 +72,12 @@ func StopLocalServer() string {
 func StartGame() {
 	startOnce.Do(func() {
 		game := client.NewGame()
+		assetsMu.RLock()
+		assets := loginAssets
+		assetsMu.RUnlock()
+		if assets != nil {
+			game.AttachLoginSceneAssets(assets)
+		}
 		flowMu.Lock()
 		localGame = game
 		flowMu.Unlock()
@@ -264,6 +272,32 @@ func SelectCharacter(name string) string {
 // counts measured from the actual WIL frames. The JSON contains no secrets.
 func InspectGameResources(resourceRoot string) string {
 	return gameassets.InspectJSON(resourceRoot)
+}
+
+// LoadLoginSceneResources decodes the exact Delphi-referenced login, server,
+// and character-selection frames from the selected Data/ directory. It returns
+// frame dimensions and WIL hotspots as JSON; it does not claim that rendering
+// or touch hit-testing has been accepted.
+func LoadLoginSceneResources(resourceRoot string) string {
+	assets, err := gameassets.LoadLoginScene(resourceRoot)
+	if err != nil {
+		data, _ := json.Marshal(struct { Error string `json:"error"` }{Error: err.Error()})
+		return string(data)
+	}
+	assetsMu.Lock()
+	loginAssets = assets
+	assetsMu.Unlock()
+	flowMu.Lock()
+	game := localGame
+	flowMu.Unlock()
+	if game != nil {
+		game.AttachLoginSceneAssets(assets)
+	}
+	data, err := json.Marshal(assets)
+	if err != nil {
+		return "{\\"error\\":\\"login scene metadata encoding failed\\"}"
+	}
+	return string(data)
 }
 
 // ClientSnapshot returns a JSON view of the current login/character flow.
