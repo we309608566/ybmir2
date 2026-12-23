@@ -94,11 +94,18 @@ func (s *LoginSceneAssets) Frame(library string, index int) (*SceneFrame, bool) 
 	if s == nil {
 		return nil, false
 	}
-	position, ok := s.byKey[FrameKey{Library: library, Index: index}]
-	if !ok || position < 0 || position >= len(s.Frames) {
-		return nil, false
+	key := FrameKey{Library: library, Index: index}
+	if position, ok := s.byKey[key]; ok && position >= 0 && position < len(s.Frames) {
+		return &s.Frames[position], true
 	}
-	return &s.Frames[position], true
+	// A linear fallback keeps manually assembled/test assets usable and also
+	// tolerates a missing auxiliary index without hiding absent frame data.
+	for i := range s.Frames {
+		if s.Frames[i].FrameKey == key {
+			return &s.Frames[i], true
+		}
+	}
+	return nil, false
 }
 
 // SourceFrameReferences returns a defensive copy of the source frame index
