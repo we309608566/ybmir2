@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/guozi9999/marfago/internal/gmconfig"
@@ -21,17 +20,8 @@ import (
 	"github.com/guozi9999/marfago/internal/password"
 	"github.com/guozi9999/marfago/internal/protocol"
 	"github.com/guozi9999/marfago/internal/storage"
+	"github.com/guozi9999/marfago/sessionstate"
 )
-
-type loginAttempt struct {
-	count    int
-	lockTime time.Time
-}
-
-var loginAttempts = struct {
-	sync.Mutex
-	m map[string]*loginAttempt
-}{m: make(map[string]*loginAttempt)}
 
 const defaultNoticeText = "Welcome to MIR2 Go Server!"
 
@@ -156,6 +146,7 @@ func runServer(ctx context.Context, opts Options, ready chan<- error) error {
 	npcConfigDir := filepath.Join(configDir, "npcs")
 
 	sessionMgr := NewSessionManager()
+	state := sessionstate.New()
 	userEngine := NewUserEngine(db, mapMgr)
 	if err := userEngine.initItemIDs(); err != nil {
 		log.Logf(log.LevelError, "Server", "无法恢复物品编号：%v", err)
@@ -231,7 +222,7 @@ func runServer(ctx context.Context, opts Options, ready chan<- error) error {
 			}
 		}
 		sessionMgr.Remove(session.ID)
-		clearSessionThrottles(session.ID)
+		clearSessionThrottles(state, session.ID)
 		log.Logf(log.LevelInfo, "Server", "session %d disconnected (total: %d)", session.ID, sessionMgr.Count())
 	})
 
@@ -567,9 +558,9 @@ func runServer(ctx context.Context, opts Options, ready chan<- error) error {
 
 		switch session.State {
 		case netserver.StateConnected:
-			handleConnectedMessage(server, session, msg, body, rawBody, config, db, sessionMgr)
+			handleConnectedMessage(server, session, msg, body, rawBody, config, db, sessionMgr, state)
 		case netserver.StateAuthenticated:
-			handleAuthenticatedMessage(server, session, msg, body, rawBody, config, db, userEngine, mapMgr)
+			handleAuthenticatedMessage(server, session, msg, body, rawBody, config, db, userEngine, mapMgr, state)
 		case netserver.StateInGame:
 			if msg.Ident == protocol.CMLogout || msg.Ident == protocol.CMExitGame || msg.Ident == protocol.CMSoftClose {
 				player := userEngine.GetPlayer(int32(session.CharacterID))
@@ -709,7 +700,7 @@ func runServer(ctx context.Context, opts Options, ready chan<- error) error {
 }
 
 // handleConnectedMessage 处理 Connected 状态（认证前）的消息。
-func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Session, msg protocol.DefaultMessage, body, rawBody string, config *ServerConfig, db *storage.Database, sessionMgr *SessionManager) {
+func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Session, msg protocol.DefaultMessage, body, rawBody string, config *ServerConfig, db *storage.Database, sessionMgr *SessionManager, state *sessionstate.Store) {
 	switch msg.Ident {
 	case protocol.CMProtocol:
 		log.Logf(log.LevelInfo, "Server", "protocol version: %d", msg.Recog)
@@ -717,7 +708,7 @@ func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Sess
 	case protocol.CMAddNewUser:
 		// Delphi 同一连接两次注册请求间隔必须 > 5000ms，否则静默丢弃并记日志
 		//（LoginSrv/LMain.pas:979-984）。
-		if !throttleOK(session.ID, "addnewuser", 5*time.Second) {
+		if !throttleOK(state, session.ID, "addnewuser", 5*time.Second) {
 			log.Logf(log.LevelWarn, "Server", "[非法操作] 新建帐号 (session %d)", session.ID)
 			return
 		}
@@ -769,7 +760,7 @@ func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Sess
 	case protocol.CMChangePassword:
 		// Delphi 同一连接两次改密请求间隔必须 > 5000ms，否则静默丢弃
 		//（LoginSrv/LMain.pas:987-996）。
-		if !throttleOK(session.ID, "changepw", 5*time.Second) {
+		if !throttleOK(state, session.ID, "changepw", 5*time.Second) {
 			log.Logf(log.LevelWarn, "Server", "[非法操作] 修改密码 (session %d)", session.ID)
 			return
 		}
@@ -796,25 +787,13 @@ func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Sess
 			server.Send(session.ID, resp, "")
 			return
 		}
-		loginAttempts.Lock()
-		attempt := loginAttempts.m[id]
-		if attempt != nil && attempt.count >= config.GetLoginMaxAttempts() && time.Since(attempt.lockTime) < 180*time.Second {
-			loginAttempts.Unlock()
+		if state.PasswordChangeAccountLocked(id, config.GetLoginMaxAttempts(), time.Now()) {
 			resp := protocol.MakeDefaultMsg(protocol.SMChgPasswdFail, -2, 0, 0, 0)
 			server.Send(session.ID, resp, "")
 			return
 		}
-		loginAttempts.Unlock()
 		if !verifyPassword(oldpw, hash) {
-			loginAttempts.Lock()
-			if loginAttempts.m[id] == nil {
-				loginAttempts.m[id] = &loginAttempt{}
-			}
-			loginAttempts.m[id].count++
-			if loginAttempts.m[id].count >= config.GetLoginMaxAttempts() {
-				loginAttempts.m[id].lockTime = time.Now()
-			}
-			loginAttempts.Unlock()
+			state.RecordPasswordChangeFailure(id, config.GetLoginMaxAttempts(), time.Now())
 			resp := protocol.MakeDefaultMsg(protocol.SMChgPasswdFail, -1, 0, 0, 0)
 			server.Send(session.ID, resp, "")
 			return
@@ -825,9 +804,7 @@ func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Sess
 			server.Send(session.ID, resp, "")
 			return
 		}
-		loginAttempts.Lock()
-		delete(loginAttempts.m, id)
-		loginAttempts.Unlock()
+		state.CompletePasswordChange(id)
 		log.Logf(log.LevelInfo, "Server", "[CMChangePassword] password changed: %s", id)
 		resp := protocol.MakeDefaultMsg(protocol.SMChgPasswdSuccess, 0, 0, 0, 0)
 		server.Send(session.ID, resp, "")
@@ -846,16 +823,12 @@ func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Sess
 		}
 
 		// 登录失败锁定检查（Delphi: 5次后锁定60秒，LoginSrv/LMain.pas:1218-1230）
-		loginAttempts.Lock()
-		attempt := loginAttempts.m[username]
-		if attempt != nil && attempt.count >= config.GetLoginMaxAttempts() && time.Since(attempt.lockTime) < time.Duration(config.GetLoginLockoutSecs())*time.Second {
-			loginAttempts.Unlock()
+		if state.LoginAccountLocked(username, config.GetLoginMaxAttempts(), config.GetLoginLockoutSecs(), time.Now()) {
 			log.Logf(log.LevelWarn, "Server", "account locked (too many attempts): %s", username)
 			resp := protocol.MakeDefaultMsg(protocol.SMPasswdFail, -2, 0, 0, 0)
 			server.Send(session.ID, resp, "")
 			return
 		}
-		loginAttempts.Unlock()
 
 		// 对照数据库验证
 		accountID, passwordHash, err := db.GetAccountByUsername(username)
@@ -869,23 +842,13 @@ func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Sess
 		// 验证密码
 		if !verifyPassword(password, passwordHash) {
 			log.Logf(log.LevelWarn, "Server", "invalid password: %s", username)
-			loginAttempts.Lock()
-			if loginAttempts.m[username] == nil {
-				loginAttempts.m[username] = &loginAttempt{}
-			}
-			loginAttempts.m[username].count++
-			if loginAttempts.m[username].count >= config.GetLoginMaxAttempts() {
-				loginAttempts.m[username].lockTime = time.Now()
-			}
-			loginAttempts.Unlock()
+			state.RecordLoginFailure(username, config.GetLoginMaxAttempts(), time.Now())
 			sendLoginFail(server, session)
 			return
 		}
 
 		// 认证成功，清除失败记录
-		loginAttempts.Lock()
-		delete(loginAttempts.m, username)
-		loginAttempts.Unlock()
+		state.CompleteLogin(username)
 
 		// 资料完整性检查（Delphi: 密码正确但 sUserName='' 或 sQuiz2='' 时
 		// 要求补全资料，LoginSrv/LMain.pas:1213-1216）。
@@ -935,7 +898,7 @@ func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Sess
 }
 
 // handleAuthenticatedMessage 处理 Authenticated 状态（选角）的消息。
-func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.Session, msg protocol.DefaultMessage, body, rawBody string, config *ServerConfig, db *storage.Database, userEngine *UserEngine, _ *MapManager) {
+func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.Session, msg protocol.DefaultMessage, body, rawBody string, config *ServerConfig, db *storage.Database, userEngine *UserEngine, _ *MapManager, state *sessionstate.Store) {
 	switch msg.Ident {
 	case protocol.CMSelectServer:
 		log.Logf(log.LevelInfo, "Server", "[CMSelectServer] body=%q", body)
@@ -952,7 +915,7 @@ func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.
 	case protocol.CMUpdateUser:
 		// 补全账号资料（Delphi CM_UPDATEUSER，LoginSrv/LMain.pas:1422-1470）。
 		// Delphi 限流：同一连接两次请求间隔 > 5000ms（LMain.pas:997-1004）。
-		if !throttleOK(session.ID, "updateuser", 5*time.Second) {
+		if !throttleOK(state, session.ID, "updateuser", 5*time.Second) {
 			log.Logf(log.LevelWarn, "Server", "[非法操作] 补全资料 (session %d)", session.ID)
 			return
 		}
@@ -996,20 +959,20 @@ func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.
 	case protocol.CMQueryChr:
 		// Delphi 限流：未查询过则放行；已查询过则要求距上次 chr 操作 >200ms
 		//（DBServer/UsrSoc.pas:536-540）。
-		if getChrQueried(session.ID) && !chrThrottleOK(session.ID, 200*time.Millisecond) {
+		if getChrQueried(state, session.ID) && !chrThrottleOK(state, session.ID, 200*time.Millisecond) {
 			log.Logf(log.LevelWarn, "Server", "[非法操作] 查询角色 (session %d)", session.ID)
 			return
 		}
-		chrThrottleOK(session.ID, 0) // 刷新共享 dwChrTick
+		chrThrottleOK(state, session.ID, 0) // 刷新共享 dwChrTick
 		log.Logf(log.LevelInfo, "Server", "[CMQueryChr] accountID=%d", session.AccountID)
 		if sendCharacterList(server, session, db) {
-			setChrQueried(session.ID, true) // Delphi: boChrQueryed:=True
+			setChrQueried(state, session.ID, true) // Delphi: boChrQueryed:=True
 		}
 
 	case protocol.CMNewChr:
 		// Delphi 限流：距上次 chr 操作须 >1000ms，否则静默丢弃
 		//（DBServer/UsrSoc.pas:546-559）。
-		if !chrThrottleOK(session.ID, 1000*time.Millisecond) {
+		if !chrThrottleOK(state, session.ID, 1000*time.Millisecond) {
 			log.Logf(log.LevelWarn, "Server", "[非法操作] 创建角色 (session %d)", session.ID)
 			return
 		}
@@ -1080,13 +1043,13 @@ func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.
 		}
 
 		log.Logf(log.LevelInfo, "Server", "[CMNewChr] created character %q, account %d", charName, session.AccountID)
-		setChrQueried(session.ID, false) // Delphi: 建角后须重新查角 (UsrSoc.pas:552)
+		setChrQueried(state, session.ID, false) // Delphi: 建角后须重新查角 (UsrSoc.pas:552)
 		resp := protocol.MakeDefaultMsg(protocol.SMNewChrSuccess, 0, 0, 0, 0)
 		server.Send(session.ID, resp, "")
 
 	case protocol.CMDelChr:
 		// Delphi 限流：距上次 chr 操作须 >1000ms（DBServer/UsrSoc.pas:561-574）。
-		if !chrThrottleOK(session.ID, 1000*time.Millisecond) {
+		if !chrThrottleOK(state, session.ID, 1000*time.Millisecond) {
 			log.Logf(log.LevelWarn, "Server", "[非法操作] 删除角色 (session %d)", session.ID)
 			return
 		}
@@ -1109,7 +1072,7 @@ func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.
 		}
 
 		log.Logf(log.LevelInfo, "Server", "[CMDelChr] deleted character %q (id=%d)", charName, charData.ID)
-		setChrQueried(session.ID, false) // Delphi: 删角后须重新查角 (UsrSoc.pas:567)
+		setChrQueried(state, session.ID, false) // Delphi: 删角后须重新查角 (UsrSoc.pas:567)
 		resp := protocol.MakeDefaultMsg(protocol.SMDelChrSuccess, 0, 0, 0, 0)
 		server.Send(session.ID, resp, "")
 
@@ -1122,7 +1085,7 @@ func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.
 		// 按合理语义实现: 查角成功置 true、选角成功消费置 false，等价于
 		// 原版"新会话"。原版唯一确定语义"建/删角后须重新查角"
 		//（:552, :567）同样保留。
-		if !getChrQueried(session.ID) {
+		if !getChrQueried(state, session.ID) {
 			log.Logf(log.LevelWarn, "Server", "Double send _SELCHR (session %d)", session.ID)
 			return
 		}
@@ -1149,7 +1112,7 @@ func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.
 			log.Logf(log.LevelError, "Server", "[CMSelChr] set selected failed, account %d: %v",
 				session.AccountID, err)
 		}
-		setChrQueried(session.ID, false) // 选角完成，防止重复选角
+		setChrQueried(state, session.ID, false) // 选角完成，防止重复选角
 
 		// Fix 6: 发送 SMStartPlay，内容为 "addr/port"（同一服务器）
 		// 这里不创建 PlayObject —— 等待 **runlogin
