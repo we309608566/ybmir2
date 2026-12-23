@@ -66,7 +66,7 @@ void main() {
     expect(doorTile.doorOpen, isTrue);
     expect(doorTile.doorPositionOffset, 3);
 
-    expect(result.objects, hasLength(3));
+    expect(result.objects, hasLength(4));
     expect(result.objects.first.x, 0);
     expect(result.objects.first.y, 0);
     expect(result.objects.first.imageIndex, 0);
@@ -165,7 +165,12 @@ Future<File> _writeMap({
         backRaw |= 0x8000;
       }
 
-      final frontRaw = (x + y).isEven ? cellNumber + 1 : 0;
+      var frontRaw = (x + y).isEven || (x == 1 && y == 2)
+          ? cellNumber + 1
+          : 0;
+      if (x == 1 && y == 2) {
+        frontRaw |= 0x8000;
+      }
       cell.setUint16(0, backRaw, Endian.little);
       cell.setUint16(2, cellNumber + 11, Endian.little);
       cell.setUint16(4, frontRaw, Endian.little);
