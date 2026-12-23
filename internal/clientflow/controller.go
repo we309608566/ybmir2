@@ -32,6 +32,9 @@ const (
 	StateEnteringGame
 	StateInGame
 	StateFailed
+	// StateAwaitingRunGate means CM_SELCHR was sent and SM_STARTPLAY
+	// has not yet supplied the run-gate handoff.
+	StateAwaitingRunGate
 )
 
 func (s State) String() string {
@@ -54,6 +57,8 @@ func (s State) String() string {
 		return "in-game"
 	case StateFailed:
 		return "failed"
+	case StateAwaitingRunGate:
+		return "awaiting-run-gate"
 	default:
 		return "unknown"
 	}
@@ -214,7 +219,7 @@ func (c *Controller) SelectCharacter(name string) error {
 		return c.fail(err)
 	}
 	c.character = name
-	c.state = StateEnteringGame
+	c.state = StateAwaitingRunGate
 	c.lastError = nil
 	return nil
 }
@@ -302,6 +307,9 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.lastError = nil
 
 	case wire.SMStartFail:
+		if c.state != StateAwaitingRunGate && c.state != StateEnteringGame {
+			return c.setError(fmt.Errorf("clientflow: unexpected game-entry failure in state %s", c.state))
+		}
 		c.state = StateCharacterSelection
 		return c.setError(fmt.Errorf("clientflow: server rejected game entry (code %d)", msg.Recog))
 
