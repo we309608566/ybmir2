@@ -11,16 +11,19 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.ybmir2.mobile.Mobile
 import java.io.File
 
 /**
- * Android host preflight for the user-provided ten-anniversary resource tree.
- * The generated EbitenView is attached only after permission and directory
- * checks have succeeded; no resource is copied into the APK.
+ * Android host preflight and in-process MarfaGo server bootstrap.
+ * Game rendering stays disabled until the verified client protocol and
+ * resource/control pipeline are connected.
  */
 class MainActivity : Activity() {
     private val resourceRoot = File("/storage/emulated/0/mir2")
     private lateinit var status: TextView
+    @Volatile private var startupStarted = false
+    @Volatile private var serverStarted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,9 +34,22 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::status.isInitialized && hasAllFilesAccess()) {
+        if (::status.isInitialized && hasAllFilesAccess() && !startupStarted && !serverStarted) {
             checkResourceDirectories()
         }
+    }
+
+    override fun onDestroy() {
+        if (serverStarted) {
+            serverStarted = false
+            Thread {
+                val error = Mobile.stopLocalServer()
+                if (error.isNotEmpty()) {
+                    android.util.Log.e("YBMir2", "Embedded server shutdown failed: $error")
+                }
+            }.start()
+        }
+        super.onDestroy()
     }
 
     private fun hasAllFilesAccess(): Boolean =
@@ -68,10 +84,26 @@ class MainActivity : Activity() {
             showStatus("原版资源检查未通过\n$detail\n请检查目录名称及大小写。")
             return
         }
-        showStatus("原版资源目录检查通过\n${resourceRoot.absolutePath}\n正在准备游戏客户端…")
-        // The Go server startup and generated Ebitengine EbitenView attachment
-        // are wired here after the server package is extracted into an
-        // embeddable library. Do not launch a client without its local server.
+        if (startupStarted || serverStarted) return
+        startupStarted = true
+        showStatus("原版资源目录检查通过\n正在启动本地 MarfaGo 服务端…")
+        Thread {
+            val error = Mobile.startLocalServer(resourceRoot.absolutePath)
+            runOnUiThread {
+                startupStarted = false
+                if (error.isNotEmpty()) {
+                    showStatus("本地服务端启动失败\n$error")
+                } else {
+                    serverStarted = true
+                    showStatus(
+                        "本地服务端已在应用进程内启动\n" +
+                            "资源根目录：${resourceRoot.absolutePath}\n" +
+                            "监听范围：仅本机回环地址\n" +
+                            "客户端协议、原版素材解析与游戏画面仍在接入。"
+                    )
+                }
+            }
+        }.start()
     }
 
     private fun showStatus(message: String) {
