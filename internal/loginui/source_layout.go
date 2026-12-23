@@ -163,6 +163,26 @@ var EnglishServerCloseButton = Button{
 	Anchor: Anchor{Space: DialogLocal, X: 245, Y: 31},
 }
 
+// EnglishServerButtonY mirrors TFrmDlg.ShowSelectServerDlg exactly.
+// The one- and two-server cases vertically recenter their visible controls;
+// counts of three through six retain the initialized 100+45*n positions.
+func EnglishServerButtonY(index, count int) (int, bool) {
+	if index < 0 || count < 1 || index >= count || index >= len(EnglishServerButtons) {
+		return 0, false
+	}
+	switch count {
+	case 1:
+		return 204, true
+	case 2:
+		if index == 0 {
+			return 190, true
+		}
+		return 235, true
+	default:
+		return EnglishServerButtons[index].Anchor.Y, true
+	}
+}
+
 var EnglishServerButtons = [...]Button{
 	{Name: "server-1", Frame: FrameRef{Library: Main2Images, Index: 2}, Anchor: Anchor{Space: DialogLocal, X: 65, Y: 100}},
 	{Name: "server-2", Frame: FrameRef{Library: MainImages, Index: 79}, Anchor: Anchor{Space: DialogLocal, X: 65, Y: 145}},
