@@ -3,11 +3,15 @@ package client
 
 import (
 	"fmt"
+	"image"
 	"image/color"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/we309608566/ybmir2/internal/clientflow"
 	"github.com/we309608566/ybmir2/internal/gameassets"
 	"github.com/we309608566/ybmir2/internal/loginui"
@@ -15,25 +19,36 @@ import (
 
 // Gameplay uses the original 800×445 object surface. The Delphi login,
 // server-selection, and character-selection scenes use an 800×600 centered
-// scene area (IntroScn.pas, TLoginScene.PlayScene). Keep these coordinate
-// spaces separate; touch input must use the matching inverse viewport transform.
+// scene area (IntroScn.pas, TLoginScene.PlayScene).
 const (
-	LogicalWidth       = 800
-	LogicalHeight      = 445
-	LoginSceneWidth    = 800
-	LoginSceneHeight   = 600
+	LogicalWidth     = 800
+	LogicalHeight    = 445
+	LoginSceneWidth  = 800
+	LoginSceneHeight = 600
 )
 
 // Game is the platform-independent Ebitengine host. Verified protocol state is
 // surfaced here while original WIL/WIX scenes are still being ported.
 type Game struct {
-	mu         sync.RWMutex
-	controller *clientflow.Controller
+	mu          sync.RWMutex
+	controller  *clientflow.Controller
 	loginAssets *gameassets.LoginSceneAssets
-	textures map[gameassets.FrameKey]*ebiten.Image
+	textures    map[gameassets.FrameKey]*ebiten.Image
+
+	pointerCapture loginui.PointerCapture
+	activeTouch    ebiten.TouchID
+	hasActiveTouch bool
+	pressedTouches []ebiten.TouchID
+	releasedTouches []ebiten.TouchID
 }
 
-func NewGame() *Game { return &Game{textures: make(map[gameassets.FrameKey]*ebiten.Image)} }
+func NewGame() *Game {
+	return &Game{
+		textures: make(map[gameassets.FrameKey]*ebiten.Image),
+		pressedTouches: make([]ebiten.TouchID, 0, 4),
+		releasedTouches: make([]ebiten.TouchID, 0, 4),
+	}
+}
 
 // AttachController binds the asynchronous login flow to the Ebitengine update
 // loop. It is safe to call before or after the Android view starts.
@@ -44,23 +59,105 @@ func (g *Game) AttachController(controller *clientflow.Controller) {
 }
 
 // AttachLoginSceneAssets stores decoded Delphi UI frames for the scene renderer.
-// The current bootstrap reports their availability but does not draw them until
-// Delphi image-origin and control hit-test semantics are fully ported.
 func (g *Game) AttachLoginSceneAssets(assets *gameassets.LoginSceneAssets) {
 	g.mu.Lock()
 	g.loginAssets = assets
 	g.textures = make(map[gameassets.FrameKey]*ebiten.Image)
+	g.pointerCapture.Cancel()
+	g.hasActiveTouch = false
 	g.mu.Unlock()
 }
 
 func (g *Game) Update() error {
 	g.mu.RLock()
 	controller := g.controller
+	assets := g.loginAssets
 	g.mu.RUnlock()
 	if controller != nil {
 		controller.Poll()
 	}
+	g.updateServerSelectionTouch(controller, assets)
 	return nil
+}
+
+// updateServerSelectionTouch consumes Ebitengine's sampled Android touch
+// events. Ebitengine reports positions in the game's logical screen coordinate
+// space after applying the Layout scaling, so no second viewport transform is
+// applied here. Touch releases use the previous tick's final position because
+// TouchPosition returns (0,0) after a touch has disappeared.
+func (g *Game) updateServerSelectionTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil || controller.State() != clientflow.StateServerSelection {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		return
+	}
+	servers := controller.Servers()
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch {
+			break
+		}
+		x, y := ebiten.TouchPosition(id)
+		targets := serverSelectionHitTargets(assets, servers)
+		g.pointerCapture.Begin(targets, image.Pt(x, y))
+		g.activeTouch = id
+		g.hasActiveTouch = true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch {
+			continue
+		}
+		x, y := inpututil.TouchPositionInPreviousTick(id)
+		targets := serverSelectionHitTargets(assets, servers)
+		activated := g.pointerCapture.End(targets, image.Pt(x, y))
+		g.hasActiveTouch = false
+		if strings.HasPrefix(activated, "server-") {
+			index, err := strconv.Atoi(strings.TrimPrefix(activated, "server-"))
+			if err == nil && index >= 1 && index <= len(servers) && index <= len(loginui.EnglishServerButtons) {
+				// The displayed row is bound to the corresponding server option
+				// received from the server, never to a locally invented label.
+				_ = controller.SelectServer(servers[index-1].Name)
+			}
+		}
+	}
+}
+
+func serverSelectionHitTargets(assets *gameassets.LoginSceneAssets, servers []clientflow.ServerOption) []loginui.HitTarget {
+	background, ok := assets.Frame(string(loginui.ServerSelectionBackground.Library), loginui.ServerSelectionBackground.Index)
+	if !ok || background.Image == nil {
+		return nil
+	}
+	dialogX := (loginui.ScreenWidth - background.Width) / 2
+	dialogY := (loginui.ScreenHeight - background.Height) / 2
+	targets := make([]loginui.HitTarget, 0, 1+len(loginui.EnglishServerButtons))
+	closeButton := loginui.EnglishServerCloseButton
+	if frame, ok := assets.Frame(string(closeButton.Frame.Library), closeButton.Frame.Index); ok && frame.Image != nil {
+		targets = append(targets, loginui.HitTarget{
+			Name: closeButton.Name, Frame: frame.Image,
+			Origin: image.Pt(dialogX+closeButton.Anchor.X, dialogY+closeButton.Anchor.Y),
+		})
+	}
+	count := len(servers)
+	if count > len(loginui.EnglishServerButtons) {
+		count = len(loginui.EnglishServerButtons)
+	}
+	for i := 0; i < count; i++ {
+		button := loginui.EnglishServerButtons[i]
+		y, visible := loginui.EnglishServerButtonY(i, count)
+		if !visible {
+			continue
+		}
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil {
+			continue
+		}
+		targets = append(targets, loginui.HitTarget{
+			Name: "server-" + strconv.Itoa(i+1), Frame: frame.Image,
+			Origin: image.Pt(dialogX+button.Anchor.X, dialogY+y),
+		})
+	}
+	return targets
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
@@ -136,8 +233,7 @@ func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginScen
 
 // drawServerSelectionScene follows the English/localized branch in
 // FState.Initialize. The dialog is centered from its decoded WIL dimensions;
-// child button anchors are relative to the dialog's top-left. One/two-server
-// vertical adjustments mirror TFrmDlg.ShowSelectServerDlg.
+// child button anchors are relative to the dialog's top-left.
 func (g *Game) drawServerSelectionScene(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, servers []clientflow.ServerOption) bool {
 	background, ok := assets.Frame(string(loginui.ServerSelectionBackground.Library), loginui.ServerSelectionBackground.Index)
 	if !ok || background.Image == nil {
