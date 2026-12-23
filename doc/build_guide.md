@@ -1,0 +1,38 @@
+# YBMir2 构建说明
+
+## Android 构建特殊规则（重要）
+
+1. 仓库不保存、不提交 `android/` 目录。该目录是构建时临时生成的 Android 平台工程，必须在仓库根目录的 `.gitignore` 中忽略。
+2. 构建顺序：
+   - 删除旧的临时 `android/` 目录。
+   - 执行 `flutter create --platforms=android --project-name ybmir2 <项目根目录>`，临时生成 Android 平台文件。
+   - 由 `scripts/build_android.sh` 自动修补 `android/app/src/main/AndroidManifest.xml`：声明 `READ_EXTERNAL_STORAGE`、`WRITE_EXTERNAL_STORAGE`，并将 `MainActivity` 固定为横屏。
+   - 执行 `flutter pub get`。
+   - 执行 `flutter build apk --release`。
+3. 权限说明：
+   - `READ_EXTERNAL_STORAGE`、`WRITE_EXTERNAL_STORAGE`：用于旧版 Android 上访问游戏资源目录 `/storage/emulated/0/mir2/`。
+   - Android 版本较高时，传统存储权限受到系统分区存储规则限制。后续如需访问共享存储中的全部文件，再单独实现 `MANAGE_EXTERNAL_STORAGE` 的权限申请流程（包括 Dart 层引导用户进入系统设置）；仅在清单声明权限并不代表用户已授予该特殊访问权限。
+   - 本构建脚本当前只注入上述传统读写权限，不擅自加入高版本 Android 的特殊权限申请流程。
+4. 横屏：游戏强制横屏，以适配传奇原始画面比例。
+5. 风险点：
+   - 每次重新执行构建脚本都会删除并重新生成临时 `android/`。
+   - 所有必须保留的 Android 侧配置都要写入 `scripts/build_android.sh` 的自动补丁逻辑，不能依赖手工修改或本机缓存。
+   - 不要执行 `git add android`，也不要把临时 Android 工程提交到仓库。
+
+## 构建操作
+
+在仓库根目录执行：
+
+```bash
+bash scripts/build_android.sh
+```
+
+构建成功后 APK 位于：
+
+```text
+build/app/outputs/flutter-apk/app-release.apk
+```
+
+## 业务代码边界
+
+本构建方案只负责临时生成 Android 平台工程、修补 Manifest 并构建 APK。既有 `lib/` Dart 业务代码、坐标模型、WIL 资源处理、GUI、状态机和网络代码保持原样；本方案不要求修改或迁移这些业务代码。
