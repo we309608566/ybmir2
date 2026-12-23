@@ -235,3 +235,24 @@ CI run `51351841822` passed unit tests, race tests, and vet for this state
 extraction. The helper is still not wired into upstream authentication
 handlers. Do not claim the account lockout behavior is active in the running
 server until those handlers are migrated and integration-tested.
+
+
+### Named authentication policy adapter
+
+The extracted account state now also exposes handler-oriented operations in
+`internal/sessionstate/auth_policy.go`:
+
+- `LoginAccountLocked` uses the configured login lockout duration.
+- `PasswordChangeAccountLocked` uses the upstream fixed 180-second window.
+- `RecordLoginFailure` and `RecordPasswordChangeFailure` increment the same
+  account-keyed counter.
+- `CompleteLogin` and `CompletePasswordChange` clear that shared record.
+
+Tests explicitly verify that one flow's failures are visible to the other,
+while the lockout durations remain distinct, and that either successful flow
+clears the shared state.
+
+CI run `51352169668` passed unit tests, race tests, and vet. This is a named
+policy adapter only; the original `CMIDPassword` and `CMChangePassword`
+branches remain in upstream `cmd/server/main.go` and have not yet been
+rewritten to receive a runtime-owned Store.
