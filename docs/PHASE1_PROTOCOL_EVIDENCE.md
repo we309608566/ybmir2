@@ -313,3 +313,64 @@ nor the code that emits `SM_STARTPLAY`. The selected-server address and
 port are supplied dynamically by `SM_SELECTSERVER_OK`; do not assume that
 the endpoint is the LoginSrv listener or RunGate without matching server
 configuration/connection evidence.
+
+
+## Resolved: CM_QUERYCHR / CM_SELCHR / SM_STARTPLAY are handled by DBServer
+
+The earlier search was incomplete because the character-selection handler is not
+in LoginSrv, M2Server, RunGate, or SelGate. It is in
+`GameOfMir/DBServer/UsrSoc.pas` at the pinned Delphi commit.
+
+### Dispatch and request bodies
+
+- `TFrmUserSoc.DeCodeUserMsg` decodes the fixed `TDefaultMessage` header
+  and dispatches `CM_QUERYCHR`, `CM_NEWCHR`, `CM_DELCHR`, and
+  `CM_SELCHR`.
+- `CM_QUERYCHR` body is `EncodeString(account + '/' + sessionID)`.
+  `QueryChr` decodes it, checks the global session with
+  `FrmIDSoc.CheckSession(account, clientIP, sessionID)`, marks the session
+  as no-play, records account/session on the user connection, and queries
+  the character database. It returns `SM_QUERYCHR` with
+  `EncodeString(name/job/hair/level/sex/...)`; the source limits the list to
+  two character slots and filters by the current selection-gate ID.
+- `CM_SELCHR` body is `EncodeString(account + '/' + characterName)`.
+  The dispatcher requires a prior character query and a valid global
+  session, then calls `SelectChr`.
+- `SelectChr` checks that the supplied account matches the account recorded
+  on the connection, updates the selected-character flag in the character
+  index, loads the character record to obtain its current map, and resolves
+  the RunGate route for the current SelGate.
+- On successful character-record lookup, `SelectChr` sends
+  `SM_STARTPLAY` with body `EncodeString(runGateIP + '/' +
+  (configuredRunGatePort + mapIndex))`, marks the global session as play,
+  and returns success. If the character record cannot be found, it sends
+  `SM_STARTFAIL`.
+
+### Network path
+
+- The client gets its character-selection address/port and certification from
+  `SM_SELECTSERVER_OK`, reconnects in `cnsSelChr`, then sends
+  `CM_QUERYCHR` and `CM_SELCHR` on that connection.
+- `DBServer/UsrSoc.pas` receives the SelGate control frames. Its
+  `ProcessGateMsg` recognizes the forwarded `%A<socketHandle>/<payload>$`
+  data and feeds the payload into that socket's user buffer; `ProcessUserMsg`
+  extracts the client's `#...!` frames and invokes `DeCodeUserMsg`.
+- The DBServer `SendUserSocket` helper returns the encoded response through
+  the associated gate session as `%<sessionID>/#<message>!$`.
+- `SelectChr` chooses the RunGate endpoint through `GateRouteIP`, matching
+  `CurGate.sGateaddr` against the configured route table loaded by
+  `LoadServerInfo`. The map index is added to the configured RunGate port.
+
+This resolves the previous handler-ownership gap: the correct authority for
+the character-list and character-selection protocol is DBServer, not LoginSrv
+or M2Server. The exact numeric constants remain the shared Delphi protocol
+constants (`CM_QUERYCHR=100`, `CM_SELCHR=103`, `SM_QUERYCHR=520`,
+`SM_STARTPLAY=525`); retain the original six-bit message/string encoding and
+`#<sequence>...!` / SelGate `%...$` framing. Do not use the legacy
+length-prefix test protocol.
+
+The remaining implementation task is to map these proven Delphi messages
+and their separate LoginSrv → SelGate/DBServer → RunGate socket transitions
+onto the project's Phase 1 client/server interfaces. The previous
+`ENTER_GAME_REQ/RSP` names may be used only as project-level wrappers around
+the proven `CM_SELCHR` / `SM_STARTPLAY` exchange, not as invented wire IDs.
