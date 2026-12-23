@@ -11,6 +11,8 @@ import (
 
 // Server starts the local game server. Start must return only after its
 // listener and required persistent storage are ready to accept connections.
+// Shutdown must be safe after any Start result, including a partial-start error;
+// implementations use it to release resources acquired before the failure.
 type Server interface {
 	Start(context.Context) error
 	Shutdown(context.Context) error
