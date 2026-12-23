@@ -1,0 +1,53 @@
+// Package clientprotocol exposes the Delphi-compatible wire codec used by
+// the embedded MarfaGo server to the ybmir2 Android client.
+package clientprotocol
+
+import upstream "github.com/guozi9999/marfago/internal/protocol"
+
+type DefaultMessage = upstream.DefaultMessage
+type FrameScanner = upstream.FrameScanner
+
+const (
+	DefBlockSize = upstream.DefBlockSize
+
+	CMQueryChr     = upstream.CMQueryChr
+	CMNewChr       = upstream.CMNewChr
+	CMDelChr       = upstream.CMDelChr
+	CMSelChr       = upstream.CMSelChr
+	CMSelectServer = upstream.CMSelectServer
+	CMProtocol     = upstream.CMProtocol
+	CMIDPassword   = upstream.CMIDPassword
+	CMAddNewUser   = upstream.CMAddNewUser
+	CMChangePassword = upstream.CMChangePassword
+	CMUpdateUser   = upstream.CMUpdateUser
+
+	SMCertificationSuccess = upstream.SMCertificationSuccess
+	SMCertificationFail    = upstream.SMCertificationFail
+	SMIDNotFound           = upstream.SMIDNotFound
+	SMPasswdFail           = upstream.SMPasswdFail
+	SMNewIDSuccess         = upstream.SMNewIDSuccess
+	SMNewIDFail            = upstream.SMNewIDFail
+	SMChgPasswdSuccess     = upstream.SMChgPasswdSuccess
+	SMChgPasswdFail        = upstream.SMChgPasswdFail
+	SMQueryChr             = upstream.SMQueryChr
+	SMNewChrSuccess        = upstream.SMNewChrSuccess
+	SMNewChrFail           = upstream.SMNewChrFail
+	SMDelChrSuccess        = upstream.SMDelChrSuccess
+	SMDelChrFail           = upstream.SMDelChrFail
+	SMStartPlay            = upstream.SMStartPlay
+	SMStartFail            = upstream.SMStartFail
+	SMQueryChrFail         = upstream.SMQueryChrFail
+	SMOutOfConnection      = upstream.SMOutOfConnection
+	SMNeedUpdateAccount    = upstream.SMNeedUpdateAccount
+)
+
+func MakeDefaultMsg(ident uint16, recog int32, param, tag, series uint16) DefaultMessage {
+	return upstream.MakeDefaultMsg(ident, recog, param, tag, series)
+}
+func EncodeMessage(msg DefaultMessage) string { return upstream.EncodeMessage(msg) }
+func DecodeMessage(str string) DefaultMessage { return upstream.DecodeMessage(str) }
+func EncodeString(str string) string           { return upstream.EncodeString(str) }
+func DecodeString(str string) string           { return upstream.DecodeString(str) }
+func FormatClientFrame(payload string, code *byte) string {
+	return upstream.FormatClientFrame(payload, code)
+}
