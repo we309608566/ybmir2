@@ -325,10 +325,12 @@ func (c *Controller) Poll() int {
 		select {
 		case event, ok := <-c.events:
 			if !ok {
+				c.mu.Lock()
 				c.eventsClosed = true
 				if c.state != StateInGame {
 					c.state = StateDisconnected
 				}
+				c.mu.Unlock()
 				return processed
 			}
 			_ = c.HandleEvent(event)
