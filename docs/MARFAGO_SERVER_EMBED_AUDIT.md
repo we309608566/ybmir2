@@ -7,8 +7,11 @@ by `lzxsz/MIR2@98711dad31567d9a7e272956f6c5a2487000848`.
 
 ## Findings
 
-- `cmd/server/` contains 118 Go source files, all currently in `package main`.
-  The server is not an importable library.
+- Upstream `cmd/server/` contains 118 Go source files in `package main`.
+  The ybmir2 migration branch now vendors all 68 non-test server `.go` files
+  and converts their package declaration to `package server`; 27 non-test
+  `.go` files from the upstream `internal/` dependencies are vendored unchanged.
+  The original upstream source remains unchanged.
 - `cmd/server/main.go` owns the process entry point and performs the complete
   world bootstrap before creating the TCP listener.
 - The bootstrap includes config loading, GM command/permission setup, admin
@@ -61,10 +64,14 @@ by `lzxsz/MIR2@98711dad31567d9a7e272956f6c5a2487000848`.
 
 ## Current ybmir2 status
 
-No MarfaGo server business code has been copied into ybmir2 yet. The existing
-`internal/dualruntime` package is only a lifecycle orchestration seam; it is
-not a running game server. Android AAR generation is separately validated by
-the `Android Ebitengine binding` workflow. An AAR is not an installable APK.
+The branch now contains the MarfaGo server implementation under
+`third_party/marfago/` as a local nested Go module. Its former process entry
+point is being converted into a context-owned runtime; `internal/marfago`
+adapts that runtime to `internal/dualruntime.Server`. This is a source-port
+and compile-validation step, not yet an Android-ready server: config/map roots,
+admin listener binding, process-global throttles, CGO SQLite compatibility,
+and protocol compatibility remain open gates. Android AAR generation is
+separately validated; an AAR is not an installable APK.
 
 ## Follow-up trace: concrete extraction seams in `cmd/server/main.go`
 
@@ -201,8 +208,9 @@ unconditionally would change first-query behavior. A direct mapping is:
 
 Before wiring these replacements, preserve the exact upstream success/failure
 branches and verify the Delphi source references noted in the upstream comments.
-The current ybmir2 branch does not yet contain these handlers or the MarfaGo
-server package.
+The handlers now exist in the vendored `third_party/marfago/cmd/server`
+package. Their state accesses are not yet replaced with the ybmir2
+`sessionstate.Store`.
 
 
 ## Account login-lockout state extraction (2026-12-23)
@@ -284,26 +292,63 @@ an apparently successful login that cannot enter the game correctly.
 
 ### Concrete blocker and safe next seam
 
-The ybmir2 branch currently has no copied MarfaGo server source and no
-importable server package. The upstream message switch depends on many symbols
-that are private to the 118-file `package main` server. Therefore there is no
-real handler in this repository to edit or wire to `sessionstate.Store`.
-Creating a ybmir2-only handler with guessed interfaces would duplicate the
-upstream logic and risk protocol drift.
+An importable package now exists, so the earlier `package main` obstacle has
+been removed mechanically rather than worked around with duplicate handlers.
+The vendored server's `runServer(ctx, configDir, mapDir, ready)` keeps the
+original bootstrap, callbacks, raw run-login path, authenticated/game message
+dispatch, and world tick loop. `StartRuntime(ctx, Options)` waits for listener
+readiness; `Runtime.Close(ctx)` cancels the loop and waits for the original
+save/stop/deferred-close path. `internal/marfago.LocalServer` implements the
+existing `dualruntime.Server` contract.
 
-The safe extraction order is now constrained:
+The next extraction is now concrete: move package globals (`loginAttempts`,
+`msgThrottles`, `chrTicks`, `chrQueryStates`, deny/block lists, and related
+mutable state) into a per-runtime owner and inject `sessionstate.Store` at the
+actual handler/disconnect call sites. Also make server/map/config roots and
+listen/admin bind addresses explicit options before enabling Android startup.
+The vendored package must pass compile, race, lifecycle and Android/CGO gates
+before it can be treated as production-ready.
 
-1. Extract an upstream `ServerRuntime` owner around DB/config/map/session
-   manager/user engine/TCP server and its mutable state, keeping the existing
-   desktop entry point as caller.
-2. Move the raw message dispatcher behind a method on that owner so handler
-   dependencies are explicit and the existing handler behavior stays intact.
-3. Inject one `sessionstate.Store` into that owner and replace the existing
-   package-global throttle/auth maps at their actual call sites.
-4. Only then split individual message families into packages or files with
-   explicit dependency structs.
 
-Until steps 1-3 exist, the new auth/sessionstate methods are tested primitives,
-not active server behavior. Android host startup remains blocked on this
-runtime extraction; the current Activity intentionally stops at resource
-preflight and does not start a fake listener or placeholder game.
+## Vendored runtime extraction (2026-12-23)
+
+The migration branch vendors the pinned MarfaGo source tree components needed
+by the server:
+
+- 68 non-test Go files from `cmd/server/`, package declaration converted from
+  `main` to `server`.
+- 27 non-test Go files from the upstream `internal/` packages used by the
+  server.
+- Upstream `go.mod` and `go.sum`, retained as a nested module at
+  `third_party/marfago`; the root module uses a local replace directive.
+- `cmd/server/main.go` is mechanically converted to
+  `runServer(ctx, configDir, mapDir, ready)`. Process flags and signal
+  ownership are removed; startup failures are returned, readiness is
+  signalled only after the TCP listener starts, and context cancellation
+  follows the upstream guild/castle save and server-stop path.
+- `cmd/server/runtime.go` exposes `StartRuntime(ctx, Options)` and
+  `Runtime.Close(ctx)`.
+- `internal/marfago.LocalServer` adapts the imported runtime to
+  `dualruntime.Server`.
+
+The first CI compile gate is now extended to include
+`go test ./internal/marfago` and `go vet ./internal/marfago`. This checks
+that the full vendored server package and its transitive source dependencies
+are buildable from ybmir2. It does not yet test Android cross-compilation or
+runtime behavior.
+
+Known unresolved integration gates:
+
+1. The original package-global auth/session throttle maps remain global; the
+   previously extracted `sessionstate.Store` has not yet replaced their
+   call sites.
+2. Config and map roots still use desktop defaults unless explicitly passed;
+   the adapter currently accepts paths but does not yet translate the Android
+   `/storage/emulated/0/mir2/server` and `map` layout.
+3. The admin-control listener is still started unconditionally by upstream
+   bootstrap; its bind address/optional behavior must be constrained for
+   Android.
+4. SQLite uses CGO; NDK cross-build and all target ABI checks remain required.
+5. No protocol compatibility claim is made until the actual handshake and
+   login flow are checked against the pinned Delphi source.
+6. No Android Activity wiring or APK release has been completed.
