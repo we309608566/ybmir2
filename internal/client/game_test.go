@@ -254,6 +254,9 @@ func TestSelectingCharacterStartsDelphiDarkFadeAt30(t *testing.T) {
 	if got := game.characterVisuals[0].darkLevel; got != 30 {
 		t.Fatalf("Delphi DarkLevel after SelectChr = %d, want 30", got)
 	}
+	// The Delphi fade starts after the unfreezing animation has completed.
+	game.characterVisuals[0].unfreezing = false
+	game.characterVisualsSynced = true
 	game.updateCharacterVisuals([2]clientflow.CharacterSlot{
 		{Name: "Warrior", Valid: true},
 	}, now.Add(26*time.Millisecond))
