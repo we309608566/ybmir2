@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -31,6 +32,21 @@ const (
 
 // Game is the platform-independent Ebitengine host. Verified protocol state is
 // surfaced here while original WIL/WIX scenes are still being ported.
+type characterVisualState struct {
+	name string
+	valid bool
+	selected bool
+	freezeState bool
+	unfreezing bool
+	freezing bool
+	aniIndex int
+	effIndex int
+	darkLevel int
+	lastFrame time.Time
+	lastEffect time.Time
+	lastDark time.Time
+}
+
 type Game struct {
 	mu          sync.RWMutex
 	controller  *clientflow.Controller
@@ -41,6 +57,7 @@ type Game struct {
 	activeTouch    ebiten.TouchID
 	hasActiveTouch bool
 	selectedCharacter string
+	characterVisuals [2]characterVisualState
 	characterCreationPending bool
 	characterCreationSlot int
 	characterCreationName string
@@ -88,6 +105,9 @@ func (g *Game) Update() error {
 		return nil
 	}
 	controller.Poll()
+	if controller.State() == clientflow.StateCharacterSelection {
+		g.updateCharacterVisuals(controller.Characters(), time.Now())
+	}
 	// These scenes share one pointer-capture object. Dispatch exactly one
 	// scene handler per tick: calling the inactive handler afterwards would
 	// cancel the capture just created by the active server/character scene.
@@ -391,6 +411,11 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 				break
 			}
 		}
+		if g.selectedCharacter == "" {
+			for _, slot := range slots {
+				if slot.Valid { g.selectedCharacter = slot.Name; break }
+			}
+		}
 	}
 	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
 	for _, id := range g.pressedTouches {
@@ -407,9 +432,9 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 		g.hasActiveTouch = false
 		switch activated {
 		case "select-left":
-			if slots[0].Valid { g.selectedCharacter = slots[0].Name }
+			if slots[0].Valid { g.selectCharacterVisual(0, slots[0].Name, time.Now()) }
 		case "select-right":
-			if slots[1].Valid { g.selectedCharacter = slots[1].Name }
+			if slots[1].Valid { g.selectCharacterVisual(1, slots[1].Name, time.Now()) }
 		case "new-character":
 			g.beginCharacterCreation(controller)
 		case "start":
@@ -422,6 +447,49 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 	}
 }
 
+func (g *Game) updateCharacterVisuals(slots [2]clientflow.CharacterSlot, now time.Time) {
+	for i, slot := range slots {
+		visual := &g.characterVisuals[i]
+		if !slot.Valid { *visual = characterVisualState{}; continue }
+		if !visual.valid || visual.name != slot.Name {
+			*visual = characterVisualState{name: slot.Name, valid: true, selected: i == 0, freezeState: i == 1, lastFrame: now, lastEffect: now, lastDark: now}
+		}
+	}
+	selected := -1
+	for i, slot := range slots { if slot.Valid && slot.Selected { selected = i; break } }
+	if selected < 0 { for i, slot := range slots { if slot.Valid { selected = i; break } } }
+	if selected >= 0 {
+		for i := range g.characterVisuals { g.characterVisuals[i].selected = i == selected }
+		v := &g.characterVisuals[selected]
+		if v.freezeState && !v.unfreezing { v.unfreezing = true; v.aniIndex = 0; v.effIndex = 0; v.lastFrame, v.lastEffect = now, now }
+	}
+	for i := range g.characterVisuals {
+		v := &g.characterVisuals[i]
+		if !v.valid { continue }
+		if v.unfreezing {
+			if now.Sub(v.lastFrame) >= 50*time.Millisecond { v.lastFrame = now; v.aniIndex++; if v.aniIndex > 12 { v.unfreezing = false; v.freezeState = false; v.aniIndex = 0 } }
+			if now.Sub(v.lastEffect) >= 50*time.Millisecond { v.lastEffect = now; v.effIndex = (v.effIndex + 1) % 14 }
+		}
+		if !v.selected && !v.freezeState && !v.unfreezing && !v.freezing { v.freezing = true; v.aniIndex = 0; v.lastFrame = now }
+		if v.freezing && now.Sub(v.lastFrame) >= 50*time.Millisecond { v.lastFrame = now; v.aniIndex++; if v.aniIndex > 12 { v.freezing = false; v.freezeState = true; v.aniIndex = 0 } }
+		if v.selected && !v.unfreezing && !v.freezing && !v.freezeState {
+			if now.Sub(v.lastFrame) >= 300*time.Millisecond { v.lastFrame = now; v.aniIndex = (v.aniIndex + 1) % 16 }
+			if now.Sub(v.lastDark) >= 25*time.Millisecond { v.lastDark = now; if v.darkLevel > 0 { v.darkLevel-- } }
+		}
+	}
+}
+
+func (g *Game) selectCharacterVisual(index int, name string, now time.Time) {
+	if index < 0 || index >= len(g.characterVisuals) { return }
+	if g.characterVisuals[index].selected { g.selectedCharacter = name; return }
+	for i := range g.characterVisuals { g.characterVisuals[i].selected = i == index }
+	v := &g.characterVisuals[index]
+	v.name, v.valid = name, true
+	v.unfreezing, v.freezing = true, false
+	v.aniIndex, v.effIndex, v.darkLevel = 0, 0, 0
+	v.lastFrame, v.lastEffect, v.lastDark = now, now, now
+	g.selectedCharacter = name
+}
 func (g *Game) beginCharacterCreation(controller *clientflow.Controller) {
 	if controller == nil || controller.State() != clientflow.StateCharacterSelection { return }
 	slots := controller.Characters()
@@ -615,12 +683,42 @@ func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameass
 		return false
 	}
 	for _, button := range loginui.CharacterSelectionButtons {
-		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
-			button.Anchor.X, button.Anchor.Y) {
-			return false
-		}
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, button.Anchor.X, button.Anchor.Y) { return false }
 	}
+	g.drawCharacterPreviewSprites(screen, assets)
 	return true
+}
+
+func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
+	if g.controller == nil { return }
+	slots := g.controller.Characters()
+	for index, visual := range g.characterVisuals {
+		if !visual.valid { continue }
+		var slot clientflow.CharacterSlot
+		for _, candidate := range slots { if candidate.Valid && candidate.Name == visual.name { slot = candidate; break } }
+		if slot.Job < 0 || slot.Job > 2 || slot.Sex < 0 || slot.Sex > 1 { continue }
+		bx, by, fx, fy, ex, ey := characterPreviewOrigins(index, slot.Job, slot.Sex)
+		base := 60 + slot.Job*40 + slot.Sex*120
+		frame, x, y := -1, bx, by
+		switch {
+		case visual.unfreezing: frame = base + visual.aniIndex
+		case visual.freezing: frame = base + 12 - visual.aniIndex - 1
+		case !visual.freezeState: frame = 40 + slot.Job*40 + visual.aniIndex + slot.Sex*120; x, y = fx, fy
+		}
+		if frame >= 0 { _ = g.drawSourceFrame(screen, assets, string(loginui.CharacterSelectionBackground.Library), frame, x, y) }
+		if visual.unfreezing { _ = g.drawSourceFrame(screen, assets, string(loginui.CharacterSelectionBackground.Library), 4+visual.effIndex, ex, ey) }
+	}
+}
+
+func characterPreviewOrigins(slot, job, sex int) (bx, by, fx, fy, ex, ey int) {
+	switch job {
+	case 0: if sex == 0 { bx, by, fx, fy = 71, 52, 71, 52 } else { bx, by, fx, fy = 65, 55, 65, 55 }
+	case 1: if sex == 0 { bx, by, fx, fy = 77, 46, 77, 46 } else { bx, by, fx, fy = 171, 97, 141, 83 }
+	case 2: if sex == 0 { bx, by, fx, fy = 85, 63, 85, 63 } else { bx, by, fx, fy = 164, 103, 141, 83 }
+	}
+	ex, ey = 90, 58
+	if slot == 1 { bx, by, fx, fy, ex, ey = bx+340, by+2, fx+340, fy+2, 430, 60 }
+	return
 }
 
 func (g *Game) drawSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, library string, index, x, y int) bool {
