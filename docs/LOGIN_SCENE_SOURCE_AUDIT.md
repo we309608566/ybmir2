@@ -7,6 +7,8 @@ This note records source-verified facts for the login-scene port. It deliberatel
 - Repository: `lzxsz/MIR2`
 - Commit: `98711dad31567d9a7e272956f6c5a2487000848`
 - Authoritative client source root: `GameOfMir/MirClient/`
+- `Share.pas` selects `SWH=SWH800`, `SCREENWIDTH=800`, `SCREENHEIGHT=600`, and `CUSTOMLIBFILE=0`.
+- Therefore the active main-image resources are `Data/Prguse.wil` and `Data/Prguse2.wil`; the active character-selection image is `Data/ChrSel.wil`. The custom-library branch (`CUSTOMLIBFILE=1`) instead points the main image libraries to `Graphics/FrmMain/Main.wil` and `Main2.wil`. The pinned source uses the default Data paths.
 
 The older `GameOfMir/Client/` tree is not used as the authority for this port. Its login-field dimensions/positions differ from the `MirClient` source.
 
@@ -15,7 +17,7 @@ The older `GameOfMir/Client/` tree is not used as the authority for this port. I
 Source: `GameOfMir/MirClient/IntroScn.pas`.
 
 - `TLoginScene.PlayScene` draws the 800×600 login scene centered at `((SCREENWIDTH - 800) div 2, (SCREENHEIGHT - 600) div 2)`.
-- With `CUSTOMLIBFILE = 1`, the background uses `g_WMainImages.Images[83]`; otherwise it uses `g_WChrSelImages.Images[102-80]` (frame 22).
+- The pinned source has `CUSTOMLIBFILE=0`, so the active background uses `g_WChrSelImages.Images[102-80]` (frame 22). The alternate `CUSTOMLIBFILE=1` branch uses `g_WMainImages.Images[83]`.
 - The opening animation uses `g_WMainImages.Images[m_nCurFrame + 84]` in the custom-library branch; the alternate branch uses `g_WChrSelImages.Images[103 + m_nCurFrame - 80]`.
 - The scene starts the opening animation at frame counter 0, maximum 10; the source advances it on its timer and changes to character selection after the fade.
 - Login account edit control: `Left = SCREENWIDTH div 2 - 50`, `Top = SCREENHEIGHT div 2 - 42`, `Width = 112`, `Height = 16`, `MaxLength = 14`.
