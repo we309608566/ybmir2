@@ -123,6 +123,30 @@ func TestCharacterVisualSelectionRunsUnfreezeAndFreezeTransitions(t *testing.T) 
 }
 
 
+
+func TestFreezingTransitionUsesStrict50msBoundary(t *testing.T) {
+	game := NewGame()
+	now := time.Unix(200, 0)
+	slots := [2]clientflow.CharacterSlot{
+		{Name: "Warrior", Valid: true},
+		{Name: "Wizard", Valid: true, Selected: true},
+	}
+	game.characterVisuals = [2]characterVisualState{
+		{name: "Warrior", valid: true, freezing: true, lastFrame: now},
+		{name: "Wizard", valid: true, selected: true, lastFrame: now},
+	}
+	game.characterVisualsSynced = true
+
+	game.updateCharacterVisuals(slots, now.Add(50*time.Millisecond))
+	if got := game.characterVisuals[0].aniIndex; got != 0 {
+		t.Fatalf("freeze animation advanced at exactly 50ms: aniIndex=%d", got)
+	}
+	game.updateCharacterVisuals(slots, now.Add(51*time.Millisecond))
+	if got := game.characterVisuals[0].aniIndex; got != 1 {
+		t.Fatalf("freeze animation did not advance after 50ms: aniIndex=%d", got)
+	}
+}
+
 func TestDeleteCharacterHostActionRequiresSelectedThawedSlot(t *testing.T) {
 	game := NewGame()
 	game.selectedCharacter = "Warrior"

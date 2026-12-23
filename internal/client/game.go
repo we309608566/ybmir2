@@ -486,7 +486,7 @@ func (g *Game) updateCharacterVisuals(slots [2]clientflow.CharacterSlot, now tim
 			if now.Sub(v.lastEffect) > 50*time.Millisecond { v.lastEffect = now; v.effIndex++ }
 		}
 		if !v.selected && !v.freezeState && !v.unfreezing && !v.freezing { v.freezing = true; v.aniIndex = 0; v.lastFrame = now }
-		if v.freezing && now.Sub(v.lastFrame) >= 50*time.Millisecond { v.lastFrame = now; v.aniIndex++; if v.aniIndex > 12 { v.freezing = false; v.freezeState = true; v.aniIndex = 0 } }
+		if v.freezing && now.Sub(v.lastFrame) > 50*time.Millisecond { v.lastFrame = now; v.aniIndex++; if v.aniIndex > 12 { v.freezing = false; v.freezeState = true; v.aniIndex = 0 } }
 		if v.selected && !v.unfreezing && !v.freezing && !v.freezeState {
 			if now.Sub(v.lastFrame) > 300*time.Millisecond { v.lastFrame = now; v.aniIndex = (v.aniIndex + 1) % 16 }
 			if now.Sub(v.lastDark) > 25*time.Millisecond { v.lastDark = now; if v.darkLevel > 0 { v.darkLevel-- } }
