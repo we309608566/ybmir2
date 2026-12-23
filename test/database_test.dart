@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:ybmir2/core/db/account_repo.dart';
 import 'package:ybmir2/core/db/db_repo.dart';
@@ -58,7 +57,9 @@ void main() {
     );
 
     expect(accounts, hasLength(2));
-    expect(accounts.map((row) => row['username']),
-        containsAll(['test', 'second']));
+    expect(
+      accounts.map((row) => row['username']),
+      containsAll(['test', 'second']),
+    );
   });
 }
