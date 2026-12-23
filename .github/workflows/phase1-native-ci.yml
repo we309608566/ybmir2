@@ -39,7 +39,7 @@ jobs:
       - name: Install Android NDK
         run: sdkmanager "ndk;27.0.12077973" "cmake;3.22.1"
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assembleDebug --no-daemon --no-parallel --max-workers=2
       - uses: actions/upload-artifact@v4
         with:
           name: ybmir2-phase1-debug-apk
