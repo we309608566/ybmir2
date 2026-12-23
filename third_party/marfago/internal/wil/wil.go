@@ -108,6 +108,15 @@ func Load(wilPath string) (*File, error) {
 		return nil, fmt.Errorf("read magic: %w", err)
 	}
 
+	// WILI is a distinct observed resource signature, not the #ILIB header
+	// handled below. Its layout has not yet been verified against the original
+	// client/resource set, so fail explicitly rather than misreading it as a
+	// legacy title/header and producing misleading offsets.
+	if string(magic[:4]) == "WILI" {
+		f.Close()
+		return nil, fmt.Errorf("unsupported WIL variant %q: WILI header layout is not yet verified", string(magic[:4]))
+	}
+
 	wf := &File{file: f, path: wilPath}
 	isILib := string(magic) == "#ILIB"
 
