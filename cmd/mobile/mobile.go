@@ -341,3 +341,15 @@ func ConsumeHostAction() string {
 	}
 	return game.ConsumeHostAction()
 }
+
+
+// SetLoginField passes a value entered through Android's native IME to the
+// platform-independent login scene. Only the named credential field is accepted.
+func SetLoginField(field, value string) {
+	flowMu.Lock()
+	game := localGame
+	flowMu.Unlock()
+	if game != nil {
+		game.SetLoginField(field, value)
+	}
+}
