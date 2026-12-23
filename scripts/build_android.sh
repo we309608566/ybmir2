@@ -18,7 +18,7 @@ command -v python3 >/dev/null 2>&1 || {
 rm -rf "$PROJ_ROOT/android"
 
 # 2. Generate Android platform files temporarily; do not commit android/.
-flutter create --platforms=android --project-name ybmir2 "$PROJ_ROOT"
+flutter create --platforms=android --org com.ybmir2 --project-name ybmir2 "$PROJ_ROOT"
 
 # 3. Patch the generated manifest using XML, avoiding fragile text substitutions.
 MANIFEST="$PROJ_ROOT/android/app/src/main/AndroidManifest.xml"
