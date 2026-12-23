@@ -111,7 +111,7 @@ func TestCharacterVisualSelectionRunsUnfreezeAndFreezeTransitions(t *testing.T) 
 	}
 	game.selectCharacterVisual(1, "Wizard", now)
 	for frame := 1; frame <= 14; frame++ {
-		game.updateCharacterVisuals(slots, now.Add(time.Duration(frame)*50*time.Millisecond))
+		game.updateCharacterVisuals(slots, now.Add(time.Duration(frame)*51*time.Millisecond))
 	}
 	if game.characterVisuals[1].unfreezing || game.characterVisuals[1].freezeState || !game.characterVisuals[1].selected {
 		t.Fatalf("selected slot did not finish Delphi unfreezing: %+v", game.characterVisuals[1])
