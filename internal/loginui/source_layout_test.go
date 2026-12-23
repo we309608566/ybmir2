@@ -81,3 +81,31 @@ func TestEnglishServerButtonFrameLibrariesAndAnchors(t *testing.T) {
 		}
 	}
 }
+
+func TestCharacterSelectionButtonsMatchPinnedDelphiAnchors(t *testing.T) {
+	want := []struct {
+		name string
+		frame int
+		x, y int
+	}{
+		{"select-left", 66, 133, 453},
+		{"select-right", 67, 685, 454},
+		{"start", 68, 385, 456},
+		{"new-character", 69, 348, 486},
+		{"delete-character", 70, 347, 506},
+		{"exit", 72, 379, 547},
+	}
+	if CharacterSelectionBackground != (FrameRef{Library: MainImages, Index: 65}) {
+		t.Fatalf("character selection background = %+v", CharacterSelectionBackground)
+	}
+	if len(CharacterSelectionButtons) != len(want) {
+		t.Fatalf("character selection buttons = %d, want %d", len(CharacterSelectionButtons), len(want))
+	}
+	for i, expected := range want {
+		got := CharacterSelectionButtons[i]
+		if got.Name != expected.name || got.Frame != (FrameRef{Library: MainImages, Index: expected.frame}) ||
+			got.Anchor.Space != SceneLocal || got.Anchor.X != expected.x || got.Anchor.Y != expected.y {
+			t.Errorf("button %d = %+v; want %+v", i, got, expected)
+		}
+	}
+}
