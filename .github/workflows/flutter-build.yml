@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - phase2/map-parser-20261223
   workflow_dispatch:
 
 permissions:
@@ -113,6 +114,9 @@ jobs:
       - name: Analyze Dart source
         run: flutter analyze
 
+      - name: Run Dart and Flutter tests
+        run: flutter test
+
       - name: Build release APK
         run: flutter build apk --release
 
@@ -126,6 +130,7 @@ jobs:
 
       # 仅在 APK 成功生成后发布正式版本。
       - name: Publish APK to GitHub Release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
