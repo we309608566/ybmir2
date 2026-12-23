@@ -130,3 +130,29 @@ func TestEnglishServerSelectionDialogUsesPinnedDelphiFrames(t *testing.T) {
 		}
 	}
 }
+
+func TestEnglishServerButtonYMatchesDelphiCountRules(t *testing.T) {
+	want := [][]int{
+		nil,
+		{204},
+		{190, 235},
+		{100, 145, 190},
+		{100, 145, 190, 235},
+		{100, 145, 190, 235, 280},
+		{100, 145, 190, 235, 280, 325},
+	}
+	for count := 1; count <= 6; count++ {
+		for index, expected := range want[count] {
+			got, ok := EnglishServerButtonY(index, count)
+			if !ok || got != expected {
+				t.Errorf("count=%d index=%d => (%d,%v), want (%d,true)", count, index, got, ok, expected)
+			}
+		}
+		if _, ok := EnglishServerButtonY(count, count); ok {
+			t.Errorf("count=%d accepted out-of-range index", count)
+		}
+	}
+	if _, ok := EnglishServerButtonY(0, 0); ok {
+		t.Fatal("zero server count unexpectedly visible")
+	}
+}
