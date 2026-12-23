@@ -33,11 +33,19 @@ duplicate context setup in Kotlin.
 
 ## Current status
 
-The Activity is still a resource-permission/preflight screen. It must not
-attach the current placeholder Ebitengine game or claim the login flow works.
-The local server is not yet an importable runtime and the actual ten-anniversary
-login assets/parser/control data are not yet integrated. The AAR CI is a
-binding build gate only, not an APK build or first-phase acceptance.
+The Activity now validates the four user resource directories and starts the
+vendored MarfaGo server through `Mobile.startLocalServer()` on a background
+thread. The server uses `/storage/emulated/0/mir2/server` for config/database
+assets, `/storage/emulated/0/mir2/map` for maps, and forces the game TCP listener
+to `127.0.0.1` while retaining the configured port. `Mobile.stopLocalServer()`
+performs bounded graceful shutdown when the Activity is destroyed.
+
+The Activity deliberately does not call `Mobile.startGame()` yet: the current
+Ebitengine game is still a placeholder and the Delphi-compatible login protocol,
+WIL/WIX parser, and original control/hitbox pipeline are not integrated. This
+avoids showing a fake playable screen. Android AAR CI must confirm the embedded
+SQLite/server package can cross-compile with the NDK; an AAR is not an APK or
+first-phase acceptance.
 
 ## Verified binding artifact inspection
 
@@ -64,3 +72,17 @@ Workflow run `51348894622` completed successfully for source commit
 contains `libgojni.so` for `armeabi-v7a`, `arm64-v8a`, `x86`, and
 `x86_64`. This is verified binding output only; it is not an APK and does
 not change the current Activity/server integration status.
+
+
+## Embedded server bridge (2026-12-23)
+
+The Go mobile package now exports `StartLocalServer(resourceRoot string)`
+and `StopLocalServer()` for the generated Kotlin `Mobile` binding. Startup
+returns an empty string only after the upstream TCP listener is ready; errors
+are returned as text for the Activity status display. The Activity invokes
+startup off the UI thread after checking `data/`, `map/`, `wav/`, and
+`server/`, and stops the runtime on Activity destruction.
+
+The generated `EbitenView` remains unattached until client rendering and
+protocol work is real. This is intentional: the current `client.Game` only
+draws a bootstrap diagnostic and is not a game client.
