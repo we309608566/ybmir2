@@ -259,7 +259,9 @@ func SelectCharacter(name string) string {
 
 // InspectGameResources reports the active Delphi login libraries found in
 // the selected resource root. It searches only Data/ and never reads the
-// third-party server/ directory. The returned JSON contains no user secrets.
+// third-party server/ directory. For decoder-accepted libraries it also
+// reports source-referenced frame dimensions, HotX/HotY, and transparent-pixel
+// counts measured from the actual WIL frames. The JSON contains no secrets.
 func InspectGameResources(resourceRoot string) string {
 	return gameassets.InspectJSON(resourceRoot)
 }
