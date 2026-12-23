@@ -31,6 +31,14 @@ jobs:
       - name: Test platform-independent packages
         run: go test ./internal/resources ./internal/dualruntime ./internal/viewport ./internal/sessionstate ./internal/marfago
 
+      - name: Test vendored MarfaGo runtime package
+        working-directory: third_party/marfago
+        run: go test ./cmd/server ./sessionstate
+
+      - name: Vet vendored MarfaGo runtime package
+        working-directory: third_party/marfago
+        run: go vet ./cmd/server ./sessionstate
+
       - name: Race test session and lifecycle packages
         run: go test -race ./internal/dualruntime ./internal/sessionstate
 
