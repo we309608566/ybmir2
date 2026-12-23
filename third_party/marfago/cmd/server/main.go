@@ -45,10 +45,10 @@ func loadNoticeText(configDir string) string {
 	return raw.Content
 }
 
-func runServer(ctx context.Context, opts Options, ready chan<- error) error {
+func runServer(ctx context.Context, opts Options, ready chan<- startupResult) error {
 	configDir, mapDir := opts.ConfigDir, opts.MapDir
 	reportStartupError := func(err error) error {
-		select { case ready <- err: default: }
+		select { case ready <- startupResult{err: err}: default: }
 		return err
 	}
 
@@ -607,7 +607,7 @@ func runServer(ctx context.Context, opts Options, ready chan<- error) error {
 	meleeTicker := time.NewTicker(lockedMeleePollInterval)
 	defer meleeTicker.Stop()
 
-	ready <- nil
+	ready <- startupResult{address: server.Addr().String()}
 	log.Logf(log.LevelInfo, "Server", "server started.")
 
 	tickCount := int64(0)
