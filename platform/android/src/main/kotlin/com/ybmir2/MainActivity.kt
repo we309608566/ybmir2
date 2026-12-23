@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.ybmir2.mobile.EbitenView
 import com.ybmir2.mobile.Mobile
 import java.io.File
 import java.io.FileOutputStream
@@ -24,6 +25,7 @@ class MainActivity : Activity() {
     private val resourceRoot = File("/storage/emulated/0/mir2")
     private val configRoot by lazy { File(filesDir, "serverconfig") }
     private lateinit var status: TextView
+    private var gameView: EbitenView? = null
     @Volatile private var startupStarted = false
     @Volatile private var serverStarted = false
 
@@ -36,9 +38,15 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        gameView?.resumeGame()
         if (::status.isInitialized && hasAllFilesAccess() && !startupStarted && !serverStarted) {
             checkResourceDirectories()
         }
+    }
+
+    override fun onPause() {
+        gameView?.suspendGame()
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -119,13 +127,18 @@ class MainActivity : Activity() {
                     showStatus("本地服务端已启动，但客户端连接失败\n$connectError")
                 } else {
                     serverStarted = true
-                    showStatus(
-                        "本地服务端已启动，客户端 TCP 回环连接成功\n" +
-                            "客户端资源：${resourceRoot.absolutePath}\n" +
-                            "服务端配置：应用私有目录\n" +
-                            "第三方扩展目录 /mir2/server 未被占用。\n" +
-                            "协议登录、原版素材解析与游戏画面仍在接入。"
-                    )
+                    try {
+                        // Register the Go game before attaching its generated Android view.
+                        Mobile.startGame()
+                        val view = EbitenView(this).apply {
+                            keepScreenOn = true
+                        }
+                        gameView = view
+                        setContentView(view)
+                    } catch (e: Exception) {
+                        gameView = null
+                        showStatus("Ebitengine 游戏视图初始化失败\\n${e.message}")
+                    }
                 }
             }
         }.start()
