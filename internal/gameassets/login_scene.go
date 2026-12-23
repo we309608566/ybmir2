@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"path/filepath"
+	"sort"
 
 	"github.com/guozi9999/marfago/wil"
 )
@@ -40,7 +41,36 @@ var loginSceneFrameRefs = []struct {
 }{
 	{library: "Prguse", indices: []int{50, 52, 53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 160, 256}},
 	{library: "Prguse2", indices: []int{2}},
-	{library: "ChrSel", indices: []int{22}},
+	{library: "ChrSel", indices: characterSelectionAnimationFrameRefs()},
+}
+
+
+// characterSelectionAnimationFrameRefs derives the exact ChrSel.wil frames
+// used by IntroScn.TSelectChrScene.PlayScene. The source constants are
+// SELECTEDFRAME=16, FREEZEFRAME=13, EFFECTFRAME=14; each job/sex pair uses
+// the corresponding 40-frame character block and 120-frame sex offset.
+func characterSelectionAnimationFrameRefs() []int {
+	frames := make(map[int]struct{}, 128)
+	addRange := func(first, last int) {
+		for index := first; index <= last; index++ {
+			frames[index] = struct{}{}
+		}
+	}
+	frames[22] = struct{}{} // Existing source-referenced login transition frame.
+	addRange(4, 4+14-1) // Unfreezing effect frames.
+	for job := 0; job < 3; job++ {
+		for sex := 0; sex < 2; sex++ {
+			sexOffset := sex * 120
+			addRange(40+job*40+sexOffset, 40+job*40+sexOffset+16-1)
+			addRange(60+job*40+sexOffset, 60+job*40+sexOffset+13-1)
+		}
+	}
+	out := make([]int, 0, len(frames))
+	for index := range frames {
+		out = append(out, index)
+	}
+	sort.Ints(out)
+	return out
 }
 
 // LoadLoginScene decodes the source-referenced UI frames from root/Data only.
@@ -53,8 +83,8 @@ func LoadLoginScene(root string) (*LoginSceneAssets, error) {
 	}
 	scene := &LoginSceneAssets{
 		Root: root,
-		Frames: make([]SceneFrame, 0, 34),
-		byKey: make(map[FrameKey]int, 34),
+		Frames: make([]SceneFrame, 0, 150),
+		byKey: make(map[FrameKey]int, 150),
 	}
 	for _, ref := range loginSceneFrameRefs {
 		wilPath := findFile(dataDir, ref.library, ".wil")
