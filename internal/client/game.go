@@ -96,6 +96,7 @@ func (g *Game) AttachLoginSceneAssets(assets *gameassets.LoginSceneAssets) {
 	g.mu.Lock()
 	g.loginAssets = assets
 	g.textures = make(map[gameassets.FrameKey]*ebiten.Image)
+	g.darkTextures = make(map[darkTextureKey]*ebiten.Image)
 	g.mu.Unlock()
 }
 
