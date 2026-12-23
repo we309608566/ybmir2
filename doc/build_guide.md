@@ -36,3 +36,12 @@ build/app/outputs/flutter-apk/app-release.apk
 ## 业务代码边界
 
 本构建方案只负责临时生成 Android 平台工程、修补 Manifest 并构建 APK。既有 `lib/` Dart 业务代码、坐标模型、WIL 资源处理、GUI、状态机和网络代码保持原样；本方案不要求修改或迁移这些业务代码。
+
+## GitHub Actions 工作流说明
+APK 构建工作流仅在下面场景触发：
+- push 到 `main` 分支
+- push 到 `build/current-batch-a-apk` 分支
+- 仓库内手动触发工作流（GitHub 网页端）
+
+拉取请求（PR）所在分支的推送，不会自动触发 APK 构建。
+本工具链路无法发起工作流手动触发。PR 自测请使用本地脚本 `scripts/build_android.sh`；如需 CI 产出 APK，将变更推送到 `build/current-batch-a-apk`。
