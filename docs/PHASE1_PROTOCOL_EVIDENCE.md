@@ -201,3 +201,40 @@ character-selection/start-play handler must still be located in the
 corresponding gateway/service source or verified against the exact server
 revision before implementing that transition. No response body or handler
 for message 103/525 is inferred here.
+
+
+## Character-selection message ownership check (pinned Delphi source)
+
+The client implementation in `GameOfMir/Client/ClMain.pas` sends
+`CM_SELCHR` with an encoded body of `LoginId/characterName`. The same
+client handles `SM_STARTPLAY` by decoding the body as
+`runServerAddress/runServerPort`, closing the current connection, and
+connecting to that RunGate endpoint.
+
+The inspected `GameOfMir/LoginSrv/LMain.pas` path is a gateway/account
+service, not the character-selection implementation:
+
+- `DecodeGateData` receives SelGate's `%A<socketIndex>/<payload>$`
+  forwarding records and appends the payload to the corresponding user
+  receive buffer.
+- `DecodeUserData` extracts the client's `#...!` frame and calls
+  `ProcessUserMsg`.
+- The complete `ProcessUserMsg` dispatch in this pinned file handles
+  `CM_SELECTSERVER`, `CM_PROTOCOL`, `CM_IDPASSWORD`,
+  `CM_ADDNEWUSER`, `CM_CHANGEPASSWORD`, `CM_UPDATEUSER`, and
+  `CM_GETBACKPASSWORD`. It has no `CM_SELCHR` branch.
+
+The inspected `GameOfMir/M2Server/UsrEngn.pas` dispatch is only reached by
+RunGate after a certified `PlayObject` exists; it handles gameplay messages,
+not the pre-game character-selection request. The pinned RunGate source
+routes pre-`PlayObject` payloads to `DoClientCertification`, which expects
+the separate `**account/character/session/version/flag` certification
+string. This does not explain the client's preceding `CM_SELCHR` /
+`SM_STARTPLAY` exchange.
+
+Accordingly, the character-selection/start-play exchange remains unresolved
+in this source snapshot. No message ID, alternate service, or server-side
+response construction is inferred. Phase 1 implementation must remain
+blocked from claiming a Delphi-compatible enter-game handshake until this
+handler is found or the project explicitly defines and approves a separate
+gateway abstraction with a documented mapping.
