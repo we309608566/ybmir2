@@ -18,8 +18,8 @@ import java.io.FileOutputStream
 
 /**
  * Android host preflight and in-process MarfaGo server bootstrap.
- * Game rendering stays disabled until the verified client protocol and
- * resource/control pipeline are connected.
+ * The Ebitengine bootstrap view is attached after startup; game content stays
+ * on its explicit bootstrap screen until verified resources and protocol scenes are ported.
  */
 class MainActivity : Activity() {
     private val resourceRoot = File("/storage/emulated/0/mir2")
