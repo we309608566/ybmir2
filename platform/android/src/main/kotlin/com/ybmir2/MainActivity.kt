@@ -141,7 +141,7 @@ class MainActivity : Activity() {
                 } else if (connectError.isNotEmpty()) {
                     showStatus("本地服务端已启动，但客户端连接失败\n$connectError")
                 } else if (resourceError.isNotEmpty()) {
-                    showStatus("原版登录素材加载失败\\n$resourceError")
+                    showStatus("原版登录素材加载失败\n$resourceError")
                 } else {
                     serverStarted = true
                     try {
