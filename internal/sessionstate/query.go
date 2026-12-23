@@ -1,3 +1,9 @@
+package sessionstate
+
+import (
+	"time"
+)
+
 // BeginCharacterQuery applies the upstream CMQueryChr sequence atomically.
 //
 // On the first query (queried=false), the upstream handler seeds the shared
@@ -30,4 +36,3 @@ func (s *Store) BeginCharacterQuery(sessionID int64, now time.Time) bool {
 func (s *Store) CompleteCharacterQuery(sessionID int64) {
 	s.SetCharacterQueried(sessionID, true)
 }
-
