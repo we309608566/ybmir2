@@ -167,7 +167,7 @@ func TestCharacterCreationDialogMatchesPinnedDelphiAnchors(t *testing.T) {
 		{"job-warrior",74,48,157}, {"job-wizard",75,93,157}, {"job-taoist",76,138,157},
 		{"sex-male",77,93,231}, {"sex-female",78,138,231},
 		{"hair-previous",79,76,308}, {"hair-next",80,170,308},
-		{"confirm",62,101,359},
+		{"confirm",62,101,359}, {"close",64,247,30},
 	}
 	if len(dialog.Buttons) != len(want) { t.Fatalf("buttons = %d, want %d", len(dialog.Buttons), len(want)) }
 	for i, expected := range want {
