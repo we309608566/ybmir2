@@ -130,16 +130,26 @@ jobs:
 
       # 仅在 APK 成功生成后发布正式版本。
       - name: Publish APK to GitHub Release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase2/map-parser-20261223'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          VERSION="$(awk '/^version:/ { split($2, a, "+"); print a[1] }' pubspec.yaml)"
-          TAG="v${VERSION}"
-          gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" \
-              --title "ybmir2 ${TAG}" \
-              --notes "Android APK build for ybmir2 ${TAG}. Built from commit ${GITHUB_SHA}."
+          if [ "$GITHUB_REF" = "refs/heads/phase2/map-parser-20261223" ]; then
+            TAG="phase2.1-map-parser-${GITHUB_SHA::7}"
+            gh release create "$TAG" build/app/outputs/flutter-apk/app-release.apk \
+              --repo "$GH_REPO" \
+              --target "$GITHUB_SHA" \
+              --title "YBMir2 Phase 2.1 Map Parser Diagnostic ${GITHUB_SHA::7}" \
+              --notes "Flutter Android diagnostic APK. Source commit: ${GITHUB_SHA}. Map format pinned to pyq0109/mirgo internal/mapformat/map.go at 8443cfb14520d1a66b22393644a290c6ef7a3a7e. Synthetic parser tests are included; real-device 0.map validation remains pending."
+          else
+            VERSION="$(awk '/^version:/ { split($2, a, "+"); print a[1] }' pubspec.yaml)"
+            TAG="v${VERSION}"
+            gh release view "$TAG" >/dev/null 2>&1 || \
+              gh release create "$TAG" \
+                --target "$GITHUB_SHA" \
+                --title "ybmir2 ${TAG}" \
+                --notes "Android APK build for ybmir2 ${TAG}. Built from commit ${GITHUB_SHA}."
+          fi
           gh release upload "$TAG" build/app/outputs/flutter-apk/app-release.apk \
             --clobber
