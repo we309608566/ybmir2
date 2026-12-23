@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	wire "github.com/we309608566/ybmir2/third_party/marfago/clientprotocol"
+	wire "github.com/guozi9999/marfago/clientprotocol"
 )
 
 func TestParseServerList(t *testing.T) {
