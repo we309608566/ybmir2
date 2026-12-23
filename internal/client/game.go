@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math/rand"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,6 +40,11 @@ type Game struct {
 	activeTouch    ebiten.TouchID
 	hasActiveTouch bool
 	selectedCharacter string
+	characterCreationPending bool
+	characterCreationSlot int
+	characterCreationName string
+	characterCreationJob int
+	characterCreationSex int
 	account            string
 	password           string
 	pendingHostAction  string
@@ -90,7 +96,11 @@ func (g *Game) Update() error {
 	case clientflow.StateServerSelection:
 		g.updateServerSelectionTouch(controller, assets)
 	case clientflow.StateCharacterSelection:
-		g.updateCharacterSelectionTouch(controller, assets)
+		if g.characterCreationPending {
+			g.updateCharacterCreationTouch(controller, assets)
+		} else {
+			g.updateCharacterSelectionTouch(controller, assets)
+		}
 	default:
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
@@ -200,6 +210,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			}
 		case clientflow.StateCharacterSelection:
 			if g.drawCharacterSelectionScene(screen, assets) {
+				if g.characterCreationPending { g.drawCharacterCreationDialog(screen, assets) }
 				return
 			}
 		case clientflow.StateConnected, clientflow.StateAuthenticating, clientflow.StateFailed:
@@ -398,6 +409,8 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 			if slots[0].Valid { g.selectedCharacter = slots[0].Name }
 		case "select-right":
 			if slots[1].Valid { g.selectedCharacter = slots[1].Name }
+		case "new-character":
+			g.beginCharacterCreation(controller)
 		case "start":
 			name := g.selectedCharacter
 			if name == "" {
@@ -406,6 +419,113 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 			if name != "" { _ = controller.SelectCharacter(name) }
 		}
 	}
+}
+
+func (g *Game) beginCharacterCreation(controller *clientflow.Controller) {
+	if controller == nil || controller.State() != clientflow.StateCharacterSelection { return }
+	slots := controller.Characters()
+	slot := -1
+	for i := range slots {
+		if !slots[i].Valid { slot = i; break }
+	}
+	if slot < 0 { return }
+	g.characterCreationPending = true
+	g.characterCreationSlot = slot
+	g.characterCreationName = ""
+	g.characterCreationJob = 0 // IntroScn.MakeNewChar clears TUserCharacterInfo.
+	g.characterCreationSex = 0
+	g.setHostAction("edit-character-name")
+}
+
+func (g *Game) characterCreationOrigin(assets *gameassets.LoginSceneAssets) (int, int, bool) {
+	frame, ok := assets.Frame(string(loginui.CharacterCreationDialog.Background.Library), loginui.CharacterCreationDialog.Background.Index)
+	if !ok || frame.Image == nil { return 0, 0, false }
+	x := 420
+	if g.characterCreationSlot == 1 { x = 70 }
+	return x, 15, true
+}
+
+func (g *Game) drawCharacterCreationDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
+	x, y, ok := g.characterCreationOrigin(assets)
+	if !ok { return }
+	dialog := loginui.CharacterCreationDialog
+	if !g.drawSourceFrame(screen, assets, string(dialog.Background.Library), dialog.Background.Index, x, y) { return }
+	for _, button := range dialog.Buttons {
+		_ = g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
+			x+button.Anchor.X, y+button.Anchor.Y)
+	}
+	// The original edit control is an opaque black 137×16 field. Text entry is
+	// handled by Android's native IME; a source-compatible game font is still
+	// required before drawing the entered glyphs into this field.
+	field := image.Rect(x+dialog.NameFieldAnchor.X, y+dialog.NameFieldAnchor.Y,
+		x+dialog.NameFieldAnchor.X+dialog.NameFieldWidth, y+dialog.NameFieldAnchor.Y+dialog.NameFieldHeight)
+	screen.Fill(color.Black)
+	_ = field
+}
+
+func (g *Game) updateCharacterCreationTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil || !g.characterCreationPending {
+		g.pointerCapture.Cancel(); g.hasActiveTouch = false; return
+	}
+	x, y, ok := g.characterCreationOrigin(assets)
+	if !ok { return }
+	targets := make([]loginui.HitTarget, 0, len(loginui.CharacterCreationDialog.Buttons)+1)
+	for _, button := range loginui.CharacterCreationDialog.Buttons {
+		frame, exists := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !exists || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{Name: button.Name, Frame: frame.Image,
+			Origin: image.Pt(x+button.Anchor.X, y+button.Anchor.Y)})
+	}
+	field := loginui.CharacterCreationDialog
+	targets = append(targets, loginui.HitTarget{
+		Name: "character-name",
+		Frame: opaqueRect{rect: image.Rect(0, 0, field.NameFieldWidth, field.NameFieldHeight)},
+		Origin: image.Pt(x+field.NameFieldAnchor.X, y+field.NameFieldAnchor.Y),
+	})
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch { break }
+		px, py := ebiten.TouchPosition(id)
+		g.pointerCapture.Begin(targets, image.Pt(px, py))
+		g.activeTouch, g.hasActiveTouch = id, true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch { continue }
+		px, py := inpututil.TouchPositionInPreviousTick(id)
+		activated := g.pointerCapture.End(targets, image.Pt(px, py))
+		g.hasActiveTouch = false
+		switch activated {
+		case "character-name":
+			g.setHostAction("edit-character-name")
+		case "job-warrior": g.characterCreationJob = 0
+		case "job-wizard": g.characterCreationJob = 1
+		case "job-taoist": g.characterCreationJob = 2
+		case "sex-male": g.characterCreationSex = 0
+		case "sex-female": g.characterCreationSex = 1
+		case "close":
+			g.characterCreationPending = false
+			g.characterCreationName = ""
+		case "confirm":
+			g.mu.RLock()
+			name := strings.TrimSpace(g.characterCreationName)
+			job, sex := g.characterCreationJob, g.characterCreationSex
+			g.mu.RUnlock()
+			if name == "" { g.setHostAction("edit-character-name"); break }
+			hair := strconv.Itoa(rand.Intn(5)+1) // IntroScn.SelChrNewOk uses 1 + Random(5).
+			if err := controller.CreateCharacter(name, hair, strconv.Itoa(job), strconv.Itoa(sex)); err == nil {
+				g.characterCreationPending = false
+				g.characterCreationName = ""
+			}
+		}
+	}
+}
+
+// SetCharacterName receives the name entered through Android's native IME.
+func (g *Game) SetCharacterName(value string) {
+	g.mu.Lock()
+	g.characterCreationName = strings.TrimSpace(value)
+	g.mu.Unlock()
 }
 
 func characterSelectionHitTargets(assets *gameassets.LoginSceneAssets) []loginui.HitTarget {
