@@ -21,6 +21,41 @@ func AntiBlendPaletteIndex(source, destination byte, palette [256]color.RGBA) by
 	return lookupAntiPalette(palette)[source][destination]
 }
 
+// AntiBlendIndexedFrame applies Delphi DrawBlendEx mode 1 to an indexed source
+// frame over a destination index buffer. Both buffers must use source.Palette.
+// Destination pixels outside the clipped source rectangle remain unchanged.
+// This CPU-side primitive lets the renderer maintain an indexed scene mirror;
+// it does not read pixels back from an Ebitengine GPU image.
+func AntiBlendIndexedFrame(destination []byte, destinationWidth, destinationHeight int, source *SceneFrame, x, y int) bool {
+	if source == nil || destinationWidth <= 0 || destinationHeight <= 0 ||
+		source.Width <= 0 || source.Height <= 0 ||
+		len(destination) != destinationWidth*destinationHeight ||
+		len(source.Indices) != source.Width*source.Height {
+		return false
+	}
+
+	left, top := maxInt(0, -x), maxInt(0, -y)
+	right, bottom := minInt(source.Width, destinationWidth-x), minInt(source.Height, destinationHeight-y)
+	if left >= right || top >= bottom {
+		return true
+	}
+
+	lookup := lookupAntiPalette(source.Palette)
+	for sy := top; sy < bottom; sy++ {
+		sourceOffset := sy * source.Width
+		destinationOffset := (y+sy)*destinationWidth + x
+		for sx := left; sx < right; sx++ {
+			sourceIndex := source.Indices[sourceOffset+sx]
+			if sourceIndex == 0 {
+				continue
+			}
+			destinationIndex := destination[destinationOffset+sx]
+			destination[destinationOffset+sx] = lookup[sourceIndex][destinationIndex]
+		}
+	}
+	return true
+}
+
 func lookupAntiPalette(palette [256]color.RGBA) *antiPaletteLookup {
 	if cached, ok := antiPaletteCache.Load(palette); ok {
 		return cached.(*antiPaletteLookup)
@@ -56,4 +91,14 @@ func lookupAntiPalette(palette [256]color.RGBA) *antiPaletteLookup {
 func antiBlendChannel(source, destination uint8) int {
 	value := float64(source) + (255-float64(source))*float64(destination)/255
 	return clampPaletteChannel(int(math.RoundToEven(value)))
+}
+
+func maxInt(a, b int) int {
+	if a > b { return a }
+	return b
+}
+
+func minInt(a, b int) int {
+	if a < b { return a }
+	return b
 }
