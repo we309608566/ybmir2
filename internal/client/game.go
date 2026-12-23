@@ -484,19 +484,7 @@ func (g *Game) updateCharacterCreationTouch(controller *clientflow.Controller, a
 	}
 	x, y, ok := g.characterCreationOrigin(assets)
 	if !ok { return }
-	targets := make([]loginui.HitTarget, 0, len(loginui.CharacterCreationDialog.Buttons)+1)
-	for _, button := range loginui.CharacterCreationDialog.Buttons {
-		frame, exists := assets.Frame(string(button.Frame.Library), button.Frame.Index)
-		if !exists || frame.Image == nil { continue }
-		targets = append(targets, loginui.HitTarget{Name: button.Name, Frame: frame.Image,
-			Origin: image.Pt(x+button.Anchor.X, y+button.Anchor.Y)})
-	}
-	field := loginui.CharacterCreationDialog
-	targets = append(targets, loginui.HitTarget{
-		Name: "character-name",
-		Frame: opaqueRect{rect: image.Rect(0, 0, field.NameFieldWidth, field.NameFieldHeight)},
-		Origin: image.Pt(x+field.NameFieldAnchor.X, y+field.NameFieldAnchor.Y),
-	})
+	targets := characterCreationHitTargets(assets, x, y)
 	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
 	for _, id := range g.pressedTouches {
 		if g.hasActiveTouch { break }
@@ -534,6 +522,25 @@ func (g *Game) updateCharacterCreationTouch(controller *clientflow.Controller, a
 			}
 		}
 	}
+}
+
+func characterCreationHitTargets(assets *gameassets.LoginSceneAssets, x, y int) []loginui.HitTarget {
+	dialog := loginui.CharacterCreationDialog
+	targets := make([]loginui.HitTarget, 0, len(dialog.Buttons)+1)
+	for _, button := range dialog.Buttons {
+		frame, exists := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !exists || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{
+			Name: button.Name, Frame: frame.Image,
+			Origin: image.Pt(x+button.Anchor.X, y+button.Anchor.Y),
+		})
+	}
+	targets = append(targets, loginui.HitTarget{
+		Name: "character-name",
+		Frame: opaqueRect{rect: image.Rect(0, 0, dialog.NameFieldWidth, dialog.NameFieldHeight)},
+		Origin: image.Pt(x+dialog.NameFieldAnchor.X, y+dialog.NameFieldAnchor.Y),
+	})
+	return targets
 }
 
 // SetCharacterName receives the name entered through Android's native IME.
