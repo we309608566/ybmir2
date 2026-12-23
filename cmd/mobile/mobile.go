@@ -1,21 +1,60 @@
-// Package mobile exposes the Ebitengine game to the Android Kotlin host.
-// The host must start the local Go game server first, then call StartGame and
-// attach the generated com.ybmir2.mobile.EbitenView. The server binding is added
-// with extraction. ebitenmobile bind must target this package, not the desktop
-// game entry point.
+// Package mobile exposes the Ebitengine game and the embedded MarfaGo
+// server to the Android Kotlin host.
 package mobile
 
 import (
+	"context"
 	"sync"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2/mobile"
 	"github.com/we309608566/ybmir2/internal/client"
+	"github.com/we309608566/ybmir2/internal/marfago"
 )
 
-var startOnce sync.Once
+var (
+	startOnce sync.Once
+	serverMu  sync.Mutex
+	localServer *marfago.LocalServer
+)
 
-// StartGame registers the Ebitengine game. Call this only after the local
-// server has successfully started in the same Android application runtime.
+// StartLocalServer starts MarfaGo in this Android application process. An
+// empty result means the server listener is ready; a non-empty result is the
+// startup error to display in the Activity.
+func StartLocalServer(resourceRoot string) string {
+	serverMu.Lock()
+	defer serverMu.Unlock()
+	if localServer != nil {
+		return ""
+	}
+	s := marfago.NewAndroidResourceServer(resourceRoot)
+	if err := s.Start(context.Background()); err != nil {
+		return err.Error()
+	}
+	localServer = s
+	return ""
+}
+
+// StopLocalServer gracefully stops the embedded server and persists its
+// upstream state. An empty result means shutdown completed successfully.
+func StopLocalServer() string {
+	serverMu.Lock()
+	s := localServer
+	localServer = nil
+	serverMu.Unlock()
+	if s == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := s.Shutdown(ctx); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// StartGame registers the Ebitengine game. Call this only after local server
+// readiness and after the client protocol/rendering integration is complete.
 func StartGame() {
 	startOnce.Do(func() {
 		mobile.SetGame(client.NewGame())
