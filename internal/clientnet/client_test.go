@@ -15,7 +15,7 @@ func TestSendLoginUsesDelphiMessageAndSequencedFrame(t *testing.T) {
 	client := New(clientConn)
 	defer client.Close()
 
-	if err := client.SendLogin("hero", "secret"); err != nil {
+	if err := client.SendLogin("HeRo", "secret"); err != nil {
 		t.Fatal(err)
 	}
 	_ = serverConn.SetReadDeadline(time.Now().Add(time.Second))
