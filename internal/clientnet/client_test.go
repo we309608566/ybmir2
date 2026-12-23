@@ -89,3 +89,46 @@ func TestReceiveServerMessageAndEchoKeepalive(t *testing.T) {
 		t.Fatalf("keepalive ack=%q, want '*'", ack[0])
 	}
 }
+
+
+func TestSendSelectServerAndRawRunLoginFrames(t *testing.T) {
+	serverConn, clientConn := net.Pipe()
+	defer serverConn.Close()
+	client := New(clientConn)
+	defer client.Close()
+	_ = serverConn.SetReadDeadline(time.Now().Add(time.Second))
+
+	if err := client.SendSelectServer("Main"); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 1024)
+	n, err := serverConn.Read(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scanner wire.FrameScanner
+	payloads, overflow := scanner.Feed(buf[:n], true, nil)
+	if overflow || len(payloads) != 1 {
+		t.Fatalf("server-select frame parse failed: %d, %v", len(payloads), overflow)
+	}
+	payload := payloads[0]
+	msg := wire.DecodeMessage(payload[:wire.DefBlockSize])
+	if msg.Ident != wire.CMSelectServer || wire.DecodeString(payload[wire.DefBlockSize:]) != "Main" {
+		t.Fatalf("unexpected server-select payload: %+v %q", msg, wire.DecodeString(payload[wire.DefBlockSize:]))
+	}
+
+	if err := client.SendRunLogin("HERO", "Warrior", 123, 456, 789); err != nil {
+		t.Fatal(err)
+	}
+	n, err = serverConn.Read(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payloads, overflow = scanner.Feed(buf[:n], true, nil)
+	if overflow || len(payloads) != 1 {
+		t.Fatalf("runlogin frame parse failed: %d, %v", len(payloads), overflow)
+	}
+	if raw := wire.DecodeString(payloads[0]); raw != "**hero/Warrior/123/456/789" {
+		t.Fatalf("runlogin payload=%q", raw)
+	}
+}
