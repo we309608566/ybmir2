@@ -276,6 +276,8 @@ func InspectGameResources(resourceRoot string) string {
 
 // LoadLoginSceneResources decodes the exact Delphi-referenced login, server,
 // and character-selection frames from the selected Data/ directory. It returns
+// JSON suitable for the Android diagnostics panel and keeps decoded pixels attached
+// to the Ebitengine game when it has already started. It returns
 // frame dimensions and WIL hotspots as JSON; it does not claim that rendering
 // or touch hit-testing has been accepted.
 func LoadLoginSceneResources(resourceRoot string) string {
