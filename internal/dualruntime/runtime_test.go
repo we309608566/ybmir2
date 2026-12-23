@@ -149,3 +149,19 @@ func TestRuntimeCleansUpAfterPartialServerStartFailure(t *testing.T) {
 		t.Fatalf("events = %v, want %v", events, want)
 	}
 }
+
+func TestRuntimeDoesNotStartComponentsWhenContextIsAlreadyCanceled(t *testing.T) {
+	var events []string
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r := Runtime{
+		Server: fakeServer{events: &events},
+		Client: fakeClient{events: &events},
+	}
+	if err := r.Run(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run() error = %v, want context.Canceled", err)
+	}
+	if len(events) != 0 {
+		t.Fatalf("components were invoked with canceled context: %v", events)
+	}
+}
