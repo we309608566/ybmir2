@@ -53,6 +53,7 @@ type Game struct {
 	loginAssets *gameassets.LoginSceneAssets
 	sceneText   *sceneTextRenderer
 	textures    map[gameassets.FrameKey]*ebiten.Image
+	darkTextures map[darkTextureKey]*ebiten.Image
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -75,6 +76,7 @@ type Game struct {
 func NewGame() *Game {
 	return &Game{
 		textures: make(map[gameassets.FrameKey]*ebiten.Image),
+		darkTextures: make(map[darkTextureKey]*ebiten.Image),
 		sceneText: newSceneTextRenderer(),
 		pressedTouches: make([]ebiten.TouchID, 0, 4),
 		releasedTouches: make([]ebiten.TouchID, 0, 4),
@@ -473,7 +475,7 @@ func (g *Game) updateCharacterVisuals(slots [2]clientflow.CharacterSlot, now tim
 		for i := range g.characterVisuals { g.characterVisuals[i].selected = i == selected }
 		if selected >= 0 {
 			v := &g.characterVisuals[selected]
-			if v.freezeState { v.unfreezing = true; v.aniIndex = 0; v.effIndex = 0; v.lastFrame, v.lastEffect = now, now }
+			if v.freezeState { v.unfreezing = true; v.aniIndex = 0; v.effIndex = 0; v.darkLevel = 30; v.lastFrame, v.lastEffect, v.lastDark = now, now, now } else if v.selected { v.darkLevel = 30; v.lastDark = now }
 			g.selectedCharacter = v.name
 		}
 		g.characterVisualsSynced = true
@@ -501,7 +503,7 @@ func (g *Game) selectCharacterVisual(index int, name string, now time.Time) {
 	v := &g.characterVisuals[index]
 	v.name, v.valid = name, true
 	v.unfreezing, v.freezing = true, false
-	v.aniIndex, v.effIndex, v.darkLevel = 0, 0, 0
+	v.aniIndex, v.effIndex, v.darkLevel = 0, 0, 30
 	v.lastFrame, v.lastEffect, v.lastDark = now, now, now
 	g.selectedCharacter = name
 }
@@ -740,7 +742,20 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 		case visual.freezing: frame = base + 12 - visual.aniIndex - 1
 		case !visual.freezeState: frame = 40 + slot.Job*40 + visual.aniIndex + slot.Sex*120; x, y = fx, fy
 		}
-		if frame >= 0 { _ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y) }
+		if frame >= 0 {
+			if !visual.unfreezing && !visual.freezing && !visual.freezeState && visual.darkLevel > 0 {
+				darkLevel := 30 - visual.darkLevel
+				if darkLevel > 0 {
+					if !g.drawDarkSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y, darkLevel) {
+						_ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y)
+					}
+				} else {
+					_ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y)
+				}
+			} else {
+				_ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y)
+			}
+		}
 		if visual.unfreezing && visual.effIndex < 14 { _ = g.drawAntiBlendSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey) }
 	}
 }
@@ -783,6 +798,32 @@ func (g *Game) drawSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSce
 	if !ok {
 		return false
 	}
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(float64(x), float64(y))
+	screen.DrawImage(texture, op)
+	return true
+}
+
+
+type darkTextureKey struct {
+	frame gameassets.FrameKey
+	level int
+}
+
+func (g *Game) drawDarkSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, library string, index, x, y, level int) bool {
+	frame, ok := assets.Frame(library, index)
+	if !ok || frame.Image == nil { return false }
+	key := darkTextureKey{frame: gameassets.FrameKey{Library: library, Index: index}, level: level}
+	g.mu.Lock()
+	if g.darkTextures == nil { g.darkTextures = make(map[darkTextureKey]*ebiten.Image) }
+	texture := g.darkTextures[key]
+	if texture == nil {
+		dark, valid := gameassets.DarkenFrame(frame, level)
+		if !valid { g.mu.Unlock(); return false }
+		texture = ebiten.NewImageFromImage(dark)
+		g.darkTextures[key] = texture
+	}
+	g.mu.Unlock()
 	op := &ebiten.DrawImageOptions{}
 	op.GeoM.Translate(float64(x), float64(y))
 	screen.DrawImage(texture, op)

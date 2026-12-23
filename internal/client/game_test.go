@@ -245,3 +245,19 @@ func TestCharacterCreationHitTargetsUseDecodedFramesAndDialogAnchors(t *testing.
 		t.Fatal("name field exceeded Delphi 137x16 dimensions")
 	}
 }
+
+func TestSelectingCharacterStartsDelphiDarkFadeAt30(t *testing.T) {
+	game := NewGame()
+	now := time.Unix(500, 0)
+	game.characterVisuals[0] = characterVisualState{name: "Warrior", valid: true, selected: false, freezeState: false}
+	game.selectCharacterVisual(0, "Warrior", now)
+	if got := game.characterVisuals[0].darkLevel; got != 30 {
+		t.Fatalf("Delphi DarkLevel after SelectChr = %d, want 30", got)
+	}
+	game.updateCharacterVisuals([2]clientflow.CharacterSlot{
+		{Name: "Warrior", Valid: true},
+	}, now.Add(26*time.Millisecond))
+	if got := game.characterVisuals[0].darkLevel; got != 29 {
+		t.Fatalf("Delphi DarkLevel after >25ms = %d, want 29", got)
+	}
+}

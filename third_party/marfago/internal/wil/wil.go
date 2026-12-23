@@ -43,6 +43,7 @@ type Image struct {
 	HotX   int16
 	HotY   int16
 	RGBA   *image.RGBA
+	Indices []byte // Original 8-bit palette indices; nil for true-colour resources.
 
 	cachedBytes int64 // 入账时的像素字节数；RGBA 被释放后置 0
 }
@@ -240,7 +241,7 @@ func (wf *File) GetImage(idx int) *Image {
 
 	img := wf.decodeImage(idx)
 	if img.RGBA != nil {
-		img.cachedBytes = int64(len(img.RGBA.Pix))
+		img.cachedBytes = int64(len(img.RGBA.Pix) + len(img.Indices))
 	}
 	wf.Images[idx] = img
 	wf.lruElem[idx] = wf.lruList.PushFront(idx)
@@ -297,6 +298,7 @@ func (wf *File) ReleasePixels(idx int) {
 		return
 	}
 	img.RGBA = nil
+	img.Indices = nil
 	if img.cachedBytes > 0 {
 		cacheMu.Lock()
 		cacheUsed -= img.cachedBytes
@@ -339,6 +341,7 @@ func (wf *File) decodeImage(idx int) *Image {
 	}
 
 	rgba := image.NewRGBA(image.Rect(0, 0, w, h))
+	var indices []byte
 
 	if wf.colorCount > 256 {
 		rowBytes := widthBytes(w, 16)
@@ -363,6 +366,7 @@ func (wf *File) decodeImage(idx int) *Image {
 			}
 		}
 	} else {
+		indices = make([]byte, w*h)
 		rowBytes := widthBytes(w, 8)
 		if w == 1 && h == 1 {
 			// ChrSel 等资源的单像素占位图只有一个索引字节，无行填充。
@@ -378,6 +382,7 @@ func (wf *File) decodeImage(idx int) *Image {
 			rowOff := y * rowBytes
 			for x := range w {
 				pidx := raw[rowOff+x]
+				indices[y*w+x] = pidx
 				off := (y*w + x) * 4
 				c := wf.Palette[pidx]
 				rgba.Pix[off+0] = c.R
@@ -396,6 +401,14 @@ func (wf *File) decodeImage(idx int) *Image {
 		copy(tmp, top)
 		copy(top, bot)
 		copy(bot, tmp)
+		if indices != nil {
+			topIndex := indices[r*w : (r+1)*w]
+			botIndex := indices[(h-1-r)*w : (h-r)*w]
+			indexTmp := make([]byte, w)
+			copy(indexTmp, topIndex)
+			copy(topIndex, botIndex)
+			copy(botIndex, indexTmp)
+		}
 	}
 
 	return &Image{
@@ -404,6 +417,7 @@ func (wf *File) decodeImage(idx int) *Image {
 		HotX:   info.HotX,
 		HotY:   info.HotY,
 		RGBA:   rgba,
+		Indices: indices,
 	}
 }
 

@@ -3,6 +3,7 @@ package gameassets
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"path/filepath"
 	"sort"
 
@@ -25,6 +26,8 @@ type SceneFrame struct {
 	HotX   int16  `json:"hotX"`
 	HotY   int16  `json:"hotY"`
 	Image  *image.RGBA `json:"-"`
+	Palette [256]color.RGBA `json:"-"`
+	Indices []byte `json:"-"`
 }
 
 // LoginSceneAssets contains only frames referenced by the pinned Delphi
@@ -112,6 +115,8 @@ func LoadLoginScene(root string) (*LoginSceneAssets, error) {
 				Width: decoded.Width, Height: decoded.Height,
 				HotX: decoded.HotX, HotY: decoded.HotY,
 				Image: decoded.RGBA,
+				Palette: file.Palette,
+				Indices: decoded.Indices,
 			})
 		}
 		file.Close()
