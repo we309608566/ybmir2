@@ -29,14 +29,38 @@ jobs:
   android-aar:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out ybmir2
         uses: actions/checkout@v4
+
+      - name: Check out pinned Delphi server configuration source
+        uses: actions/checkout@v4
+        with:
+          repository: cjlaaa/Mir2-GeeM2
+          ref: 26b2881ae2e8aca0aac0ab58acbfca9c39dbfc9c
+          path: build/server-config-source
+
+      - name: Check out pinned server config converter
+        uses: actions/checkout@v4
+        with:
+          repository: pyq0109/mirgo
+          ref: 8443cfb14520d1a66b22393644a290c6ef7a3a7e
+          path: build/server-config-converter
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version: "1.26.x"
           cache: true
+
+      - name: Convert pinned server configuration into APK assets
+        working-directory: build/server-config-converter
+        run: |
+          mkdir -p ../../app/src/main/assets
+          go run ./cmd/serverconfig -input ../server-config-source -output ../../app/src/main/assets/serverconfig -v
+          test -s ../../app/src/main/assets/serverconfig/server.jsonc
+          test -d ../../app/src/main/assets/serverconfig/maps
+          echo "Bundled MarfaGo config files:"
+          find ../../app/src/main/assets/serverconfig -type f | wc -l
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -89,8 +113,6 @@ jobs:
       - name: Verify generated Android view and native ABIs
         run: |
           unzip -l build/ybmir2.aar > build/aar-contents.txt
-          # AAR stores generated Java classes inside classes.jar, not at the
-          # archive root. Extract it before checking the EbitenView class.
           unzip -p build/ybmir2.aar classes.jar > build/classes.jar
           jar tf build/classes.jar > build/classes-contents.txt
           grep -Fx 'com/ybmir2/mobile/EbitenView.class' build/classes-contents.txt
