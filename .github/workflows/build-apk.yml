@@ -124,9 +124,15 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$AAPT"
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > /tmp/ybmir2-apk-manifest.txt
-          grep -q 'android:screenOrientation(0x0101001e)=\(landscape\|0x00000006\)' /tmp/ybmir2-apk-manifest.txt
-          grep -q 'android.permission.MANAGE_EXTERNAL_STORAGE' /tmp/ybmir2-apk-manifest.txt
-          grep -q 'android.permission.READ_EXTERNAL_STORAGE' /tmp/ybmir2-apk-manifest.txt
+          "$AAPT" dump permissions "$APK" > /tmp/ybmir2-apk-permissions.txt
+          echo "APK manifest attributes:"
+          grep -E 'screenOrientation|flutterEmbedding' /tmp/ybmir2-apk-manifest.txt || true
+          echo "APK declared permissions:"
+          cat /tmp/ybmir2-apk-permissions.txt
+          grep -q 'flutterEmbedding' /tmp/ybmir2-apk-manifest.txt
+          grep -Eq 'screenOrientation.*(landscape|0x00000006|0x6)' /tmp/ybmir2-apk-manifest.txt
+          grep -q 'android.permission.MANAGE_EXTERNAL_STORAGE' /tmp/ybmir2-apk-permissions.txt
+          grep -q 'android.permission.READ_EXTERNAL_STORAGE' /tmp/ybmir2-apk-permissions.txt
           echo "Built APK manifest validation passed."
       - uses: actions/upload-artifact@v4
         with:
