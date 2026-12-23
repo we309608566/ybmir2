@@ -39,6 +39,7 @@ type Game struct {
 	activeTouch    ebiten.TouchID
 	hasActiveTouch bool
 	selectedCharacter string
+	pendingHostAction string
 	pressedTouches []ebiten.TouchID
 	releasedTouches []ebiten.TouchID
 }
@@ -125,6 +126,11 @@ func (g *Game) updateServerSelectionTouch(controller *clientflow.Controller, ass
 		targets := serverSelectionHitTargets(assets, servers)
 		activated := g.pointerCapture.End(targets, image.Pt(x, y))
 		g.hasActiveTouch = false
+		if activated == loginui.EnglishServerCloseButton.Name {
+			g.mu.Lock()
+			g.pendingHostAction = "finish-activity"
+			g.mu.Unlock()
+		}
 		if strings.HasPrefix(activated, "server-") {
 			index, err := strconv.Atoi(strings.TrimPrefix(activated, "server-"))
 			if err == nil && index >= 1 && index <= len(servers) && index <= len(loginui.EnglishServerButtons) {
@@ -401,4 +407,15 @@ func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
 		return LoginSceneWidth, LoginSceneHeight
 	}
 	return LogicalWidth, LogicalHeight
+}
+
+
+// ConsumeHostAction returns and clears a one-shot request for the Android host.
+// It is used for source-defined controls whose original action closes the form.
+func (g *Game) ConsumeHostAction() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	action := g.pendingHostAction
+	g.pendingHostAction = ""
+	return action
 }
