@@ -278,8 +278,9 @@ func InspectGameResources(resourceRoot string) string {
 // and character-selection frames from the selected Data/ directory. It returns
 // JSON suitable for the Android diagnostics panel and keeps decoded pixels attached
 // to the Ebitengine game when it has already started. It returns
-// frame dimensions and WIL hotspots as JSON; it does not claim that rendering
-// or touch hit-testing has been accepted.
+// frame dimensions and WIL hotspots as JSON and attaches decoded pixels to the
+// game. Source-verified login and character-selection art is rendered; touch
+// controls and pixel-accurate hit testing remain a separate implementation step.
 func LoadLoginSceneResources(resourceRoot string) string {
 	assets, err := gameassets.LoadLoginScene(resourceRoot)
 	if err != nil {
