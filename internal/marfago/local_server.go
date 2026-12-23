@@ -5,6 +5,7 @@ package marfago
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sync"
 
 	upstream "github.com/guozi9999/marfago/cmd/server"
@@ -19,7 +20,7 @@ type LocalServer struct {
 
 // New creates a server using the supplied MarfaGo config and map roots.
 func New(configDir, mapDir string) *LocalServer {
-	return &LocalServer{options: upstream.Options{ConfigDir: configDir, MapDir: mapDir}}
+	return &LocalServer{options: upstream.Options{ConfigDir: configDir, MapDir: mapDir, LoopbackOnly: true, ResolveRelativePaths: true}}
 }
 
 // Start waits for MarfaGo's listener and persistent storage to be ready.
@@ -47,4 +48,15 @@ func (s *LocalServer) Shutdown(ctx context.Context) error {
 		return nil
 	}
 	return rt.Close(ctx)
+}
+
+
+// NewAndroidResourceServer uses the fixed Android resource layout. Server
+// configuration/database assets stay under server/, and map files stay under
+// map/. The game listener is forced to loopback for the in-process client.
+func NewAndroidResourceServer(root string) *LocalServer {
+	if root == "" {
+		root = "/storage/emulated/0/mir2"
+	}
+	return New(filepath.Join(root, "server"), filepath.Join(root, "map"))
 }
