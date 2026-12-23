@@ -22,6 +22,22 @@ Source: `GameOfMir/MirClient/IntroScn.pas`.
 - Login password edit control: `Left = SCREENWIDTH div 2 - 50`, `Top = SCREENHEIGHT div 2 - 10`, `Width = 112`, `Height = 16`, `MaxLength = 10`, password mask `*`.
 - Both are ordinary Delphi `TEdit` children of `FrmMain`, initially hidden and shown/focused when the login scene first opens.
 
+## Confirmed dialog artwork and control anchors
+
+Source: `GameOfMir/MirClient/FState.pas`, `TFrmDlg.Initialize`.
+
+- Login dialog background: `WMainImages[60]`, centered using that frame's runtime width and height.
+- New-account button: `WMainImages[61]`, dialog-local anchor `(25, 207)` (the source applies the pressed-state +1 offset).
+- Login/submit button: `WMainImages[62]`, dialog-local anchor `(169, 163)`.
+- Change-password button: `WMainImages[53]`, dialog-local anchor `(130, 207)`.
+- Close button: `WMainImages[64]`, dialog-local anchor `(252, 28)`.
+- New-account dialog background: `WMainImages[63]`; submit button frame 62 at `(158, 416)`; cancel button frame 52 at `(446, 419)`; close frame 64 at `(587, 33)`.
+- Change-password dialog background: `WMainImages[50]`; confirm frame 81 at `(181, 253)`; cancel frame 52 at `(276, 252)`.
+- Server-selection dialog uses frame 160 in the non-English branch and frame 256 in the English branch. In the English branch the close control is frame 64 at `(245, 31)`; server entries use the second main-image library for frame 2 at `(65, 100)`, and main-image frame 79 at y positions 145, 190, 235, 280, and 325. The first entry library and localized branch are compile/runtime conditional and must be respected.
+- Character-selection button frames are 66–72; their anchors are relative to the centered 800×600 scene (see `TFrmDlg.Initialize` lines 921–953).
+
+These are source-authored anchors, not final hit rectangles. Each `SetImgIndex` binds a frame whose actual width/height and transparent-pixel hit area must be obtained from the matching on-device WIL/WIX files. The dialog window itself is centered using the selected frame's actual dimensions.
+
 Important: the 800×600 login scene geometry is distinct from the project's 800×445 gameplay object-surface baseline. Do not place login fields into an 800×445 canvas by assumption. The active runtime `SCREENWIDTH`/`SCREENHEIGHT` values and exact Android screen-to-800×600 transform still need verification.
 
 ## Confirmed login state and protocol actions
@@ -49,9 +65,9 @@ Therefore, a mobile port must preserve both the rectangular bounds and the origi
 
 ## Port blockers still requiring source/resource extraction
 
-- The actual `FrmDlg.DLogin`, `DNewAccount`, and `DChgPw` control declarations and their WIL library/frame bindings have not yet been extracted into the Android project.
-- The original `WMainImages` / `WChrSelImages` frame dimensions and pixels (including the login background/animation and login controls) must be read from the user's installed `/storage/emulated/0/mir2/Data/` resources and cross-checked against the Delphi references.
-- The source expressions above are not sufficient to invent button rectangles: `TDControl` width/height and real hit areas can be assigned at runtime from the WIL frame or callback.
+- The Delphi declarations and frame bindings for login, registration, password-change, server-selection, and character-selection controls are now extracted as source evidence, but they have not yet been ported into Android.
+- The original `WMainImages`, `WMain2Images`, and `WChrSelImages` frame dimensions and pixels must be read from the user's installed `/storage/emulated/0/mir2/Data/` resources and cross-checked against these source references.
+- The source-authored anchors are not sufficient to invent button rectangles: `TDControl` width/height are populated from the bound WIL frame, and precise hit results may also depend on a callback or transparent-pixel test.
 - The exact active `SCREENWIDTH`/`SCREENHEIGHT` runtime values and the screen-to-800×600 login-scene transform must be confirmed before implementing touch coordinates.
 
 ## Implementation rule
