@@ -88,7 +88,8 @@ func TestCharacterPreviewOriginsMatchDelphiPlayScene(t *testing.T) {
 		{1, 2, 1, [6]int{504, 105, 481, 85, 430, 60}},
 	}
 	for _, tc := range cases {
-		got := characterPreviewOrigins(tc.slot, tc.job, tc.sex)
+		bx, by, fx, fy, ex, ey := characterPreviewOrigins(tc.slot, tc.job, tc.sex)
+		got := [6]int{bx, by, fx, fy, ex, ey}
 		if got != tc.want {
 			t.Errorf("slot=%d job=%d sex=%d origins=%v, want %v", tc.slot, tc.job, tc.sex, got, tc.want)
 		}
