@@ -137,3 +137,28 @@ observable. Go core tests and vet passed for `ff2e628` in workflow run
 
 This is lifecycle orchestration only. It does not mean the MarfaGo runtime has
 been extracted or that the server is running inside the Android process.
+
+## Session-state extraction seam (2026-12-23)
+
+The upstream `cmd/server/ratelimit.go` contains three package-level mutable
+stores: per-message timestamps (`msgThrottles`), shared character-operation
+timestamps (`chrTicks`), and the `boChrQueryed` state
+(`chrQueryStates`). Disconnect handling calls `clearSessionThrottles`.
+These globals would be shared by every embedded server instance if the
+upstream package were simply hosted in-process.
+
+The migration branch now contains `internal/sessionstate.Store`, with one
+instance intended per server runtime. It preserves the observed behavior:
+message classes have independent intervals, character query/create/delete
+share one timestamp per session, query state is explicit, and disconnect
+cleanup removes only the selected session's entries. Time is supplied by the
+caller to make the boundary behavior deterministic in tests.
+
+Tests cover interval-boundary rejection, message-class separation, per-session
+separation, shared character-action throttling, disconnect cleanup, and
+isolation between two Store instances.
+
+This is an extracted state primitive only. It is not yet wired into MarfaGo's
+handlers, and no MarfaGo gameplay/server source has yet been imported into
+ybmir2. The next extraction must move the owning callbacks and handler
+dependencies together before replacing the upstream package globals.
