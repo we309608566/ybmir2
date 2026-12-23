@@ -120,6 +120,9 @@ class MapParser {
       }
     }
 
+    // MirGo parseCells：将原始 Tile 转换为资源库/帧索引信息。
+    final cellInfos = tiles.map(CellInfo.fromTile).toList(growable: false);
+
     // 输出前 3 个 row-major Tile，并同时标出坐标。
     for (var i = 0; i < tiles.length && i < 3; i++) {
       final tile = tiles[i];
@@ -169,6 +172,7 @@ class MapParser {
       detectedTileSize: stride,
       header: header,
       tiles: tiles,
+      cellInfos: cellInfos,
       objects: objects,
       logs: List<String>.unmodifiable(logs),
     );
@@ -182,6 +186,7 @@ class MapParseResult {
     required this.detectedTileSize,
     required this.header,
     required this.tiles,
+    required this.cellInfos,
     required this.objects,
     required this.logs,
   });
@@ -191,6 +196,7 @@ class MapParseResult {
   final int detectedTileSize;
   final MapHeader header;
   final List<Tile> tiles;
+  final List<CellInfo> cellInfos;
 
   /// 从 FrImg 推导的诊断引用，并非文件中的对象表。
   final List<MapObject> objects;
