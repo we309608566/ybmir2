@@ -3,6 +3,7 @@ package clientflow
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/we309608566/ybmir2/internal/clientnet"
@@ -57,6 +58,10 @@ func TestControllerLoginToGameEntry(t *testing.T) {
 	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, body)); err != nil { t.Fatal(err) }
 	if controller.State() != StateCharacterSelection { t.Fatalf("state = %s", controller.State()) }
 	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
+	if controller.State() != StateAwaitingRunGate { t.Fatalf("state = %s, want awaiting-run-gate", controller.State()) }
+	// A map packet before SM_STARTPLAY must not falsely mark the client in-game.
+	if err := controller.HandleEvent(event(wire.SMNewMap, 0, "0")); err != nil { t.Fatal(err) }
+	if controller.State() != StateAwaitingRunGate { t.Fatalf("premature map changed state to %s", controller.State()) }
 
 	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
 	if controller.State() != StateEnteringGame { t.Fatalf("state = %s", controller.State()) }
@@ -130,5 +135,25 @@ func TestControllerPollKeepsSocketErrorWhenEventStreamCloses(t *testing.T) {
 	}
 	if controller.LastError() == nil {
 		t.Fatal("expected the socket error to be retained")
+	}
+}
+
+func TestControllerRejectsMalformedRunGateHandoffWithoutRunLogin(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	if err := controller.Login("hero", "secret"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMPassOKSelectServer, 1, "Main/1/")); err != nil { t.Fatal(err) }
+	if err := controller.SelectServer("Main"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMSelectServerOK, 0, "127.0.0.1/7000/99/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, "Warrior/0/1/20/0/")); err != nil { t.Fatal(err) }
+	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
+	before := len(transport.calls)
+	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/not-a-port/")); err == nil {
+		t.Fatal("expected malformed run-gate handoff to fail")
+	}
+	if controller.State() != StateFailed { t.Fatalf("state = %s, want failed", controller.State()) }
+	for _, call := range transport.calls[before:] {
+		if strings.HasPrefix(call, "runlogin:") { t.Fatalf("runlogin sent after malformed handoff: %q", call) }
 	}
 }
