@@ -415,3 +415,40 @@ The transport is not yet a complete login flow: no credentials are sent from
 the Activity, server responses are not yet wired to login UI, and the original
 Delphi login assets/controls/WIL parser remain unfinished. The actual device
 resource tree/database is required to validate server startup and login.
+
+
+## Delphi gate reconnect and message-field compatibility fixes (2026-12-23)
+
+A deeper trace of the pinned Delphi LoginSrv/DBServer sources found an
+important cross-connection requirement:
+
+- `LoginSrv/LMain.pas:1245-1290` sends
+  `SM_PASSOK_SELECTSERVER` with `Series=ServerNameList.Count`; the server
+  list body consists of `name/status/` tuples.
+- `LoginSrv/LMain.pas:1385-1425` sends
+  `SM_SELECTSERVER_OK` with `Recog=SessionID` and body
+  `gateIP/gatePort/SessionID`.
+- `DBServer/UsrSoc.pas:600-635` validates the character query using
+  account + client IP + session ID, matching LoginSrv session state.
+- The Delphi client disconnects/reconnects between LoginSrv, DBServer and
+  game Gate; it does not preserve one TCP session across all three.
+
+The MarfaGo single-process server previously returned a zero server count,
+omitted the trailing slash, and returned a zero `Recog` for server selection.
+Those response fields are now aligned: one server, `Server/1/`, and the
+certification/session ID in `SM_SELECTSERVER_OK.Recog`. Character-list
+responses now set the Delphi `Tag=1` field.
+
+To support the Delphi reconnect pattern in a single embedded process, the
+per-runtime Store now keeps a handoff keyed by certification and validates
+account name and remote IP. The new connection's `CM_QUERYCHR` restores
+the authenticated account before the character list handler runs; the later
+raw `**loginID/character/cert/version/code` game-gate message restores the
+same identity before loading the character. Unit tests cover valid account/IP
+handoff, wrong account/IP/certification rejection, runtime isolation and
+revocation.
+
+The client transport now also builds `CM_SELECTSERVER` and the raw
+`**runlogin` frame. The client version and runlogin code are explicit
+arguments, not guessed constants. Go core CI passed after the protocol field
+and transport changes; Android AAR/APK verification remains separate.
