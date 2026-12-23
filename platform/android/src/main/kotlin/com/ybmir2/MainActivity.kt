@@ -12,7 +12,7 @@ import android.os.Environment
 import android.text.InputFilter
 import android.text.InputType
 import android.widget.EditText
-import androidx.appcompat.app.AlertDialog
+import android.app.AlertDialog
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
