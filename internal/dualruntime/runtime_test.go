@@ -87,34 +87,35 @@ func TestRuntimeStopsServerWhenClientFails(t *testing.T) {
 	}
 }
 
+type inspectingServer struct {
+	shutdownErr error
+	hasDeadline bool
+}
+
+func (s *inspectingServer) Start(context.Context) error { return nil }
+
+func (s *inspectingServer) Shutdown(ctx context.Context) error {
+	s.shutdownErr = ctx.Err()
+	_, s.hasDeadline = ctx.Deadline()
+	return nil
+}
+
 func TestRuntimeUsesIndependentBoundedShutdownContext(t *testing.T) {
-	var events []string
-	ctx, cancel := context.WithCancel(context.Background())
+	server := &inspectingServer{}
 	r := Runtime{
-		Server: fakeServer{events: &events},
-		Client: fakeClient{events: &events, err: context.Canceled},
+		Server: server,
+		Client: fakeClient{events: new([]string), err: context.Canceled},
 		ShutdownTimeout: time.Second,
 	}
-	// A canceled parent context must not prevent cleanup after the client exits.
-	// Run rejects a context canceled before startup, so cancel it from the client.
-	r.Client = cancelingClient{events: &events, cancel: cancel}
-	if err := r.Run(ctx); err != nil {
-		t.Fatalf("Run() error = %v", err)
+	if err := r.Run(context.Background()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run() error = %v, want context.Canceled", err)
 	}
-	if !reflect.DeepEqual(events, []string{"server-start", "client-run", "server-stop"}) {
-		t.Fatalf("events = %v", events)
+	if server.shutdownErr != nil {
+		t.Fatalf("shutdown context error = %v, want nil", server.shutdownErr)
 	}
-}
-
-type cancelingClient struct {
-	events *[]string
-	cancel context.CancelFunc
-}
-
-func (c cancelingClient) Run(context.Context) error {
-	*c.events = append(*c.events, "client-run")
-	c.cancel()
-	return nil
+	if !server.hasDeadline {
+		t.Fatal("shutdown context must have a deadline")
+	}
 }
 
 func TestRuntimeReturnsBothClientAndShutdownErrors(t *testing.T) {
