@@ -181,12 +181,43 @@ func (c *Controller) CreateCharacter(name, hair, job, sex string) error {
 	if strings.TrimSpace(name) == "" {
 		return errors.New("clientflow: character name is required")
 	}
+	// The pinned Delphi client has exactly two character slots. Do not send
+	// CM_NEWCHR when both server-reported slots are occupied.
+	hasFreeSlot := false
+	for _, slot := range c.characters {
+		if !slot.Valid {
+			hasFreeSlot = true
+			break
+		}
+	}
+	if !hasFreeSlot {
+		return errors.New("clientflow: account already has the maximum of two characters")
+	}
+	// Values mirror IntroScn.pas: hair is 1..5, job is 0..2, sex is 0..1.
+	if !oneOf(hair, "1", "2", "3", "4", "5") {
+		return fmt.Errorf("clientflow: invalid hair value %q", hair)
+	}
+	if !oneOf(job, "0", "1", "2") {
+		return fmt.Errorf("clientflow: invalid job value %q", job)
+	}
+	if !oneOf(sex, "0", "1") {
+		return fmt.Errorf("clientflow: invalid sex value %q", sex)
+	}
 	if err := c.transport.SendCreateCharacter(c.account, strings.TrimSpace(name), hair, job, sex); err != nil {
 		return c.fail(err)
 	}
 	c.state = StateCharacterLoading
 	c.lastError = nil
 	return nil
+}
+
+func oneOf(value string, allowed ...string) bool {
+	for _, candidate := range allowed {
+		if value == candidate {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *Controller) DeleteCharacter(name string) error {
