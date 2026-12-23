@@ -2,10 +2,13 @@
 package client
 
 import (
+	"fmt"
 	"image/color"
+	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
+	"github.com/we309608566/ybmir2/internal/clientflow"
 )
 
 // Logical canvas dimensions are the original Mir2 object surface dimensions
@@ -16,17 +19,47 @@ const (
 	LogicalHeight = 445
 )
 
-// Game is the initial Ebitengine host. It intentionally contains no guessed
-// game UI, resource indices, hitboxes, or protocol messages.
-type Game struct{}
+// Game is the platform-independent Ebitengine host. Verified protocol state is
+// surfaced here while original WIL/WIX scenes are still being ported.
+type Game struct {
+	mu         sync.RWMutex
+	controller *clientflow.Controller
+}
 
 func NewGame() *Game { return &Game{} }
 
-func (g *Game) Update() error { return nil }
+// AttachController binds the asynchronous login flow to the Ebitengine update
+// loop. It is safe to call before or after the Android view starts.
+func (g *Game) AttachController(controller *clientflow.Controller) {
+	g.mu.Lock()
+	g.controller = controller
+	g.mu.Unlock()
+}
+
+func (g *Game) Update() error {
+	g.mu.RLock()
+	controller := g.controller
+	g.mu.RUnlock()
+	if controller != nil {
+		controller.Poll()
+	}
+	return nil
+}
 
 func (g *Game) Draw(screen *ebiten.Image) {
 	screen.Fill(color.RGBA{R: 12, G: 10, B: 8, A: 255})
-	ebitenutil.DebugPrint(screen, "YBMir2 - Ebitengine client bootstrap\nWaiting for verified resource and protocol integration")
+	g.mu.RLock()
+	controller := g.controller
+	g.mu.RUnlock()
+	if controller == nil {
+		ebitenutil.DebugPrint(screen, "YBMir2 - Ebitengine client bootstrap\nWaiting for local client connection")
+		return
+	}
+	status := fmt.Sprintf("YBMir2 - %s", controller.State())
+	if err := controller.LastError(); err != nil {
+		status += "\n" + err.Error()
+	}
+	ebitenutil.DebugPrint(screen, status)
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
