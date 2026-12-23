@@ -63,3 +63,13 @@ func StartGame() {
 
 // Dummy is required by ebitenmobile so the package exports a symbol.
 func Dummy() {}
+
+// LocalServerAddress returns the actual loopback TCP address after startup.
+func LocalServerAddress() string {
+	serverMu.Lock()
+	defer serverMu.Unlock()
+	if localServer == nil {
+		return ""
+	}
+	return localServer.Address()
+}
