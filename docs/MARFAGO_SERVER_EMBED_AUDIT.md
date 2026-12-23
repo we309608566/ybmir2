@@ -20,8 +20,8 @@ by `lzxsz/MIR2@98711dad31567d9a7e272956f6c5a2487000848`.
   message handler. The raw handler implements `**` run-login processing and
   restores player/world state. This behavior cannot be replaced by a bare
   listener wrapper.
-- `main.go` currently calls `flag.Parse`, installs OS signal handling, and owns
-  shutdown behavior. An in-process Android host needs an explicit
+- `main.go` currently calls `flag.Parse`, installs OS signal handling, and
+  owns shutdown behavior. An in-process Android host needs an explicit
   `Start(ctx, Options) (*Runtime, error)` / `Close(ctx) error` API and must not
   parse process flags, call `os.Exit`, or own process-wide signals.
 - Current desktop defaults are `serverconfig` and `asset/server/Map`.
@@ -30,7 +30,7 @@ by `lzxsz/MIR2@98711dad31567d9a7e272956f6c5a2487000848`.
   - server configuration/database/NPC/item/monster/etc. assets from
     `/storage/emulated/0/mir2/server`
   - map files from `/storage/emulated/0/mir2/map`
-  - client UI/character/monster/skill resources from `.../data`
+  - client UI/character/monster resources from `.../data`
   - audio from `.../wav`
   No cross-directory fallback is allowed.
 - The server imports `internal/storage`, `internal/netserver`,
@@ -121,7 +121,7 @@ The embedded runtime must make the order explicit:
 
 Startup must register each acquired resource with the runtime owner immediately.
 If any later initialization step fails, cleanup runs in reverse acquisition
-order. This is why the generic ybmir2 lifecycle seam now calls server shutdown
+order. This is why the generic ybmir2 lifecycle seam calls server shutdown
 even when `Start` returns an error: a concrete server adapter may have
 allocated a database, loaded a world, or opened one listener before a later
 step failed.
@@ -160,5 +160,46 @@ isolation between two Store instances.
 
 This is an extracted state primitive only. It is not yet wired into MarfaGo's
 handlers, and no MarfaGo gameplay/server source has yet been imported into
-ybmir2. The next extraction must move the owning callbacks and handler
-dependencies together before replacing the upstream package globals.
+ybmir2.
+
+## Exact handler call-site map for session-state replacement
+
+A source-level pass over upstream `cmd/server/main.go` located the call sites
+that must be changed together. This is a migration checklist, not evidence that
+the replacements have been applied:
+
+- `CMAddNewUser`: `throttleOK(session.ID, "addnewuser", 5*time.Second)`.
+- `CMChangePassword`: `throttleOK(session.ID, "changepw", 5*time.Second)`.
+- `CMUpdateUser`: `throttleOK(session.ID, "updateuser", 5*time.Second)`.
+- `CMQueryChr`: when `getChrQueried(session.ID)` is true, enforce 200ms;
+  then always refresh the shared character timestamp. On successful list
+  response, set queried=true.
+- `CMNewChr`: enforce 1000ms on the shared character timestamp; after
+  successful creation set queried=false.
+- `CMDelChr`: enforce 1000ms on the same timestamp; after successful
+  deletion set queried=false.
+- `CMSelChr`: require queried=true under the current Go server semantics;
+  after successful selection set queried=false.
+- Disconnect callback: after session removal, clear all three categories of
+  state for that session.
+
+The important detail in `CMQueryChr` is its two-step behavior: the 200ms
+check is conditional on the query-state flag, but the timestamp is refreshed
+even on the first query. An adapter must therefore preserve both operations;
+calling only `AllowCharacterAction(sessionID, 200*time.Millisecond, now)`
+unconditionally would change first-query behavior. A direct mapping is:
+
+1. Read `CharacterQueried(sessionID)`.
+2. If true, call `AllowCharacterAction(sessionID, 200*time.Millisecond, now)`
+   and reject if false.
+3. If false, call `AllowCharacterAction(sessionID, 0, now)` to seed the shared
+   timestamp without imposing the 200ms repeat-query guard.
+4. Set queried=true only after the character list was actually sent.
+5. For create/delete, call `AllowCharacterAction(sessionID, time.Second, now)`;
+   clear queried only on the same success paths as upstream.
+6. On disconnect call `ClearSession(sessionID)`.
+
+Before wiring these replacements, preserve the exact upstream success/failure
+branches and verify the Delphi source references noted in the upstream comments.
+The current ybmir2 branch does not yet contain these handlers or the MarfaGo
+server package.
