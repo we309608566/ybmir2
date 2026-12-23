@@ -52,9 +52,12 @@ jobs:
       - name: Generate Android AAR
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          export GOOS=android
           mkdir -p build
-          ebitenmobile bind -target android -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
+          echo "Go package selection for Android mobile view:"
+          GOOS=android CGO_ENABLED=1 go list -f 'GoFiles={{.GoFiles}} CgoFiles={{.CgoFiles}} Imports={{.Imports}}' github.com/hajimehoshi/ebiten/v2/mobile/ebitenmobileview
+          echo "Exported declarations visible to go doc:"
+          GOOS=android CGO_ENABLED=1 go doc github.com/hajimehoshi/ebiten/v2/mobile/ebitenmobileview
+          ebitenmobile bind -x -v -target android -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
           test -s build/ybmir2.aar
 
       - name: Upload Android binding
