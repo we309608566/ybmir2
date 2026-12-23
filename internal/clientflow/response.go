@@ -16,6 +16,51 @@ type ServerOption struct {
 	Status int
 }
 
+// GateHandoff is the address and credential tuple returned when a server
+// selection succeeds. Certification is the third body field in Delphi's
+// ClientGetPasswdSuccess handler.
+type GateHandoff struct {
+	Address       string
+	Port          int
+	Certification int
+}
+
+// ParseSelectServerHandoff parses SM_SELECTSERVER_OK as address/port/certification.
+func ParseSelectServerHandoff(msg wire.DefaultMessage, body string) (GateHandoff, error) {
+	if msg.Ident != wire.SMSelectServerOK {
+		return GateHandoff{}, fmt.Errorf("clientflow: message %d is not SM_SELECTSERVER_OK", msg.Ident)
+	}
+	fields := splitProtocolFields(body)
+	if len(fields) < 3 || fields[0] == "" {
+		return GateHandoff{}, fmt.Errorf("clientflow: incomplete select-server handoff")
+	}
+	port, err := strconv.Atoi(fields[1])
+	if err != nil || port < 1 || port > 65535 {
+		return GateHandoff{}, fmt.Errorf("clientflow: invalid select-server port %q", fields[1])
+	}
+	certification, err := strconv.Atoi(fields[2])
+	if err != nil {
+		return GateHandoff{}, fmt.Errorf("clientflow: invalid certification %q: %w", fields[2], err)
+	}
+	return GateHandoff{Address: fields[0], Port: port, Certification: certification}, nil
+}
+
+// ParseRunGateHandoff parses SM_STARTPLAY as run-gate address/port.
+func ParseRunGateHandoff(msg wire.DefaultMessage, body string) (GateHandoff, error) {
+	if msg.Ident != wire.SMStartPlay {
+		return GateHandoff{}, fmt.Errorf("clientflow: message %d is not SM_STARTPLAY", msg.Ident)
+	}
+	fields := splitProtocolFields(body)
+	if len(fields) < 2 || fields[0] == "" {
+		return GateHandoff{}, fmt.Errorf("clientflow: incomplete run-gate handoff")
+	}
+	port, err := strconv.Atoi(fields[1])
+	if err != nil || port < 1 || port > 65535 {
+		return GateHandoff{}, fmt.Errorf("clientflow: invalid run-gate port %q", fields[1])
+	}
+	return GateHandoff{Address: fields[0], Port: port}, nil
+}
+
 // CharacterSlot is one of the two character records returned by SM_QUERYCHR.
 type CharacterSlot struct {
 	Name     string
