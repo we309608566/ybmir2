@@ -65,7 +65,7 @@ func TestRuntimeDoesNotRunClientWhenServerFailsToStart(t *testing.T) {
 	if err := r.Run(context.Background()); !errors.Is(err, startErr) {
 		t.Fatalf("Run() error = %v, want %v", err, startErr)
 	}
-	want := []string{"server-start"}
+	want := []string{"server-start", "server-stop"}
 	if !reflect.DeepEqual(events, want) {
 		t.Fatalf("events = %v, want %v", events, want)
 	}
@@ -129,5 +129,23 @@ func TestRuntimeReturnsBothClientAndShutdownErrors(t *testing.T) {
 	err := r.Run(context.Background())
 	if !errors.Is(err, clientErr) || !errors.Is(err, shutdownErr) {
 		t.Fatalf("Run() error = %v, want both client and shutdown errors", err)
+	}
+}
+
+func TestRuntimeCleansUpAfterPartialServerStartFailure(t *testing.T) {
+	var events []string
+	startErr := errors.New("world initialization failed")
+	shutdownErr := errors.New("partial cleanup failed")
+	r := Runtime{
+		Server: fakeServer{events: &events, startErr: startErr, stopErr: shutdownErr},
+		Client: fakeClient{events: &events},
+	}
+	err := r.Run(context.Background())
+	if !errors.Is(err, startErr) || !errors.Is(err, shutdownErr) {
+		t.Fatalf("Run() error = %v, want start and cleanup errors", err)
+	}
+	want := []string{"server-start", "server-stop"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %v, want %v", events, want)
 	}
 }
