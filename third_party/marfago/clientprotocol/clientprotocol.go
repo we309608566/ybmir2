@@ -51,3 +51,7 @@ func DecodeString(str string) string           { return upstream.DecodeString(st
 func FormatClientFrame(payload string, code *byte) string {
 	return upstream.FormatClientFrame(payload, code)
 }
+
+func FormatServerFrame(payload string) string {
+	return upstream.FormatServerFrame(payload)
+}
