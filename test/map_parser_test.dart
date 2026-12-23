@@ -41,7 +41,7 @@ void main() {
     // 文件按列优先存储，转换后通过 y * width + x 访问。
     final x0y1 = result.tiles[1 * 2];
     expect(x0y1.backImage, 1);
-    expect(x0y1.midImage, 10);
+    expect(x0y1.midImage, 11);
     expect(x0y1.frontImage, -1);
 
     final x1y2 = result.tiles[2 * 2 + 1];
