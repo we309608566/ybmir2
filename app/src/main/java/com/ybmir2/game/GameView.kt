@@ -27,7 +27,13 @@ class GameView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
                 Log.e("YBMir2", "账号或密码 GBK 编码超过 16 字节")
                 return
             }
-            if (!nativeLogin(a, p)) Log.e("YBMir2", "nativeLogin 启动失败")
+            Thread {
+                try {
+                    if (!nativeLogin(a, p)) Log.e("YBMir2", "nativeLogin 启动失败")
+                } catch (e: Exception) {
+                    Log.e("YBMir2", "nativeLogin 异常", e)
+                }
+            }.start()
         } catch (e: Exception) {
             Log.e("YBMir2", "GBK 编码失败", e)
         }

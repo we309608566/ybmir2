@@ -1,4 +1,0 @@
-#include "login_state_machine.h"
-#include <algorithm>
-bool LoginStateMachine::startLogin(const std::string&h,uint16_t port,const std::vector<uint8_t>&a,const std::vector<uint8_t>&p){if(a.size()>16||p.size()>16){lastError="GBK credential length exceeds 16 bytes";step=ST_ERROR;return false;}step=ST_CONNECTING;if(!net_.connectTo(h,port)){lastError="TCP connect failed";step=ST_ERROR;return false;}std::vector<uint8_t>b(32,0);std::copy(a.begin(),a.end(),b.begin());std::copy(p.begin(),p.end(),b.begin()+16);if(!net_.sendPacket({PKT_LOGIN_REQ,std::move(b)})){lastError="failed to queue login packet";step=ST_ERROR;return false;}step=ST_WAIT_LOGIN_ACK;return true;}
-void LoginStateMachine::poll(){MirPacket p;while(net_.popRecv(p)){if(p.id==PKT_LOGIN_ACK){if(!p.body.empty()&&p.body[0]==1)step=ST_SERVER_LIST;else{lastError="gateway rejected login";step=ST_ERROR;}}}}
