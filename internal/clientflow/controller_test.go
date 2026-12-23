@@ -92,18 +92,17 @@ func TestControllerCharacterMutationRefreshesList(t *testing.T) {
 }
 
 
-func TestDeleteCharacterRejectsFrozenNonSelectedSlot(t *testing.T) {
+func TestDeleteCharacterDoesNotConfuseServerDefaultMarkerWithFreezeState(t *testing.T) {
 	controller, transport := controllerAtCharacterSelection(t,
 		"*Warrior/0/1/20/0/Mage/1/2/10/1/")
-	before := len(transport.calls)
-	if err := controller.DeleteCharacter("Mage"); err == nil || !strings.Contains(err.Error(), "frozen or not selected") {
-		t.Fatalf("DeleteCharacter error = %v, want frozen-slot rejection", err)
+	if err := controller.DeleteCharacter("Mage"); err != nil {
+		t.Fatalf("DeleteCharacter rejected valid unmarked slot: %v", err)
 	}
-	if len(transport.calls) != before {
-		t.Fatalf("delete request sent for frozen slot: %#v", transport.calls[before:])
+	if got := transport.calls[len(transport.calls)-1]; got != "delete:Mage" {
+		t.Fatalf("last call = %q, want delete:Mage", got)
 	}
-	if controller.State() != StateCharacterSelection {
-		t.Fatalf("state = %s, want character-selection", controller.State())
+	if controller.State() != StateCharacterLoading {
+		t.Fatalf("state = %s, want character-loading", controller.State())
 	}
 }
 
