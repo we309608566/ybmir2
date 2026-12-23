@@ -12,9 +12,7 @@ type fakeServer struct {
 	events *[]string
 	startErr error
 	stopErr error
-	shutdownContextErr error
-	shutdownHasDeadline bool
-}
+	}
 
 func (s fakeServer) Start(context.Context) error {
 	*s.events = append(*s.events, "server-start")
@@ -23,10 +21,12 @@ func (s fakeServer) Start(context.Context) error {
 
 func (s fakeServer) Shutdown(ctx context.Context) error {
 	*s.events = append(*s.events, "server-stop")
-	if s.shutdownContextErr != nil {
+	if err := ctx.Err(); err != nil {
 		*s.events = append(*s.events, "shutdown-context-canceled")
 	}
-	_, s.shutdownHasDeadline = ctx.Deadline()
+	if _, ok := ctx.Deadline(); !ok {
+		*s.events = append(*s.events, "shutdown-context-missing-deadline")
+	}
 	return s.stopErr
 }
 
@@ -99,7 +99,7 @@ func TestRuntimeUsesIndependentBoundedShutdownContext(t *testing.T) {
 	// A canceled parent context must not prevent cleanup after the client exits.
 	// Run rejects a context canceled before startup, so cancel it from the client.
 	r.Client = cancelingClient{events: &events, cancel: cancel}
-	if err := r.Run(context.Background()); err != nil {
+	if err := r.Run(ctx); err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
 	if !reflect.DeepEqual(events, []string{"server-start", "client-run", "server-stop"}) {
