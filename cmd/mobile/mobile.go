@@ -1,16 +1,24 @@
 // Package mobile exposes the Ebitengine game to the Android Kotlin host.
-// The local Go server must be started by the same bound Go runtime before the
-// host attaches this view; server binding is added with the server extraction.
+// The host must start the local Go game server first, then call StartGame and
+// attach the generated EbitenView. The server binding is added with extraction.
 package mobile
 
 import (
+	"sync"
+
 	"github.com/hajimehoshi/ebiten/v2/mobile"
 	"github.com/we309608566/ybmir2/internal/client"
 )
 
-func init() {
-	mobile.SetGame(client.NewGame())
+var startOnce sync.Once
+
+// StartGame registers the Ebitengine game. Call this only after the local
+// server has successfully started in the same Android application runtime.
+func StartGame() {
+	startOnce.Do(func() {
+		mobile.SetGame(client.NewGame())
+	})
 }
 
-// Dummy is required by gomobile/ebitenmobile so the package exports a symbol.
+// Dummy is required by ebitenmobile so the package exports a symbol.
 func Dummy() {}
