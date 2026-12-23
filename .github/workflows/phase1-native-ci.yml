@@ -1,4 +1,6 @@
 name: Phase 1 Native Android CI
+permissions:
+  contents: write
 on:
   push:
     branches:
@@ -42,3 +44,13 @@ jobs:
         with:
           name: ybmir2-phase1-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+      - name: Publish installable APK release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="phase1-native-login-${GITHUB_SHA::7}"
+          gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "YBMir2 Phase 1 Native Login ${GITHUB_SHA::7}" \
+            --notes "Phase 1 native Android login test APK. Built from commit ${GITHUB_SHA}. Debug-signed for device installation. WIL/WIX decoding and original Delphi login artwork remain pending source/resource verification."
