@@ -40,6 +40,20 @@ jobs:
           if app is None:
               raise SystemExit("Manifest has no <application> element")
 
+          embedding = [
+              item for item in app.findall("meta-data")
+              if item.get(android + "name") == "flutterEmbedding"
+          ]
+          if len(embedding) > 1:
+              raise SystemExit("Manifest has duplicate flutterEmbedding metadata")
+          if not embedding:
+              embedding = [ET.SubElement(app, "meta-data", {
+                  android + "name": "flutterEmbedding",
+                  android + "value": "2"
+              })]
+          else:
+              embedding[0].set(android + "value", "2")
+
           activities = [
               item for item in app.findall("activity")
               if item.get(android + "name") == ".MainActivity"
@@ -78,6 +92,12 @@ jobs:
           ]
           assert len(main) == 1
           assert main[0].get(android + "screenOrientation") == "landscape"
+          embedding = [
+              item for item in checked.find("application").findall("meta-data")
+              if item.get(android + "name") == "flutterEmbedding"
+          ]
+          assert len(embedding) == 1
+          assert embedding[0].get(android + "value") == "2"
           perms = {
               item.get(android + "name"): item
               for item in checked.findall("uses-permission")
@@ -85,7 +105,7 @@ jobs:
           assert required in perms
           assert legacy in perms
           assert perms[legacy].get(android + "maxSdkVersion") == "32"
-          print("Manifest validation passed: landscape + required storage permissions")
+          print("Manifest validation passed: embedding v2 + landscape + required storage permissions")
           PY
       - run: flutter pub get
       - run: dart format .
