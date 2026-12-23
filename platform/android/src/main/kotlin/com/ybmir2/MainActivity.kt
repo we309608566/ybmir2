@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.ybmir2.mobile.Mobile
 import java.io.File
+import java.io.FileOutputStream
 
 /**
  * Android host preflight and in-process MarfaGo server bootstrap.
@@ -21,6 +22,7 @@ import java.io.File
  */
 class MainActivity : Activity() {
     private val resourceRoot = File("/storage/emulated/0/mir2")
+    private val configRoot by lazy { File(filesDir, "serverconfig") }
     private lateinit var status: TextView
     @Volatile private var startupStarted = false
     @Volatile private var serverStarted = false
@@ -88,9 +90,23 @@ class MainActivity : Activity() {
         }
         if (startupStarted || serverStarted) return
         startupStarted = true
-        showStatus("原版客户端资源目录检查通过\n正在启动本地 MarfaGo 服务端…")
+        showStatus("原版资源检查通过\n正在准备 APK 内置 MarfaGo 服务端配置…")
         Thread {
-            val error = Mobile.startLocalServer(resourceRoot.absolutePath)
+            val preparationError = try {
+                copyAssetTree("serverconfig", configRoot)
+                if (!File(configRoot, "server.jsonc").isFile) {
+                    "APK 内缺少 serverconfig/server.jsonc（请检查服务端配置打包步骤）"
+                } else {
+                    ""
+                }
+            } catch (e: Exception) {
+                "释放 APK 内置服务端配置失败：${e.message}"
+            }
+            val error = if (preparationError.isEmpty()) {
+                Mobile.startLocalServer(resourceRoot.absolutePath, configRoot.absolutePath)
+            } else {
+                preparationError
+            }
             val connectError = if (error.isEmpty()) Mobile.connectLocalClient() else ""
             if (error.isEmpty() && connectError.isNotEmpty()) {
                 Mobile.stopLocalServer()
@@ -105,13 +121,35 @@ class MainActivity : Activity() {
                     serverStarted = true
                     showStatus(
                         "本地服务端已启动，客户端 TCP 回环连接成功\n" +
-                            "资源根目录：${resourceRoot.absolutePath}\n" +
-                            "监听范围：仅本机回环地址\n" +
+                            "客户端资源：${resourceRoot.absolutePath}\n" +
+                            "服务端配置：应用私有目录\n" +
+                            "第三方扩展目录 /mir2/server 未被占用。\n" +
                             "协议登录、原版素材解析与游戏画面仍在接入。"
                     )
                 }
             }
         }.start()
+    }
+
+    private fun copyAssetTree(assetPath: String, target: File) {
+        val children = assets.list(assetPath) ?: emptyArray()
+        if (children.isNotEmpty()) {
+            if (!target.exists() && !target.mkdirs()) {
+                throw IllegalStateException("无法创建目录：${target.absolutePath}")
+            }
+            for (child in children) {
+                copyAssetTree("$assetPath/$child", File(target, child))
+            }
+            return
+        }
+        target.parentFile?.let {
+            if (!it.exists() && !it.mkdirs()) {
+                throw IllegalStateException("无法创建目录：${it.absolutePath}")
+            }
+        }
+        assets.open(assetPath).use { input ->
+            FileOutputStream(target).use { output -> input.copyTo(output) }
+        }
     }
 
     private fun showStatus(message: String) {
