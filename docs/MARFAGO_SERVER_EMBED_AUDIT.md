@@ -452,3 +452,33 @@ The client transport now also builds `CM_SELECTSERVER` and the raw
 `**runlogin` frame. The client version and runlogin code are explicit
 arguments, not guessed constants. Go core CI passed after the protocol field
 and transport changes; Android AAR/APK verification remains separate.
+
+
+## Android config ownership correction (2026-12-23)
+
+The earlier Android path proposal that placed MarfaGo server configuration and
+database files under the phone's `/storage/emulated/0/mir2/server` directory
+was incorrect for this project and is superseded.
+
+The user-defined phone directory contract is:
+
+- `Data/`: client UI, character, skill, and monster assets.
+- `Map/`: client map assets; MarfaGo map loading resolves this directory with
+  its original capitalization (and accepts lowercase `map/` as an alias).
+- `Wav/`: client audio.
+- `server/`: optional third-party gameplay extensions only. It is not a
+  MarfaGo config root and is not required to exist.
+
+The pinned upstream `pyq0109/mirgo` README identifies the server config source
+as `cjlaaa/Mir2-GeeM2@26b2881ae2e8aca0aac0ab58acbfca9c39dbfc9c` and its
+`cmd/serverconfig` converter. The Android build now checks out that source and
+the converter at pinned revisions, converts the Delphi-format configuration
+to the JSONC layout consumed by MarfaGo, and packages the result under APK
+assets `serverconfig/`. Android copies those assets to the app-private
+`filesDir/serverconfig` before starting the embedded server.
+
+The embedded runtime receives that app-private config path explicitly and
+the user's actual `Map/` path separately. It no longer derives either from
+the user's `server/` extension directory. This packaging path still requires
+successful CI conversion/build and device startup validation; it is not yet a
+claim that the server can fully initialize against the user's map pack.
