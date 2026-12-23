@@ -49,8 +49,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Remove the first draft release whose tag was created from the default branch.
+          gh release delete phase1-native-login-a5970b3 --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
           TAG="phase1-native-login-${GITHUB_SHA::7}"
           gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
             --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
             --title "YBMir2 Phase 1 Native Login ${GITHUB_SHA::7}" \
-            --notes "Phase 1 native Android login test APK. Built from commit ${GITHUB_SHA}. Debug-signed for device installation. WIL/WIX decoding and original Delphi login artwork remain pending source/resource verification."
+            --notes "Phase 1 native Android login test APK. Built from commit ${GITHUB_SHA}. Release tag points to this exact source commit. Debug-signed for device installation. WIL/WIX decoding and original Delphi login artwork remain pending source/resource verification."
