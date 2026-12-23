@@ -73,20 +73,15 @@ class MainActivity : Activity() {
     }
 
     private fun checkResourceDirectories() {
-        val required = listOf("Data", "data", "Map", "map", "Wav", "wav")
-        val resolved = listOf("Data" to "data", "Map" to "map", "Wav" to "wav").mapNotNull { (upper, lower) ->
-            when {
-                File(resourceRoot, upper).isDirectory -> upper
-                File(resourceRoot, lower).isDirectory -> lower
-                else -> null
-            }
-        }
-        val missing = listOf("Data", "Map", "Wav").filterIndexed { index, _ -> index >= resolved.size }
-        if (!resourceRoot.isDirectory || resolved.size != 3) {
+        val required = listOf("Data" to "data", "Map" to "map", "Wav" to "wav")
+        val missing = required.filter { (upper, lower) ->
+            !File(resourceRoot, upper).isDirectory && !File(resourceRoot, lower).isDirectory
+        }.map { it.first }
+        if (!resourceRoot.isDirectory || missing.isNotEmpty()) {
             val detail = if (!resourceRoot.isDirectory) {
                 "找不到 ${resourceRoot.absolutePath}"
             } else {
-                "缺少客户端资源目录（支持大小写）：Data、Map、Wav"
+                "缺少客户端资源目录（支持大小写）：${missing.joinToString(", ")}"
             }
             showStatus("原版资源检查未通过\n$detail")
             return
