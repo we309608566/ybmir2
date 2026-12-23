@@ -75,3 +75,18 @@ func TestConsumeHostActionIsOneShot(t *testing.T) {
 		t.Fatalf("second action = %q, want empty", got)
 	}
 }
+
+func TestSetLoginFieldAppliesDelphiMaximumLengths(t *testing.T) {
+	game := NewGame()
+	game.SetLoginField("account", "abcdefghijklmnopq")
+	game.SetLoginField("password", "123456789012345")
+	if got := len([]rune(game.account)); got != 14 {
+		t.Fatalf("account rune count = %d, want 14", got)
+	}
+	if got := len([]rune(game.password)); got != 10 {
+		t.Fatalf("password rune count = %d, want 10", got)
+	}
+	if game.pendingHostAction != "" {
+		t.Fatalf("setting credentials unexpectedly queued host action %q", game.pendingHostAction)
+	}
+}
