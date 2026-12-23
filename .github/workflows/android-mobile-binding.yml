@@ -49,6 +49,9 @@ jobs:
       - name: Register gomobile tool dependency
         run: go get -tool github.com/ebitengine/gomobile/cmd/gobind
 
+      - name: Download module dependencies and write checksums
+        run: go mod download
+
       - name: Generate Android AAR
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
