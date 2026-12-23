@@ -73,20 +73,27 @@ class MainActivity : Activity() {
     }
 
     private fun checkResourceDirectories() {
-        val required = listOf("data", "map", "wav", "server")
-        val missing = required.filter { !File(resourceRoot, it).isDirectory }
-        if (!resourceRoot.isDirectory || missing.isNotEmpty()) {
+        val required = listOf("Data", "data", "Map", "map", "Wav", "wav")
+        val resolved = listOf("Data" to "data", "Map" to "map", "Wav" to "wav").mapNotNull { (upper, lower) ->
+            when {
+                File(resourceRoot, upper).isDirectory -> upper
+                File(resourceRoot, lower).isDirectory -> lower
+                else -> null
+            }
+        }
+        val missing = listOf("Data", "Map", "Wav").filterIndexed { index, _ -> index >= resolved.size }
+        if (!resourceRoot.isDirectory || resolved.size != 3) {
             val detail = if (!resourceRoot.isDirectory) {
                 "找不到 ${resourceRoot.absolutePath}"
             } else {
-                "缺少目录：" + missing.joinToString(", ")
+                "缺少客户端资源目录（支持大小写）：Data、Map、Wav"
             }
-            showStatus("原版资源检查未通过\n$detail\n请检查目录名称及大小写。")
+            showStatus("原版资源检查未通过\n$detail")
             return
         }
         if (startupStarted || serverStarted) return
         startupStarted = true
-        showStatus("原版资源目录检查通过\n正在启动本地 MarfaGo 服务端…")
+        showStatus("原版客户端资源目录检查通过\n正在启动本地 MarfaGo 服务端…")
         Thread {
             val error = Mobile.startLocalServer(resourceRoot.absolutePath)
             val connectError = if (error.isEmpty()) Mobile.connectLocalClient() else ""
