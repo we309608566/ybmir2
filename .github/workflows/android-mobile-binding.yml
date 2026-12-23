@@ -132,6 +132,7 @@ jobs:
           grep -F 'startGame' build/mobile-api.txt
           grep -F 'loadLoginSceneResources' build/mobile-api.txt
           grep -F 'inspectGameResources' build/mobile-api.txt
+          grep -F 'deleteCharacter' build/mobile-api.txt
           grep -F 'stopLocalServer' build/mobile-api.txt
           grep -F 'EbitenView(android.content.Context)' build/ebiten-view-api.txt
           grep -F 'suspendGame()' build/ebiten-view-api.txt
@@ -174,7 +175,7 @@ jobs:
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           TAG="ybmir2-native-android-${GITHUB_SHA:0:7}"
-          NOTES="$(printf 'Source commit: %s\\nWorkflow run: %s/actions/runs/%s\\nPackage: com.ybmir2\\nDebug-signed installable Android device-test APK.' "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          NOTES="$(printf '%s\\n' "Source commit: $GITHUB_SHA" "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "Package: com.ybmir2" "Debug-signed installable Android device-test APK.")"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
