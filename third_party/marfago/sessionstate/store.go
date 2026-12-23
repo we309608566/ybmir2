@@ -4,6 +4,7 @@
 package sessionstate
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -15,12 +16,20 @@ type throttleKey struct {
 
 // Store tracks login/message throttles and the Delphi boChrQueryed state.
 // Create one Store per server runtime and call ClearSession on disconnect.
+type Handoff struct {
+	AccountName  string
+	AccountID    int64
+	Certification int32
+	RemoteIP     string
+}
+
 type Store struct {
 	mu           sync.Mutex
 	messageTimes map[throttleKey]time.Time
 	charTimes    map[int64]time.Time
 	charQueried  map[int64]bool
 	loginAttempts map[string]LoginAttempt
+	handoffs      map[int32]Handoff
 }
 
 // New returns an initialized session state store.
@@ -30,6 +39,7 @@ func New() *Store {
 		charTimes:    make(map[int64]time.Time),
 		charQueried:  make(map[int64]bool),
 		loginAttempts: make(map[string]LoginAttempt),
+		handoffs:      make(map[int32]Handoff),
 	}
 }
 
@@ -88,4 +98,37 @@ func (s *Store) ClearSession(sessionID int64) {
 	}
 	delete(s.charTimes, sessionID)
 	delete(s.charQueried, sessionID)
+}
+
+
+// PutHandoff stores the LoginSrv-style account/IP/session certification that
+// must survive the Delphi client's reconnect between login, DB and game gates.
+func (s *Store) PutHandoff(h Handoff) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if h.Certification == 0 || h.AccountID <= 0 || h.AccountName == "" {
+		return
+	}
+	s.handoffs[h.Certification] = h
+}
+
+// GetHandoff validates all three Delphi CheckSession dimensions: account,
+// remote IP and certification/session ID.
+func (s *Store) GetHandoff(certification int32, accountName, remoteIP string) (Handoff, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h, ok := s.handoffs[certification]
+	if !ok || certification == 0 ||
+		!strings.EqualFold(h.AccountName, accountName) ||
+		h.RemoteIP != remoteIP {
+		return Handoff{}, false
+	}
+	return h, true
+}
+
+// DeleteHandoff revokes a session certification after an explicit session end.
+func (s *Store) DeleteHandoff(certification int32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.handoffs, certification)
 }
