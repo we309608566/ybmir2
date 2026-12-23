@@ -20,16 +20,18 @@ var (
 	localClient *clientnet.Client
 )
 
-// StartLocalServer starts MarfaGo in this Android application process. An
-// empty result means the server listener is ready; a non-empty result is the
-// startup error to display in the Activity.
-func StartLocalServer(resourceRoot string) string {
+// StartLocalServer starts MarfaGo with config extracted from APK assets into
+// Android app-private storage. It never reads the user's third-party server/.
+func StartLocalServer(resourceRoot, configDir string) string {
 	serverMu.Lock()
 	defer serverMu.Unlock()
 	if localServer != nil {
 		return ""
 	}
-	s := marfago.NewAndroidResourceServer(resourceRoot)
+	s, err := marfago.NewAndroidResourceServer(resourceRoot, configDir)
+	if err != nil {
+		return err.Error()
+	}
 	if err := s.Start(context.Background()); err != nil {
 		return err.Error()
 	}
@@ -76,7 +78,6 @@ func LocalServerAddress() string {
 	}
 	return localServer.Address()
 }
-
 
 // ConnectLocalClient opens the Delphi-protocol TCP transport to the embedded
 // server's actual loopback listener. It sends no guessed handshake packet.
