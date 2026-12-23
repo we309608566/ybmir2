@@ -1,0 +1,105 @@
+package clientflow
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/we309608566/ybmir2/internal/clientnet"
+	wire "github.com/guozi9999/marfago/clientprotocol"
+)
+
+type fakeTransport struct {
+	events chan clientnet.Event
+	errors chan error
+	done   chan struct{}
+	calls  []string
+}
+
+func newFakeTransport() *fakeTransport {
+	return &fakeTransport{events: make(chan clientnet.Event, 16), errors: make(chan error, 1), done: make(chan struct{})}
+}
+func (f *fakeTransport) SendLogin(a, p string) error { f.calls = append(f.calls, "login:"+a); return nil }
+func (f *fakeTransport) SendSelectServer(s string) error { f.calls = append(f.calls, "server:"+s); return nil }
+func (f *fakeTransport) SendQueryCharacters(a string, cert int32) error { f.calls = append(f.calls, "query:"+a); return nil }
+func (f *fakeTransport) SendCreateCharacter(a, n, h, j, s string) error { f.calls = append(f.calls, "create:"+n); return nil }
+func (f *fakeTransport) SendDeleteCharacter(n string) error { f.calls = append(f.calls, "delete:"+n); return nil }
+func (f *fakeTransport) SendSelectCharacter(a, n string) error { f.calls = append(f.calls, "select:"+n); return nil }
+func (f *fakeTransport) SendRunLogin(a, n string, cert int32, version, code int) error {
+	f.calls = append(f.calls, "runlogin:"+n)
+	if version != DelphiClientVersion || code != DelphiRunLoginCode { return errors.New("wrong Delphi runlogin constants") }
+	return nil
+}
+func (f *fakeTransport) Events() <-chan clientnet.Event { return f.events }
+func (f *fakeTransport) Errors() <-chan error { return f.errors }
+func (f *fakeTransport) Done() <-chan struct{} { return f.done }
+
+func event(id uint16, series uint16, body string) clientnet.Event {
+	return clientnet.Event{Message: wire.MakeDefaultMsg(id, 0, 0, 0, series), Body: body}
+}
+
+func TestControllerLoginToGameEntry(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	if err := controller.Login("Hero", "secret"); err != nil { t.Fatal(err) }
+	if controller.State() != StateAuthenticating { t.Fatalf("state = %s", controller.State()) }
+
+	if err := controller.HandleEvent(event(wire.SMPassOKSelectServer, 1, "Main/1/")); err != nil { t.Fatal(err) }
+	if controller.State() != StateServerSelection { t.Fatalf("state = %s", controller.State()) }
+	if err := controller.SelectServer("Main"); err != nil { t.Fatal(err) }
+
+	if err := controller.HandleEvent(event(wire.SMSelectServerOK, 0, "127.0.0.1/7000/1234/")); err != nil { t.Fatal(err) }
+	if controller.State() != StateCharacterLoading { t.Fatalf("state = %s", controller.State()) }
+	if controller.certification != 1234 { t.Fatalf("certification = %d", controller.certification) }
+
+	body := "*Warrior/0/1/20/0/Mage/1/2/10/1/"
+	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, body)); err != nil { t.Fatal(err) }
+	if controller.State() != StateCharacterSelection { t.Fatalf("state = %s", controller.State()) }
+	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
+
+	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
+	if controller.State() != StateEnteringGame { t.Fatalf("state = %s", controller.State()) }
+	if err := controller.HandleEvent(event(wire.SMNewMap, 0, "0")); err != nil { t.Fatal(err) }
+	if controller.State() != StateInGame { t.Fatalf("state = %s", controller.State()) }
+
+	want := []string{"login:hero", "server:Main", "query:hero", "select:Warrior", "runlogin:Warrior"}
+	if !reflect.DeepEqual(transport.calls, want) { t.Fatalf("calls = %#v, want %#v", transport.calls, want) }
+}
+
+func TestControllerCharacterMutationRefreshesList(t *testing.T) {
+	transport := newFakeTransport()
+	controller, _ := NewController(transport)
+	if err := controller.Login("hero", "secret"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMPassOKSelectServer, 1, "Main/1/")); err != nil { t.Fatal(err) }
+	if err := controller.SelectServer("Main"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMSelectServerOK, 0, "127.0.0.1/7000/99/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, "Warrior/0/1/20/0/")); err != nil { t.Fatal(err) }
+
+	if err := controller.CreateCharacter("NewHero", "2", "0", "1"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMNewChrSuccess, 0, "")); err != nil { t.Fatal(err) }
+	if controller.State() != StateCharacterLoading { t.Fatalf("state = %s", controller.State()) }
+
+	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, "Warrior/0/1/20/0/NewHero/1/2/1/1/")); err != nil { t.Fatal(err) }
+	if err := controller.DeleteCharacter("NewHero"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMDelChrSuccess, 0, "")); err != nil { t.Fatal(err) }
+	if got := transport.calls[len(transport.calls)-1]; got != "query:hero" { t.Fatalf("last call = %q", got) }
+}
+
+func TestControllerRejectsUnlistedSelections(t *testing.T) {
+	transport := newFakeTransport()
+	controller, _ := NewController(transport)
+	if err := controller.Login("hero", "secret"); err != nil { t.Fatal(err) }
+	if err := controller.SelectServer("unknown"); err == nil { t.Fatal("expected invalid state") }
+	if err := controller.HandleEvent(event(wire.SMPassOKSelectServer, 1, "Main/1/")); err != nil { t.Fatal(err) }
+	if err := controller.SelectServer("unknown"); err == nil { t.Fatal("expected unknown server to be rejected") }
+}
+
+func TestControllerNetworkFailureDisconnects(t *testing.T) {
+	transport := newFakeTransport()
+	controller, _ := NewController(transport)
+	transport.errors <- errors.New("broken pipe")
+	controller.Poll()
+	if controller.State() != StateDisconnected { t.Fatalf("state = %s", controller.State()) }
+	if controller.LastError() == nil { t.Fatal("expected network error") }
+}
