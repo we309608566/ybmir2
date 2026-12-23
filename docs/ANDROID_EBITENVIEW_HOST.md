@@ -86,3 +86,24 @@ startup off the UI thread after checking `data/`, `map/`, `wav/`, and
 The generated `EbitenView` remains unattached until client rendering and
 protocol work is real. This is intentional: the current `client.Game` only
 draws a bootstrap diagnostic and is not a game client.
+
+
+## Embedded server AAR verification
+
+Android binding workflow run `51393446657` completed successfully for the
+server bridge source. Artifact `ybmir2-android-aar` (artifact ID
+`17688563080`) was downloaded and inspected:
+
+- `com.ybmir2.mobile.Mobile.startLocalServer(String): String` is present.
+- `com.ybmir2.mobile.Mobile.stopLocalServer(): String` is present.
+- `Mobile.startGame()` remains present but is intentionally not called by
+  the Activity yet.
+- `EbitenView(Context)`, `suspendGame()`, and `resumeGame()` are present.
+- The AAR contains `libgojni.so` for all four configured Android ABIs.
+- The arm64 native library exports SQLite entry points including
+  `sqlite3_open_v2`, `sqlite3_prepare_v2`, and `sqlite3_step`, confirming
+  the CGO SQLite implementation is linked into the mobile native library.
+
+This proves Android NDK compilation of the embedded server and SQLite code.
+It does not prove runtime startup against the user's actual files/database,
+client login, game rendering, or APK packaging.
