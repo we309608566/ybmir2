@@ -64,3 +64,14 @@ func TestCharacterSelectionHitTargetsSkipMissingDecodedFrames(t *testing.T) {
 		t.Fatalf("targets include missing frames or wrong order: %+v", targets)
 	}
 }
+
+func TestConsumeHostActionIsOneShot(t *testing.T) {
+	game := NewGame()
+	game.pendingHostAction = "finish-activity"
+	if got := game.ConsumeHostAction(); got != "finish-activity" {
+		t.Fatalf("first action = %q, want finish-activity", got)
+	}
+	if got := game.ConsumeHostAction(); got != "" {
+		t.Fatalf("second action = %q, want empty", got)
+	}
+}
