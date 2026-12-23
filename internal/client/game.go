@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -47,6 +48,21 @@ type characterVisualState struct {
 	lastDark time.Time
 }
 
+type characterVisualState struct {
+	name string
+	valid bool
+	selected bool
+	freezeState bool
+	unfreezing bool
+	freezing bool
+	aniIndex int
+	effIndex int
+	darkLevel int
+	lastFrame time.Time
+	lastEffect time.Time
+	lastDark time.Time
+}
+
 type Game struct {
 	mu          sync.RWMutex
 	controller  *clientflow.Controller
@@ -57,6 +73,8 @@ type Game struct {
 	activeTouch    ebiten.TouchID
 	hasActiveTouch bool
 	selectedCharacter string
+	characterVisuals [2]characterVisualState
+	characterVisualsSynced bool
 	characterVisuals [2]characterVisualState
 	characterCreationPending bool
 	characterCreationSlot int
@@ -107,6 +125,8 @@ func (g *Game) Update() error {
 	controller.Poll()
 	if controller.State() == clientflow.StateCharacterSelection {
 		g.updateCharacterVisuals(controller.Characters(), time.Now())
+	} else {
+		g.characterVisualsSynced = false
 	}
 	// These scenes share one pointer-capture object. Dispatch exactly one
 	// scene handler per tick: calling the inactive handler afterwards would
@@ -452,16 +472,24 @@ func (g *Game) updateCharacterVisuals(slots [2]clientflow.CharacterSlot, now tim
 		visual := &g.characterVisuals[i]
 		if !slot.Valid { *visual = characterVisualState{}; continue }
 		if !visual.valid || visual.name != slot.Name {
-			*visual = characterVisualState{name: slot.Name, valid: true, selected: i == 0, freezeState: i == 1, lastFrame: now, lastEffect: now, lastDark: now}
+			*visual = characterVisualState{name: slot.Name, valid: true, freezeState: i == 1, lastFrame: now, lastEffect: now, lastDark: now}
 		}
 	}
-	selected := -1
-	for i, slot := range slots { if slot.Valid && slot.Selected { selected = i; break } }
-	if selected < 0 { for i, slot := range slots { if slot.Valid { selected = i; break } } }
-	if selected >= 0 {
+	selectedValid := false
+	for i, visual := range g.characterVisuals {
+		if visual.valid && visual.selected && slots[i].Valid && slots[i].Name == visual.name { selectedValid = true; break }
+	}
+	if !g.characterVisualsSynced || !selectedValid {
+		selected := -1
+		for i, slot := range slots { if slot.Valid && slot.Selected { selected = i; break } }
+		if selected < 0 { for i, slot := range slots { if slot.Valid { selected = i; break } } }
 		for i := range g.characterVisuals { g.characterVisuals[i].selected = i == selected }
-		v := &g.characterVisuals[selected]
-		if v.freezeState && !v.unfreezing { v.unfreezing = true; v.aniIndex = 0; v.effIndex = 0; v.lastFrame, v.lastEffect = now, now }
+		if selected >= 0 {
+			v := &g.characterVisuals[selected]
+			if v.freezeState { v.unfreezing = true; v.aniIndex = 0; v.effIndex = 0; v.lastFrame, v.lastEffect = now, now }
+			g.selectedCharacter = v.name
+		}
+		g.characterVisualsSynced = true
 	}
 	for i := range g.characterVisuals {
 		v := &g.characterVisuals[i]
@@ -705,8 +733,8 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 		case visual.freezing: frame = base + 12 - visual.aniIndex - 1
 		case !visual.freezeState: frame = 40 + slot.Job*40 + visual.aniIndex + slot.Sex*120; x, y = fx, fy
 		}
-		if frame >= 0 { _ = g.drawSourceFrame(screen, assets, string(loginui.CharacterSelectionBackground.Library), frame, x, y) }
-		if visual.unfreezing { _ = g.drawSourceFrame(screen, assets, string(loginui.CharacterSelectionBackground.Library), 4+visual.effIndex, ex, ey) }
+		if frame >= 0 { _ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y) }
+		if visual.unfreezing { _ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey) }
 	}
 }
 
