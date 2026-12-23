@@ -156,3 +156,30 @@ func TestEnglishServerButtonYMatchesDelphiCountRules(t *testing.T) {
 		t.Fatal("zero server count unexpectedly visible")
 	}
 }
+
+
+func TestCharacterCreationDialogMatchesPinnedDelphiAnchors(t *testing.T) {
+	dialog := CharacterCreationDialog
+	if dialog.Background.Library != MainImages || dialog.Background.Index != 73 {
+		t.Fatalf("background = %+v, want WMainImages[73]", dialog.Background)
+	}
+	want := []struct{name string; frame, x, y int}{
+		{"job-warrior",74,48,157}, {"job-wizard",75,93,157}, {"job-taoist",76,138,157},
+		{"sex-male",77,93,231}, {"sex-female",78,138,231},
+		{"hair-previous",79,76,308}, {"hair-next",80,170,308},
+		{"confirm",62,101,359},
+	}
+	if len(dialog.Buttons) != len(want) { t.Fatalf("buttons = %d, want %d", len(dialog.Buttons), len(want)) }
+	for i, expected := range want {
+		got := dialog.Buttons[i]
+		if got.Name != expected.name || got.Frame.Index != expected.frame ||
+			got.Anchor.Space != DialogLocal || got.Anchor.X != expected.x || got.Anchor.Y != expected.y {
+			t.Errorf("button[%d] = %+v, want %s frame %d at (%d,%d)", i, got, expected.name, expected.frame, expected.x, expected.y)
+		}
+	}
+	if dialog.NameFieldAnchor.X != 71 || dialog.NameFieldAnchor.Y != 107 ||
+		dialog.NameFieldWidth != 137 || dialog.NameFieldHeight != 16 {
+		t.Fatalf("name field = anchor %+v size %dx%d, want (71,107) 137x16",
+			dialog.NameFieldAnchor, dialog.NameFieldWidth, dialog.NameFieldHeight)
+	}
+}
