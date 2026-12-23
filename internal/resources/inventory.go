@@ -43,6 +43,16 @@ func Scan(root string) (Inventory, error) {
 	if !filepath.IsAbs(root) {
 		return Inventory{}, fmt.Errorf("resource root must be absolute: %q", root)
 	}
+	rootInfo, err := os.Lstat(root)
+	if err != nil {
+		return Inventory{}, fmt.Errorf("resource root: %w", err)
+	}
+	if rootInfo.Mode()&os.ModeSymlink != 0 {
+		return Inventory{}, fmt.Errorf("resource root must not be a symlink: %q", root)
+	}
+	if !rootInfo.IsDir() {
+		return Inventory{}, fmt.Errorf("resource root is not a directory: %q", root)
+	}
 	result := Inventory{Root: root, Categories: make(map[string]CategoryInventory, 4)}
 	for _, category := range []string{DataDir, MapDir, WavDir, ServerDir} {
 		dir := filepath.Join(root, category)
