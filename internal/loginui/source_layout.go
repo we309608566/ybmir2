@@ -6,10 +6,39 @@ package loginui
 type Library string
 
 const (
-	MainImages  Library = "WMainImages"
-	Main2Images Library = "WMain2Images"
+	MainImages   Library = "WMainImages"
+	Main2Images  Library = "WMain2Images"
 	ChrSelImages Library = "WChrSelImages"
+
+	// These are the active constants in the pinned Delphi Share.pas:
+	// SWH=SWH800, SCREENWIDTH=800, SCREENHEIGHT=600, CUSTOMLIBFILE=0.
+	ScreenWidth  = 800
+	ScreenHeight = 600
+	CustomLibFile = 0
 )
+
+type LibraryFile struct {
+	Library Library
+	RelativePath string
+}
+
+// ActiveLibraryFiles records the resource paths selected by CUSTOMLIBFILE=0.
+// Paths are relative to the original client working directory; the Android
+// resolver must map the Data\ paths into the user's Data/ category without
+// searching other resource categories.
+var ActiveLibraryFiles = [...]LibraryFile{
+	{Library: MainImages, RelativePath: "Data/Prguse.wil"},
+	{Library: Main2Images, RelativePath: "Data/Prguse2.wil"},
+	{Library: ChrSelImages, RelativePath: "Data/ChrSel.wil"},
+}
+
+// CustomLibraryFiles records the alternate CUSTOMLIBFILE=1 branch only.
+// It is not active in the pinned source configuration.
+var CustomLibraryFiles = [...]LibraryFile{
+	{Library: MainImages, RelativePath: "Graphics/FrmMain/Main.wil"},
+	{Library: Main2Images, RelativePath: "Graphics/FrmMain/Main2.wil"},
+	{Library: ChrSelImages, RelativePath: "Data/ChrSel.wil"},
+}
 
 type FrameRef struct {
 	Library Library
@@ -38,18 +67,18 @@ type Button struct {
 }
 
 // LoginBackground is the 800×600 scene background frame drawn centered in
-// TLoginScene.PlayScene. The alternate non-custom-library branch is retained
-// explicitly rather than silently mapping its different library/index.
+// TLoginScene.PlayScene. The pinned source selects the default branch because
+// CUSTOMLIBFILE=0; keep the alternate custom-library frame explicit.
 var LoginBackground = struct {
-	Primary FrameRef
-	Alternate FrameRef
+	DefaultFrame FrameRef
+	CustomFrame FrameRef
 	Width int
 	Height int
 }{
-	Primary: FrameRef{Library: MainImages, Index: 83},
-	Alternate: FrameRef{Library: ChrSelImages, Index: 22}, // source expression: 102 - 80
-	Width: 800,
-	Height: 600,
+	DefaultFrame: FrameRef{Library: ChrSelImages, Index: 22}, // source expression: 102 - 80
+	CustomFrame: FrameRef{Library: MainImages, Index: 83},
+	Width: ScreenWidth,
+	Height: ScreenHeight,
 }
 
 // LoginOpeningAnimation uses frames 84 through 93 in WMainImages for the
