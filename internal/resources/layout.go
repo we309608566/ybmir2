@@ -15,8 +15,12 @@ const (
 	DataDir     = "data"
 	MapDir      = "map"
 	WavDir      = "wav"
+	// ServerDir is reserved for optional third-party extensions. It is not
+	// required for the native client or the embedded MarfaGo runtime.
 	ServerDir   = "server"
 )
+
+var requiredDirectories = []string{DataDir, MapDir, WavDir}
 
 type DirectoryStatus struct {
 	Name   string
@@ -32,6 +36,45 @@ type LayoutStatus struct {
 	Directories []DirectoryStatus
 }
 
+func categoryNames(category string) []string {
+	switch strings.ToLower(category) {
+	case DataDir:
+		return []string{"Data", "data"}
+	case MapDir:
+		return []string{"Map", "map"}
+	case WavDir:
+		return []string{"Wav", "wav"}
+	case ServerDir:
+		return []string{"server", "Server"}
+	default:
+		return nil
+	}
+}
+
+// resolveCategoryDir resolves only the requested top-level category. It
+// supports the original resource pack's capitalization on case-sensitive
+// Android filesystems without searching inside another category.
+func resolveCategoryDir(root, category string) (string, error) {
+	names := categoryNames(category)
+	if len(names) == 0 {
+		return "", fmt.Errorf("unknown resource category %q", category)
+	}
+	for _, name := range names {
+		path := filepath.Join(filepath.Clean(root), name)
+		info, err := os.Stat(path)
+		if err == nil {
+			if !info.IsDir() {
+				return "", fmt.Errorf("resource category %s is not a directory: %s", category, path)
+			}
+			return path, nil
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+	return filepath.Join(filepath.Clean(root), names[0]), os.ErrNotExist
+}
+
 func ValidateRoot(root string) LayoutStatus {
 	if root == "" {
 		root = DefaultRoot
@@ -39,18 +82,13 @@ func ValidateRoot(root string) LayoutStatus {
 	status := LayoutStatus{Root: filepath.Clean(root)}
 	info, err := os.Stat(status.Root)
 	status.RootExists = err == nil && info.IsDir()
-	for _, name := range []string{DataDir, MapDir, WavDir, ServerDir} {
-		path := filepath.Join(status.Root, name)
+	for _, name := range requiredDirectories {
+		path, resolveErr := resolveCategoryDir(status.Root, name)
 		entry := DirectoryStatus{Name: name, Path: path}
-		fi, statErr := os.Stat(path)
-		if statErr == nil {
-			entry.Exists = true
-			entry.IsDir = fi.IsDir()
-			if !entry.IsDir {
-				entry.Err = fmt.Errorf("expected directory, found file")
-			}
+		if resolveErr == nil {
+			entry.Exists, entry.IsDir = true, true
 		} else {
-			entry.Err = statErr
+			entry.Err = resolveErr
 		}
 		status.Directories = append(status.Directories, entry)
 	}
@@ -58,7 +96,7 @@ func ValidateRoot(root string) LayoutStatus {
 }
 
 func (s LayoutStatus) Ready() bool {
-	if !s.RootExists || len(s.Directories) != 4 {
+	if !s.RootExists || len(s.Directories) != len(requiredDirectories) {
 		return false
 	}
 	for _, d := range s.Directories {
@@ -76,19 +114,17 @@ func ResolvePath(root, category, relativePath string) (string, error) {
 	if root == "" {
 		root = DefaultRoot
 	}
-	switch category {
-	case DataDir, MapDir, WavDir, ServerDir:
-	default:
-		return "", fmt.Errorf("unknown resource category %q", category)
-	}
 	if relativePath == "" || filepath.IsAbs(relativePath) {
 		return "", fmt.Errorf("resource path must be a non-empty relative path: %q", relativePath)
+	}
+	base, err := resolveCategoryDir(root, category)
+	if err != nil {
+		return "", fmt.Errorf("resolve resource category %s: %w", category, err)
 	}
 	rel := filepath.Clean(filepath.FromSlash(relativePath))
 	if rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("resource path escapes category %s: %q", category, relativePath)
 	}
-	base := filepath.Join(filepath.Clean(root), category)
 	resolved := filepath.Join(base, rel)
 	within, err := filepath.Rel(base, resolved)
 	if err != nil {
