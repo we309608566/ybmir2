@@ -6,13 +6,13 @@
 2. 构建顺序：
    - 删除旧的临时 `android/` 目录。
    - 执行 `flutter create --platforms=android --project-name ybmir2 <项目根目录>`，临时生成 Android 平台文件。
-   - 由 `scripts/build_android.sh` 自动修补 `android/app/src/main/AndroidManifest.xml`：声明 `READ_EXTERNAL_STORAGE`、`WRITE_EXTERNAL_STORAGE`，并将 `MainActivity` 固定为横屏。
+   - 由 `scripts/build_android.sh` 自动修补 `android/app/src/main/AndroidManifest.xml`：声明 `MANAGE_EXTERNAL_STORAGE`、传统读写权限，并将 `MainActivity` 固定为横屏。
    - 执行 `flutter pub get`。
-   - 执行 `flutter build apk --release`。
+   - 执行 `flutter build apk --release`，并检查 APK 文件存在且非空。
 3. 权限说明：
-   - `READ_EXTERNAL_STORAGE`、`WRITE_EXTERNAL_STORAGE`：用于旧版 Android 上访问游戏资源目录 `/storage/emulated/0/mir2/`。
-   - Android 版本较高时，传统存储权限受到系统分区存储规则限制。后续如需访问共享存储中的全部文件，再单独实现 `MANAGE_EXTERNAL_STORAGE` 的权限申请流程（包括 Dart 层引导用户进入系统设置）；仅在清单声明权限并不代表用户已授予该特殊访问权限。
-   - 本构建脚本当前只注入上述传统读写权限，不擅自加入高版本 Android 的特殊权限申请流程。
+   - `Bootstrap.initialize()` 已通过 `permission_handler` 调用 `Permission.manageExternalStorage.request()`。因此构建清单必须声明 `MANAGE_EXTERNAL_STORAGE`；只在 Dart 层请求而未在 Manifest 声明，会造成权限申请与构建配置不一致。
+   - Android 11 及以上版本的所有文件访问仍需要用户在系统设置中授予特殊访问权限。清单声明和 Dart 请求都不代表用户已经授予；启动自检会在未授权时报告失败。
+   - `READ_EXTERNAL_STORAGE`、`WRITE_EXTERNAL_STORAGE` 保留用于旧版 Android 的兼容访问；较新 Android 版本受分区存储规则限制，不能把这两个传统权限当作完整共享存储访问授权。
 4. 横屏：游戏强制横屏，以适配传奇原始画面比例。
 5. 风险点：
    - 每次重新执行构建脚本都会删除并重新生成临时 `android/`。
@@ -38,6 +38,7 @@ build/app/outputs/flutter-apk/app-release.apk
 本构建方案只负责临时生成 Android 平台工程、修补 Manifest 并构建 APK。既有 `lib/` Dart 业务代码、坐标模型、WIL 资源处理、GUI、状态机和网络代码保持原样；本方案不要求修改或迁移这些业务代码。
 
 ## GitHub Actions 工作流说明
+
 APK 构建工作流仅在下面场景触发：
 - push 到 `main` 分支
 - push 到 `build/current-batch-a-apk` 分支
@@ -47,6 +48,7 @@ APK 构建工作流仅在下面场景触发：
 本工具链路无法发起工作流手动触发。PR 自测请使用本地脚本 `scripts/build_android.sh`；如需 CI 产出 APK，将变更推送到 `build/current-batch-a-apk`。
 
 ## CI 阻塞说明
+
 APK 构建工作流仅对 push 至 `main`、`build/current-batch-a-apk` 自动触发。
 PR 分支推送不会自动触发打包；当前可用工具不支持调用 `workflow_dispatch` 手动运行。
 
@@ -67,7 +69,7 @@ PR 分支推送不会自动触发打包；当前可用工具不支持调用 `wor
 ## 当前流程卡点记录
 
 - PR #28（引入 `scripts/build_android.sh`）尚未合并至 `main`；统一构建脚本目前只存在于 PR 分支。
-- 当前最新提交没有自动对应的 CI APK 产出；PR 分支推送不会触发 `build-apk.yml`。
+- PR 最新提交仍需实际 Android APK 构建验证；Flutter CI 的 analyze/test 通过不等于 APK 已构建。
 - `.github/workflows/build-apk.yml` 未获准变更，保持原有内嵌的 `flutter create`、清单补丁和 APK 打包逻辑。
 - 真机验证尚未执行，暂无存储权限、资源加载、界面渲染、按钮热区及登录流程的验证结果；验收流程停留在真机验证前置步骤。
 
