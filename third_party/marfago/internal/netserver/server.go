@@ -504,3 +504,13 @@ func (s *TCPServer) GetSessionCount() int {
 	defer s.mu.RUnlock()
 	return len(s.sessions)
 }
+
+
+// Addr returns the actual listener address, including an OS-assigned port when
+// the server was configured with port zero.
+func (s *TCPServer) Addr() net.Addr {
+	if s.listener == nil {
+		return nil
+	}
+	return s.listener.Addr()
+}
