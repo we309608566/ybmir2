@@ -29,6 +29,10 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
+          # Keep the literal "android:" prefix: Flutter's embedding detector
+          # scans the manifest text for android:name="flutterEmbedding".
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+
           path = Path("android/app/src/main/AndroidManifest.xml")
           if not path.is_file():
               raise SystemExit(f"AndroidManifest.xml missing: {path}")
