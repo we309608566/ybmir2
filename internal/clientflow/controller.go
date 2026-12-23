@@ -226,8 +226,18 @@ func (c *Controller) DeleteCharacter(name string) error {
 	if c.state != StateCharacterSelection {
 		return fmt.Errorf("clientflow: character deletion is not valid in state %s", c.state)
 	}
-	if !c.hasCharacter(name) {
-		return fmt.Errorf("clientflow: character %q is not in the received character list", name)
+	selected := false
+	for _, slot := range c.characters {
+		if slot.Valid && slot.Name == name {
+			selected = slot.Selected
+			break
+		}
+	}
+	if !selected {
+		// IntroScn.SelChrEraseChrClick permits deletion only when the slot is
+		// not frozen. In the server character list, Delphi marks the thawed
+		// slot with a leading '*'; ParseCharacterList exposes that as Selected.
+		return fmt.Errorf("clientflow: character %q is frozen or not selected", name)
 	}
 	if err := c.transport.SendDeleteCharacter(name); err != nil {
 		return c.fail(err)
