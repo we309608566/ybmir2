@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -48,21 +47,6 @@ type characterVisualState struct {
 	lastDark time.Time
 }
 
-type characterVisualState struct {
-	name string
-	valid bool
-	selected bool
-	freezeState bool
-	unfreezing bool
-	freezing bool
-	aniIndex int
-	effIndex int
-	darkLevel int
-	lastFrame time.Time
-	lastEffect time.Time
-	lastDark time.Time
-}
-
 type Game struct {
 	mu          sync.RWMutex
 	controller  *clientflow.Controller
@@ -75,7 +59,6 @@ type Game struct {
 	selectedCharacter string
 	characterVisuals [2]characterVisualState
 	characterVisualsSynced bool
-	characterVisuals [2]characterVisualState
 	characterCreationPending bool
 	characterCreationSlot int
 	characterCreationName string
