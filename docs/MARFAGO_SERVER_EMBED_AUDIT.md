@@ -65,3 +65,36 @@ No MarfaGo server business code has been copied into ybmir2 yet. The existing
 `internal/dualruntime` package is only a lifecycle orchestration seam; it is
 not a running game server. Android AAR generation is separately validated by
 the `Android Ebitengine binding` workflow. An AAR is not an installable APK.
+
+## Follow-up trace: concrete extraction seams in `cmd/server/main.go`
+
+A second pass through the full entry point confirms these additional boundaries:
+
+- The package-level `loginAttempts` map and mutex are shared process state.
+  They must move into a per-runtime auth/throttle dependency before multiple
+  embedded runtimes or deterministic restart tests can be supported.
+- The bootstrap currently creates `SessionManager`, `UserEngine`, the
+  `TCPServer`, and an admin-control listener as local variables captured by
+  callbacks. The callbacks also close over the database, config, map manager,
+  and server. These dependencies need to be owned by one runtime object;
+  simply exporting `main` or wrapping the existing listener is insufficient.
+- The main loop owns three scheduling paths: the configured world ticker,
+  the locked-melee polling ticker, and the buffered `inputReady` wakeup
+  channel. The world tick processes humans, monsters, map events, doors,
+  NPC idle work, mining regeneration, ground-item despawn, castle state,
+  guild state, online-count notices, NPC processing, and periodic player /
+  guild saves. These loops must stop before database close.
+- The admin-control listener is started separately from the game TCP listener
+  and currently uses `configDir` plus an admin action channel. Android
+  embedding must make this listener optional or bind it only to loopback;
+  it must not accidentally expose an administrative endpoint on all
+  interfaces.
+- The current entry point uses `os.Exit` on several bootstrap failures and
+  owns process signals. The embedded API must instead unwind partially
+  initialized resources and return errors to the Kotlin host.
+
+This trace narrows the first extraction slice: introduce a runtime-owned
+dependency/state struct and move bootstrap + listener startup behind a
+context-aware constructor, while preserving the existing desktop CLI as a
+thin caller. The game tick and callback semantics must remain unchanged during
+that mechanical extraction; protocol adaptation is a separate later slice.
