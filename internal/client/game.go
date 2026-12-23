@@ -429,7 +429,10 @@ func (g *Game) beginCharacterCreation(controller *clientflow.Controller) {
 	for i := range slots {
 		if !slots[i].Valid { slot = i; break }
 	}
-	if slot < 0 { return }
+	if slot < 0 {
+		g.setHostAction("character-slots-full")
+		return
+	}
 	g.characterCreationPending = true
 	g.characterCreationSlot = slot
 	g.characterCreationName = ""
