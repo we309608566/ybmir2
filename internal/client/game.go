@@ -387,9 +387,9 @@ func (g *Game) SetLoginField(field, value string) {
 }
 
 // updateCharacterSelectionTouch mirrors the original two-slot selection flow.
-// Slot taps only change local selection; Start submits SelectCharacter and the
-// new-character control opens the source-anchored creation dialog. Delete stays
-// inert until the original FreezeState animation/gating is represented.
+// Slot taps drive the original freeze/unfreeze animation; Start submits
+// SelectCharacter and Delete opens the irreversible confirmation only after
+// the selected character has completed its unfreezing transition.
 func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
 	if controller == nil || assets == nil || controller.State() != clientflow.StateCharacterSelection {
 		g.pointerCapture.Cancel()
@@ -480,14 +480,14 @@ func (g *Game) updateCharacterVisuals(slots [2]clientflow.CharacterSlot, now tim
 		v := &g.characterVisuals[i]
 		if !v.valid { continue }
 		if v.unfreezing {
-			if now.Sub(v.lastFrame) >= 50*time.Millisecond { v.lastFrame = now; v.aniIndex++; if v.aniIndex > 12 { v.unfreezing = false; v.freezeState = false; v.aniIndex = 0 } }
-			if now.Sub(v.lastEffect) >= 50*time.Millisecond { v.lastEffect = now; v.effIndex = (v.effIndex + 1) % 14 }
+			if now.Sub(v.lastFrame) > 50*time.Millisecond { v.lastFrame = now; v.aniIndex++; if v.aniIndex > 12 { v.unfreezing = false; v.freezeState = false; v.aniIndex = 0 } }
+			if now.Sub(v.lastEffect) > 50*time.Millisecond { v.lastEffect = now; v.effIndex++ }
 		}
 		if !v.selected && !v.freezeState && !v.unfreezing && !v.freezing { v.freezing = true; v.aniIndex = 0; v.lastFrame = now }
 		if v.freezing && now.Sub(v.lastFrame) >= 50*time.Millisecond { v.lastFrame = now; v.aniIndex++; if v.aniIndex > 12 { v.freezing = false; v.freezeState = true; v.aniIndex = 0 } }
 		if v.selected && !v.unfreezing && !v.freezing && !v.freezeState {
-			if now.Sub(v.lastFrame) >= 300*time.Millisecond { v.lastFrame = now; v.aniIndex = (v.aniIndex + 1) % 16 }
-			if now.Sub(v.lastDark) >= 25*time.Millisecond { v.lastDark = now; if v.darkLevel > 0 { v.darkLevel-- } }
+			if now.Sub(v.lastFrame) > 300*time.Millisecond { v.lastFrame = now; v.aniIndex = (v.aniIndex + 1) % 16 }
+			if now.Sub(v.lastDark) > 25*time.Millisecond { v.lastDark = now; if v.darkLevel > 0 { v.darkLevel-- } }
 		}
 	}
 }
@@ -713,8 +713,11 @@ func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameass
 }
 
 func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
-	if g.controller == nil { return }
-	slots := g.controller.Characters()
+	g.mu.RLock()
+	controller := g.controller
+	g.mu.RUnlock()
+	if controller == nil { return }
+	slots := controller.Characters()
 	for index, visual := range g.characterVisuals {
 		if !visual.valid { continue }
 		var slot clientflow.CharacterSlot
@@ -732,7 +735,7 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 		case !visual.freezeState: frame = 40 + slot.Job*40 + visual.aniIndex + slot.Sex*120; x, y = fx, fy
 		}
 		if frame >= 0 { _ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y) }
-		if visual.unfreezing { _ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey) }
+		if visual.unfreezing && visual.effIndex < 14 { _ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey) }
 	}
 }
 
