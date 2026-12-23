@@ -274,6 +274,17 @@ func runServer(ctx context.Context, opts Options, ready chan<- startupResult) er
 		log.Logf(log.LevelInfo, "Server", "[**RunLogin] session=%d session cert=%d account ID=%d",
 			session.ID, session.Certification, session.AccountID)
 
+		// Delphi 会在选择服务器/角色后断开并重连 Gate。新连接没有
+		// 原 Session 指针，必须按 account + remote IP + certification
+		// 从 Runtime handoff 表恢复身份（LoginSrv CheckSession 语义）。
+		if session.AccountID == 0 {
+			if !restoreHandoff(session, loginID, cert, state) {
+				log.Logf(log.LevelWarn, "Server", "[**RunLogin] no valid account handoff for %s cert=%d", loginID, cert)
+				server.CloseSession(session.ID)
+				return true
+			}
+		}
+
 		// 验证证书与会话匹配
 		if session.Certification != 0 && session.Certification != cert {
 			log.Logf(log.LevelWarn, "Server", "[**RunLogin] cert mismatch: expected %d, got %d — disconnecting",
@@ -558,6 +569,16 @@ func runServer(ctx context.Context, opts Options, ready chan<- startupResult) er
 
 		switch session.State {
 		case netserver.StateConnected:
+			if msg.Ident == protocol.CMQueryChr {
+				if !restoreHandoffFromQuery(session, body, state) {
+					log.Logf(log.LevelWarn, "Server", "[CMQueryChr] invalid account/IP/certification handoff: %q", body)
+					resp := protocol.MakeDefaultMsg(protocol.SMQueryChrFail, 0, 0, 0, 0)
+					server.Send(session.ID, resp, "")
+					return
+				}
+				handleAuthenticatedMessage(server, session, msg, body, rawBody, config, db, userEngine, mapMgr, state)
+				return
+			}
 			handleConnectedMessage(server, session, msg, body, rawBody, config, db, sessionMgr, state)
 		case netserver.StateAuthenticated:
 			handleAuthenticatedMessage(server, session, msg, body, rawBody, config, db, userEngine, mapMgr, state)
@@ -906,6 +927,12 @@ func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.
 		// Fix 2: 发送 SMSelectServerOK，内容为 "addr/port/certification"
 		cert := rand.Int31()
 		session.Certification = cert
+		state.PutHandoff(sessionstate.Handoff{
+			AccountName: session.AccountName,
+			AccountID: session.AccountID,
+			Certification: cert,
+			RemoteIP: sessionIP(session.Conn),
+		})
 		host, port := config.GetServerHostPort()
 		addrBody := fmt.Sprintf("%s/%d/%d", host, port, cert)
 		resp := protocol.MakeDefaultMsg(protocol.SMSelectServerOK, 0, 0, 0, 0)
