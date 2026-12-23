@@ -1,0 +1,112 @@
+package gameassets
+
+import (
+	"fmt"
+	"image"
+	"path/filepath"
+
+	"github.com/guozi9999/marfago/wil"
+)
+
+// FrameKey identifies one source-referenced WIL frame.
+type FrameKey struct {
+	Library string `json:"library"`
+	Index   int    `json:"index"`
+}
+
+// SceneFrame keeps decoded pixels and the WIL's runtime geometry together.
+// Image is intentionally omitted from JSON; the Android host receives only
+// metadata through the bridge, while the Ebitengine client owns the pixels.
+type SceneFrame struct {
+	FrameKey
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	HotX   int16  `json:"hotX"`
+	HotY   int16  `json:"hotY"`
+	Image  *image.RGBA `json:"-"`
+}
+
+// LoginSceneAssets contains only frames referenced by the pinned Delphi
+// login, server-selection and character-selection scene declarations.
+type LoginSceneAssets struct {
+	Root   string                 `json:"root"`
+	Frames []SceneFrame           `json:"frames"`
+	byKey  map[FrameKey]int
+}
+
+var loginSceneFrameRefs = []struct {
+	library string
+	indices []int
+}{
+	{library: "Prguse", indices: []int{50, 52, 53, 60, 61, 62, 63, 64, 66, 67, 68, 69, 70, 71, 72, 79, 81}},
+	{library: "Prguse2", indices: []int{2}},
+	{library: "ChrSel", indices: []int{22}},
+}
+
+// LoadLoginScene decodes the source-referenced UI frames from root/Data only.
+// It does not invent draw origins, control rectangles, or pixel-hit behavior;
+// those require the corresponding Delphi drawing/hit-test implementation.
+func LoadLoginScene(root string) (*LoginSceneAssets, error) {
+	dataDir := findDataDir(root)
+	if dataDir == "" {
+		return nil, fmt.Errorf("login assets: Data directory not found under %q", root)
+	}
+	scene := &LoginSceneAssets{
+		Root: root,
+		Frames: make([]SceneFrame, 0, 19),
+		byKey: make(map[FrameKey]int, 19),
+	}
+	for _, ref := range loginSceneFrameRefs {
+		wilPath := findFile(dataDir, ref.library, ".wil")
+		if wilPath == "" {
+			return nil, fmt.Errorf("login assets: %s.wil not found in %s", ref.library, dataDir)
+		}
+		file, err := wil.Load(wilPath)
+		if err != nil {
+			return nil, fmt.Errorf("login assets: load %s: %w", filepath.Base(wilPath), err)
+		}
+		for _, index := range ref.indices {
+			if index < 0 || index >= file.Count {
+				file.Close()
+				return nil, fmt.Errorf("login assets: %s frame %d out of range (count %d)", ref.library, index, file.Count)
+			}
+			decoded := file.GetImage(index)
+			if decoded == nil || decoded.RGBA == nil || decoded.Width <= 0 || decoded.Height <= 0 {
+				file.Close()
+				return nil, fmt.Errorf("login assets: %s frame %d failed to decode", ref.library, index)
+			}
+			key := FrameKey{Library: ref.library, Index: index}
+			scene.byKey[key] = len(scene.Frames)
+			scene.Frames = append(scene.Frames, SceneFrame{
+				FrameKey: key,
+				Width: decoded.Width, Height: decoded.Height,
+				HotX: decoded.HotX, HotY: decoded.HotY,
+				Image: decoded.RGBA,
+			})
+		}
+		file.Close()
+	}
+	return scene, nil
+}
+
+// Frame returns a decoded source frame without copying its pixel buffer.
+func (s *LoginSceneAssets) Frame(library string, index int) (*SceneFrame, bool) {
+	if s == nil {
+		return nil, false
+	}
+	position, ok := s.byKey[FrameKey{Library: library, Index: index}]
+	if !ok || position < 0 || position >= len(s.Frames) {
+		return nil, false
+	}
+	return &s.Frames[position], true
+}
+
+// SourceFrameReferences returns a defensive copy of the source frame index
+// list for tests and diagnostics.
+func SourceFrameReferences() map[string][]int {
+	out := make(map[string][]int, len(loginSceneFrameRefs))
+	for _, ref := range loginSceneFrameRefs {
+		out[ref.library] = append([]int(nil), ref.indices...)
+	}
+	return out
+}
