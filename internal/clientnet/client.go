@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -101,7 +102,7 @@ func (c *Client) SendEncoded(msg wire.DefaultMessage, encodedBody string) error 
 // EncodeMessage(CM_IDPASSWORD) + EncodeString(account + "/" + password).
 func (c *Client) SendLogin(account, password string) error {
 	msg := wire.MakeDefaultMsg(wire.CMIDPassword, 0, 0, 0, 0)
-	return c.SendEncoded(msg, wire.EncodeString(account+"/"+password))
+	return c.SendEncoded(msg, wire.EncodeString(strings.ToLower(account)+"/"+password))
 }
 
 // SendQueryCharacters sends CM_QUERYCHR with account/certification.
