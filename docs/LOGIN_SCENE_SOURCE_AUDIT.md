@@ -88,3 +88,19 @@ Therefore, a mobile port must preserve both the rectangular bounds and the origi
 ## Implementation rule
 
 Until those resource/control bindings are extracted, keep the Android scene explicitly marked as bootstrap/not-yet-playable. Do not ship a fabricated login screen or claim login UI acceptance.
+
+
+## Server-selection text and actions: additional pinned-source extraction
+
+Additional authority checked: `GameOfMir/MirClient/FState.pas` and `FState.dfm` at the same pinned commit.
+
+- The active English server-selection window uses `DSelServerDlg`; its close control is `DSSrvClose`, with `OnClick = DSSrvCloseClick`.
+- `DSServer1` through `DSServer6` are separate `TDButton` children. Their `OnClick` handlers all point to `DSServer1Click`; the handler maps the sender to the corresponding zero-based entry in `g_ServerList`, sends that exact selected name through `FrmMain.SendSelectServer`, hides the dialog, and sets `g_sServerName` and `g_sServerMiniName`.
+- The server row's displayed text is not the DFM caption ("OK"). The active `DMsgDlgOkDirectPaint` callback obtains `g_ServerList.Strings[index]` for the corresponding named button and draws that string centered in the currently selected WIL button frame.
+- The active label style in `DMsgDlgOkDirectPaint` is transparent background, 12-point bold, pale yellow `TColor($80FFFF)`, with black outline/shadow through `BoldTextOut`. When the button is pressed, the text origin is offset by (+2,+2); otherwise it is centered without that offset. A status suffix/color switch exists in a commented-out block and is not active.
+- The source callback paints the button frame first, choosing `FaceIndex` or `FaceIndex+1` according to `Downed`, then paints the centered server name. The server text therefore needs the actual decoded button-frame dimensions to calculate its center.
+- `DSelServerDlgDirectPaint` itself is empty; this does not mean the server rows have no text. Their text is drawn by each row button's `DMsgDlgOkDirectPaint` callback.
+- `DSSrvCloseClick` hides `DSelServerDlg` and calls `FrmMain.Close`. The Android port must map this to a real host/activity close operation; merely hiding the selection dialog or changing a client-flow state is not equivalent.
+- The non-English legacy branch has a different `DEngServer1Click` behavior, selecting the fixed name `DragonServer`; it must not be mixed into the dynamic `g_ServerList` branch.
+
+The current Android renderer has source-grounded row sprites, positions, and touch selection, but does not yet render the server-name overlay or implement the native close action. The overlay needs a font renderer capable of the server-name character set and the source's bold 12-point centered style; substituting an ASCII-only debug font would not be faithful.
