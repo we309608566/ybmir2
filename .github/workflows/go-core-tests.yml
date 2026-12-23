@@ -26,8 +26,7 @@ jobs:
 
       - name: Verify module graph
         run: |
-          go mod tidy
-          git diff -- go.mod go.sum
+          go mod tidy -diff
 
       - name: Test platform-independent packages
         run: go test ./internal/resources ./internal/dualruntime ./internal/viewport ./internal/sessionstate ./internal/marfago
