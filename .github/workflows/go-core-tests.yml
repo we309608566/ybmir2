@@ -24,6 +24,9 @@ jobs:
           go-version: "1.26.x"
           cache: true
 
+      - name: Resolve root module checksums
+        run: go mod download
+
       - name: Test platform-independent packages
         run: go test ./internal/resources ./internal/dualruntime ./internal/viewport ./internal/sessionstate ./internal/marfago
 
