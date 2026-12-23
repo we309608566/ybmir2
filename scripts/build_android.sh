@@ -40,18 +40,25 @@ android = f"{{{android_ns}}}"
 tree = ET.parse(manifest)
 root = tree.getroot()
 
+# Bootstrap.initialize() requests MANAGE_EXTERNAL_STORAGE through
+# permission_handler. The permission must also be declared in the manifest.
 permissions = {
-    "android.permission.READ_EXTERNAL_STORAGE",
-    "android.permission.WRITE_EXTERNAL_STORAGE",
+    "android.permission.MANAGE_EXTERNAL_STORAGE": {},
+    "android.permission.READ_EXTERNAL_STORAGE": {},
+    "android.permission.WRITE_EXTERNAL_STORAGE": {},
 }
 existing = {
-    node.get(android + "name")
+    node.get(android + "name"): node
     for node in root.findall("uses-permission")
 }
-for permission in sorted(permissions - existing):
-    node = ET.Element("uses-permission")
-    node.set(android + "name", permission)
-    root.insert(0, node)
+for permission, attributes in permissions.items():
+    node = existing.get(permission)
+    if node is None:
+        node = ET.Element("uses-permission")
+        node.set(android + "name", permission)
+        root.insert(0, node)
+    for name, value in attributes.items():
+        node.set(android + name, value)
 
 application = root.find("application")
 if application is None:
@@ -69,25 +76,30 @@ activities[0].set(android + "screenOrientation", "landscape")
 
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
 
-# Re-read the generated file to verify that the patch was actually applied.
+# Re-read the generated file to verify the permission and orientation patch.
 verified = ET.parse(manifest).getroot()
 verified_permissions = {
     node.get(android + "name")
     for node in verified.findall("uses-permission")
 }
-assert permissions <= verified_permissions, "存储权限注入校验失败"
+assert set(permissions) <= verified_permissions, "存储权限注入校验失败"
 verified_activities = [
     node for node in verified.find("application").findall("activity")
     if node.get(android + "name", "").endswith("MainActivity")
 ]
 assert len(verified_activities) == 1
 assert verified_activities[0].get(android + "screenOrientation") == "landscape"
-print("AndroidManifest.xml 校验通过：存储权限 + 横屏")
+print("AndroidManifest.xml 校验通过：MANAGE_EXTERNAL_STORAGE、传统读写权限 + 横屏")
 PY
 
 # 4. Resolve Flutter dependencies and build the release APK.
 flutter pub get
 flutter build apk --release
 
-echo "APK 输出位置：$PROJ_ROOT/build/app/outputs/flutter-apk/app-release.apk"
+APK="$PROJ_ROOT/build/app/outputs/flutter-apk/app-release.apk"
+test -s "$APK" || {
+  echo "错误：APK 未生成或文件为空：$APK" >&2
+  exit 1
+}
+echo "APK 输出位置：$APK"
 echo "注意：android/ 是临时构建产物，不要提交到仓库。"
