@@ -24,8 +24,8 @@ jobs:
           go-version: "1.26.x"
           cache: true
 
-      - name: Test resource and runtime packages
-        run: go test ./internal/resources ./internal/dualruntime
+      - name: Test platform-independent packages
+        run: go test ./internal/resources ./internal/dualruntime ./internal/viewport
 
-      - name: Vet resource and runtime packages
-        run: go vet ./internal/resources ./internal/dualruntime
+      - name: Vet platform-independent packages
+        run: go vet ./internal/resources ./internal/dualruntime ./internal/viewport
