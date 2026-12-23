@@ -47,7 +47,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools;platforms;android-35;build-tools;35.0.0
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Install Android NDK
         run: sdkmanager "ndk;27.2.12479018"
@@ -91,7 +94,10 @@ jobs:
           unzip -p build/ybmir2.aar classes.jar > build/classes.jar
           jar tf build/classes.jar > build/classes-contents.txt
           grep -Fx 'com/ybmir2/mobile/EbitenView.class' build/classes-contents.txt
-          javap -classpath build/classes.jar com.ybmir2.mobile.EbitenView > build/ebiten-view-api.txt
+          javap -classpath build/classes.jar com.ybmir2.mobile.Mobile > build/mobile-api.txt
+          grep -F 'startLocalServer' build/mobile-api.txt
+          grep -F 'connectLocalClient' build/mobile-api.txt
+          grep -F 'stopLocalServer' build/mobile-api.txt
           grep -F 'EbitenView(android.content.Context)' build/ebiten-view-api.txt
           grep -F 'suspendGame()' build/ebiten-view-api.txt
           grep -F 'resumeGame()' build/ebiten-view-api.txt
