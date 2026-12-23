@@ -9,6 +9,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2/mobile"
 	"github.com/we309608566/ybmir2/internal/client"
+	"github.com/we309608566/ybmir2/internal/clientnet"
 	"github.com/we309608566/ybmir2/internal/marfago"
 )
 
@@ -16,6 +17,7 @@ var (
 	startOnce sync.Once
 	serverMu  sync.Mutex
 	localServer *marfago.LocalServer
+	localClient *clientnet.Client
 )
 
 // StartLocalServer starts MarfaGo in this Android application process. An
@@ -38,6 +40,7 @@ func StartLocalServer(resourceRoot string) string {
 // StopLocalServer gracefully stops the embedded server and persists its
 // upstream state. An empty result means shutdown completed successfully.
 func StopLocalServer() string {
+	StopLocalClient()
 	serverMu.Lock()
 	s := localServer
 	localServer = nil
@@ -72,4 +75,49 @@ func LocalServerAddress() string {
 		return ""
 	}
 	return localServer.Address()
+}
+
+
+// ConnectLocalClient opens the Delphi-protocol TCP transport to the embedded
+// server's actual loopback listener. It sends no guessed handshake packet.
+func ConnectLocalClient() string {
+	serverMu.Lock()
+	s := localServer
+	existing := localClient
+	serverMu.Unlock()
+	if s == nil {
+		return "embedded server is not started"
+	}
+	if existing != nil {
+		return ""
+	}
+	address := s.Address()
+	if address == "" {
+		return "embedded server listener address is unavailable"
+	}
+	c, err := clientnet.Dial(context.Background(), address)
+	if err != nil {
+		return err.Error()
+	}
+	serverMu.Lock()
+	if localClient == nil {
+		localClient = c
+		c = nil
+	}
+	serverMu.Unlock()
+	if c != nil {
+		c.Close()
+	}
+	return ""
+}
+
+// StopLocalClient closes the in-process client's TCP transport.
+func StopLocalClient() {
+	serverMu.Lock()
+	c := localClient
+	localClient = nil
+	serverMu.Unlock()
+	if c != nil {
+		c.Close()
+	}
 }
