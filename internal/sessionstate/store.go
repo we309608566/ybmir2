@@ -20,6 +20,7 @@ type Store struct {
 	messageTimes map[throttleKey]time.Time
 	charTimes    map[int64]time.Time
 	charQueried  map[int64]bool
+	loginAttempts map[string]LoginAttempt
 }
 
 // New returns an initialized session state store.
@@ -28,6 +29,7 @@ func New() *Store {
 		messageTimes: make(map[throttleKey]time.Time),
 		charTimes:    make(map[int64]time.Time),
 		charQueried:  make(map[int64]bool),
+		loginAttempts: make(map[string]LoginAttempt),
 	}
 }
 
