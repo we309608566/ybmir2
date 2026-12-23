@@ -39,7 +39,9 @@ type Game struct {
 	activeTouch    ebiten.TouchID
 	hasActiveTouch bool
 	selectedCharacter string
-	pendingHostAction string
+	account            string
+	password           string
+	pendingHostAction  string
 	pressedTouches []ebiten.TouchID
 	releasedTouches []ebiten.TouchID
 }
@@ -83,6 +85,8 @@ func (g *Game) Update() error {
 	// scene handler per tick: calling the inactive handler afterwards would
 	// cancel the capture just created by the active server/character scene.
 	switch controller.State() {
+	case clientflow.StateConnected, clientflow.StateFailed, clientflow.StateAuthenticating:
+		g.updateLoginTouch(controller, assets)
 	case clientflow.StateServerSelection:
 		g.updateServerSelectionTouch(controller, assets)
 	case clientflow.StateCharacterSelection:
@@ -127,9 +131,7 @@ func (g *Game) updateServerSelectionTouch(controller *clientflow.Controller, ass
 		activated := g.pointerCapture.End(targets, image.Pt(x, y))
 		g.hasActiveTouch = false
 		if activated == loginui.EnglishServerCloseButton.Name {
-			g.mu.Lock()
-			g.pendingHostAction = "finish-activity"
-			g.mu.Unlock()
+			g.setHostAction("finish-activity")
 		}
 		if strings.HasPrefix(activated, "server-") {
 			index, err := strconv.Atoi(strings.TrimPrefix(activated, "server-"))
@@ -248,6 +250,105 @@ func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginScen
 		}
 	}
 	return true
+}
+
+
+func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		return
+	}
+	dialog, ok := assets.Frame(string(loginui.MainImages), 60)
+	if !ok || dialog.Image == nil {
+		return
+	}
+	dialogX := (loginui.ScreenWidth - dialog.Width) / 2
+	dialogY := (loginui.ScreenHeight - dialog.Height) / 2
+	targets := make([]loginui.HitTarget, 0, len(loginui.LoginButtons))
+	for _, button := range loginui.LoginButtons {
+		frame, exists := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !exists || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{
+			Name: button.Name, Frame: frame.Image,
+			Origin: image.Pt(dialogX+button.Anchor.X, dialogY+button.Anchor.Y),
+		})
+	}
+	for _, field := range loginui.LoginFields {
+		cx := loginui.ScreenWidth/2 + field.CenterOffsetX
+		cy := loginui.ScreenHeight/2 + field.CenterOffsetY
+		rect := image.Rect(cx-field.Width/2, cy-field.Height/2, cx+(field.Width+1)/2, cy+(field.Height+1)/2)
+		targets = append(targets, loginui.HitTarget{
+			Name: "field-" + field.Name, Frame: opaqueRect{rect},
+			Origin: image.Point{},
+		})
+	}
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch { break }
+		x, y := ebiten.TouchPosition(id)
+		g.pointerCapture.Begin(targets, image.Pt(x, y))
+		g.activeTouch, g.hasActiveTouch = id, true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch { continue }
+		x, y := inpututil.TouchPositionInPreviousTick(id)
+		activated := g.pointerCapture.End(targets, image.Pt(x, y))
+		g.hasActiveTouch = false
+		switch activated {
+		case "field-account":
+			g.setHostAction("edit-account")
+		case "field-password":
+			g.setHostAction("edit-password")
+		case "submit":
+			g.mu.RLock()
+			account, password := g.account, g.password
+			g.mu.RUnlock()
+			if account != "" && password != "" {
+				_ = controller.Login(account, password)
+			} else if account == "" {
+				g.setHostAction("edit-account")
+			} else {
+				g.setHostAction("edit-password")
+			}
+		case "close":
+			g.setHostAction("finish-activity")
+		}
+	}
+}
+
+type opaqueRect struct { rect image.Rectangle }
+
+func (r opaqueRect) ColorModel() color.Model { return color.AlphaModel }
+func (r opaqueRect) Bounds() image.Rectangle { return r.rect }
+func (r opaqueRect) At(x, y int) color.Color {
+	if image.Pt(x, y).In(r.rect) { return color.Alpha{A: 255} }
+	return color.Alpha{}
+}
+
+func (g *Game) setHostAction(action string) {
+	g.mu.Lock()
+	g.pendingHostAction = action
+	g.mu.Unlock()
+}
+
+// SetLoginField updates one credential value supplied by the Android IME dialog.
+func (g *Game) SetLoginField(field, value string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	switch field {
+	case "account":
+		if len([]rune(value)) > loginui.LoginFields[0].MaxLength {
+			value = string([]rune(value)[:loginui.LoginFields[0].MaxLength])
+		}
+		g.account = value
+	case "password":
+		if len([]rune(value)) > loginui.LoginFields[1].MaxLength {
+			value = string([]rune(value)[:loginui.LoginFields[1].MaxLength])
+		}
+		g.password = value
+	}
 }
 
 // updateCharacterSelectionTouch mirrors the original two-slot selection flow.
