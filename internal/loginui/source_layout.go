@@ -114,6 +114,20 @@ var LoginButtons = [...]Button{
 	{Name: "close", Frame: FrameRef{Library: MainImages, Index: 64}, Anchor: Anchor{Space: DialogLocal, X: 252, Y: 28}},
 }
 
+// CharacterSelectionBackground is drawn centered using its actual WIL size.
+var CharacterSelectionBackground = FrameRef{Library: MainImages, Index: 65}
+
+// CharacterSelectionButtons use scene-local top-left anchors from FState.pas.
+// Frame 71 is intentionally absent: the source credits button is commented out.
+var CharacterSelectionButtons = [...]Button{
+	{Name: "select-left", Frame: FrameRef{Library: MainImages, Index: 66}, Anchor: Anchor{Space: SceneLocal, X: 133, Y: 453}, PressedState: true},
+	{Name: "select-right", Frame: FrameRef{Library: MainImages, Index: 67}, Anchor: Anchor{Space: SceneLocal, X: 685, Y: 454}, PressedState: true},
+	{Name: "start", Frame: FrameRef{Library: MainImages, Index: 68}, Anchor: Anchor{Space: SceneLocal, X: 385, Y: 456}, PressedState: true},
+	{Name: "new-character", Frame: FrameRef{Library: MainImages, Index: 69}, Anchor: Anchor{Space: SceneLocal, X: 348, Y: 486}, PressedState: true},
+	{Name: "delete-character", Frame: FrameRef{Library: MainImages, Index: 70}, Anchor: Anchor{Space: SceneLocal, X: 347, Y: 506}, PressedState: true},
+	{Name: "exit", Frame: FrameRef{Library: MainImages, Index: 72}, Anchor: Anchor{Space: SceneLocal, X: 379, Y: 547}},
+}
+
 var NewAccountDialog = struct {
 	Background FrameRef
 	Buttons    [3]Button
