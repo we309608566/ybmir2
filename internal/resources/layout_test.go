@@ -38,3 +38,26 @@ func TestValidateRootRejectsFileInPlaceOfDirectory(t *testing.T) {
 		t.Fatal("layout must reject file in place of map directory")
 	}
 }
+
+func TestResolvePathKeepsCategoriesIsolated(t *testing.T) {
+	root := "/storage/emulated/0/mir2"
+	got, err := ResolvePath(root, DataDir, "ui/WMainImages.wil")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(root, DataDir, "ui", "WMainImages.wil")
+	if got != want {
+		t.Fatalf("ResolvePath() = %q, want %q", got, want)
+	}
+	if _, err := ResolvePath(root, "data/../server", "config.json"); err == nil {
+		t.Fatal("expected unknown category to fail")
+	}
+}
+
+func TestResolvePathRejectsTraversalAndAbsolutePaths(t *testing.T) {
+	for _, path := range []string{"../server/secret.json", "ui/../../server/secret.json", "/etc/passwd"} {
+		if _, err := ResolvePath("/storage/emulated/0/mir2", DataDir, path); err == nil {
+			t.Errorf("ResolvePath(%q) unexpectedly succeeded", path)
+		}
+	}
+}
