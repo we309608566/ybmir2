@@ -1,0 +1,75 @@
+package loginui
+
+import "testing"
+
+func TestLoginSceneUsesVerifiedSourceCoordinates(t *testing.T) {
+	if LoginBackground.Width != 800 || LoginBackground.Height != 600 {
+		t.Fatalf("login scene size = %dx%d", LoginBackground.Width, LoginBackground.Height)
+	}
+	if LoginBackground.Primary != (FrameRef{Library: MainImages, Index: 83}) {
+		t.Fatalf("primary login background = %+v", LoginBackground.Primary)
+	}
+	if LoginBackground.Alternate != (FrameRef{Library: ChrSelImages, Index: 22}) {
+		t.Fatalf("alternate login background = %+v", LoginBackground.Alternate)
+	}
+	if LoginOpeningFirstFrame != 84 || LoginOpeningFrameCount != 10 {
+		t.Fatalf("opening animation = first %d count %d", LoginOpeningFirstFrame, LoginOpeningFrameCount)
+	}
+}
+
+func TestLoginEditFieldsPreserveDelphiRuntimeCenterOffsets(t *testing.T) {
+	if len(LoginFields) != 2 {
+		t.Fatalf("login fields = %d", len(LoginFields))
+	}
+	account, password := LoginFields[0], LoginFields[1]
+	if account.Name != "account" || account.CenterOffsetX != -50 || account.CenterOffsetY != -42 ||
+		account.Width != 112 || account.Height != 16 || account.MaxLength != 14 {
+		t.Fatalf("account field differs from source: %+v", account)
+	}
+	if password.Name != "password" || password.CenterOffsetX != -50 || password.CenterOffsetY != -10 ||
+		password.Width != 112 || password.Height != 16 || password.MaxLength != 10 || password.PasswordMask != '*' {
+		t.Fatalf("password field differs from source: %+v", password)
+	}
+}
+
+func TestLoginButtonsKeepFrameDerivedDimensionsUnspecified(t *testing.T) {
+	want := []struct {
+		name string
+		frame int
+		x, y int
+	}{
+		{"new-account", 61, 25, 207},
+		{"submit", 62, 169, 163},
+		{"change-password", 53, 130, 207},
+		{"close", 64, 252, 28},
+	}
+	if len(LoginButtons) != len(want) {
+		t.Fatalf("login buttons = %d", len(LoginButtons))
+	}
+	for i, expected := range want {
+		got := LoginButtons[i]
+		if got.Name != expected.name || got.Frame.Library != MainImages || got.Frame.Index != expected.frame ||
+			got.Anchor.Space != DialogLocal || got.Anchor.X != expected.x || got.Anchor.Y != expected.y {
+			t.Errorf("button %d = %+v; want %+v", i, got, expected)
+		}
+	}
+	if NewAccountDialog.Background.Index != 63 || ChangePasswordDialog.Background.Index != 50 {
+		t.Fatal("registration/password-change dialog frame bindings differ from Delphi source")
+	}
+}
+
+func TestEnglishServerButtonFrameLibrariesAndAnchors(t *testing.T) {
+	if len(EnglishServerButtons) != 6 {
+		t.Fatalf("server buttons = %d", len(EnglishServerButtons))
+	}
+	if EnglishServerButtons[0].Frame != (FrameRef{Library: Main2Images, Index: 2}) {
+		t.Fatalf("first server button = %+v", EnglishServerButtons[0])
+	}
+	for i := 1; i < len(EnglishServerButtons); i++ {
+		got := EnglishServerButtons[i]
+		if got.Frame != (FrameRef{Library: MainImages, Index: 79}) ||
+			got.Anchor.X != 65 || got.Anchor.Y != 145+(i-1)*45 {
+			t.Errorf("server button %d = %+v", i+1, got)
+		}
+	}
+}
