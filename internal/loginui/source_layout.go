@@ -133,7 +133,7 @@ var CharacterSelectionButtons = [...]Button{
 // Frame dimensions and pixel hit masks always come from the matching WIL.
 var CharacterCreationDialog = struct {
 	Background FrameRef
-	Buttons [8]Button
+	Buttons [9]Button
 	NameFieldAnchor Anchor
 	NameFieldWidth int
 	NameFieldHeight int
@@ -148,6 +148,7 @@ var CharacterCreationDialog = struct {
 		{Name: "hair-previous", Frame: FrameRef{Library: MainImages, Index: 79}, Anchor: Anchor{Space: DialogLocal, X: 76, Y: 308}, PressedState: true},
 		{Name: "hair-next", Frame: FrameRef{Library: MainImages, Index: 80}, Anchor: Anchor{Space: DialogLocal, X: 170, Y: 308}, PressedState: true},
 		{Name: "confirm", Frame: FrameRef{Library: MainImages, Index: 62}, Anchor: Anchor{Space: DialogLocal, X: 101, Y: 359}, PressedState: true},
+		{Name: "close", Frame: FrameRef{Library: MainImages, Index: 64}, Anchor: Anchor{Space: DialogLocal, X: 247, Y: 30}},
 	},
 	NameFieldAnchor: Anchor{Space: DialogLocal, X: 71, Y: 107},
 	NameFieldWidth: 137, NameFieldHeight: 16,
