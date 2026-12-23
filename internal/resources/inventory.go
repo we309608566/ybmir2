@@ -32,9 +32,9 @@ type Inventory struct {
 	Categories map[string]CategoryInventory
 }
 
-// Scan inventories each required resource category independently. It follows
-// directories but does not follow symlinks, and records the first four bytes
-// of WIL/WIX candidates as evidence only (not as a format classification).
+// Scan inventories each client resource category independently. The optional
+// server/ extension directory is inventoried only when present; it is never
+// required for client startup. Symlinks are not followed.
 func Scan(root string) (Inventory, error) {
 	if root == "" {
 		root = DefaultRoot
@@ -53,9 +53,19 @@ func Scan(root string) (Inventory, error) {
 	if !rootInfo.IsDir() {
 		return Inventory{}, fmt.Errorf("resource root is not a directory: %q", root)
 	}
-	result := Inventory{Root: root, Categories: make(map[string]CategoryInventory, 4)}
-	for _, category := range []string{DataDir, MapDir, WavDir, ServerDir} {
-		dir := filepath.Join(root, category)
+	categories := append([]string(nil), requiredDirectories...)
+	if _, err := resolveCategoryDir(root, ServerDir); err == nil {
+		categories = append(categories, ServerDir)
+	} else if !os.IsNotExist(err) {
+		return Inventory{}, fmt.Errorf("resource directory %s: %w", ServerDir, err)
+	}
+
+	result := Inventory{Root: root, Categories: make(map[string]CategoryInventory, len(categories))}
+	for _, category := range categories {
+		dir, err := resolveCategoryDir(root, category)
+		if err != nil {
+			return Inventory{}, fmt.Errorf("resource directory %s: %w", category, err)
+		}
 		info, err := os.Lstat(dir)
 		if err != nil {
 			return Inventory{}, fmt.Errorf("resource directory %s: %w", category, err)
@@ -66,7 +76,7 @@ func Scan(root string) (Inventory, error) {
 		if !info.IsDir() {
 			return Inventory{}, fmt.Errorf("resource directory %s is not a directory", category)
 		}
-		item := CategoryInventory{Directory: category, Files: make([]FileRecord, 0)}
+		item := CategoryInventory{Directory: dir, Files: make([]FileRecord, 0)}
 		err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
