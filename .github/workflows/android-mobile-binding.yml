@@ -1,0 +1,61 @@
+name: Android Ebitengine binding
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - port/marfa-go-android-dual-runtime
+    paths:
+      - "cmd/mobile/**"
+      - "internal/client/**"
+      - "internal/viewport/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/android-mobile-binding.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android-aar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+
+      - name: Install ebitenmobile
+        run: go install github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@v2.10.7
+
+      - name: Generate Android AAR
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: |
+          mkdir -p build
+          ebitenmobile bind -target android -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
+          test -s build/ybmir2.aar
+
+      - name: Upload Android binding
+        uses: actions/upload-artifact@v4
+        with:
+          name: ybmir2-android-aar
+          path: build/ybmir2.aar
+          if-no-files-found: error
