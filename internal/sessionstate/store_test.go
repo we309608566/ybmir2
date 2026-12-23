@@ -36,7 +36,9 @@ func TestCharacterActionsShareThrottleAndQueryState(t *testing.T) {
 	if !store.AllowCharacterAction(11, 200*time.Millisecond, now) {
 		t.Fatal("first character action should be allowed")
 	}
-	if store.AllowCharacterAction(11, 100*time.Millisecond, now.Add(150*time.Millisecond)) {
+	// Query/create/delete use one timestamp; the interval threshold is
+	// message-specific. Use the query threshold again to verify shared state.
+	if store.AllowCharacterAction(11, 200*time.Millisecond, now.Add(150*time.Millisecond)) {
 		t.Fatal("character actions should share one timestamp")
 	}
 	if !store.AllowCharacterAction(12, time.Second, now) {
@@ -54,7 +56,7 @@ func TestCharacterActionsShareThrottleAndQueryState(t *testing.T) {
 	if store.CharacterQueried(11) {
 		t.Fatal("query state should be cleared on disconnect")
 	}
-	if store.AllowCharacterAction(11, time.Second, now.Add(time.Second)) != true {
+	if !store.AllowCharacterAction(11, time.Second, now.Add(time.Second)) {
 		t.Fatal("character throttle should be cleared on disconnect")
 	}
 }
