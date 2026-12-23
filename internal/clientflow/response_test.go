@@ -71,3 +71,38 @@ func TestParsersRejectWrongMessageID(t *testing.T) {
 		t.Fatal("character parser accepted wrong message ID")
 	}
 }
+
+func TestParseSelectServerHandoff(t *testing.T) {
+	msg := wire.MakeDefaultMsg(wire.SMSelectServerOK, 0, 0, 0, 0)
+	got, err := ParseSelectServerHandoff(msg, "10.0.0.8/7000/12345/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := GateHandoff{Address: "10.0.0.8", Port: 7000, Certification: 12345}
+	if got != want {
+		t.Fatalf("ParseSelectServerHandoff() = %#v, want %#v", got, want)
+	}
+}
+
+func TestParseRunGateHandoff(t *testing.T) {
+	msg := wire.MakeDefaultMsg(wire.SMStartPlay, 0, 0, 0, 0)
+	got, err := ParseRunGateHandoff(msg, "10.0.0.9/7100/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := GateHandoff{Address: "10.0.0.9", Port: 7100}
+	if got != want {
+		t.Fatalf("ParseRunGateHandoff() = %#v, want %#v", got, want)
+	}
+}
+
+func TestGateHandoffRejectsInvalidPorts(t *testing.T) {
+	selectMsg := wire.MakeDefaultMsg(wire.SMSelectServerOK, 0, 0, 0, 0)
+	if _, err := ParseSelectServerHandoff(selectMsg, "host/70000/1"); err == nil {
+		t.Fatal("select-server parser accepted an invalid port")
+	}
+	runMsg := wire.MakeDefaultMsg(wire.SMStartPlay, 0, 0, 0, 0)
+	if _, err := ParseRunGateHandoff(runMsg, "host/not-a-port"); err == nil {
+		t.Fatal("run-gate parser accepted a non-numeric port")
+	}
+}
