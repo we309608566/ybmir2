@@ -82,6 +82,10 @@ jobs:
           unzip -p build/ybmir2.aar classes.jar > build/classes.jar
           jar tf build/classes.jar > build/classes-contents.txt
           grep -Fx 'com/ybmir2/mobile/EbitenView.class' build/classes-contents.txt
+          javap -classpath build/classes.jar com.ybmir2.mobile.EbitenView > build/ebiten-view-api.txt
+          grep -F 'EbitenView(android.content.Context)' build/ebiten-view-api.txt
+          grep -F 'suspendGame()' build/ebiten-view-api.txt
+          grep -F 'resumeGame()' build/ebiten-view-api.txt
           for abi in armeabi-v7a arm64-v8a x86 x86_64; do
             grep -F "jni/$abi/libgojni.so" build/aar-contents.txt
           done
