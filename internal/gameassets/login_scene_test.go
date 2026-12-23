@@ -1,13 +1,17 @@
 package gameassets
 
-import "testing"
+import (
+	"reflect"
+	"sort"
+	"testing"
+)
 
 func TestLoginSceneFrameReferencesMatchPinnedDelphiBindings(t *testing.T) {
 	refs := SourceFrameReferences()
 	want := map[string][]int{
 		"Prguse":  {50, 52, 53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 160, 256},
 		"Prguse2": {2},
-		"ChrSel":  {22},
+		"ChrSel":  expectedCharacterAnimationFrames(),
 	}
 	if len(refs) != len(want) {
 		t.Fatalf("library count = %d, want %d", len(refs), len(want))
@@ -22,6 +26,39 @@ func TestLoginSceneFrameReferencesMatchPinnedDelphiBindings(t *testing.T) {
 				t.Errorf("%s frame[%d] = %d, want %d", library, i, got[i], expected[i])
 			}
 		}
+	}
+}
+
+
+func expectedCharacterAnimationFrames() []int {
+	set := map[int]struct{}{22: {}}
+	for index := 4; index < 18; index++ {
+		set[index] = struct{}{}
+	}
+	for job := 0; job < 3; job++ {
+		for sex := 0; sex < 2; sex++ {
+			offset := job*40 + sex*120
+			for frame := 0; frame < 16; frame++ {
+				set[40+offset+frame] = struct{}{}
+			}
+			for frame := 0; frame < 13; frame++ {
+				set[60+offset+frame] = struct{}{}
+			}
+		}
+	}
+	out := make([]int, 0, len(set))
+	for index := range set {
+		out = append(out, index)
+	}
+	sort.Ints(out)
+	return out
+}
+
+func TestCharacterAnimationFrameReferencesCoverEveryDelphiJobAndSex(t *testing.T) {
+	got := characterSelectionAnimationFrameRefs()
+	want := expectedCharacterAnimationFrames()
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ChrSel animation frames = %v, want %v", got, want)
 	}
 }
 
