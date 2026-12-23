@@ -6,11 +6,19 @@ func TestLoginSceneUsesVerifiedSourceCoordinates(t *testing.T) {
 	if LoginBackground.Width != 800 || LoginBackground.Height != 600 {
 		t.Fatalf("login scene size = %dx%d", LoginBackground.Width, LoginBackground.Height)
 	}
-	if LoginBackground.Primary != (FrameRef{Library: MainImages, Index: 83}) {
-		t.Fatalf("primary login background = %+v", LoginBackground.Primary)
+	if LoginBackground.DefaultFrame != (FrameRef{Library: ChrSelImages, Index: 22}) {
+		t.Fatalf("default login background = %+v", LoginBackground.DefaultFrame)
 	}
-	if LoginBackground.Alternate != (FrameRef{Library: ChrSelImages, Index: 22}) {
-		t.Fatalf("alternate login background = %+v", LoginBackground.Alternate)
+	if LoginBackground.CustomFrame != (FrameRef{Library: MainImages, Index: 83}) {
+		t.Fatalf("custom login background = %+v", LoginBackground.CustomFrame)
+	}
+	if ScreenWidth != 800 || ScreenHeight != 600 || CustomLibFile != 0 {
+		t.Fatalf("pinned Delphi display config = %dx%d CUSTOMLIBFILE=%d", ScreenWidth, ScreenHeight, CustomLibFile)
+	}
+	if ActiveLibraryFiles[0].RelativePath != "Data/Prguse.wil" ||
+		ActiveLibraryFiles[1].RelativePath != "Data/Prguse2.wil" ||
+		ActiveLibraryFiles[2].RelativePath != "Data/ChrSel.wil" {
+		t.Fatalf("active Delphi resource paths = %+v", ActiveLibraryFiles)
 	}
 	if LoginOpeningFirstFrame != 84 || LoginOpeningFrameCount != 10 {
 		t.Fatalf("opening animation = first %d count %d", LoginOpeningFirstFrame, LoginOpeningFrameCount)
