@@ -203,3 +203,35 @@ Before wiring these replacements, preserve the exact upstream success/failure
 branches and verify the Delphi source references noted in the upstream comments.
 The current ybmir2 branch does not yet contain these handlers or the MarfaGo
 server package.
+
+
+## Account login-lockout state extraction (2026-12-23)
+
+A second package-level mutable store exists in upstream `cmd/server/main.go`:
+`loginAttempts`, keyed by account name and shared by password login and
+password change. Each record contains a failure count and the time the lock
+was most recently started. The login handler checks the configured
+`GetLoginMaxAttempts()` threshold and `GetLoginLockoutSecs()` duration;
+the password-change handler uses the same count but a fixed 180-second lock
+window. Failed password verification increments the shared count. Once the
+threshold is reached, subsequent failures refresh `lockTime`. Successful
+login and successful password change delete the account record.
+
+The migration branch now has account-scoped state in the runtime-owned
+`sessionstate.Store`:
+
+- `AccountLocked(account, maxAttempts, lockout, now)`
+- `RecordAccountFailure(account, maxAttempts, now)`
+- `ClearAccountFailures(account)`
+
+This is intentionally separate from connection-scoped message throttles:
+the same account state is shared across connections and across login /
+password-change flows, while separate Store instances remain isolated.
+Caller-supplied time and lockout duration preserve the upstream distinction
+between configurable login lockout and fixed 180-second password-change
+lockout.
+
+CI run `51351841822` passed unit tests, race tests, and vet for this state
+extraction. The helper is still not wired into upstream authentication
+handlers. Do not claim the account lockout behavior is active in the running
+server until those handlers are migrated and integration-tested.
