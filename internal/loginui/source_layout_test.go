@@ -109,3 +109,24 @@ func TestCharacterSelectionButtonsMatchPinnedDelphiAnchors(t *testing.T) {
 		}
 	}
 }
+
+func TestEnglishServerSelectionDialogUsesPinnedDelphiFrames(t *testing.T) {
+	if ServerSelectionBackground != (FrameRef{Library: MainImages, Index: 256}) {
+		t.Fatalf("server selection background = %+v", ServerSelectionBackground)
+	}
+	if EnglishServerCloseButton.Frame != (FrameRef{Library: MainImages, Index: 64}) ||
+		EnglishServerCloseButton.Anchor.Space != DialogLocal ||
+		EnglishServerCloseButton.Anchor.X != 245 || EnglishServerCloseButton.Anchor.Y != 31 {
+		t.Fatalf("server close button = %+v", EnglishServerCloseButton)
+	}
+	if EnglishServerButtons[0].Frame != (FrameRef{Library: Main2Images, Index: 2}) {
+		t.Fatalf("first server button = %+v", EnglishServerButtons[0])
+	}
+	for i := 1; i < len(EnglishServerButtons); i++ {
+		got := EnglishServerButtons[i]
+		if got.Frame != (FrameRef{Library: MainImages, Index: 79}) ||
+			got.Anchor.Space != DialogLocal || got.Anchor.X != 65 || got.Anchor.Y != 100+i*45 {
+			t.Errorf("server button %d = %+v", i+1, got)
+		}
+	}
+}
