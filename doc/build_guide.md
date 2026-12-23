@@ -45,3 +45,12 @@ APK 构建工作流仅在下面场景触发：
 
 拉取请求（PR）所在分支的推送，不会自动触发 APK 构建。
 本工具链路无法发起工作流手动触发。PR 自测请使用本地脚本 `scripts/build_android.sh`；如需 CI 产出 APK，将变更推送到 `build/current-batch-a-apk`。
+
+## CI 阻塞说明
+APK 构建工作流仅对 push 至 `main`、`build/current-batch-a-apk` 自动触发。
+PR 分支推送不会自动触发打包；当前可用工具不支持调用 `workflow_dispatch` 手动运行。
+
+测试包获取方式：
+- 开发自测：本地执行 `scripts/build_android.sh`
+- CI 构建测试包：将变更推送至 `build/current-batch-a-apk`
+- 如果后续需要 PR 自动构建，需要修改 workflow 增加 `pull_request` 触发规则。
