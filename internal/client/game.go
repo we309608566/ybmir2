@@ -38,6 +38,7 @@ type Game struct {
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
 	hasActiveTouch bool
+	selectedCharacter string
 	pressedTouches []ebiten.TouchID
 	releasedTouches []ebiten.TouchID
 }
@@ -75,6 +76,7 @@ func (g *Game) Update() error {
 		controller.Poll()
 	}
 	g.updateServerSelectionTouch(controller, assets)
+	g.updateCharacterSelectionTouch(controller, assets)
 	return nil
 }
 
@@ -227,6 +229,66 @@ func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginScen
 		}
 	}
 	return true
+}
+
+// updateCharacterSelectionTouch mirrors the original two-slot selection flow.
+// Slot taps only change local selection; the Start control alone submits
+// SelectCharacter. Create/delete remain disabled until their original dialogs
+// and frozen-slot semantics are ported.
+func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil || controller.State() != clientflow.StateCharacterSelection {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		return
+	}
+	slots := controller.Characters()
+	if g.selectedCharacter == "" {
+		for _, slot := range slots {
+			if slot.Valid && slot.Selected {
+				g.selectedCharacter = slot.Name
+				break
+			}
+		}
+	}
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch { break }
+		x, y := ebiten.TouchPosition(id)
+		g.pointerCapture.Begin(characterSelectionHitTargets(assets), image.Pt(x, y))
+		g.activeTouch, g.hasActiveTouch = id, true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch { continue }
+		x, y := inpututil.TouchPositionInPreviousTick(id)
+		activated := g.pointerCapture.End(characterSelectionHitTargets(assets), image.Pt(x, y))
+		g.hasActiveTouch = false
+		switch activated {
+		case "select-left":
+			if slots[0].Valid { g.selectedCharacter = slots[0].Name }
+		case "select-right":
+			if slots[1].Valid { g.selectedCharacter = slots[1].Name }
+		case "start":
+			name := g.selectedCharacter
+			if name == "" {
+				for _, slot := range slots { if slot.Valid && slot.Selected { name = slot.Name; break } }
+			}
+			if name != "" { _ = controller.SelectCharacter(name) }
+		}
+	}
+}
+
+func characterSelectionHitTargets(assets *gameassets.LoginSceneAssets) []loginui.HitTarget {
+	targets := make([]loginui.HitTarget, 0, len(loginui.CharacterSelectionButtons))
+	for _, button := range loginui.CharacterSelectionButtons {
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{
+			Name: button.Name, Frame: frame.Image,
+			Origin: image.Pt(button.Anchor.X, button.Anchor.Y),
+		})
+	}
+	return targets
 }
 
 // drawServerSelectionScene follows the English/localized branch in
