@@ -242,6 +242,16 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 		return
 	}
 	slots := controller.Characters()
+	selectedStillValid := false
+	for _, slot := range slots {
+		if slot.Valid && slot.Name == g.selectedCharacter {
+			selectedStillValid = true
+			break
+		}
+	}
+	if !selectedStillValid {
+		g.selectedCharacter = ""
+	}
 	if g.selectedCharacter == "" {
 		for _, slot := range slots {
 			if slot.Valid && slot.Selected {
