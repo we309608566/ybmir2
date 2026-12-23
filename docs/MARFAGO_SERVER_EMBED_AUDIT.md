@@ -256,3 +256,54 @@ CI run `51352169668` passed unit tests, race tests, and vet. This is a named
 policy adapter only; the original `CMIDPassword` and `CMChangePassword`
 branches remain in upstream `cmd/server/main.go` and have not yet been
 rewritten to receive a runtime-owned Store.
+
+
+## Handler extraction dependency map (2026-12-23)
+
+A direct source trace of the upstream message switch in
+`guozi9999/marfa-go@914b569f3e43cbc902b4e6676d86526ad04d93c4`
+shows why moving the authentication cases alone is not yet a safe first
+code extraction:
+
+| Message case | Mutable/runtime dependencies used by the handler |
+| --- | --- |
+| `CMIDPassword` | `loginAttempts`, config lockout settings, account block list, DB account lookup, password verifier, protocol response builders, TCP send, session manager, account-info completeness check, duplicate-login close, player/session restoration |
+| `CMChangePassword` | shared `loginAttempts`, config password limits/attempt threshold, DB account lookup/update, password verifier/hash, protocol responses, TCP send, logger |
+| `CMAddNewUser` | session message throttle, account/password validation config, DB lookup/create, protocol decode/encode and responses, logger, TCP send |
+| `CMUpdateUser` | session message throttle, authenticated session account, account validation config, DB lookup/update, protocol decode/encode and responses, logger, TCP send |
+| `CMQueryChr` | session character-query throttle/state, DB character list, protocol response construction, TCP send |
+| `CMNewChr` | shared character-operation throttle, config name/character limits, deny-name list, DB account/character checks and creation, user engine, protocol responses, TCP send |
+| `CMDelChr` | shared character-operation throttle, DB character lookup/delete, protocol responses, TCP send |
+| `CMSelChr` | query-state gate, DB character lookup/selection persistence, session/account mutation, user engine/world restoration, protocol responses |
+
+The login case is not merely a credential check. After successful password
+verification it checks account profile completeness and duplicate login,
+closes an existing session when required, and continues through the original
+session/character restoration path. Extracting only the first half would leave
+an apparently successful login that cannot enter the game correctly.
+
+### Concrete blocker and safe next seam
+
+The ybmir2 branch currently has no copied MarfaGo server source and no
+importable server package. The upstream message switch depends on many symbols
+that are private to the 118-file `package main` server. Therefore there is no
+real handler in this repository to edit or wire to `sessionstate.Store`.
+Creating a ybmir2-only handler with guessed interfaces would duplicate the
+upstream logic and risk protocol drift.
+
+The safe extraction order is now constrained:
+
+1. Extract an upstream `ServerRuntime` owner around DB/config/map/session
+   manager/user engine/TCP server and its mutable state, keeping the existing
+   desktop entry point as caller.
+2. Move the raw message dispatcher behind a method on that owner so handler
+   dependencies are explicit and the existing handler behavior stays intact.
+3. Inject one `sessionstate.Store` into that owner and replace the existing
+   package-global throttle/auth maps at their actual call sites.
+4. Only then split individual message families into packages or files with
+   explicit dependency structs.
+
+Until steps 1-3 exist, the new auth/sessionstate methods are tested primitives,
+not active server behavior. Android host startup remains blocked on this
+runtime extraction; the current Activity intentionally stops at resource
+preflight and does not start a fake listener or placeholder game.
