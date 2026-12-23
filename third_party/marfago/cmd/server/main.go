@@ -572,7 +572,7 @@ func runServer(ctx context.Context, opts Options, ready chan<- startupResult) er
 			if msg.Ident == protocol.CMQueryChr {
 				if !restoreHandoffFromQuery(session, body, state) {
 					log.Logf(log.LevelWarn, "Server", "[CMQueryChr] invalid account/IP/certification handoff: %q", body)
-					resp := protocol.MakeDefaultMsg(protocol.SMQueryChrFail, 0, 0, 0, 0)
+					resp := protocol.MakeDefaultMsg(protocol.SMQueryChrFail, 0, 0, 1, 0)
 					server.Send(session.ID, resp, "")
 					return
 				}
@@ -905,12 +905,12 @@ func handleConnectedMessage(server *netserver.TCPServer, session *netserver.Sess
 		log.Logf(log.LevelInfo, "Server", "session %d: connected -> authenticated (account=%s ID=%d)",
 			session.ID, username, accountID)
 
-		resp := protocol.MakeDefaultMsg(protocol.SMPassOKSelectServer, 0, 0, 0, 0)
+		resp := protocol.MakeDefaultMsg(protocol.SMPassOKSelectServer, 0, 0, 0, 1)
 		serverName := config.Server.Name
 		if serverName == "" {
 			serverName = "Server"
 		}
-		server.Send(session.ID, resp, protocol.EncodeString(serverName+"/1"))
+		server.Send(session.ID, resp, protocol.EncodeString(serverName+"/1/"))
 		log.Logf(log.LevelInfo, "Server", "login successful: %s (account=%d)", username, accountID)
 
 	default:
@@ -935,7 +935,7 @@ func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.
 		})
 		host, port := config.GetServerHostPort()
 		addrBody := fmt.Sprintf("%s/%d/%d", host, port, cert)
-		resp := protocol.MakeDefaultMsg(protocol.SMSelectServerOK, 0, 0, 0, 0)
+		resp := protocol.MakeDefaultMsg(protocol.SMSelectServerOK, cert, 0, 0, 0)
 		server.Send(session.ID, resp, protocol.EncodeString(addrBody))
 		log.Logf(log.LevelInfo, "Server", "[CMSelectServer] sent SMSelectServerOK: %s (cert=%d)", addrBody, cert)
 
@@ -1354,7 +1354,7 @@ func sendCharacterList(server *netserver.TCPServer, session *netserver.Session, 
 	}
 
 	// msg.Param = 角色数量
-	resp := protocol.MakeDefaultMsg(protocol.SMQueryChr, int32(len(chars)), 0, 0, 0)
+	resp := protocol.MakeDefaultMsg(protocol.SMQueryChr, int32(len(chars)), 0, 1, 0)
 	server.Send(session.ID, resp, protocol.EncodeString(sb.String()))
 
 	log.Logf(log.LevelInfo, "Server", "sent %d characters to session %d", len(chars), session.ID)
