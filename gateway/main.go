@@ -8,7 +8,8 @@ import (
     "strings"
     "time"
 
-    "github.com/huin/gbk"
+    "golang.org/x/text/encoding/simplifiedchinese"
+    "golang.org/x/text/transform"
 )
 
 const (
@@ -43,8 +44,8 @@ func handleConn(c net.Conn) {
             if err := sendPacket(c, pktLoginAck, []byte{0}); err != nil { return }
             continue
         }
-        accountBytes, errA := gbk.Decode(packet[1:17])
-        passwordBytes, errP := gbk.Decode(packet[17:33])
+        accountBytes, _, errA := transform.Bytes(simplifiedchinese.GBK.NewDecoder(), packet[1:17])
+        passwordBytes, _, errP := transform.Bytes(simplifiedchinese.GBK.NewDecoder(), packet[17:33])
         if errA != nil || errP != nil {
             fmt.Println("GBK decode failed")
             if err := sendPacket(c, pktLoginAck, []byte{0}); err != nil { return }
