@@ -51,6 +51,7 @@ type Game struct {
 	mu          sync.RWMutex
 	controller  *clientflow.Controller
 	loginAssets *gameassets.LoginSceneAssets
+	sceneText   *sceneTextRenderer
 	textures    map[gameassets.FrameKey]*ebiten.Image
 
 	pointerCapture loginui.PointerCapture
@@ -74,6 +75,7 @@ type Game struct {
 func NewGame() *Game {
 	return &Game{
 		textures: make(map[gameassets.FrameKey]*ebiten.Image),
+		sceneText: newSceneTextRenderer(),
 		pressedTouches: make([]ebiten.TouchID, 0, 4),
 		releasedTouches: make([]ebiten.TouchID, 0, 4),
 	}
@@ -689,6 +691,9 @@ func (g *Game) drawServerSelectionScene(screen *ebiten.Image, assets *gameassets
 			dialogX+button.Anchor.X, dialogY+y) {
 			return false
 		}
+		if frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index); ok && frame.Image != nil {
+			g.drawServerButtonText(screen, servers[i].Name, dialogX+button.Anchor.X, dialogY+y, frame.Width, frame.Height)
+		}
 	}
 	return true
 }
@@ -706,6 +711,7 @@ func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameass
 		return false
 	}
 	g.drawCharacterPreviewSprites(screen, assets)
+	g.drawCharacterSelectionText(screen)
 	for _, button := range loginui.CharacterSelectionButtons {
 		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, button.Anchor.X, button.Anchor.Y) { return false }
 	}
