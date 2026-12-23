@@ -33,11 +33,11 @@ jobs:
 
       - name: Test vendored MarfaGo runtime package
         working-directory: third_party/marfago
-        run: go test ./cmd/server ./sessionstate
+        run: go test ./cmd/server ./sessionstate ./internal/netserver
 
       - name: Vet vendored MarfaGo runtime package
         working-directory: third_party/marfago
-        run: go vet ./cmd/server ./sessionstate
+        run: go vet ./cmd/server ./sessionstate ./internal/netserver
 
       - name: Race test session and lifecycle packages
         run: go test -race ./internal/dualruntime ./internal/sessionstate ./internal/clientnet
