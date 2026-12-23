@@ -8,7 +8,9 @@ on:
     paths:
       - "cmd/mobile/**"
       - "internal/client/**"
+      - "internal/clientflow/**"
       - "internal/gameassets/**"
+      - "internal/loginui/**"
       - "internal/clientnet/**"
       - "internal/viewport/**"
       - "internal/marfago/**"
