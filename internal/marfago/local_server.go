@@ -60,3 +60,14 @@ func NewAndroidResourceServer(root string) *LocalServer {
 	}
 	return New(filepath.Join(root, "server"), filepath.Join(root, "map"))
 }
+
+// Address returns the actual loopback listener address after successful Start.
+func (s *LocalServer) Address() string {
+	s.mu.Lock()
+	rt := s.runtime
+	s.mu.Unlock()
+	if rt == nil {
+		return ""
+	}
+	return rt.Address()
+}
