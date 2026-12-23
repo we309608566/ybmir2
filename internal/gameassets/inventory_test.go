@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/guozi9999/marfago/wil"
 )
 
 func TestInspectUsesOnlyDataAndCaseInsensitiveNames(t *testing.T) {
@@ -42,4 +44,33 @@ func TestInspectReportsMissingWix(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(data, "Prguse.wil"), []byte("WILI?"), 0o600); err != nil { t.Fatal(err) }
 	got := inspectLibrary(data, "Prguse")
 	if got.Status != "missing-wix" { t.Fatalf("status=%q", got.Status) }
+}
+
+func TestInspectReferencedFramesUsesOnlySourceFrameIndices(t *testing.T) {
+	got := inspectReferencedFrames(&wil.File{Count: 0}, "Prguse")
+	want := []int{50, 52, 53, 60, 61, 62, 63, 64, 79, 81}
+	if len(got) != len(want) {
+		t.Fatalf("got %d frame records, want %d", len(got), len(want))
+	}
+	for i, frame := range got {
+		if frame.Index != want[i] || frame.DecodeStatus != "index-out-of-range" {
+			t.Fatalf("frame[%d]=%+v, want index %d out-of-range", i, frame, want[i])
+		}
+	}
+}
+
+func TestInspectReportsTruncatedWILHeader(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "Data")
+	if err := os.Mkdir(data, 0o755); err != nil { t.Fatal(err) }
+	for _, item := range []struct{name string; body []byte}{
+		{"Prguse.wil", []byte("WIL")},
+		{"Prguse.wix", []byte("index")},
+	} {
+		if err := os.WriteFile(filepath.Join(data, item.name), item.body, 0o600); err != nil { t.Fatal(err) }
+	}
+	got := inspectLibrary(data, "Prguse")
+	if got.Status != "wil-header-read-failed" {
+		t.Fatalf("status=%q error=%q", got.Status, got.Error)
+	}
 }
