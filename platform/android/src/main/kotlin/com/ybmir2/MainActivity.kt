@@ -227,6 +227,7 @@ class MainActivity : Activity() {
         if (isFinishing) return
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters = arrayOf(InputFilter.LengthFilter(14)) // IntroScn.TSelectChrScene.Create: EdChrName.MaxLength
             setSingleLine(true)
         }
         val dialog = AlertDialog.Builder(this)
