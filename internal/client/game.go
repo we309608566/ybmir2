@@ -76,6 +76,10 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 	if assets != nil {
 		switch state {
+		case clientflow.StateServerSelection:
+			if controller != nil && g.drawServerSelectionScene(screen, assets, controller.Servers()) {
+				return
+			}
 		case clientflow.StateCharacterSelection:
 			if g.drawCharacterSelectionScene(screen, assets) {
 				return
@@ -124,6 +128,50 @@ func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginScen
 		x := dialogX + button.Anchor.X
 		y := dialogY + button.Anchor.Y
 		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, x, y) {
+			return false
+		}
+	}
+	return true
+}
+
+// drawServerSelectionScene follows the English/localized branch in
+// FState.Initialize. The dialog is centered from its decoded WIL dimensions;
+// child button anchors are relative to the dialog's top-left. One/two-server
+// vertical adjustments mirror TFrmDlg.ShowSelectServerDlg.
+func (g *Game) drawServerSelectionScene(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, servers []clientflow.ServerOption) bool {
+	background, ok := assets.Frame(string(loginui.ServerSelectionBackground.Library), loginui.ServerSelectionBackground.Index)
+	if !ok || background.Image == nil {
+		return false
+	}
+	dialogX := (loginui.ScreenWidth - background.Width) / 2
+	dialogY := (loginui.ScreenHeight - background.Height) / 2
+	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, dialogX, dialogY) {
+		return false
+	}
+	closeButton := loginui.EnglishServerCloseButton
+	if !g.drawSourceFrame(screen, assets, string(closeButton.Frame.Library), closeButton.Frame.Index,
+		dialogX+closeButton.Anchor.X, dialogY+closeButton.Anchor.Y) {
+		return false
+	}
+	count := len(servers)
+	if count > len(loginui.EnglishServerButtons) {
+		count = len(loginui.EnglishServerButtons)
+	}
+	for i := 0; i < count; i++ {
+		button := loginui.EnglishServerButtons[i]
+		y := button.Anchor.Y
+		switch count {
+		case 1:
+			y = 204
+		case 2:
+			if i == 0 {
+				y = 190
+			} else {
+				y = 235
+			}
+		}
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
+			dialogX+button.Anchor.X, dialogY+y) {
 			return false
 		}
 	}
