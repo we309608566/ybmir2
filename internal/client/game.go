@@ -457,6 +457,8 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 			if slots[1].Valid { g.selectCharacterVisual(1, slots[1].Name, time.Now()) }
 		case "new-character":
 			g.beginCharacterCreation(controller)
+		case "delete-character":
+			g.requestSelectedCharacterDeletion()
 		case "start":
 			name := g.selectedCharacter
 			if name == "" {
@@ -518,6 +520,16 @@ func (g *Game) selectCharacterVisual(index int, name string, now time.Time) {
 	v.lastFrame, v.lastEffect, v.lastDark = now, now, now
 	g.selectedCharacter = name
 }
+func (g *Game) requestSelectedCharacterDeletion() {
+	for _, visual := range g.characterVisuals {
+		if visual.valid && visual.selected && visual.name == g.selectedCharacter &&
+			!visual.freezeState && !visual.unfreezing && !visual.freezing {
+			g.setHostAction("confirm-character-delete:" + visual.name)
+			return
+		}
+	}
+}
+
 func (g *Game) beginCharacterCreation(controller *clientflow.Controller) {
 	if controller == nil || controller.State() != clientflow.StateCharacterSelection { return }
 	slots := controller.Characters()
