@@ -58,7 +58,7 @@ func TestCharacterMutationAndSelectionStateTransitions(t *testing.T) {
 		t.Fatal("successful create must require a fresh character query")
 	}
 
-	if store.BeginCharacterDelete(41, now.Add(4*time.Second)) {
+	if store.BeginCharacterDelete(41, now.Add(2500*time.Millisecond)) {
 		t.Fatal("create and delete must share one character-operation timestamp")
 	}
 }
