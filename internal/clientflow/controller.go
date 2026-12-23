@@ -85,7 +85,6 @@ type Controller struct {
 
 	state         State
 	account       string
-	password      string
 	certification int32
 	server        string
 	character     string
@@ -131,7 +130,7 @@ func (c *Controller) Login(account, password string) error {
 	if err := c.transport.SendLogin(account, password); err != nil {
 		return c.fail(err)
 	}
-	c.account, c.password = account, password
+	c.account = account
 	c.certification = 0
 	c.server, c.character = "", ""
 	c.servers = nil
