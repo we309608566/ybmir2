@@ -353,3 +353,14 @@ func SetLoginField(field, value string) {
 		game.SetLoginField(field, value)
 	}
 }
+
+// SetCharacterName passes the native Android IME value to the active
+// Delphi-compatible character-creation dialog.
+func SetCharacterName(value string) {
+	flowMu.Lock()
+	game := localGame
+	flowMu.Unlock()
+	if game != nil {
+		game.SetCharacterName(value)
+	}
+}
