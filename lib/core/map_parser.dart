@@ -32,7 +32,7 @@ class MapParser {
     log('[MAP] 文件：$path');
     log('[MAP] 实际大小：${bytes.length} bytes');
     if (bytes.length < _headerSize) {
-      throw FormatException('文件不足 $_headerSize 字节，无法读取 MirGo 地图头');
+      throw const FormatException('文件不足 52 字节，无法读取 MirGo 地图头');
     }
 
     // Go encoding/binary 按字段顺序读取，不存在 C struct 内存对齐填充。
