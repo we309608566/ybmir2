@@ -137,7 +137,7 @@ class MainActivity : Activity() {
                         setContentView(view)
                     } catch (e: Exception) {
                         gameView = null
-                        showStatus("Ebitengine 游戏视图初始化失败\\n${e.message}")
+                        showStatus("Ebitengine 游戏视图初始化失败\n${e.message}")
                     }
                 }
             }
