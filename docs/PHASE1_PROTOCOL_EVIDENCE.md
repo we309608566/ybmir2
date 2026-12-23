@@ -86,3 +86,26 @@ layouts for them.
 2. Verify which part of the multi-gateway flow the project's Phase 1
    `ENTER_GAME_REQ/RSP` is intended to represent.
 3. Only then define the Go gateway contract and Android/C++ client adapter.
+
+## Additional gateway-side transport evidence
+
+The pinned Delphi server source also confirms the gateway transport boundary:
+
+- `SelGate/Main.pas` receives client frames from its connected clients, then
+  forwards the payload to its upstream service as
+  `%A<socketHandle>/<clientFrame>$`. Source: lines 290-326.
+- Its upstream receive loop extracts `%...$` frames, reads the socket handle,
+  and queues the enclosed client message for the matching session. Source:
+  lines 472-525.
+- `RunGate/Main.pas` independently parses client `#<sequence>...!` frames,
+  validates/records the sequence, decodes the fixed-size
+  `TDefaultMessage`, and forwards message bytes through its internal
+  `GM_DATA` mechanism. Source: lines 363-429.
+- `RunGate` reconstructs outbound client frames using
+  `# + EncodeMessage(TDefaultMessage) + encoded body + !`. Source:
+  lines 1230-1257.
+
+These are gateway transport observations, not proof of account-authentication
+or character-selection business logic. The exact login authentication handler
+and SelGate's upstream database response construction remain unlocated in the
+inspected files. No server-side response body layout is claimed here.
