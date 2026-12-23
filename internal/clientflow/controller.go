@@ -331,7 +331,7 @@ func (c *Controller) Poll() int {
 					c.state = StateDisconnected
 				}
 				c.mu.Unlock()
-				return processed
+				return c.pollError(processed)
 			}
 			_ = c.HandleEvent(event)
 			processed++
