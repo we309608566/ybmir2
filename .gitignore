@@ -3,10 +3,13 @@ android/
 
 # Go and Android build outputs
 /build/
+**/build/
+.gradle/
+local.properties
 /dist/
-/*.apk
-/*.aab
-/*.aar
+*.apk
+*.aab
+*.aar
 *.test
 *.out
 
