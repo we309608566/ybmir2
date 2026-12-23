@@ -5,6 +5,7 @@ package gameassets
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +23,17 @@ type LibraryStatus struct {
 	ImageCount int    `json:"imageCount,omitempty"`
 	Status     string `json:"status"`
 	Error      string `json:"error,omitempty"`
+	Frames     []FrameStatus `json:"frames,omitempty"`
+}
+
+type FrameStatus struct {
+	Index int `json:"index"`
+	Width int `json:"width"`
+	Height int `json:"height"`
+	HotX int16 `json:"hotX"`
+	HotY int16 `json:"hotY"`
+	TransparentPixels int `json:"transparentPixels"`
+	DecodeStatus string `json:"decodeStatus"`
 }
 
 type Inventory struct {
@@ -101,7 +113,7 @@ func inspectLibrary(dir, base string) LibraryStatus {
 		return result
 	}
 	var magic [5]byte
-	_, readErr := f.Read(magic[:])
+	_, readErr := io.ReadFull(f, magic[:])
 	_ = f.Close()
 	if readErr != nil {
 		result.Status, result.Error = "wil-header-read-failed", readErr.Error()
@@ -113,7 +125,7 @@ func inspectLibrary(dir, base string) LibraryStatus {
 	case string(magic[:]) == "#ILIB":
 		result.Signature = "#ILIB"
 	default:
-		result.Signature = "legacy"
+		result.Signature = "other"
 	}
 	decoded, err := wil.Load(wilPath)
 	if err != nil {
@@ -121,7 +133,49 @@ func inspectLibrary(dir, base string) LibraryStatus {
 		return result
 	}
 	result.ImageCount = decoded.Count
+	result.Frames = inspectReferencedFrames(decoded, base)
 	decoded.Close()
 	result.Status = "decoder-accepted"
 	return result
+}
+
+
+// inspectReferencedFrames decodes only the source-referenced login UI frames.
+// It reports dimensions and hotspot values from the actual WIL payload; no
+// dimensions or hit rectangles are inferred from Delphi anchors.
+func inspectReferencedFrames(file *wil.File, library string) []FrameStatus {
+	var indices []int
+	switch library {
+	case "Prguse":
+		indices = []int{50, 52, 53, 60, 61, 62, 63, 64, 79, 81}
+	case "Prguse2":
+		indices = []int{2}
+	case "ChrSel":
+		indices = []int{22}
+	default:
+		return nil
+	}
+	frames := make([]FrameStatus, 0, len(indices))
+	for _, index := range indices {
+		if index < 0 || index >= file.Count {
+			frames = append(frames, FrameStatus{Index: index, DecodeStatus: "index-out-of-range"})
+			continue
+		}
+		img := file.GetImage(index)
+		status := FrameStatus{Index: index, DecodeStatus: "decoded"}
+		if img == nil || img.RGBA == nil || img.Width <= 0 || img.Height <= 0 {
+			status.DecodeStatus = "decode-failed"
+			frames = append(frames, status)
+			continue
+		}
+		status.Width, status.Height = img.Width, img.Height
+		status.HotX, status.HotY = img.HotX, img.HotY
+		for alpha := 3; alpha < len(img.RGBA.Pix); alpha += 4 {
+			if img.RGBA.Pix[alpha] == 0 {
+				status.TransparentPixels++
+			}
+		}
+		frames = append(frames, status)
+	}
+	return frames
 }
