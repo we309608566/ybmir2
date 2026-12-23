@@ -164,3 +164,40 @@ Those handlers must be located before implementing a compatible end-to-end
 character-selection/start-play flow. Do not map the project-specific
 `ENTER_GAME_REQ/RSP` names to any Delphi message ID until that mapping is
 explicitly specified and verified.
+
+
+## RunGate-to-game-server certification dispatch (additional server trace)
+
+At the pinned Delphi revision, `GameOfMir/M2Server/RunSock.pas`,
+`TRunSocket.ExecGateMsg`, handles the internal `GM_DATA` message. It
+locates the client session and branches on whether the gate user already has
+a `PlayObject`:
+
+- When a `PlayObject` exists, the received fixed-size
+  `TDefaultMessage` (and any trailing body) is dispatched to
+  `UserEngine.ProcessUserMessage`.
+- Before a `PlayObject` exists, the received payload is passed to
+  `DoClientCertification` as a string instead of being treated as an
+  ordinary gameplay message.
+- `DoClientCertification` decodes the string, requires the `**` prefix,
+  extracts account, character name, session ID, client version, and trailing
+  flag, validates the admission through `FrmIDSoc.GetAdmission`, and queues
+  the character load through `FrontEngine.AddToLoadRcdList`.
+- `GameOfMir/M2Server/FrnEngn.pas`, `TFrontEngine.LoadHumFromDB`, then
+  performs the asynchronous character-record load and checks the global
+  session/admission state before proceeding.
+
+This confirms the RunGate pre-authentication dispatch boundary and that the
+run-login certification string is not a `TDefaultMessage` gameplay packet.
+
+## Remaining server-side evidence gap
+
+The inspected pinned files do not yet identify the exact server-side
+implementation that receives client message 103 (`CM_SELCHR`) and emits
+message 525 (`SM_STARTPLAY`). The login service source contains account
+login and server-selection handlers, while the run server source contains
+post-handoff certification and character loading. The intervening
+character-selection/start-play handler must still be located in the
+corresponding gateway/service source or verified against the exact server
+revision before implementing that transition. No response body or handler
+for message 103/525 is inferred here.
