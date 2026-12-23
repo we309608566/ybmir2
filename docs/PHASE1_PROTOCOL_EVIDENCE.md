@@ -109,3 +109,58 @@ These are gateway transport observations, not proof of account-authentication
 or character-selection business logic. The exact login authentication handler
 and SelGate's upstream database response construction remain unlocated in the
 inspected files. No server-side response body layout is claimed here.
+
+
+## Server-side login and gateway handoff evidence (pinned Delphi revision)
+
+The following server behavior was subsequently verified from the same fixed
+Delphi commit:
+
+- `GameOfMir/LoginSrv/LMain.pas`, `ProcessUserMsg` dispatches
+  `CM_IDPASSWORD` to `AccountLogin` and `CM_SELECTSERVER` to
+  `AccountSelectServer`. Login is accepted only while the session account is
+  empty.
+- `AccountLogin` decodes the body string and splits account/password on
+  `/`. On success it sets the account and session ID, then sends
+  `SM_PASSOK_SELECTSERVER` with the server-list string. On failure it sends
+  `SM_PASSWD_FAIL`. The implementation also checks password, login lockout,
+  duplicate login, and creates/updates the login session.
+- `AccountSelectServer` decodes the selected server name, verifies the
+  account/session, resolves an enabled SelGate route, updates the session,
+  sends the internal `SS_OPENSESSION` message, and returns
+  `SM_SELECTSERVER_OK` with encoded `gateIP/gatePort/sessionID`.
+- `GameOfMir/Client/ClMain.pas`, `ClientGetPasswdSuccess`, decodes that
+  response string and reconnects the client socket to the returned gate IP
+  and port. It stores the returned session ID as `Certification`.
+- `GameOfMir/Client/ClMain.pas`, `SendQueryChr` sends message 100 with
+  `LoginId/Certification`; `SendSelChr` sends message 103 with
+  `LoginId/characterName`.
+- `GameOfMir/Client/ClMain.pas`, `ClientGetStartPlay`, decodes the
+  `SM_STARTPLAY` body as `runServerAddress/runServerPort` and reconnects
+  the socket to the run server.
+- After the run-server connection, `SendRunLogin` sends an encoded string
+  beginning `**`, followed by slash-separated account, character name,
+  certification/session ID, client version, and run-login code.
+- `GameOfMir/M2Server/RunSock.pas`, `DoClientCertification`, decodes that
+  `**` string and validates the account, character name, session ID
+  (minimum 2), client version, and trailing flag field. It then calls
+  `FrmIDSoc.GetAdmission(account, clientIP, sessionID, ...)`. Only when an
+  admission/session record is returned and payment is valid does it mark the
+  gate user certified and enqueue the user for loading through
+  `FrontEngine.AddToLoadRcdList`. Invalid certification or admission closes
+  the user connection.
+
+### Phase 1 interpretation constraint
+
+This proves that the original client uses at least three distinct connection
+contexts: login service, selected-character gateway, and run/game gateway.
+It also proves that the game-gateway certification string is separate from
+the earlier account login packet and from the character-selection message.
+
+The current evidence does **not** yet establish the complete server-side
+handler and response body for message 103 (`CM_SELCHR`) or the exact
+server-side construction and delivery of message 525 (`SM_STARTPLAY`).
+Those handlers must be located before implementing a compatible end-to-end
+character-selection/start-play flow. Do not map the project-specific
+`ENTER_GAME_REQ/RSP` names to any Delphi message ID until that mapping is
+explicitly specified and verified.
