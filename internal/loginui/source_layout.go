@@ -139,7 +139,7 @@ var CharacterCreationDialog = struct {
 	NameFieldHeight int
 }{
 	Background: FrameRef{Library: MainImages, Index: 73},
-	Buttons: [8]Button{
+	Buttons: [9]Button{
 		{Name: "job-warrior", Frame: FrameRef{Library: MainImages, Index: 74}, Anchor: Anchor{Space: DialogLocal, X: 48, Y: 157}, PressedState: true},
 		{Name: "job-wizard", Frame: FrameRef{Library: MainImages, Index: 75}, Anchor: Anchor{Space: DialogLocal, X: 93, Y: 157}, PressedState: true},
 		{Name: "job-taoist", Frame: FrameRef{Library: MainImages, Index: 76}, Anchor: Anchor{Space: DialogLocal, X: 138, Y: 157}, PressedState: true},
