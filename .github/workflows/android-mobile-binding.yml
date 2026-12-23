@@ -52,6 +52,7 @@ jobs:
       - name: Generate Android AAR
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export GOOS=android
           mkdir -p build
           ebitenmobile bind -target android -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
           test -s build/ybmir2.aar
