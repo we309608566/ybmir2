@@ -107,3 +107,36 @@ server bridge source. Artifact `ybmir2-android-aar` (artifact ID
 This proves Android NDK compilation of the embedded server and SQLite code.
 It does not prove runtime startup against the user's actual files/database,
 client login, game rendering, or APK packaging.
+
+
+## Local client socket bridge (2026-12-23)
+
+After server startup, the Activity now asks the Go mobile package for the
+actual listener address and calls `Mobile.connectLocalClient()`. The Go
+client dials that loopback address using the new asynchronous
+`internal/clientnet` transport. The connection is closed before server
+shutdown.
+
+The transport was derived from the pinned Delphi source, not guessed:
+
+- `ClMain.pas:2788-2817`: the client strips incoming `*` probes and echoes
+  `*` back; outgoing messages are framed as `#<sequence><payload>!`, with
+  sequence values cycling 1 through 9.
+- `Grobal2.pas:492-500`: `TDefaultMessage` is a 12-byte little-endian
+  structure, encoded to 16 characters by the 6-bit codec.
+- `ClMain.pas:2827-2834`: login is `CM_IDPASSWORD` (2001) plus
+  `EncodeString(account + "/" + password)`.
+- `IntroScn.pas:546-552`: account is lowercased before login; password is
+  sent as entered.
+- `ClMain.pas:2740-2765`: the original Delphi connection path opens the
+  login scene directly; no separate `CM_PROTOCOL` handshake is sent here.
+
+The Go transport uses the same codec/frame scanner as the embedded server,
+and its tests verify the exact login frame, decoded account/password body,
+server message decode, and keepalive echo. The Activity reports the actual
+bound address and whether the TCP client connected.
+
+This is a real socket connection path, not a successful login claim. The
+Activity still does not attach the placeholder Ebitengine game or send
+credentials; the login controls, response-state flow, original assets and
+WIL/WIX parsing remain to be implemented and verified.
