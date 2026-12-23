@@ -3,17 +3,15 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"math/rand"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/guozi9999/marfago/internal/gmconfig"
@@ -56,21 +54,22 @@ func loadNoticeText(configDir string) string {
 	return raw.Content
 }
 
-func main() {
-	configDir := flag.String("config", "serverconfig", "Path to serverconfig directory")
-	mapDir := flag.String("maps", "asset/server/Map", "Path to map directory")
-	flag.Parse()
+func runServer(ctx context.Context, configDir, mapDir string, ready chan<- error) error {
+	reportStartupError := func(err error) error {
+		select { case ready <- err: default: }
+		return err
+	}
 
 	// 从 serverconfig 目录加载配置
-	config, err := LoadConfig(*configDir)
+	config, err := LoadConfig(configDir)
 	if err != nil {
 		log.Logf(log.LevelError, "Server", "failed to load config: %v", err)
-		os.Exit(1)
+		return reportStartupError(err)
 	}
 
 	// 解析 GM 命令名与权限（commands.names/permissions，Command.ini 转译）。
 	buildGMCommandTable(config)
-	adminListPath := filepath.Join(*configDir, "guards", "admin_list.jsonc")
+	adminListPath := filepath.Join(configDir, "guards", "admin_list.jsonc")
 	adminList := loadAdminList(adminListPath)
 
 	listenAddr := config.GetListenAddr()
@@ -85,33 +84,33 @@ func main() {
 	db, err := storage.Open(dbPath)
 	if err != nil {
 		log.Logf(log.LevelError, "Server", "failed to open database: %v", err)
-		os.Exit(1)
+		return reportStartupError(err)
 	}
 	defer db.Close()
 	log.Logf(log.LevelInfo, "Server", "database opened")
 
-	mapMgr := NewMapManager(*mapDir)
+	mapMgr := NewMapManager(mapDir)
 	if err := mapMgr.LoadAllMaps(); err != nil {
 		log.Logf(log.LevelError, "Server", "failed to load maps: %v", err)
-		os.Exit(1)
+		return reportStartupError(err)
 	}
-	mapMgr.InitRoutes(*configDir)
-	mapMgr.InitMiniMaps(*configDir)
-	mapMgr.InitMapFlags(*configDir)
+	mapMgr.InitRoutes(configDir)
+	mapMgr.InitMiniMaps(configDir)
+	mapMgr.InitMapFlags(configDir)
 
 	var itemDB *ItemDB
-	itemDBPath := filepath.Join(*configDir, "items", "std_items.jsonc")
+	itemDBPath := filepath.Join(configDir, "items", "std_items.jsonc")
 	itemDB, err = LoadItemDB(itemDBPath)
 	if err != nil {
 		log.Logf(log.LevelWarn, "Server", "failed to load ItemDB: %v (item system disabled)", err)
 		itemDB = nil
 	} else {
-		itemDB.LoadUnbindList(filepath.Join(*configDir, "items", "unbind_list.jsonc"))
-		itemDB.LoadDisableTakeOffList(filepath.Join(*configDir, "items", "disable_takeoff_list.jsonc"))
+		itemDB.LoadUnbindList(filepath.Join(configDir, "items", "unbind_list.jsonc"))
+		itemDB.LoadDisableTakeOffList(filepath.Join(configDir, "items", "disable_takeoff_list.jsonc"))
 	}
 
 	var magicDB *MagicDB
-	magicDBPath := filepath.Join(*configDir, "magic", "magic_db.jsonc")
+	magicDBPath := filepath.Join(configDir, "magic", "magic_db.jsonc")
 	magicDB, err = LoadMagicDB(magicDBPath)
 	if err != nil {
 		log.Logf(log.LevelWarn, "Server", "failed to load MagicDB: %v (magic system disabled)", err)
@@ -122,27 +121,27 @@ func main() {
 	}
 
 	var monsterDB *MonsterDB
-	monsterDBPath := filepath.Join(*configDir, "monsters", "monster_db.jsonc")
+	monsterDBPath := filepath.Join(configDir, "monsters", "monster_db.jsonc")
 	monsterDB, err = LoadMonsterDB(monsterDBPath)
 	if err != nil {
 		log.Logf(log.LevelWarn, "Server", "failed to load MonsterDB: %v (using defaults)", err)
 		monsterDB = &MonsterDB{byName: make(map[string]*MonsterDef)}
 	}
 
-	dropTablesDir := filepath.Join(*configDir, "monsters", "mon_items")
+	dropTablesDir := filepath.Join(configDir, "monsters", "mon_items")
 	dropTables := LoadDropTables(dropTablesDir)
 
-	safeZonesPath := filepath.Join(*configDir, "maps", "start_points.jsonc")
+	safeZonesPath := filepath.Join(configDir, "maps", "start_points.jsonc")
 	LoadSafeZones(safeZonesPath)
 
-	monGenPath := filepath.Join(*configDir, "monsters", "mon_gen.jsonc")
-	npcConfigDir := filepath.Join(*configDir, "npcs")
+	monGenPath := filepath.Join(configDir, "monsters", "mon_gen.jsonc")
+	npcConfigDir := filepath.Join(configDir, "npcs")
 
 	sessionMgr := NewSessionManager()
 	userEngine := NewUserEngine(db, mapMgr)
 	if err := userEngine.initItemIDs(); err != nil {
 		log.Logf(log.LevelError, "Server", "无法恢复物品编号：%v", err)
-		os.Exit(1)
+		return reportStartupError(err)
 	}
 	userEngine.Config = config
 	userEngine.ItemDB = itemDB
@@ -153,15 +152,15 @@ func main() {
 	userEngine.npcConfigDir = npcConfigDir
 	userEngine.AdminList = adminList
 	userEngine.adminListPath = adminListPath
-	userEngine.configDir = *configDir
+	userEngine.configDir = configDir
 	userEngine.itemDBPath = itemDBPath
 	userEngine.monsterDBPath = monsterDBPath
 	userEngine.dropTablesDir = dropTablesDir
-	userEngine.NoticeText = loadNoticeText(*configDir)
+	userEngine.NoticeText = loadNoticeText(configDir)
 	userEngine.InitWorld(mapMgr)
 	userEngine.LoadGuilds()
 
-	castleCfg, err := LoadCastleConfig(*configDir)
+	castleCfg, err := LoadCastleConfig(configDir)
 	if err != nil {
 		log.Logf(log.LevelWarn, "Server", "failed to load castle config: %v (using defaults)", err)
 		castleCfg = DefaultCastleConfig()
@@ -173,11 +172,11 @@ func main() {
 	}
 	log.Logf(log.LevelInfo, "Server", "castle: %s (map=%s, owner=%s)", castleCfg.Name, castleCfg.MapName, userEngine.Castle.GetOwnerGuild())
 
-	LoadDrugRecipes(*configDir)
+	LoadDrugRecipes(configDir)
 
-	loadDenyChrNameList(*configDir)
-	loadBlockLists(*configDir)
-	loadWordFilter(*configDir)
+	loadDenyChrNameList(configDir)
+	loadBlockLists(configDir)
+	loadWordFilter(configDir)
 	// GM 永久封禁表（Delphi LoadDenyIPAddrList/LoadDenyAccountList/
 	// LoadDenyChrNameList，svMain.pas:614-616）；Go 用数据库同目录的
 	// deny_lists.json 替代 Delphi Envir 文本文件（usrengine.go）。
@@ -577,21 +576,21 @@ func main() {
 	})
 
 	adminActions := make(chan adminJob)
-	adminToken, err := gmconfig.LoadOrCreateAdminToken(*configDir)
+	adminToken, err := gmconfig.LoadOrCreateAdminToken(configDir)
 	if err != nil {
 		log.Logf(log.LevelError, "AdminControl", "读取控制令牌失败：%v", err)
-		os.Exit(1)
+		return reportStartupError(err)
 	}
-	adminListener, err := startAdminControl(*configDir, adminToken, adminActions)
+	adminListener, err := startAdminControl(configDir, adminToken, adminActions)
 	if err != nil {
 		log.Logf(log.LevelError, "AdminControl", "控制接口启动失败：%v", err)
-		os.Exit(1)
+		return reportStartupError(err)
 	}
 	defer adminListener.Close()
 
 	if err := server.Start(); err != nil {
 		log.Logf(log.LevelError, "Server", "failed to start server: %v", err)
-		os.Exit(1)
+		return reportStartupError(err)
 	}
 
 	ticker := time.NewTicker(time.Duration(config.GetTickInterval()) * time.Millisecond)
@@ -599,10 +598,8 @@ func main() {
 	meleeTicker := time.NewTicker(lockedMeleePollInterval)
 	defer meleeTicker.Stop()
 
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
-
-	log.Logf(log.LevelInfo, "Server", "server started. Press Ctrl+C to stop.")
+	ready <- nil
+	log.Logf(log.LevelInfo, "Server", "server started.")
 
 	tickCount := int64(0)
 	var nextDoors, nextMaintenance int64
@@ -679,9 +676,8 @@ func main() {
 					userEngine.Castle.SaveState(db)
 				}
 			}
-		case sig := <-sigChan:
-			fmt.Println()
-			log.Logf(log.LevelInfo, "Server", "received signal: %v", sig)
+		case <-ctx.Done():
+			log.Logf(log.LevelInfo, "Server", "received shutdown request")
 			log.Logf(log.LevelInfo, "Server", "shutting down...")
 			userEngine.SaveGuilds()
 			if userEngine.Castle != nil {
@@ -689,7 +685,7 @@ func main() {
 			}
 			server.Stop()
 			log.Logf(log.LevelInfo, "Server", "server stopped")
-			return
+			return nil
 		}
 	}
 }
