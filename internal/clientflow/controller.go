@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/we309608566/ybmir2/internal/clientnet"
 	wire "github.com/guozi9999/marfago/clientprotocol"
@@ -76,6 +77,7 @@ type Transport interface {
 // Controller consumes network events and issues the next protocol command.
 // It performs no blocking socket I/O; all sends are queued by clientnet.
 type Controller struct {
+	mu sync.Mutex
 	transport Transport
 	events    <-chan clientnet.Event
 	errors    <-chan error
@@ -107,16 +109,18 @@ func NewController(transport Transport) (*Controller, error) {
 	}, nil
 }
 
-func (c *Controller) State() State                 { return c.state }
-func (c *Controller) Account() string              { return c.account }
-func (c *Controller) Servers() []ServerOption      { return append([]ServerOption(nil), c.servers...) }
-func (c *Controller) Characters() [2]CharacterSlot { return c.characters }
-func (c *Controller) RunGate() GateHandoff         { return c.runGate }
-func (c *Controller) LastError() error             { return c.lastError }
+func (c *Controller) State() State { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
+func (c *Controller) Account() string { c.mu.Lock(); defer c.mu.Unlock(); return c.account }
+func (c *Controller) Servers() []ServerOption { c.mu.Lock(); defer c.mu.Unlock(); return append([]ServerOption(nil), c.servers...) }
+func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unlock(); return c.characters }
+func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
+func (c *Controller) LastError() error { c.mu.Lock(); defer c.mu.Unlock(); return c.lastError }
 
 // Login starts account authentication. Credentials are retained only for the
 // subsequent Delphi CM_QUERYCHR and **runlogin messages in this session.
 func (c *Controller) Login(account, password string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.state != StateConnected && c.state != StateFailed {
 		return fmt.Errorf("clientflow: login is not valid in state %s", c.state)
 	}
@@ -139,6 +143,8 @@ func (c *Controller) Login(account, password string) error {
 }
 
 func (c *Controller) SelectServer(name string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.state != StateServerSelection {
 		return fmt.Errorf("clientflow: server selection is not valid in state %s", c.state)
 	}
@@ -163,6 +169,8 @@ func (c *Controller) SelectServer(name string) error {
 }
 
 func (c *Controller) CreateCharacter(name, hair, job, sex string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.state != StateCharacterSelection {
 		return fmt.Errorf("clientflow: character creation is not valid in state %s", c.state)
 	}
@@ -178,6 +186,8 @@ func (c *Controller) CreateCharacter(name, hair, job, sex string) error {
 }
 
 func (c *Controller) DeleteCharacter(name string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.state != StateCharacterSelection {
 		return fmt.Errorf("clientflow: character deletion is not valid in state %s", c.state)
 	}
@@ -193,6 +203,8 @@ func (c *Controller) DeleteCharacter(name string) error {
 }
 
 func (c *Controller) SelectCharacter(name string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.state != StateCharacterSelection {
 		return fmt.Errorf("clientflow: character selection is not valid in state %s", c.state)
 	}
@@ -219,6 +231,8 @@ func (c *Controller) hasCharacter(name string) bool {
 
 // HandleEvent advances the state machine for one decoded server message.
 func (c *Controller) HandleEvent(event clientnet.Event) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	msg := event.Message
 	switch msg.Ident {
 	case wire.SMPassOKSelectServer:
@@ -329,6 +343,8 @@ func (c *Controller) Poll() int {
 }
 
 func (c *Controller) pollError(processed int) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	select {
 	case err := <-c.errors:
 		if err != nil {
