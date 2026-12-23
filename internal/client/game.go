@@ -9,6 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/we309608566/ybmir2/internal/clientflow"
+	"github.com/we309608566/ybmir2/internal/gameassets"
 )
 
 // Gameplay uses the original 800×445 object surface. The Delphi login,
@@ -27,6 +28,7 @@ const (
 type Game struct {
 	mu         sync.RWMutex
 	controller *clientflow.Controller
+	loginAssets *gameassets.LoginSceneAssets
 }
 
 func NewGame() *Game { return &Game{} }
@@ -36,6 +38,15 @@ func NewGame() *Game { return &Game{} }
 func (g *Game) AttachController(controller *clientflow.Controller) {
 	g.mu.Lock()
 	g.controller = controller
+	g.mu.Unlock()
+}
+
+// AttachLoginSceneAssets stores decoded Delphi UI frames for the scene renderer.
+// The current bootstrap reports their availability but does not draw them until
+// Delphi image-origin and control hit-test semantics are fully ported.
+func (g *Game) AttachLoginSceneAssets(assets *gameassets.LoginSceneAssets) {
+	g.mu.Lock()
+	g.loginAssets = assets
 	g.mu.Unlock()
 }
 
@@ -53,9 +64,14 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	screen.Fill(color.RGBA{R: 12, G: 10, B: 8, A: 255})
 	g.mu.RLock()
 	controller := g.controller
+	assets := g.loginAssets
 	g.mu.RUnlock()
 	if controller == nil {
-		ebitenutil.DebugPrint(screen, "YBMir2 - Ebitengine client bootstrap\nWaiting for local client connection")
+		status := "YBMir2 - Ebitengine client bootstrap\nWaiting for local client connection"
+		if assets != nil {
+			status += fmt.Sprintf("\nLoaded Delphi login frames: %d (render integration pending)", len(assets.Frames))
+		}
+		ebitenutil.DebugPrint(screen, status)
 		return
 	}
 	status := fmt.Sprintf("YBMir2 - %s", controller.State())
