@@ -46,9 +46,12 @@ func Scan(root string) (Inventory, error) {
 	result := Inventory{Root: root, Categories: make(map[string]CategoryInventory, 4)}
 	for _, category := range []string{DataDir, MapDir, WavDir, ServerDir} {
 		dir := filepath.Join(root, category)
-		info, err := os.Stat(dir)
+		info, err := os.Lstat(dir)
 		if err != nil {
 			return Inventory{}, fmt.Errorf("resource directory %s: %w", category, err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return Inventory{}, fmt.Errorf("resource directory %s must not be a symlink", category)
 		}
 		if !info.IsDir() {
 			return Inventory{}, fmt.Errorf("resource directory %s is not a directory", category)
