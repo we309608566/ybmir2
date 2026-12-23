@@ -25,7 +25,10 @@ jobs:
           cache: true
 
       - name: Test platform-independent packages
-        run: go test ./internal/resources ./internal/dualruntime ./internal/viewport
+        run: go test ./internal/resources ./internal/dualruntime ./internal/viewport ./internal/sessionstate
+
+      - name: Race test session and lifecycle packages
+        run: go test -race ./internal/dualruntime ./internal/sessionstate
 
       - name: Vet platform-independent packages
-        run: go vet ./internal/resources ./internal/dualruntime ./internal/viewport
+        run: go vet ./internal/resources ./internal/dualruntime ./internal/viewport ./internal/sessionstate
