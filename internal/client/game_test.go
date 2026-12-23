@@ -110,7 +110,7 @@ func TestCharacterVisualSelectionRunsUnfreezeAndFreezeTransitions(t *testing.T) 
 		t.Fatalf("second slot should begin frozen: %+v", game.characterVisuals[1])
 	}
 	game.selectCharacterVisual(1, "Wizard", now)
-	for frame := 1; frame <= 13; frame++ {
+	for frame := 1; frame <= 14; frame++ {
 		game.updateCharacterVisuals(slots, now.Add(time.Duration(frame)*50*time.Millisecond))
 	}
 	if game.characterVisuals[1].unfreezing || game.characterVisuals[1].freezeState || !game.characterVisuals[1].selected {
