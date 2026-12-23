@@ -40,7 +40,7 @@ jobs:
         run: go vet ./cmd/server ./sessionstate
 
       - name: Race test session and lifecycle packages
-        run: go test -race ./internal/dualruntime ./internal/sessionstate
+        run: go test -race ./internal/dualruntime ./internal/sessionstate ./internal/clientnet
 
       - name: Vet platform-independent packages
-        run: go vet ./internal/resources ./internal/dualruntime ./internal/viewport ./internal/sessionstate ./internal/marfago
+        run: go vet ./internal/resources ./internal/dualruntime ./internal/viewport ./internal/sessionstate ./internal/marfago ./internal/clientnet
