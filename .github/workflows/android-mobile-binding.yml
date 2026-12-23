@@ -45,10 +45,8 @@ jobs:
         run: go install github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@v2.10.7
 
       - name: Generate Android AAR
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           mkdir -p build
           ebitenmobile bind -target android -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
           test -s build/ybmir2.aar
