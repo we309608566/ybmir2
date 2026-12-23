@@ -15,8 +15,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val game = GameView(this)
-        val account = EditText(this).apply { hint = "账号"; singleLine = true }
-        val password = EditText(this).apply { hint = "密码"; singleLine = true; inputType = 0x81 }
+        val account = EditText(this).apply { hint = "账号"; setSingleLine(true) }
+        val password = EditText(this).apply { hint = "密码"; setSingleLine(true); inputType = 0x81 }
         val login = Button(this).apply {
             text = "登录"
             setOnClickListener {
