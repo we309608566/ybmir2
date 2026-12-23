@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONObject
 import com.ybmir2.mobile.EbitenView
 import com.ybmir2.mobile.Mobile
@@ -37,12 +38,15 @@ class MainActivity : Activity() {
     private val hostActionPoll = object : Runnable {
         override fun run() {
             if (gameView != null && !isFinishing) {
-                when (Mobile.consumeHostAction()) {
-                    "finish-activity" -> finish()
-                    "edit-account" -> showCredentialDialog("account")
-                    "edit-password" -> showCredentialDialog("password")
-                    "edit-character-name" -> showCharacterNameDialog()
-                    "character-slots-full" -> showCharacterSlotsFullDialog()
+                val action = Mobile.consumeHostAction()
+                when {
+                    action == "finish-activity" -> finish()
+                    action == "edit-account" -> showCredentialDialog("account")
+                    action == "edit-password" -> showCredentialDialog("password")
+                    action == "edit-character-name" -> showCharacterNameDialog()
+                    action == "character-slots-full" -> showCharacterSlotsFullDialog()
+                    action.startsWith("confirm-character-delete:") ->
+                        showDeleteCharacterDialog(action.removePrefix("confirm-character-delete:"))
                 }
                 if (!isFinishing) hostActionHandler.postDelayed(this, 100L)
             }
@@ -229,6 +233,21 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setMessage("最多只能创建两个角色")
             .setPositiveButton("确定", null)
+            .show()
+    }
+
+    private fun showDeleteCharacterDialog(characterName: String) {
+        if (isFinishing || characterName.isBlank()) return
+        AlertDialog.Builder(this)
+            .setTitle("删除角色")
+            .setMessage("“$characterName”删除后无法恢复，一段时间内不能使用相同的角色名称。\n确定要删除这个角色吗？")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除") { _, _ ->
+                val error = Mobile.deleteCharacter(characterName)
+                if (error.isNotEmpty()) {
+                    Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+                }
+            }
             .show()
     }
 
