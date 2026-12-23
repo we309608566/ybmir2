@@ -85,10 +85,26 @@ func TestControllerCharacterMutationRefreshesList(t *testing.T) {
 	if err := controller.HandleEvent(event(wire.SMNewChrSuccess, 0, "")); err != nil { t.Fatal(err) }
 	if controller.State() != StateCharacterLoading { t.Fatalf("state = %s", controller.State()) }
 
-	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, "Warrior/0/1/20/0/NewHero/1/2/1/1/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, "Warrior/0/1/20/0/*NewHero/1/2/1/1/")); err != nil { t.Fatal(err) }
 	if err := controller.DeleteCharacter("NewHero"); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(event(wire.SMDelChrSuccess, 0, "")); err != nil { t.Fatal(err) }
 	if got := transport.calls[len(transport.calls)-1]; got != "query:hero" { t.Fatalf("last call = %q", got) }
+}
+
+
+func TestDeleteCharacterRejectsFrozenNonSelectedSlot(t *testing.T) {
+	controller, transport := controllerAtCharacterSelection(t,
+		"*Warrior/0/1/20/0/Mage/1/2/10/1/")
+	before := len(transport.calls)
+	if err := controller.DeleteCharacter("Mage"); err == nil || !strings.Contains(err.Error(), "frozen or not selected") {
+		t.Fatalf("DeleteCharacter error = %v, want frozen-slot rejection", err)
+	}
+	if len(transport.calls) != before {
+		t.Fatalf("delete request sent for frozen slot: %#v", transport.calls[before:])
+	}
+	if controller.State() != StateCharacterSelection {
+		t.Fatalf("state = %s, want character-selection", controller.State())
+	}
 }
 
 func TestControllerRejectsUnlistedSelections(t *testing.T) {
