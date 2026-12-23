@@ -8,6 +8,7 @@ on:
     paths:
       - "cmd/mobile/**"
       - "internal/client/**"
+      - "internal/gameassets/**"
       - "internal/clientnet/**"
       - "internal/viewport/**"
       - "internal/marfago/**"
