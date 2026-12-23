@@ -13,18 +13,14 @@ func sceneAssetsWithFrames(refs []loginui.FrameRef) *gameassets.LoginSceneAssets
 	assets := &gameassets.LoginSceneAssets{
 		Frames: make([]gameassets.SceneFrame, 0, len(refs)),
 	}
-	assetsIndex := make(map[gameassets.FrameKey]int, len(refs))
 	for _, ref := range refs {
 		key := gameassets.FrameKey{Library: string(ref.Library), Index: ref.Index}
 		frame := image.NewRGBA(image.Rect(0, 0, 8, 8))
 		frame.SetRGBA(3, 4, color.RGBA{R: 255, G: 255, B: 255, A: 255})
-		assetsIndex[key] = len(assets.Frames)
 		assets.Frames = append(assets.Frames, gameassets.SceneFrame{
 			FrameKey: key, Width: 8, Height: 8, Image: frame,
 		})
 	}
-	// Frame performs a read-only lookup through this index.
-	setSceneAssetIndex(assets, assetsIndex)
 	return assets
 }
 
