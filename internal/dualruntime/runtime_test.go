@@ -12,7 +12,7 @@ type fakeServer struct {
 	events *[]string
 	startErr error
 	stopErr error
-	}
+}
 
 func (s fakeServer) Start(context.Context) error {
 	*s.events = append(*s.events, "server-start")
@@ -95,7 +95,6 @@ func TestRuntimeUsesIndependentBoundedShutdownContext(t *testing.T) {
 		Client: fakeClient{events: &events, err: context.Canceled},
 		ShutdownTimeout: time.Second,
 	}
-	cancel()
 	// A canceled parent context must not prevent cleanup after the client exits.
 	// Run rejects a context canceled before startup, so cancel it from the client.
 	r.Client = cancelingClient{events: &events, cancel: cancel}
