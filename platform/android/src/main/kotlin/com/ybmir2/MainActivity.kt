@@ -89,17 +89,23 @@ class MainActivity : Activity() {
         showStatus("原版资源目录检查通过\n正在启动本地 MarfaGo 服务端…")
         Thread {
             val error = Mobile.startLocalServer(resourceRoot.absolutePath)
+            val connectError = if (error.isEmpty()) Mobile.connectLocalClient() else ""
+            if (error.isEmpty() && connectError.isNotEmpty()) {
+                Mobile.stopLocalServer()
+            }
             runOnUiThread {
                 startupStarted = false
                 if (error.isNotEmpty()) {
-                    showStatus("本地服务端启动失败\n$error")
+                    showStatus("本地服务端启动失败\\n$error")
+                } else if (connectError.isNotEmpty()) {
+                    showStatus("本地服务端已启动，但客户端连接失败\\n$connectError")
                 } else {
                     serverStarted = true
                     showStatus(
-                        "本地服务端已在应用进程内启动\n" +
-                            "资源根目录：${resourceRoot.absolutePath}\n" +
-                            "监听范围：仅本机回环地址\n" +
-                            "客户端协议、原版素材解析与游戏画面仍在接入。"
+                        "本地服务端已启动，客户端 TCP 回环连接成功\\n" +
+                            "资源根目录：${resourceRoot.absolutePath}\\n" +
+                            "监听范围：仅本机回环地址\\n" +
+                            "协议登录、原版素材解析与游戏画面仍在接入。"
                     )
                 }
             }
