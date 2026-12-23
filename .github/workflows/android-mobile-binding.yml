@@ -15,6 +15,10 @@ on:
       - "third_party/marfago/**"
       - "platform/android/**"
       - "go.mod"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle.properties"
+      - "app/**"
       - "go.sum"
       - ".github/workflows/android-mobile-binding.yml"
 
@@ -43,7 +47,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: platform-tools;platforms;android-35;build-tools;35.0.0
 
       - name: Install Android NDK
         run: sdkmanager "ndk;27.2.12479018"
@@ -94,3 +98,31 @@ jobs:
           for abi in armeabi-v7a arm64-v8a x86 x86_64; do
             grep -F "jni/$abi/libgojni.so" build/aar-contents.txt
           done
+
+      - name: Prepare Android app dependency
+        run: |
+          mkdir -p app/libs
+          cp build/ybmir2.aar app/libs/ybmir2.aar
+          test -s app/libs/ybmir2.aar
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build installable Android APK
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify Android APK
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.ybmir2'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+
+      - name: Upload installable Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ybmir2-android-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
