@@ -130,7 +130,7 @@ jobs:
           echo "APK declared permissions:"
           cat /tmp/ybmir2-apk-permissions.txt
           grep -q 'flutterEmbedding' /tmp/ybmir2-apk-manifest.txt
-          grep -Eq 'screenOrientation.*(landscape|0x00000006|0x6)' /tmp/ybmir2-apk-manifest.txt
+          grep -Eq 'screenOrientation.*(landscape|0x0([[:space:]]|$)|0x00000000)' /tmp/ybmir2-apk-manifest.txt
           grep -q 'android.permission.MANAGE_EXTERNAL_STORAGE' /tmp/ybmir2-apk-permissions.txt
           grep -q 'android.permission.READ_EXTERNAL_STORAGE' /tmp/ybmir2-apk-permissions.txt
           echo "Built APK manifest validation passed."
