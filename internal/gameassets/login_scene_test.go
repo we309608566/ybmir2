@@ -62,6 +62,32 @@ func TestCharacterAnimationFrameReferencesCoverEveryDelphiJobAndSex(t *testing.T
 	}
 }
 
+
+func TestFrameLookupResolvesDelphiImageListNames(t *testing.T) {
+	scene := &LoginSceneAssets{
+		Frames: []SceneFrame{
+			{FrameKey: FrameKey{Library: "Prguse", Index: 62}},
+			{FrameKey: FrameKey{Library: "Prguse2", Index: 2}},
+			{FrameKey: FrameKey{Library: "ChrSel", Index: 22}},
+		},
+		byKey: map[FrameKey]int{
+			{Library: "Prguse", Index: 62}: 0,
+			{Library: "Prguse2", Index: 2}: 1,
+			{Library: "ChrSel", Index: 22}: 2,
+		},
+	}
+	for _, tc := range []struct{ library string; index int }{
+		{"WMainImages", 62},
+		{"WMain2Images", 2},
+		{"WChrSelImages", 22},
+	} {
+		frame, ok := scene.Frame(tc.library, tc.index)
+		if !ok || frame.Index != tc.index {
+			t.Errorf("Frame(%q,%d) = (%+v,%v)", tc.library, tc.index, frame, ok)
+		}
+	}
+}
+
 func TestLoginSceneFrameLookupRejectsUnknownFrames(t *testing.T) {
 	scene := &LoginSceneAssets{
 		Frames: []SceneFrame{{FrameKey: FrameKey{Library: "Prguse", Index: 60}}},
