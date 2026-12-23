@@ -72,11 +72,24 @@ func (g *Game) Update() error {
 	controller := g.controller
 	assets := g.loginAssets
 	g.mu.RUnlock()
-	if controller != nil {
-		controller.Poll()
+	if controller == nil {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		return nil
 	}
-	g.updateServerSelectionTouch(controller, assets)
-	g.updateCharacterSelectionTouch(controller, assets)
+	controller.Poll()
+	// These scenes share one pointer-capture object. Dispatch exactly one
+	// scene handler per tick: calling the inactive handler afterwards would
+	// cancel the capture just created by the active server/character scene.
+	switch controller.State() {
+	case clientflow.StateServerSelection:
+		g.updateServerSelectionTouch(controller, assets)
+	case clientflow.StateCharacterSelection:
+		g.updateCharacterSelectionTouch(controller, assets)
+	default:
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+	}
 	return nil
 }
 
