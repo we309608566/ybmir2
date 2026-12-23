@@ -120,11 +120,24 @@ func LoadLoginScene(root string) (*LoginSceneAssets, error) {
 }
 
 // Frame returns a decoded source frame without copying its pixel buffer.
+func canonicalLibraryName(library string) string {
+	switch library {
+	case "WMainImages":
+		return "Prguse"
+	case "WMain2Images":
+		return "Prguse2"
+	case "WChrSelImages":
+		return "ChrSel"
+	default:
+		return library
+	}
+}
+
 func (s *LoginSceneAssets) Frame(library string, index int) (*SceneFrame, bool) {
 	if s == nil {
 		return nil, false
 	}
-	key := FrameKey{Library: library, Index: index}
+	key := FrameKey{Library: canonicalLibraryName(library), Index: index}
 	if position, ok := s.byKey[key]; ok && position >= 0 && position < len(s.Frames) {
 		return &s.Frames[position], true
 	}
