@@ -364,9 +364,9 @@ func (g *Game) SetLoginField(field, value string) {
 }
 
 // updateCharacterSelectionTouch mirrors the original two-slot selection flow.
-// Slot taps only change local selection; the Start control alone submits
-// SelectCharacter. Create/delete remain disabled until their original dialogs
-// and frozen-slot semantics are ported.
+// Slot taps only change local selection; Start submits SelectCharacter and the
+// new-character control opens the source-anchored creation dialog. Delete stays
+// inert until the original FreezeState animation/gating is represented.
 func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
 	if controller == nil || assets == nil || controller.State() != clientflow.StateCharacterSelection {
 		g.pointerCapture.Cancel()
