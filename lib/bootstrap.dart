@@ -29,8 +29,18 @@ class Bootstrap {
       result.add(('资源目录与存储权限', false, error.toString()));
     }
     try {
-      await DbRepo.open();
-      result.add(('SQLite 本地自检', true, '数据库已打开'));
+      final database = await DbRepo.open();
+      final testAccounts = await database.query(
+        'accounts',
+        columns: ['id'],
+        where: 'username = ? AND password = ?',
+        whereArgs: ['test', '123456'],
+        limit: 1,
+      );
+      if (testAccounts.isEmpty) {
+        throw StateError('本地测试账号 test/123456 不存在或无法读取');
+      }
+      result.add(('SQLite 本地自检', true, '数据库已打开，测试账号 test/123456 可读'));
     } catch (error) {
       result.add(('SQLite 本地自检', false, error.toString()));
     }
