@@ -5,7 +5,18 @@ go 1.26
 require (
 	github.com/guozi9999/marfago v0.0.0
 	github.com/hajimehoshi/ebiten/v2 v2.10.7
-	github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6
+)
+
+require (
+	github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6 // indirect
+	github.com/ebitengine/hideconsole v1.0.0 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
+	github.com/mattn/go-sqlite3 v1.14.48 // indirect
+	github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f // indirect
+	golang.org/x/mod v0.40.0 // indirect
+	golang.org/x/sync v0.22.0 // indirect
+	golang.org/x/sys v0.47.0 // indirect
+	golang.org/x/tools v0.49.0 // indirect
 )
 
 tool github.com/ebitengine/gomobile/cmd/gobind
