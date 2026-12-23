@@ -98,6 +98,47 @@ func (c *Client) SendEncoded(msg wire.DefaultMessage, encodedBody string) error 
 	}
 }
 
+// SendRawEncoded queues a raw 6Bit-encoded Delphi payload such as the
+// **runlogin handoff. It still uses the normal #sequence...! socket frame.
+func (c *Client) SendRawEncoded(encodedPayload string) error {
+	if c.isClosed() {
+		return ErrClosed
+	}
+	c.seqMu.Lock()
+	defer c.seqMu.Unlock()
+	next := c.seq
+	frame := wire.FormatClientFrame(encodedPayload, &next)
+	select {
+	case c.sendQ <- []byte(frame):
+		c.seq = next
+		return nil
+	case <-c.done:
+		return ErrClosed
+	default:
+		return ErrQueueFull
+	}
+}
+
+// SendSelectServer sends CM_SELECTSERVER with the selected server name.
+func (c *Client) SendSelectServer(serverName string) error {
+	msg := wire.MakeDefaultMsg(wire.CMSelectServer, 0, 0, 0, 0)
+	return c.SendEncoded(msg, wire.EncodeString(serverName))
+}
+
+// SendChangePassword sends CM_CHANGEPASSWORD with Delphi's tab-delimited body.
+func (c *Client) SendChangePassword(account, currentPassword, newPassword string) error {
+	msg := wire.MakeDefaultMsg(wire.CMChangePassword, 0, 0, 0, 0)
+	body := wire.EncodeString(strings.ToLower(account) + "\t" + currentPassword + "\t" + newPassword)
+	return c.SendEncoded(msg, body)
+}
+
+// SendRunLogin sends the raw **loginID/character/cert/version/code payload
+// used by Delphi when reconnecting to the game gate after character selection.
+func (c *Client) SendRunLogin(account, character string, certification int32, clientVersion, runLoginCode int) error {
+	raw := fmt.Sprintf("**%s/%s/%d/%d/%d", strings.ToLower(account), character, certification, clientVersion, runLoginCode)
+	return c.SendRawEncoded(wire.EncodeString(raw))
+}
+
 // SendLogin sends the Delphi CM_IDPASSWORD message:
 // EncodeMessage(CM_IDPASSWORD) + EncodeString(account + "/" + password).
 func (c *Client) SendLogin(account, password string) error {
