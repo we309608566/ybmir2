@@ -6,6 +6,8 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Environment
 import android.provider.Settings
 import android.view.Gravity
@@ -27,6 +29,17 @@ class MainActivity : Activity() {
     private val configRoot by lazy { File(filesDir, "serverconfig") }
     private lateinit var status: TextView
     private var gameView: EbitenView? = null
+    private val hostActionHandler = Handler(Looper.getMainLooper())
+    private val hostActionPoll = object : Runnable {
+        override fun run() {
+            if (gameView != null && !isFinishing) {
+                when (Mobile.consumeHostAction()) {
+                    "finish-activity" -> finish()
+                }
+                if (!isFinishing) hostActionHandler.postDelayed(this, 100L)
+            }
+        }
+    }
     @Volatile private var startupStarted = false
     @Volatile private var serverStarted = false
 
@@ -40,17 +53,20 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         gameView?.resumeGame()
+        if (gameView != null) startHostActionPolling()
         if (::status.isInitialized && hasAllFilesAccess() && !startupStarted && !serverStarted) {
             checkResourceDirectories()
         }
     }
 
     override fun onPause() {
+        hostActionHandler.removeCallbacks(hostActionPoll)
         gameView?.suspendGame()
         super.onPause()
     }
 
     override fun onDestroy() {
+        hostActionHandler.removeCallbacks(hostActionPoll)
         if (serverStarted) {
             serverStarted = false
             Thread {
@@ -154,6 +170,7 @@ class MainActivity : Activity() {
                         setContentView(view)
                         // Startup can finish after Activity.onResume; explicitly foreground this view.
                         view.resumeGame()
+                        startHostActionPolling()
                     } catch (e: Exception) {
                         gameView = null
                         showStatus("Ebitengine 游戏视图初始化失败\n${e.message}")
@@ -161,6 +178,11 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun startHostActionPolling() {
+        hostActionHandler.removeCallbacks(hostActionPoll)
+        hostActionHandler.post(hostActionPoll)
     }
 
     private fun copyAssetTree(assetPath: String, target: File) {
