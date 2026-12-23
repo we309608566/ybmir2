@@ -83,8 +83,8 @@ func LoadLoginScene(root string) (*LoginSceneAssets, error) {
 	}
 	scene := &LoginSceneAssets{
 		Root: root,
-		Frames: make([]SceneFrame, 0, 150),
-		byKey: make(map[FrameKey]int, 150),
+		Frames: make([]SceneFrame, 0, 200),
+		byKey: make(map[FrameKey]int, 200),
 	}
 	for _, ref := range loginSceneFrameRefs {
 		wilPath := findFile(dataDir, ref.library, ".wil")
