@@ -18,11 +18,17 @@ type Options struct {
 // Runtime owns one complete MarfaGo server instance. The server loop, TCP
 // listener, database and admin listener are initialized before StartRuntime
 // returns. Close requests the original graceful-save path and waits for it.
+type startupResult struct {
+	address string
+	err error
+}
+
 type Runtime struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	once   sync.Once
 	err    error
+	address string
 }
 
 // StartRuntime initializes the upstream server in this process and returns
@@ -38,19 +44,20 @@ func StartRuntime(ctx context.Context, opts Options) (*Runtime, error) {
 		opts.MapDir = "asset/server/Map"
 	}
 	runCtx, cancel := context.WithCancel(ctx)
-	ready := make(chan error, 1)
+	ready := make(chan startupResult, 1)
 	rt := &Runtime{cancel: cancel, done: make(chan struct{})}
 	go func() {
 		rt.err = runServer(runCtx, opts, ready)
 		close(rt.done)
 	}()
 	select {
-	case err := <-ready:
-		if err != nil {
+	case result := <-ready:
+		if result.err != nil {
 			cancel()
 			<-rt.done
-			return nil, err
+			return nil, result.err
 		}
+		rt.address = result.address
 		return rt, nil
 	case <-ctx.Done():
 		cancel()
@@ -60,6 +67,12 @@ func StartRuntime(ctx context.Context, opts Options) (*Runtime, error) {
 		}
 		return nil, ctx.Err()
 	}
+}
+
+// Address returns the actual listener address selected by the operating system.
+func (r *Runtime) Address() string {
+	if r == nil { return "" }
+	return r.address
 }
 
 // Close stops accepting connections, persists guild/castle state through the
