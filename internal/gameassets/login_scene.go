@@ -38,7 +38,7 @@ var loginSceneFrameRefs = []struct {
 	library string
 	indices []int
 }{
-	{library: "Prguse", indices: []int{50, 52, 53, 60, 61, 62, 63, 64, 66, 67, 68, 69, 70, 71, 72, 79, 81, 160, 256}},
+	{library: "Prguse", indices: []int{50, 52, 53, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 79, 81, 160, 256}},
 	{library: "Prguse2", indices: []int{2}},
 	{library: "ChrSel", indices: []int{22}},
 }
@@ -53,8 +53,8 @@ func LoadLoginScene(root string) (*LoginSceneAssets, error) {
 	}
 	scene := &LoginSceneAssets{
 		Root: root,
-		Frames: make([]SceneFrame, 0, 21),
-		byKey: make(map[FrameKey]int, 21),
+		Frames: make([]SceneFrame, 0, 22),
+		byKey: make(map[FrameKey]int, 22),
 	}
 	for _, ref := range loginSceneFrameRefs {
 		wilPath := findFile(dataDir, ref.library, ".wil")
