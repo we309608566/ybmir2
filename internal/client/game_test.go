@@ -90,3 +90,56 @@ func TestSetLoginFieldAppliesDelphiMaximumLengths(t *testing.T) {
 		t.Fatalf("setting credentials unexpectedly queued host action %q", game.pendingHostAction)
 	}
 }
+
+func TestCharacterCreationOriginUsesDelphiSlotAnchors(t *testing.T) {
+	assets := sceneAssetsWithFrames([]loginui.FrameRef{loginui.CharacterCreationDialog.Background})
+	game := NewGame()
+	for _, tc := range []struct{ slot, wantX int }{{slot: 0, wantX: 420}, {slot: 1, wantX: 70}} {
+		game.characterCreationSlot = tc.slot
+		x, y, ok := game.characterCreationOrigin(assets)
+		if !ok { t.Fatalf("slot %d: creation background frame not found", tc.slot) }
+		if x != tc.wantX || y != 15 {
+			t.Errorf("slot %d origin = (%d,%d), want (%d,15)", tc.slot, x, y, tc.wantX)
+		}
+	}
+}
+
+func TestCharacterCreationHitTargetsUseDecodedFramesAndDialogAnchors(t *testing.T) {
+	refs := []loginui.FrameRef{loginui.CharacterCreationDialog.Background}
+	for _, button := range loginui.CharacterCreationDialog.Buttons {
+		refs = append(refs, button.Frame)
+	}
+	assets := sceneAssetsWithFrames(refs)
+	const dialogX, dialogY = 70, 15
+	targets := characterCreationHitTargets(assets, dialogX, dialogY)
+	if len(targets) != len(loginui.CharacterCreationDialog.Buttons)+1 {
+		t.Fatalf("hit targets = %d, want %d buttons plus name field", len(targets), len(loginui.CharacterCreationDialog.Buttons)+1)
+	}
+	for i, button := range loginui.CharacterCreationDialog.Buttons {
+		target := targets[i]
+		if target.Name != button.Name {
+			t.Errorf("target %d name = %q, want %q", i, target.Name, button.Name)
+		}
+		want := image.Pt(dialogX+button.Anchor.X, dialogY+button.Anchor.Y)
+		if target.Origin != want {
+			t.Errorf("target %q origin = %v, want %v", target.Name, target.Origin, want)
+		}
+		if !target.Hit(want.Add(image.Pt(3, 4))) {
+			t.Errorf("target %q did not hit decoded opaque pixel", target.Name)
+		}
+		if target.Hit(want) {
+			t.Errorf("target %q treated transparent pixel as interactive", target.Name)
+		}
+	}
+	field := targets[len(targets)-1]
+	wantField := image.Pt(dialogX+loginui.CharacterCreationDialog.NameFieldAnchor.X, dialogY+loginui.CharacterCreationDialog.NameFieldAnchor.Y)
+	if field.Name != "character-name" || field.Origin != wantField {
+		t.Fatalf("name field target = %+v, want origin %v", field, wantField)
+	}
+	if !field.Hit(wantField.Add(image.Pt(136, 15))) {
+		t.Fatal("name field did not include its final pixel")
+	}
+	if field.Hit(wantField.Add(image.Pt(137, 15))) {
+		t.Fatal("name field exceeded Delphi 137x16 dimensions")
+	}
+}
