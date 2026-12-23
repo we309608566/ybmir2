@@ -159,16 +159,9 @@ func (g *Game) drawServerSelectionScene(screen *ebiten.Image, assets *gameassets
 	}
 	for i := 0; i < count; i++ {
 		button := loginui.EnglishServerButtons[i]
-		y := button.Anchor.Y
-		switch count {
-		case 1:
-			y = 204
-		case 2:
-			if i == 0 {
-				y = 190
-			} else {
-				y = 235
-			}
+		y, visible := loginui.EnglishServerButtonY(i, count)
+		if !visible {
+			continue
 		}
 		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
 			dialogX+button.Anchor.X, dialogY+y) {
