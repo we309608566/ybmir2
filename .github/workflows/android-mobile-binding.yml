@@ -73,3 +73,11 @@ jobs:
           name: ybmir2-android-aar
           path: build/ybmir2.aar
           if-no-files-found: error
+
+      - name: Verify generated Android view and native ABIs
+        run: |
+          unzip -l build/ybmir2.aar > build/aar-contents.txt
+          grep -F 'com/ybmir2/mobile/EbitenView.class' build/aar-contents.txt
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            grep -F "jni/$abi/libgojni.so" build/aar-contents.txt
+          done
