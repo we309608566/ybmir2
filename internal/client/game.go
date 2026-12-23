@@ -11,12 +11,15 @@ import (
 	"github.com/we309608566/ybmir2/internal/clientflow"
 )
 
-// Logical canvas dimensions are the original Mir2 object surface dimensions
-// recorded in the project baseline. The viewport transform will be introduced
-// separately so input hit-testing uses the exact inverse transform.
+// Gameplay uses the original 800×445 object surface. The Delphi login,
+// server-selection, and character-selection scenes use an 800×600 centered
+// scene area (IntroScn.pas, TLoginScene.PlayScene). Keep these coordinate
+// spaces separate; touch input must use the matching inverse viewport transform.
 const (
-	LogicalWidth  = 800
-	LogicalHeight = 445
+	LogicalWidth       = 800
+	LogicalHeight      = 445
+	LoginSceneWidth    = 800
+	LoginSceneHeight   = 600
 )
 
 // Game is the platform-independent Ebitengine host. Verified protocol state is
@@ -63,5 +66,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
+	g.mu.RLock()
+	controller := g.controller
+	g.mu.RUnlock()
+	if controller == nil || controller.State() != clientflow.StateInGame {
+		return LoginSceneWidth, LoginSceneHeight
+	}
 	return LogicalWidth, LogicalHeight
 }
