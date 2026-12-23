@@ -377,3 +377,41 @@ the server can import it without creating a Go module cycle; the root
 This is now actual handler integration, not only a tested helper. It still
 requires CI confirmation after the wiring commit and further integration tests
 against a real server configuration/database.
+
+
+## Delphi-compatible client transport and local loopback connection (2026-12-23)
+
+The pinned Delphi client source was rechecked before implementing the Android
+socket path:
+
+- `GameOfMir/Client/ClMain.pas:2812-2817` wraps outgoing payloads as
+  `#<code><payload>!`; the code cycles 1..9.
+- `ClMain.pas:2788-2804` removes received `*` probes and immediately echoes
+  `*` to the server.
+- `Grobal2.pas:492-500` defines `TDefaultMessage` as 12 bytes:
+  `Recog:int32`, `Ident:uint16`, `Param:uint16`, `Tag:uint16`,
+  `Series:uint16`.
+- `EDcode.pas:291-314` encodes the structure and strings using the original
+  6-bit codec; the encoded message block is 16 characters.
+- `ClMain.pas:2827-2834` sends login as `CM_IDPASSWORD=2001` plus
+  `EncodeString(uid + "/" + passwd)`.
+- `IntroScn.pas:546-552` lowercases the account ID before sending.
+- `CSocketConnect` in `ClMain.pas:2740-2765` opens the login scene directly;
+  this path does not send a separate `CM_PROTOCOL` packet.
+
+The nested MarfaGo module exposes the same protocol implementation through
+`clientprotocol`, and root `internal/clientnet` now provides asynchronous
+read/write loops, frame sequence handling, keepalive echo, login, query,
+create/delete/select-character message builders. Its tests verify Delphi
+login framing and server keepalive/message decoding.
+
+The TCP server now exposes its actual bound listener address. The Android
+mobile bridge exports `LocalServerAddress` and `ConnectLocalClient`; the
+Activity starts the embedded server, obtains the bound loopback address, and
+opens a client TCP connection to it. This confirms the architecture path
+without inventing a port or a protocol handshake.
+
+The transport is not yet a complete login flow: no credentials are sent from
+the Activity, server responses are not yet wired to login UI, and the original
+Delphi login assets/controls/WIL parser remain unfinished. The actual device
+resource tree/database is required to validate server startup and login.
