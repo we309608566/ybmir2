@@ -1,0 +1,359 @@
+// Package clientflow coordinates the Delphi-compatible login and character
+// selection exchange over the embedded MarfaGo single-connection runtime.
+package clientflow
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/we309608566/ybmir2/internal/clientnet"
+	wire "github.com/guozi9999/marfago/clientprotocol"
+)
+
+// The values are taken from the pinned Delphi client source:
+// Grobal2.pas CLIENT_VERSION_NUMBER and Share.pas RUNLOGINCODE.
+const (
+	DelphiClientVersion = 120040918
+	DelphiRunLoginCode  = 9
+)
+
+// State describes the user-visible connection/login stage.
+type State uint8
+
+const (
+	StateDisconnected State = iota
+	StateConnected
+	StateAuthenticating
+	StateServerSelection
+	StateCharacterLoading
+	StateCharacterSelection
+	StateEnteringGame
+	StateInGame
+	StateFailed
+)
+
+func (s State) String() string {
+	switch s {
+	case StateDisconnected:
+		return "disconnected"
+	case StateConnected:
+		return "connected"
+	case StateAuthenticating:
+		return "authenticating"
+	case StateServerSelection:
+		return "server-selection"
+	case StateCharacterLoading:
+		return "character-loading"
+	case StateCharacterSelection:
+		return "character-selection"
+	case StateEnteringGame:
+		return "entering-game"
+	case StateInGame:
+		return "in-game"
+	case StateFailed:
+		return "failed"
+	default:
+		return "unknown"
+	}
+}
+
+// Transport is implemented by clientnet.Client. Keeping the interface here
+// allows the state machine to be tested without real sockets.
+type Transport interface {
+	SendLogin(account, password string) error
+	SendSelectServer(serverName string) error
+	SendQueryCharacters(account string, certification int32) error
+	SendCreateCharacter(account, name, hair, job, sex string) error
+	SendDeleteCharacter(character string) error
+	SendSelectCharacter(account, character string) error
+	SendRunLogin(account, character string, certification int32, clientVersion, runLoginCode int) error
+	Events() <-chan clientnet.Event
+	Errors() <-chan error
+	Done() <-chan struct{}
+}
+
+// Controller consumes network events and issues the next protocol command.
+// It performs no blocking socket I/O; all sends are queued by clientnet.
+type Controller struct {
+	transport Transport
+	events    <-chan clientnet.Event
+	errors    <-chan error
+	done      <-chan struct{}
+
+	state         State
+	account       string
+	password      string
+	certification int32
+	server        string
+	character     string
+	servers       []ServerOption
+	characters    [2]CharacterSlot
+	runGate       GateHandoff
+	lastError     error
+	eventsClosed  bool
+}
+
+func NewController(transport Transport) (*Controller, error) {
+	if transport == nil {
+		return nil, errors.New("clientflow: transport is required")
+	}
+	return &Controller{
+		transport: transport,
+		events:    transport.Events(),
+		errors:    transport.Errors(),
+		done:      transport.Done(),
+		state:     StateConnected,
+	}, nil
+}
+
+func (c *Controller) State() State                 { return c.state }
+func (c *Controller) Account() string              { return c.account }
+func (c *Controller) Servers() []ServerOption      { return append([]ServerOption(nil), c.servers...) }
+func (c *Controller) Characters() [2]CharacterSlot { return c.characters }
+func (c *Controller) RunGate() GateHandoff         { return c.runGate }
+func (c *Controller) LastError() error             { return c.lastError }
+
+// Login starts account authentication. Credentials are retained only for the
+// subsequent Delphi CM_QUERYCHR and **runlogin messages in this session.
+func (c *Controller) Login(account, password string) error {
+	if c.state != StateConnected && c.state != StateFailed {
+		return fmt.Errorf("clientflow: login is not valid in state %s", c.state)
+	}
+	account = strings.ToLower(strings.TrimSpace(account))
+	if account == "" || password == "" {
+		return errors.New("clientflow: account and password are required")
+	}
+	if err := c.transport.SendLogin(account, password); err != nil {
+		return c.fail(err)
+	}
+	c.account, c.password = account, password
+	c.certification = 0
+	c.server, c.character = "", ""
+	c.servers = nil
+	c.characters = [2]CharacterSlot{}
+	c.runGate = GateHandoff{}
+	c.lastError = nil
+	c.state = StateAuthenticating
+	return nil
+}
+
+func (c *Controller) SelectServer(name string) error {
+	if c.state != StateServerSelection {
+		return fmt.Errorf("clientflow: server selection is not valid in state %s", c.state)
+	}
+	name = strings.TrimSpace(name)
+	found := false
+	for _, option := range c.servers {
+		if option.Name == name {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("clientflow: server %q is not in the received server list", name)
+	}
+	if err := c.transport.SendSelectServer(name); err != nil {
+		return c.fail(err)
+	}
+	c.server = name
+	c.state = StateCharacterLoading
+	c.lastError = nil
+	return nil
+}
+
+func (c *Controller) CreateCharacter(name, hair, job, sex string) error {
+	if c.state != StateCharacterSelection {
+		return fmt.Errorf("clientflow: character creation is not valid in state %s", c.state)
+	}
+	if strings.TrimSpace(name) == "" {
+		return errors.New("clientflow: character name is required")
+	}
+	if err := c.transport.SendCreateCharacter(c.account, strings.TrimSpace(name), hair, job, sex); err != nil {
+		return c.fail(err)
+	}
+	c.state = StateCharacterLoading
+	c.lastError = nil
+	return nil
+}
+
+func (c *Controller) DeleteCharacter(name string) error {
+	if c.state != StateCharacterSelection {
+		return fmt.Errorf("clientflow: character deletion is not valid in state %s", c.state)
+	}
+	if !c.hasCharacter(name) {
+		return fmt.Errorf("clientflow: character %q is not in the received character list", name)
+	}
+	if err := c.transport.SendDeleteCharacter(name); err != nil {
+		return c.fail(err)
+	}
+	c.state = StateCharacterLoading
+	c.lastError = nil
+	return nil
+}
+
+func (c *Controller) SelectCharacter(name string) error {
+	if c.state != StateCharacterSelection {
+		return fmt.Errorf("clientflow: character selection is not valid in state %s", c.state)
+	}
+	if !c.hasCharacter(name) {
+		return fmt.Errorf("clientflow: character %q is not in the received character list", name)
+	}
+	if err := c.transport.SendSelectCharacter(c.account, name); err != nil {
+		return c.fail(err)
+	}
+	c.character = name
+	c.state = StateEnteringGame
+	c.lastError = nil
+	return nil
+}
+
+func (c *Controller) hasCharacter(name string) bool {
+	for _, slot := range c.characters {
+		if slot.Valid && slot.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// HandleEvent advances the state machine for one decoded server message.
+func (c *Controller) HandleEvent(event clientnet.Event) error {
+	msg := event.Message
+	switch msg.Ident {
+	case wire.SMPassOKSelectServer:
+		servers, err := ParseServerList(msg, event.Body)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.servers = servers
+		c.state = StateServerSelection
+		c.lastError = nil
+
+	case wire.SMPasswdFail, wire.SMIDNotFound:
+		return c.fail(fmt.Errorf("clientflow: login rejected (message %d, code %d)", msg.Ident, msg.Recog))
+
+	case wire.SMSelectServerOK:
+		handoff, err := ParseSelectServerHandoff(msg, event.Body)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.certification = int32(handoff.Certification)
+		// The embedded MarfaGo runtime intentionally keeps one TCP session
+		// alive across login, server selection and character selection.
+		// Its CM_QUERYCHR handler accepts the same account/cert tuple without
+		// requiring a Delphi-style socket reconnect.
+		if err := c.transport.SendQueryCharacters(c.account, c.certification); err != nil {
+			return c.fail(err)
+		}
+		c.state = StateCharacterLoading
+		c.lastError = nil
+
+	case wire.SMQueryChr:
+		characters, err := ParseCharacterList(msg, event.Body)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.characters = characters
+		c.state = StateCharacterSelection
+		c.lastError = nil
+
+	case wire.SMQueryChrFail:
+		c.state = StateServerSelection
+		return c.setError(fmt.Errorf("clientflow: server rejected character-list request (code %d)", msg.Recog))
+
+	case wire.SMNewChrSuccess, wire.SMDelChrSuccess:
+		if err := c.transport.SendQueryCharacters(c.account, c.certification); err != nil {
+			return c.fail(err)
+		}
+		c.state = StateCharacterLoading
+		c.lastError = nil
+
+	case wire.SMNewChrFail, wire.SMDelChrFail:
+		c.state = StateCharacterSelection
+		return c.setError(fmt.Errorf("clientflow: character operation failed (message %d, code %d)", msg.Ident, msg.Recog))
+
+	case wire.SMStartPlay:
+		handoff, err := ParseRunGateHandoff(msg, event.Body)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.runGate = handoff
+		// MarfaGo's Android runtime returns its configured listener address
+		// here and expects **runlogin on the existing connection. Do not dial
+		// a second socket: the server's handoff handler supports both models.
+		if err := c.transport.SendRunLogin(c.account, c.character, c.certification, DelphiClientVersion, DelphiRunLoginCode); err != nil {
+			return c.fail(err)
+		}
+		c.state = StateEnteringGame
+		c.lastError = nil
+
+	case wire.SMStartFail:
+		c.state = StateCharacterSelection
+		return c.setError(fmt.Errorf("clientflow: server rejected game entry (code %d)", msg.Recog))
+
+	case wire.SMNewMap:
+		if c.state == StateEnteringGame || c.state == StateInGame {
+			c.state = StateInGame
+			c.lastError = nil
+		}
+	}
+	return nil
+}
+
+// Poll drains currently available events without waiting. Call it from the
+// game update loop; socket reads and writes remain on clientnet goroutines.
+func (c *Controller) Poll() int {
+	processed := 0
+	for processed < 128 {
+		if c.eventsClosed {
+			break
+		}
+		select {
+		case event, ok := <-c.events:
+			if !ok {
+				c.eventsClosed = true
+				if c.state != StateInGame {
+					c.state = StateDisconnected
+				}
+				return processed
+			}
+			_ = c.HandleEvent(event)
+			processed++
+		default:
+			processed = c.pollError(processed)
+			return processed
+		}
+	}
+	return c.pollError(processed)
+}
+
+func (c *Controller) pollError(processed int) int {
+	select {
+	case err := <-c.errors:
+		if err != nil {
+			c.lastError = fmt.Errorf("clientflow: network: %w", err)
+			c.state = StateDisconnected
+		}
+	default:
+		select {
+		case <-c.done:
+			if c.state != StateInGame {
+				c.state = StateDisconnected
+			}
+		default:
+		}
+	}
+	return processed
+}
+
+func (c *Controller) fail(err error) error {
+	c.state = StateFailed
+	c.lastError = err
+	return err
+}
+
+func (c *Controller) setError(err error) error {
+	c.lastError = err
+	return err
+}
