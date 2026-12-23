@@ -178,6 +178,3 @@ func characterJobName(job int) string {
 		return "未知"
 	}
 }
-
-// Keep the response parser's character slot type in this file's import graph.
-var _ = clientflow.CharacterSlot{}
