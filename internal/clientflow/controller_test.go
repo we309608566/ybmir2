@@ -157,3 +157,55 @@ func TestControllerRejectsMalformedRunGateHandoffWithoutRunLogin(t *testing.T) {
 		if strings.HasPrefix(call, "runlogin:") { t.Fatalf("runlogin sent after malformed handoff: %q", call) }
 	}
 }
+
+
+func controllerAtCharacterSelection(t *testing.T, body string) (*Controller, *fakeTransport) {
+	t.Helper()
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	if err := controller.Login("hero", "secret"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMPassOKSelectServer, 1, "Main/1/")); err != nil { t.Fatal(err) }
+	if err := controller.SelectServer("Main"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMSelectServerOK, 0, "127.0.0.1/7000/99/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, body)); err != nil { t.Fatal(err) }
+	return controller, transport
+}
+
+func TestCreateCharacterRejectsFullTwoSlotAccount(t *testing.T) {
+	controller, transport := controllerAtCharacterSelection(t,
+		"Warrior/0/1/20/0/Mage/1/2/10/1/")
+	before := len(transport.calls)
+	err := controller.CreateCharacter("Third", "1", "0", "0")
+	if err == nil || !strings.Contains(err.Error(), "maximum of two characters") {
+		t.Fatalf("CreateCharacter error = %v, want two-character limit", err)
+	}
+	if len(transport.calls) != before {
+		t.Fatalf("CM_NEWCHR was sent despite full slots: %#v", transport.calls[before:])
+	}
+	if controller.State() != StateCharacterSelection {
+		t.Fatalf("state = %s, want character-selection", controller.State())
+	}
+}
+
+func TestCreateCharacterValidatesDelphiAppearanceValues(t *testing.T) {
+	controller, transport := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	for _, args := range [][4]string{
+		{"New", "0", "0", "0"},
+		{"New", "1", "3", "0"},
+		{"New", "1", "0", "2"},
+	} {
+		if err := controller.CreateCharacter(args[0], args[1], args[2], args[3]); err == nil {
+			t.Fatalf("CreateCharacter%v unexpectedly succeeded", args)
+		}
+	}
+	if len(transport.calls) != 3 {
+		t.Fatalf("invalid appearance values sent protocol calls: %#v", transport.calls)
+	}
+	if err := controller.CreateCharacter("New", "5", "2", "1"); err != nil {
+		t.Fatalf("valid Delphi appearance values rejected: %v", err)
+	}
+	if got := transport.calls[len(transport.calls)-1]; got != "create:New" {
+		t.Fatalf("last call = %q, want create:New", got)
+	}
+}
