@@ -114,3 +114,68 @@ class MapObject {
   final int aniFrame;
   final int aniTick;
 }
+
+/// MirGo CellInfo：将 Cell 原始索引拆分为资源库和 0-based 帧索引。
+class CellInfo {
+  const CellInfo({
+    required this.backLib,
+    required this.backImage,
+    required this.collision,
+    required this.middleLib,
+    required this.middleImage,
+    required this.frontLib,
+    required this.frontImage,
+    required this.frontArea,
+    required this.frontAniFrame,
+    required this.frontAniTick,
+    required this.frontDoorOffset,
+    required this.frontDoorIndex,
+    required this.door,
+    required this.light,
+  });
+
+  static const int noLibrary = -1;
+  static const int libTiles = 0;
+  static const int libSmTiles = 1;
+  static const int libObjects = 2;
+
+  final int backLib;
+  final int backImage;
+  final bool collision;
+  final int middleLib;
+  final int middleImage;
+  final int frontLib;
+  final int frontImage;
+  final int frontArea;
+  final int frontAniFrame;
+  final int frontAniTick;
+  final int frontDoorOffset;
+  final int frontDoorIndex;
+  final int door;
+  final int light;
+
+  factory CellInfo.fromTile(Tile raw) {
+    final backImage = (raw.backImageRaw & 0x7fff) - 1;
+    final middleImage = (raw.midImageRaw & 0x7fff) - 1;
+    final frontImage = (raw.frontImageRaw & 0x7fff) - 1;
+    final hasFront = frontImage >= 0;
+
+    return CellInfo(
+      backLib: backImage >= 0 ? libTiles : noLibrary,
+      backImage: backImage,
+      collision: (raw.backImageRaw & 0x8000) != 0 ||
+          (raw.frontImageRaw & 0x8000) != 0,
+      middleLib: middleImage >= 0 ? libSmTiles : noLibrary,
+      middleImage: middleImage,
+      frontLib: hasFront ? libObjects : noLibrary,
+      frontImage: frontImage,
+      frontArea: hasFront ? raw.area : 0,
+      frontAniFrame: hasFront ? raw.aniFrame : 0,
+      frontAniTick: hasFront ? raw.aniTick : 0,
+      frontDoorOffset: hasFront ? raw.doorOffset : 0,
+      frontDoorIndex: hasFront ? raw.doorIndex : 0,
+      door: raw.doorIndex,
+      light: raw.light,
+    );
+  }
+}
