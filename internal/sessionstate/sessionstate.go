@@ -6,5 +6,6 @@ import upstream "github.com/guozi9999/marfago/sessionstate"
 
 type Store = upstream.Store
 type LoginAttempt = upstream.LoginAttempt
+type Handoff = upstream.Handoff
 
 func New() *Store { return upstream.New() }
