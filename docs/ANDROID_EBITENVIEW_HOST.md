@@ -163,3 +163,24 @@ The AAR still verifies all four ABIs; the installable APK intentionally
 contains only the two ARM ABIs used by supported Android phones. The APK
 workflow is not yet a public Release asset, and no direct APK URL is claimed
 until the current end-to-end build completes and its artifact is inspected.
+
+
+## First installable debug APK verified (2026-12-23)
+
+Workflow run `51397572193` completed successfully for source commit
+`e2361907e785feb835b552ad12c09120e32172da`:
+
+- Go core tests, race checks and vet passed in run
+  `51397572137`.
+- Android AAR generation and four-ABI verification passed.
+- Gradle `:app:assembleDebug` completed.
+- APK verification passed: package ID `com.ybmir2` and APK signature.
+- APK artifact ID: `17690712293`; size approximately 26.8 MB.
+- AAR inspection confirms `Mobile.startLocalServer`,
+  `Mobile.connectLocalClient`, `Mobile.localServerAddress`,
+  `Mobile.stopLocalClient`, and `Mobile.stopLocalServer` are present.
+
+This is an installable 0.0.1 debug bootstrap APK. It validates resource
+preflight, embedded server startup path and local TCP client bridge only; it
+does not contain the original login/game UI and has not been run on the user's
+physical device.
