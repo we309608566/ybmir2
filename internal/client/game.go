@@ -713,7 +713,18 @@ func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameass
 	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, x, y) {
 		return false
 	}
-	g.drawCharacterPreviewSprites(screen, assets)
+	var indexedScene *gameassets.IndexedSurface
+	if background.Width == LoginSceneWidth && background.Height == LoginSceneHeight && x == 0 && y == 0 {
+		opaque := true
+		for _, index := range background.Indices {
+			if index == 0 { opaque = false; break }
+		}
+		if opaque {
+			indexedScene, _ = gameassets.NewIndexedSurface(LoginSceneWidth, LoginSceneHeight, background.Palette)
+			if indexedScene != nil && !indexedScene.DrawFrame(background, 0, 0) { indexedScene = nil }
+		}
+	}
+	g.drawCharacterPreviewSprites(screen, assets, indexedScene)
 	g.drawCharacterSelectionText(screen)
 	for _, button := range loginui.CharacterSelectionButtons {
 		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, button.Anchor.X, button.Anchor.Y) { return false }
@@ -721,7 +732,7 @@ func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameass
 	return true
 }
 
-func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
+func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, indexedScene *gameassets.IndexedSurface) {
 	g.mu.RLock()
 	controller := g.controller
 	g.mu.RUnlock()
@@ -744,7 +755,14 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 		case !visual.freezeState: frame = 40 + slot.Job*40 + visual.aniIndex + slot.Sex*120; x, y = fx, fy
 		}
 		if frame >= 0 {
-			if !visual.unfreezing && !visual.freezing && !visual.freezeState && visual.darkLevel > 0 {
+			sourceFrame, sourceFrameOK := assets.Frame(string(loginui.ChrSelImages), frame)
+			darkened := !visual.unfreezing && !visual.freezing && !visual.freezeState && visual.darkLevel > 0
+			if indexedScene != nil {
+				if darkened || !sourceFrameOK || !indexedScene.DrawFrame(sourceFrame, x, y) {
+					indexedScene = nil
+				}
+			}
+			if darkened {
 				darkLevel := 30 - visual.darkLevel
 				if darkLevel > 0 {
 					if !g.drawDarkSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y, darkLevel) {
@@ -757,7 +775,13 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 				_ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y)
 			}
 		}
-		if visual.unfreezing && visual.effIndex < 14 { _ = g.drawAntiBlendSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey) }
+		if visual.unfreezing && visual.effIndex < 14 {
+			effectFrame, effectOK := assets.Frame(string(loginui.ChrSelImages), 4+visual.effIndex)
+			if indexedScene != nil && effectOK && drawIndexedAntiBlendOverlay(screen, indexedScene, effectFrame, ex, ey) {
+				continue
+			}
+			_ = g.drawAntiBlendSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey)
+		}
 	}
 }
 
