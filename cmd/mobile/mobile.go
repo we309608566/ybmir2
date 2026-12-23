@@ -64,7 +64,8 @@ func StopLocalServer() string {
 }
 
 // StartGame registers the platform-independent Ebitengine game and attaches
-// the already-connected local protocol controller when available.
+// the local protocol controller. Game.Update polls its event queue; exported
+// bridge functions below submit user actions without performing socket I/O.
 func StartGame() {
 	startOnce.Do(func() {
 		game := client.NewGame()
