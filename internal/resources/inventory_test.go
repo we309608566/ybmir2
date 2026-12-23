@@ -61,3 +61,18 @@ func TestScanRejectsSymlinkedCategoryRoot(t *testing.T) {
 		t.Fatal("expected symlinked server resource directory to be rejected")
 	}
 }
+
+func TestScanRejectsSymlinkedResourceRoot(t *testing.T) {
+	parent := t.TempDir()
+	target := filepath.Join(parent, "actual")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(parent, "mir2-link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Scan(link); err == nil {
+		t.Fatal("expected symlinked resource root to be rejected")
+	}
+}
