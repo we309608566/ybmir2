@@ -4,6 +4,9 @@ import (
 	"image"
 	"image/color"
 	"testing"
+	"time"
+
+	"github.com/we309608566/ybmir2/internal/clientflow"
 
 	"github.com/we309608566/ybmir2/internal/gameassets"
 	"github.com/we309608566/ybmir2/internal/loginui"
@@ -62,6 +65,59 @@ func TestCharacterSelectionHitTargetsSkipMissingDecodedFrames(t *testing.T) {
 	}
 	if targets[0].Name != "select-left" || targets[1].Name != "start" {
 		t.Fatalf("targets include missing frames or wrong order: %+v", targets)
+	}
+}
+
+
+func TestCharacterPreviewOriginsMatchDelphiPlayScene(t *testing.T) {
+	cases := []struct {
+		slot, job, sex int
+		want [6]int
+	}{
+		{0, 0, 0, [6]int{71, 52, 71, 52, 90, 58}},
+		{0, 0, 1, [6]int{65, 55, 65, 55, 90, 58}},
+		{0, 1, 0, [6]int{77, 46, 77, 46, 90, 58}},
+		{0, 1, 1, [6]int{171, 97, 141, 83, 90, 58}},
+		{0, 2, 0, [6]int{85, 63, 85, 63, 90, 58}},
+		{0, 2, 1, [6]int{164, 103, 141, 83, 90, 58}},
+		{1, 0, 0, [6]int{411, 54, 411, 54, 430, 60}},
+		{1, 0, 1, [6]int{405, 57, 405, 57, 430, 60}},
+		{1, 1, 0, [6]int{417, 48, 417, 48, 430, 60}},
+		{1, 1, 1, [6]int{511, 99, 481, 85, 430, 60}},
+		{1, 2, 0, [6]int{425, 65, 425, 65, 430, 60}},
+		{1, 2, 1, [6]int{504, 105, 481, 85, 430, 60}},
+	}
+	for _, tc := range cases {
+		got := characterPreviewOrigins(tc.slot, tc.job, tc.sex)
+		if got != tc.want {
+			t.Errorf("slot=%d job=%d sex=%d origins=%v, want %v", tc.slot, tc.job, tc.sex, got, tc.want)
+		}
+	}
+}
+
+func TestCharacterVisualSelectionRunsUnfreezeAndFreezeTransitions(t *testing.T) {
+	game := NewGame()
+	now := time.Unix(100, 0)
+	slots := [2]clientflow.CharacterSlot{
+		{Name: "Warrior", Job: 0, Sex: 0, Valid: true},
+		{Name: "Wizard", Job: 1, Sex: 1, Valid: true},
+	}
+	game.updateCharacterVisuals(slots, now)
+	if !game.characterVisuals[0].selected || game.characterVisuals[0].freezeState {
+		t.Fatalf("Delphi ClearChrs default slot state = %+v", game.characterVisuals[0])
+	}
+	if !game.characterVisuals[1].freezeState || game.characterVisuals[1].selected {
+		t.Fatalf("second slot should begin frozen: %+v", game.characterVisuals[1])
+	}
+	game.selectCharacterVisual(1, "Wizard", now)
+	for frame := 1; frame <= 13; frame++ {
+		game.updateCharacterVisuals(slots, now.Add(time.Duration(frame)*50*time.Millisecond))
+	}
+	if game.characterVisuals[1].unfreezing || game.characterVisuals[1].freezeState || !game.characterVisuals[1].selected {
+		t.Fatalf("selected slot did not finish Delphi unfreezing: %+v", game.characterVisuals[1])
+	}
+	if game.characterVisuals[0].freezing || !game.characterVisuals[0].freezeState || game.characterVisuals[0].selected {
+		t.Fatalf("previously selected slot did not finish Delphi freezing: %+v", game.characterVisuals[0])
 	}
 }
 
