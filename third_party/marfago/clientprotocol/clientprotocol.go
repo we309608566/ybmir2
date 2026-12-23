@@ -30,6 +30,8 @@ const (
 	SMChgPasswdSuccess     = upstream.SMChgPasswdSuccess
 	SMChgPasswdFail        = upstream.SMChgPasswdFail
 	SMQueryChr             = upstream.SMQueryChr
+	SMPassOKSelectServer   = upstream.SMPassOKSelectServer
+	SMSelectServerOK       = upstream.SMSelectServerOK
 	SMNewChrSuccess        = upstream.SMNewChrSuccess
 	SMNewChrFail           = upstream.SMNewChrFail
 	SMDelChrSuccess        = upstream.SMDelChrSuccess
