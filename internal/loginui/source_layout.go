@@ -155,6 +155,14 @@ var ChangePasswordDialog = struct {
 // branch. The first server button comes from WMain2Images; the remaining
 // five use WMainImages frame 79. Visibility and per-count vertical positions
 // are managed by the original ShowSelectServerDlg logic.
+// ServerSelectionBackground is the active English/localized server dialog frame.
+var ServerSelectionBackground = FrameRef{Library: MainImages, Index: 256}
+
+var EnglishServerCloseButton = Button{
+	Name: "close", Frame: FrameRef{Library: MainImages, Index: 64},
+	Anchor: Anchor{Space: DialogLocal, X: 245, Y: 31},
+}
+
 var EnglishServerButtons = [...]Button{
 	{Name: "server-1", Frame: FrameRef{Library: Main2Images, Index: 2}, Anchor: Anchor{Space: DialogLocal, X: 65, Y: 100}},
 	{Name: "server-2", Frame: FrameRef{Library: MainImages, Index: 79}, Anchor: Anchor{Space: DialogLocal, X: 65, Y: 145}},
