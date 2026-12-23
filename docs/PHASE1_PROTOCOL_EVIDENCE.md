@@ -273,3 +273,43 @@ sequence **after** RunGate certification. It does not establish where the
 client's earlier `CM_SELCHR` request is handled or how
 `SM_STARTPLAY` is generated. These remain separate, unresolved protocol
 steps; do not collapse them into the run-login certification request.
+
+
+## Client-side socket phases: account login, character selection, RunGate
+
+Pinned `GameOfMir/Client/ClMain.pas` confirms the normal (non-one-click)
+connection sequence:
+
+1. On the initial `cnsLogin` connection, `SendLogin` sends
+   `CM_IDPASSWORD` with encoded `account/password`.
+2. After `SM_PASSOK_SELECTSERVER`, the client displays the server list.
+   `SendSelectServer` sends `CM_SELECTSERVER` with the selected server name.
+3. `ClientGetPasswdSuccess` decodes the `SM_SELECTSERVER_OK` body as
+   `address/port/certification`, closes the current socket, sets
+   `g_ConnectionStep := cnsSelChr`, and opens a new socket to that address
+   and port.
+4. On that new socket's connect event, `SelChrWaitTimerTimer` eventually
+   invokes `SendQueryChr`. That sends `CM_QUERYCHR` with
+   `LoginId/Certification`. The character list response is decoded as two
+   fixed five-field character slots.
+5. `SendSelChr` sends `CM_SELCHR` with encoded
+   `LoginId/characterName` through the current socket. Thus the client
+   demonstrably sends character selection on the **character-selection
+   connection**, not on the later RunGate connection.
+6. When `SM_STARTPLAY` arrives, `ClientGetStartPlay` decodes
+   `RunGateAddress/RunGatePort`, closes the character-selection socket,
+   switches `g_ConnectionStep := cnsPlay`, and connects to the returned
+   RunGate endpoint. On that new connection's connect event,
+   `SendRunLogin` sends the encoded `**account/character/certification/
+   clientVersion/runLoginCode` authentication string.
+7. The client frames socket messages as `#<sequence><encoded message>!`,
+   with sequence values cycling 1 through 9; `CSocketRead` handles the
+   `*` keepalive marker and appends received data to the receive buffer.
+
+This proves the client-side separation between the character-selection
+socket and the RunGate authentication socket. It still does not identify
+the server executable/module that accepts `CM_QUERYCHR` and `CM_SELCHR`,
+nor the code that emits `SM_STARTPLAY`. The selected-server address and
+port are supplied dynamically by `SM_SELECTSERVER_OK`; do not assume that
+the endpoint is the LoginSrv listener or RunGate without matching server
+configuration/connection evidence.
