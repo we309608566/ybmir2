@@ -48,7 +48,7 @@ func TestInspectReportsMissingWix(t *testing.T) {
 
 func TestInspectReferencedFramesUsesOnlySourceFrameIndices(t *testing.T) {
 	got := inspectReferencedFrames(&wil.File{Count: 0}, "Prguse")
-	want := []int{50, 52, 53, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 160, 256}
+	want := []int{50, 52, 53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 160, 256}
 	if len(got) != len(want) {
 		t.Fatalf("got %d frame records, want %d", len(got), len(want))
 	}
