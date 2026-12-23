@@ -1,6 +1,8 @@
 // Package mobile exposes the Ebitengine game to the Android Kotlin host.
 // The host must start the local Go game server first, then call StartGame and
-// attach the generated EbitenView. The server binding is added with extraction.
+// attach the generated com.ybmir2.mobile.EbitenView. The server binding is added
+// with extraction. ebitenmobile bind must target this package, not the desktop
+// game entry point.
 package mobile
 
 import (
