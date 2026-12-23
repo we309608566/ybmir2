@@ -74,9 +74,18 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	if controller != nil {
 		state = controller.State()
 	}
-	if assets != nil && (controller == nil || state == clientflow.StateConnected ||
-		state == clientflow.StateAuthenticating || state == clientflow.StateFailed) {
-		if g.drawLoginScene(screen, assets) {
+	if assets != nil {
+		switch state {
+		case clientflow.StateCharacterSelection:
+			if g.drawCharacterSelectionScene(screen, assets) {
+				return
+			}
+		case clientflow.StateConnected, clientflow.StateAuthenticating, clientflow.StateFailed:
+			if g.drawLoginScene(screen, assets) {
+				return
+			}
+		}
+		if controller == nil && g.drawLoginScene(screen, assets) {
 			return
 		}
 	}
@@ -115,6 +124,27 @@ func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginScen
 		x := dialogX + button.Anchor.X
 		y := dialogY + button.Anchor.Y
 		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, x, y) {
+			return false
+		}
+	}
+	return true
+}
+
+// drawCharacterSelectionScene follows TSelectChrScene.PlayScene and the
+// scene-local TDControl anchors extracted from FState.Initialize.
+func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) bool {
+	background, ok := assets.Frame(string(loginui.CharacterSelectionBackground.Library), loginui.CharacterSelectionBackground.Index)
+	if !ok || background.Image == nil {
+		return false
+	}
+	x := (loginui.ScreenWidth - background.Width) / 2
+	y := (loginui.ScreenHeight - background.Height) / 2
+	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, x, y) {
+		return false
+	}
+	for _, button := range loginui.CharacterSelectionButtons {
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
+			button.Anchor.X, button.Anchor.Y) {
 			return false
 		}
 	}
