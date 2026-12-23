@@ -63,8 +63,6 @@ func (g *Game) AttachLoginSceneAssets(assets *gameassets.LoginSceneAssets) {
 	g.mu.Lock()
 	g.loginAssets = assets
 	g.textures = make(map[gameassets.FrameKey]*ebiten.Image)
-	g.pointerCapture.Cancel()
-	g.hasActiveTouch = false
 	g.mu.Unlock()
 }
 
