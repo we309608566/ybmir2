@@ -8,8 +8,11 @@ import (
 
 // Options selects the server's existing configuration and map roots.
 type Options struct {
-	ConfigDir string
-	MapDir    string
+	ConfigDir           string
+	MapDir              string
+	ListenAddr          string
+	LoopbackOnly        bool
+	ResolveRelativePaths bool
 }
 
 // Runtime owns one complete MarfaGo server instance. The server loop, TCP
@@ -38,7 +41,7 @@ func StartRuntime(ctx context.Context, opts Options) (*Runtime, error) {
 	ready := make(chan error, 1)
 	rt := &Runtime{cancel: cancel, done: make(chan struct{})}
 	go func() {
-		rt.err = runServer(runCtx, opts.ConfigDir, opts.MapDir, ready)
+		rt.err = runServer(runCtx, opts, ready)
 		close(rt.done)
 	}()
 	select {
