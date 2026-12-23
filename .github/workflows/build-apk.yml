@@ -8,6 +8,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -80,7 +81,9 @@ jobs:
       - run: dart format .
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
+      - name: Build release APK with bounded diagnostics
+        shell: bash
+        run: timeout --signal=TERM --kill-after=30s 20m flutter build apk --release --verbose
       - name: Verify final APK manifest
         shell: bash
         run: |
