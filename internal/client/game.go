@@ -10,6 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/we309608566/ybmir2/internal/clientflow"
 	"github.com/we309608566/ybmir2/internal/gameassets"
+	"github.com/we309608566/ybmir2/internal/loginui"
 )
 
 // Gameplay uses the original 800×445 object surface. The Delphi login,
@@ -29,9 +30,10 @@ type Game struct {
 	mu         sync.RWMutex
 	controller *clientflow.Controller
 	loginAssets *gameassets.LoginSceneAssets
+	textures map[gameassets.FrameKey]*ebiten.Image
 }
 
-func NewGame() *Game { return &Game{} }
+func NewGame() *Game { return &Game{textures: make(map[gameassets.FrameKey]*ebiten.Image)} }
 
 // AttachController binds the asynchronous login flow to the Ebitengine update
 // loop. It is safe to call before or after the Android view starts.
@@ -47,6 +49,7 @@ func (g *Game) AttachController(controller *clientflow.Controller) {
 func (g *Game) AttachLoginSceneAssets(assets *gameassets.LoginSceneAssets) {
 	g.mu.Lock()
 	g.loginAssets = assets
+	g.textures = make(map[gameassets.FrameKey]*ebiten.Image)
 	g.mu.Unlock()
 }
 
@@ -66,19 +69,78 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	controller := g.controller
 	assets := g.loginAssets
 	g.mu.RUnlock()
-	if controller == nil {
-		status := "YBMir2 - Ebitengine client bootstrap\nWaiting for local client connection"
-		if assets != nil {
-			status += fmt.Sprintf("\nLoaded Delphi login frames: %d (render integration pending)", len(assets.Frames))
+
+	state := clientflow.StateConnected
+	if controller != nil {
+		state = controller.State()
+	}
+	if assets != nil && (controller == nil || state == clientflow.StateConnected ||
+		state == clientflow.StateAuthenticating || state == clientflow.StateFailed) {
+		if g.drawLoginScene(screen, assets) {
+			return
 		}
-		ebitenutil.DebugPrint(screen, status)
+	}
+	if controller == nil {
+		ebitenutil.DebugPrint(screen, "YBMir2 - original login resources not loaded")
 		return
 	}
-	status := fmt.Sprintf("YBMir2 - %s", controller.State())
+	status := fmt.Sprintf("YBMir2 - %s", state)
 	if err := controller.LastError(); err != nil {
 		status += "\n" + err.Error()
 	}
 	ebitenutil.DebugPrint(screen, status)
+}
+
+// drawLoginScene follows IntroScn.TLoginScene.PlayScene and TDControl.DirectPaint:
+// the 800x600 background is drawn at the scene origin; dialog and child controls
+// use top-left coordinates with dimensions taken from their WIL frames.
+func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) bool {
+	background, ok := assets.Frame(string(loginui.LoginBackground.DefaultFrame.Library), loginui.LoginBackground.DefaultFrame.Index)
+	if !ok || background.Image == nil {
+		return false
+	}
+	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, 0, 0) {
+		return false
+	}
+	dialog, ok := assets.Frame(string(loginui.MainImages), 60)
+	if !ok || dialog.Image == nil {
+		return false
+	}
+	dialogX := (loginui.ScreenWidth - dialog.Width) / 2
+	dialogY := (loginui.ScreenHeight - dialog.Height) / 2
+	if !g.drawSourceFrame(screen, assets, string(loginui.MainImages), 60, dialogX, dialogY) {
+		return false
+	}
+	for _, button := range loginui.LoginButtons {
+		x := dialogX + button.Anchor.X
+		y := dialogY + button.Anchor.Y
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, x, y) {
+			return false
+		}
+	}
+	return true
+}
+
+func (g *Game) drawSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, library string, index, x, y int) bool {
+	frame, ok := assets.Frame(library, index)
+	if !ok || frame.Image == nil {
+		return false
+	}
+	key := gameassets.FrameKey{Library: library, Index: index}
+	g.mu.Lock()
+	if g.textures == nil {
+		g.textures = make(map[gameassets.FrameKey]*ebiten.Image)
+	}
+	texture := g.textures[key]
+	if texture == nil {
+		texture = ebiten.NewImageFromImage(frame.Image)
+		g.textures[key] = texture
+	}
+	g.mu.Unlock()
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(float64(x), float64(y))
+	screen.DrawImage(texture, op)
+	return true
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
