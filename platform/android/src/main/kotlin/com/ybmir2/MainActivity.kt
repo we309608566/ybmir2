@@ -41,6 +41,7 @@ class MainActivity : Activity() {
                     "finish-activity" -> finish()
                     "edit-account" -> showCredentialDialog("account")
                     "edit-password" -> showCredentialDialog("password")
+                    "edit-character-name" -> showCharacterNameDialog()
                 }
                 if (!isFinishing) hostActionHandler.postDelayed(this, 100L)
             }
@@ -209,6 +210,37 @@ class MainActivity : Activity() {
                 val value = input.text?.toString().orEmpty()
                 if (value.isNotEmpty()) {
                     Mobile.setLoginField(field, value)
+                    dialog.dismiss()
+                } else {
+                    input.error = "不能为空"
+                }
+            }
+        }
+        dialog.window?.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        )
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun showCharacterNameDialog() {
+        if (isFinishing) return
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setSingleLine(true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("创建角色")
+            .setMessage("请输入角色名称")
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text?.toString().orEmpty().trim()
+                if (value.isNotEmpty()) {
+                    Mobile.setCharacterName(value)
                     dialog.dismiss()
                 } else {
                     input.error = "不能为空"
