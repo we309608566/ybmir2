@@ -13,6 +13,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/we309608566/ybmir2/internal/clientflow"
 	"github.com/we309608566/ybmir2/internal/gameassets"
 	"github.com/we309608566/ybmir2/internal/loginui"
@@ -459,8 +460,7 @@ func (g *Game) drawCharacterCreationDialog(screen *ebiten.Image, assets *gameass
 	// required before drawing the entered glyphs into this field.
 	field := image.Rect(x+dialog.NameFieldAnchor.X, y+dialog.NameFieldAnchor.Y,
 		x+dialog.NameFieldAnchor.X+dialog.NameFieldWidth, y+dialog.NameFieldAnchor.Y+dialog.NameFieldHeight)
-	screen.Fill(color.Black)
-	_ = field
+	vector.DrawFilledRect(screen, float32(field.Min.X), float32(field.Min.Y), float32(field.Dx()), float32(field.Dy()), color.Black, false)
 }
 
 func (g *Game) updateCharacterCreationTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
