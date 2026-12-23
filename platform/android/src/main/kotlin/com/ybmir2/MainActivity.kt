@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.json.JSONObject
 import com.ybmir2.mobile.EbitenView
 import com.ybmir2.mobile.Mobile
 import java.io.File
@@ -117,6 +118,20 @@ class MainActivity : Activity() {
             }
             val connectError = if (error.isEmpty()) Mobile.connectLocalClient() else ""
             if (error.isEmpty() && connectError.isNotEmpty()) {
+                Mobile.stopLocalClient()
+                Mobile.stopLocalServer()
+            }
+            val resourceError = if (error.isEmpty() && connectError.isEmpty()) {
+                try {
+                    JSONObject(Mobile.loadLoginSceneResources(resourceRoot.absolutePath)).optString("error")
+                } catch (e: Exception) {
+                    "资源解析诊断返回无效数据：${e.message}"
+                }
+            } else {
+                ""
+            }
+            if (resourceError.isNotEmpty()) {
+                Mobile.stopLocalClient()
                 Mobile.stopLocalServer()
             }
             runOnUiThread {
@@ -125,10 +140,12 @@ class MainActivity : Activity() {
                     showStatus("本地服务端启动失败\n$error")
                 } else if (connectError.isNotEmpty()) {
                     showStatus("本地服务端已启动，但客户端连接失败\n$connectError")
+                } else if (resourceError.isNotEmpty()) {
+                    showStatus("原版登录素材加载失败\\n$resourceError")
                 } else {
                     serverStarted = true
                     try {
-                        // Register the Go game before attaching its generated Android view.
+                        // Decoded Delphi WIL frames are attached before the game renderer starts.
                         Mobile.startGame()
                         val view = EbitenView(this).apply {
                             keepScreenOn = true
