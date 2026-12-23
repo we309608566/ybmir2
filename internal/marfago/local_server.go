@@ -5,6 +5,8 @@ package marfago
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 	"path/filepath"
 	"sync"
 
@@ -50,15 +52,42 @@ func (s *LocalServer) Shutdown(ctx context.Context) error {
 	return rt.Close(ctx)
 }
 
+func resolveMapDirectory(root string) (string, error) {
+	for _, name := range []string{"Map", "map"} {
+		path := filepath.Join(root, name)
+		info, err := os.Stat(path)
+		if err == nil {
+			if !info.IsDir() {
+				return "", fmt.Errorf("MarfaGo map path is not a directory: %s", path)
+			}
+			return path, nil
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+	return "", fmt.Errorf("MarfaGo map directory not found under resource root %s (expected Map/ or map/)", root)
+}
 
-// NewAndroidResourceServer uses the fixed Android resource layout. Server
-// configuration/database assets stay under server/, and map files stay under
-// map/. The game listener is forced to loopback for the in-process client.
-func NewAndroidResourceServer(root string) *LocalServer {
+// NewAndroidResourceServer receives the app-private directory containing the
+// converted, bundled MarfaGo server configuration. The user's /mir2/server
+// directory is deliberately not used; it is reserved for third-party add-ons.
+// Map data remains in the user's existing Map/ (or map/) resource directory.
+func NewAndroidResourceServer(root, configDir string) (*LocalServer, error) {
 	if root == "" {
 		root = "/storage/emulated/0/mir2"
 	}
-	return New(filepath.Join(root, "server"), filepath.Join(root, "map"))
+	if configDir == "" {
+		return nil, errors.New("MarfaGo bundled config directory is required")
+	}
+	if info, err := os.Stat(filepath.Join(configDir, "server.jsonc")); err != nil || info.IsDir() {
+		return nil, fmt.Errorf("bundled MarfaGo server.jsonc is missing from %s", configDir)
+	}
+	mapDir, err := resolveMapDirectory(root)
+	if err != nil {
+		return nil, err
+	}
+	return New(configDir, mapDir), nil
 }
 
 // Address returns the actual loopback listener address after successful Start.
