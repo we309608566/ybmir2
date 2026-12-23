@@ -54,6 +54,19 @@ Source: `GameOfMir/MirClient/IntroScn.pas` and `ClMain.pas`.
 - New-account registration uses `CM_ADDNEWUSER` plus binary `TUserEntry` and `TUserEntryAdd` structures; it is not a generic username/password form.
 - Password change uses `CM_CHANGEPASSWORD` with fields separated by tab characters.
 
+## Confirmed WIL draw-origin and character-selection anchors
+
+Source: `GameOfMir/MirClient/DWinCtl.pas`, `FState.pas`, and `IntroScn.pas`.
+
+- `TDControl.SetImgIndex` assigns the control's runtime `Width` and `Height` from the selected WIL frame's surface.
+- `TDControl.DirectPaint` draws the frame at `SurfaceX(Left), SurfaceY(Top)` and then paints visible children. The control draw origin is therefore its top-left anchor; the WIL HotX/HotY values are not added by this control path.
+- Login background frame `WChrSelImages[22]` is drawn at `((SCREENWIDTH-800)/2, (SCREENHEIGHT-600)/2)`; with the pinned 800×600 mode this is scene origin (0,0).
+- Login dialog frame `WMainImages[60]` is centered using its actual WIL width/height. Its child button anchors are relative to the dialog's top-left.
+- Character-selection background frame `WMainImages[65]` is centered using its actual WIL width/height.
+- Character-selection buttons use frames 66, 67, 68, 69, 70, and 72 at scene-local anchors (133,453), (685,454), (385,456), (348,486), (347,506), and (379,547). Frame 71 is commented out in the pinned source and is not an active button.
+
+The Android renderer may now use top-left WIL frame placement for these specific Delphi control/background paths. HotX/HotY remain exposed as metadata for other sprite types and must not be applied to these UI controls.
+
 ## Confirmed TDControl hit testing
 
 Source: `GameOfMir/MirClient/DWinCtl.pas`.
