@@ -23,7 +23,7 @@ func TestFitLandscapeViewPreservesAspectAndCenters(t *testing.T) {
 
 func TestViewToLogicalRejectsLetterboxAndRoundTrips(t *testing.T) {
 	got := Fit(800, 445, 1200, 800)
-	if _, ok := got.ViewToLogical(Point{X: 10, Y: 400}); ok {
+	if _, ok := got.ViewToLogical(Point{X: 600, Y: 10}); ok {
 		t.Fatal("letterbox point must not hit the logical canvas")
 	}
 	want := Point{X: 321.5, Y: 200.25}
