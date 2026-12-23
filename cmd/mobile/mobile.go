@@ -1,14 +1,16 @@
 // Package mobile exposes the Ebitengine game and the embedded MarfaGo
-// server to the Android Kotlin host.
+// server/client flow to the Android Kotlin host.
 package mobile
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2/mobile"
 	"github.com/we309608566/ybmir2/internal/client"
+	"github.com/we309608566/ybmir2/internal/clientflow"
 	"github.com/we309608566/ybmir2/internal/clientnet"
 	"github.com/we309608566/ybmir2/internal/marfago"
 )
@@ -16,8 +18,11 @@ import (
 var (
 	startOnce sync.Once
 	serverMu  sync.Mutex
+	flowMu    sync.Mutex
 	localServer *marfago.LocalServer
 	localClient *clientnet.Client
+	localGame *client.Game
+	localFlow *clientflow.Controller
 )
 
 // StartLocalServer starts MarfaGo with config extracted from APK assets into
@@ -58,13 +63,37 @@ func StopLocalServer() string {
 	return ""
 }
 
-// StartGame registers the platform-independent Ebitengine client game. The Android
-// host must attach the generated EbitenView to display it. The current Game remains
-// an explicit bootstrap screen until verified resources and protocol scenes are ported.
+// StartGame registers the platform-independent Ebitengine game and attaches
+// the already-connected local protocol controller when available.
 func StartGame() {
 	startOnce.Do(func() {
-		mobile.SetGame(client.NewGame())
+		game := client.NewGame()
+		flowMu.Lock()
+		localGame = game
+		flowMu.Unlock()
+		serverMu.Lock()
+		transport := localClient
+		serverMu.Unlock()
+		if transport != nil {
+			attachClientFlow(transport)
+		}
+		mobile.SetGame(game)
 	})
+}
+
+func attachClientFlow(transport *clientnet.Client) string {
+	controller, err := clientflow.NewController(transport)
+	if err != nil {
+		return err.Error()
+	}
+	flowMu.Lock()
+	localFlow = controller
+	game := localGame
+	flowMu.Unlock()
+	if game != nil {
+		game.AttachController(controller)
+	}
+	return ""
 }
 
 // Dummy is required by ebitenmobile so the package exports a symbol.
@@ -81,7 +110,7 @@ func LocalServerAddress() string {
 }
 
 // ConnectLocalClient opens the Delphi-protocol TCP transport to the embedded
-// server's actual loopback listener. It sends no guessed handshake packet.
+// server's actual loopback listener. No speculative handshake packet is sent.
 func ConnectLocalClient() string {
 	serverMu.Lock()
 	s := localServer
@@ -106,9 +135,16 @@ func ConnectLocalClient() string {
 		localClient = c
 		c = nil
 	}
+	transport := localClient
 	serverMu.Unlock()
 	if c != nil {
 		c.Close()
+	}
+	flowMu.Lock()
+	hasFlow := localFlow != nil
+	flowMu.Unlock()
+	if !hasFlow && transport != nil {
+		return attachClientFlow(transport)
 	}
 	return ""
 }
@@ -119,7 +155,107 @@ func StopLocalClient() {
 	c := localClient
 	localClient = nil
 	serverMu.Unlock()
+	flowMu.Lock()
+	localFlow = nil
+	game := localGame
+	flowMu.Unlock()
+	if game != nil {
+		game.AttachController(nil)
+	}
 	if c != nil {
 		c.Close()
 	}
+}
+
+func currentFlow() *clientflow.Controller {
+	flowMu.Lock()
+	defer flowMu.Unlock()
+	return localFlow
+}
+
+// Login starts account authentication over the already-connected local server.
+func Login(account, password string) string {
+	flow := currentFlow()
+	if flow == nil {
+		return "local client is not connected"
+	}
+	if err := flow.Login(account, password); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// SelectServer submits a server name received from the server list.
+func SelectServer(name string) string {
+	flow := currentFlow()
+	if flow == nil {
+		return "local client is not connected"
+	}
+	if err := flow.SelectServer(name); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// CreateCharacter submits the original hair/job/sex string fields.
+func CreateCharacter(name, hair, job, sex string) string {
+	flow := currentFlow()
+	if flow == nil {
+		return "local client is not connected"
+	}
+	if err := flow.CreateCharacter(name, hair, job, sex); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// DeleteCharacter deletes a character currently present in the received list.
+func DeleteCharacter(name string) string {
+	flow := currentFlow()
+	if flow == nil {
+		return "local client is not connected"
+	}
+	if err := flow.DeleteCharacter(name); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// SelectCharacter requests entry with a character in the received list.
+func SelectCharacter(name string) string {
+	flow := currentFlow()
+	if flow == nil {
+		return "local client is not connected"
+	}
+	if err := flow.SelectCharacter(name); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// ClientSnapshot returns a JSON view of the current login/character flow.
+// It contains no password or other authentication secret.
+func ClientSnapshot() string {
+	flow := currentFlow()
+	if flow == nil {
+		return "{\"state\":\"disconnected\",\"error\":\"local client is not connected\"}"
+	}
+	snapshot := struct {
+		State      string                      `json:"state"`
+		Servers    []clientflow.ServerOption   `json:"servers"`
+		Characters [2]clientflow.CharacterSlot `json:"characters"`
+		RunGate    clientflow.GateHandoff      `json:"runGate"`
+		Error      string                      `json:"error,omitempty"`
+	}{
+		State: flow.State().String(), Servers: flow.Servers(),
+		Characters: flow.Characters(), RunGate: flow.RunGate(),
+	}
+	if err := flow.LastError(); err != nil {
+		snapshot.Error = err.Error()
+	}
+	data, err := json.Marshal(snapshot)
+	if err != nil {
+		return "{\"state\":\"error\",\"error\":\"snapshot encoding failed\"}"
+	}
+	return string(data)
 }
