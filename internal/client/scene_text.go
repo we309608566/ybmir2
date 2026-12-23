@@ -9,7 +9,6 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
-	"github.com/we309608566/ybmir2/internal/clientflow"
 	"github.com/we309608566/ybmir2/internal/loginui"
 )
 
