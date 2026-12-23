@@ -37,18 +37,27 @@ void main() {
     expect(result.fileSize, 52 + 2 * 3 * 14);
     expect(result.detectedTileSize, 14);
     expect(result.tiles, hasLength(6));
+    expect(result.cellInfos, hasLength(6));
 
     // 文件按列优先存储，转换后通过 y * width + x 访问。
     final x0y1 = result.tiles[1 * 2];
     expect(x0y1.backImage, 1);
     expect(x0y1.midImage, 11);
     expect(x0y1.frontImage, -1);
+    expect(result.cellInfos[2].backLib, CellInfo.libTiles);
+    expect(result.cellInfos[2].backImage, 1);
+    expect(result.cellInfos[2].middleLib, CellInfo.libSmTiles);
+    expect(result.cellInfos[2].middleImage, 11);
+    expect(result.cellInfos[2].frontLib, CellInfo.noLibrary);
 
     final x1y2 = result.tiles[2 * 2 + 1];
     expect(x1y2.backImage, 5);
     expect(x1y2.midImage, 15);
     expect(x1y2.frontImage, 5);
     expect(x1y2.collision, isTrue);
+    expect(result.cellInfos[5].frontLib, CellInfo.libObjects);
+    expect(result.cellInfos[5].frontImage, 5);
+    expect(result.cellInfos[5].collision, isTrue);
 
     final doorTile = result.tiles[1 * 2 + 1];
     expect(doorTile.hasDoor, isTrue);
