@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	wire "github.com/we309608566/ybmir2/third_party/marfago/clientprotocol"
+	wire "github.com/guozi9999/marfago/clientprotocol"
 )
 
 // ServerOption is one entry from SM_PASSOK_SELECTSERVER.
