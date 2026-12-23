@@ -50,7 +50,11 @@ jobs:
         run: go get -tool github.com/ebitengine/gomobile/cmd/gobind
 
       - name: Download module dependencies and write checksums
-        run: go mod download
+        run: |
+          go mod download github.com/hajimehoshi/ebiten/v2
+          go mod download github.com/ebitengine/gomobile
+          go mod download
+          test -s go.sum
 
       - name: Generate Android AAR
         run: |
