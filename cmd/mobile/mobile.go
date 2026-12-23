@@ -295,7 +295,7 @@ func LoadLoginSceneResources(resourceRoot string) string {
 	}
 	data, err := json.Marshal(assets)
 	if err != nil {
-		return "{\\"error\\":\\"login scene metadata encoding failed\\"}"
+		return "{\"error\":\"login scene metadata encoding failed\"}"
 	}
 	return string(data)
 }
