@@ -128,6 +128,31 @@ var CharacterSelectionButtons = [...]Button{
 	{Name: "exit", Frame: FrameRef{Library: MainImages, Index: 72}, Anchor: Anchor{Space: SceneLocal, X: 379, Y: 547}},
 }
 
+// CharacterCreationDialog mirrors IntroScn.MakeNewChar and FState.pas.
+// The background is centered; child anchors are relative to its top-left.
+// Frame dimensions and pixel hit masks always come from the matching WIL.
+var CharacterCreationDialog = struct {
+	Background FrameRef
+	Buttons [8]Button
+	NameFieldAnchor Anchor
+	NameFieldWidth int
+	NameFieldHeight int
+}{
+	Background: FrameRef{Library: MainImages, Index: 73},
+	Buttons: [8]Button{
+		{Name: "job-warrior", Frame: FrameRef{Library: MainImages, Index: 74}, Anchor: Anchor{Space: DialogLocal, X: 48, Y: 157}, PressedState: true},
+		{Name: "job-wizard", Frame: FrameRef{Library: MainImages, Index: 75}, Anchor: Anchor{Space: DialogLocal, X: 93, Y: 157}, PressedState: true},
+		{Name: "job-taoist", Frame: FrameRef{Library: MainImages, Index: 76}, Anchor: Anchor{Space: DialogLocal, X: 138, Y: 157}, PressedState: true},
+		{Name: "sex-male", Frame: FrameRef{Library: MainImages, Index: 77}, Anchor: Anchor{Space: DialogLocal, X: 93, Y: 231}, PressedState: true},
+		{Name: "sex-female", Frame: FrameRef{Library: MainImages, Index: 78}, Anchor: Anchor{Space: DialogLocal, X: 138, Y: 231}, PressedState: true},
+		{Name: "hair-previous", Frame: FrameRef{Library: MainImages, Index: 79}, Anchor: Anchor{Space: DialogLocal, X: 76, Y: 308}, PressedState: true},
+		{Name: "hair-next", Frame: FrameRef{Library: MainImages, Index: 80}, Anchor: Anchor{Space: DialogLocal, X: 170, Y: 308}, PressedState: true},
+		{Name: "confirm", Frame: FrameRef{Library: MainImages, Index: 62}, Anchor: Anchor{Space: DialogLocal, X: 101, Y: 359}, PressedState: true},
+	},
+	NameFieldAnchor: Anchor{Space: DialogLocal, X: 71, Y: 107},
+	NameFieldWidth: 137, NameFieldHeight: 16,
+}
+
 var NewAccountDialog = struct {
 	Background FrameRef
 	Buttons    [3]Button
