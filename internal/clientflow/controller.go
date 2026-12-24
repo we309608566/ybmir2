@@ -641,7 +641,7 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.playerEntry.Dress = uint8(uint32(feature) >> 24)
 		c.playerEntry.Status = int32(msg.Series)
 
-	case wire.SMTurn, wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep,
+	case wire.SMTurn, wire.SMMoveFail, wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep,
 		wire.SMRush, wire.SMRushKung, wire.SMHit, wire.SMHeavyHit, wire.SMBigHit,
 		wire.SMSpell, wire.SMPowerHit, wire.SMLongHit, wire.SMWideHit, wire.SMFireHit,
 		wire.SMCrsHit, wire.SMTwinHit, wire.SMStruck, wire.SMDeath, wire.SMNowDeath,
@@ -653,6 +653,10 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.playerEntry.Direction = uint8(msg.Series & 0xff)
 		c.playerEntry.Light = uint8(msg.Series >> 8)
 		c.playerEntry.ActionIdent = msg.Ident
+		if msg.Ident == wire.SMMoveFail {
+			// ClMain.pas converts SM_MOVEFAIL into an SM_TURN actor update.
+			c.playerEntry.ActionIdent = wire.SMTurn
+		}
 		if msg.Ident == wire.SMAlive {
 			c.playerEntry.ActionIdent = 0
 		}
