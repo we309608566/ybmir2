@@ -239,6 +239,7 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		g.preparedHumanActor = nil
 		g.humanActorDesiredKey = ""
 		g.humanActorLoadedKey = ""
+		g.humanActorFailedKey = ""
 		g.mu.Unlock()
 		return
 	}
