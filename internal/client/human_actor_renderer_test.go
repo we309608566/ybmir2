@@ -67,6 +67,7 @@ func TestDrawHumanActorIndexedUsesDelphiLayerOrder(t *testing.T) {
 	palette[2] = color.RGBA{R: 20, A: 255}
 	palette[3] = color.RGBA{G: 30, A: 255}
 	palette[4] = color.RGBA{B: 40, A: 255}
+	palette[5] = color.RGBA{R: 50, G: 50, A: 255}
 	newFrame := func(index byte) *gameassets.HumanActorFrame {
 		return &gameassets.HumanActorFrame{
 			Image: &wil.Image{Width: 1, Height: 1, Indices: []byte{index}},
@@ -77,22 +78,22 @@ func TestDrawHumanActorIndexedUsesDelphiLayerOrder(t *testing.T) {
 	if !ok { t.Fatal("failed to create indexed surface") }
 	renderer := NewHumanActorRenderer()
 	actor := &PreparedHumanActor{
-		Weapon: newFrame(2), Body: newFrame(3), Hair: newFrame(4),
+		Weapon: newFrame(2), Body: newFrame(3), Hair: newFrame(4), HitEffect: newFrame(5),
 		WeaponOrder: 0, ShowWeapon: true,
 	}
 	if !renderer.DrawHumanActorIndexed(surface, actor, 2, 2, 0, 0) {
 		t.Fatal("indexed actor draw failed")
 	}
-	if got := surface.Pixels[2*surface.Width+2]; got != 4 {
-		t.Fatalf("weapon-behind/body/hair final pixel = %d, want hair index 4", got)
+	if got := surface.Pixels[2*surface.Width+2]; got != 5 {
+		t.Fatalf("hit-effect final pixel = %d, want effect index 5 above hair", got)
 	}
 	clear(surface.Pixels)
 	actor.WeaponOrder = 1
 	if !renderer.DrawHumanActorIndexed(surface, actor, 2, 2, 0, 0) {
 		t.Fatal("indexed actor draw with front weapon failed")
 	}
-	if got := surface.Pixels[2*surface.Width+2]; got != 2 {
-		t.Fatalf("front weapon final pixel = %d, want weapon index 2", got)
+	if got := surface.Pixels[2*surface.Width+2]; got != 5 {
+		t.Fatalf("hit-effect final pixel with front weapon = %d, want effect index 5 above weapon", got)
 	}
 }
 
