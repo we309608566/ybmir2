@@ -287,6 +287,19 @@ func TestDelphiHumanMovementStepAndShift(t *testing.T) {
 	if !ok || runStart.TileX != 18 {
 		t.Fatalf("run initial tile = %+v, ok=%v", runStart, ok)
 	}
+	// Rush uses the 3-frame ActRushLeft/Right span, not the 6-frame walk/run span.
+	rushStart, ok := DelphiHumanMovementShift(20, 30, 2, 1, 0, 3)
+	if !ok || rushStart.TileX != 19 || rushStart.ShiftX != 0 {
+		t.Fatalf("rush initial offset = %+v, ok=%v", rushStart, ok)
+	}
+	rushMiddle, ok := DelphiHumanMovementShift(20, 30, 2, 1, 1, 3)
+	if !ok || rushMiddle.TileX != 20 || rushMiddle.ShiftX != -16 {
+		t.Fatalf("rush middle offset = %+v, ok=%v", rushMiddle, ok)
+	}
+	rushEnd, ok := DelphiHumanMovementShift(20, 30, 2, 1, 2, 3)
+	if !ok || rushEnd.TileX != 20 || rushEnd.ShiftX != 0 {
+		t.Fatalf("rush terminal offset = %+v, ok=%v", rushEnd, ok)
+	}
 }
 
 func TestDelphiHumanRushActionAlternatesPerActorState(t *testing.T) {
