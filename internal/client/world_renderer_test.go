@@ -33,7 +33,7 @@ func TestWorldTileOriginMatchesDelphiMapSurfaceCrop(t *testing.T) {
 func TestWorldMapRendererRejectsInvalidView(t *testing.T) {
 	r := NewWorldMapRenderer()
 	defer r.Close()
-	if err := r.DrawBaseLayers(nil, nil, WorldMapView{}); err == nil {
+	if err := r.DrawBaseLayers(nil, nil, WorldMapView{}, nil); err == nil {
 		t.Fatal("expected nil destination/map error")
 	}
 }
