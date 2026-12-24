@@ -290,3 +290,10 @@ func TestLoginFieldHitTargetsUseDelphiLeftTopAndExactDimensions(t *testing.T) {
 		}
 	}
 }
+
+func TestNewGamePrefillsLoopbackDevelopmentCredentials(t *testing.T) {
+	game := NewGame()
+	if game.account != "123456" || game.password != "123456" {
+		t.Fatalf("development credentials = %q/%q, want 123456/123456", game.account, game.password)
+	}
+}
