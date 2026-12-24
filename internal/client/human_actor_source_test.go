@@ -222,3 +222,27 @@ func TestDelphiHumanActionFrameForState(t *testing.T) {
 		t.Fatal("loop policy must repeat standing/walk and hold one-shot actions")
 	}
 }
+
+func TestDelphiHumanRushAlternatesDescriptors(t *testing.T) {
+	left := DelphiHumanRushAction(false)
+	right := DelphiHumanRushAction(true)
+	if left != (DelphiActionFrames{Start: 128, Frame: 3, Skip: 5}) {
+		t.Fatalf("left rush = %+v", left)
+	}
+	if right != (DelphiActionFrames{Start: 131, Frame: 3, Skip: 5}) {
+		t.Fatalf("right rush = %+v", right)
+	}
+	for direction := 0; direction < 8; direction++ {
+		leftFrame, ok := DelphiHumanActionFrame(left, direction, 2, false, false)
+		if !ok || leftFrame != 128+direction*8+2 {
+			t.Fatalf("left rush dir=%d frame=%d ok=%v", direction, leftFrame, ok)
+		}
+		rightFrame, ok := DelphiHumanActionFrame(right, direction, 1, false, false)
+		if !ok || rightFrame != 131+direction*8+1 {
+			t.Fatalf("right rush dir=%d frame=%d ok=%v", direction, rightFrame, ok)
+		}
+	}
+	if !DelphiHumanActionLoops(6) {
+		t.Fatal("SM_RUSH must loop while active")
+	}
+}
