@@ -39,10 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      # Limit concurrent Go package compilation during the four-ABI gomobile build.
-      # This avoids excessive memory pressure on the hosted runner.
-      # The gomobile log shows compiler subprocesses using -c=4; cap both
-      # package parallelism and compiler/runtime parallelism on hosted runners.
+      # Limit concurrent Go package and compiler work on hosted runners.
       GOFLAGS: -p=1
       GOMAXPROCS: 2
     steps:
@@ -109,15 +106,28 @@ jobs:
           go mod download
           test -s go.sum
 
+      - name: Diagnose Android binding environment
+        run: |
+          set -eux
+          go version
+          go env GOOS GOARCH CGO_ENABLED GOFLAGS GOMAXPROCS
+          java -version
+          test -d "$ANDROID_HOME/ndk/27.2.12479018"
+          du -sh "$ANDROID_HOME/ndk/27.2.12479018"
+          df -h .
+          free -h
+
       - name: Generate Android AAR
         run: |
+          set -euxo pipefail
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           mkdir -p build
           echo "Go package selection for Android mobile view:"
           GOOS=android CGO_ENABLED=1 go list -f 'GoFiles={{.GoFiles}} CgoFiles={{.CgoFiles}} Imports={{.Imports}}' github.com/hajimehoshi/ebiten/v2/mobile/ebitenmobileview
           echo "Exported declarations visible to go doc:"
           GOOS=android CGO_ENABLED=1 go doc github.com/hajimehoshi/ebiten/v2/mobile/ebitenmobileview
-          ebitenmobile bind -x -v -target android -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
+          echo "Starting gomobile bind with 60-minute hard limit; GOFLAGS=$GOFLAGS GOMAXPROCS=$GOMAXPROCS"
+          timeout --signal=TERM --kill-after=2m 60m ebitenmobile bind -x -v -target android -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
           test -s build/ybmir2.aar
 
       - name: Upload Android binding
@@ -187,8 +197,8 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
-              --title "YBMir2 Native Android ${GITHUB_SHA:0:7}" \
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \\
+              --title "YBMir2 Native Android ${GITHUB_SHA:0:7}" \\
               --notes "$NOTES" --prerelease
           fi
           gh release view "$TAG" --json assets --jq '.assets[] | select(.name == "app-debug.apk") | .name' | grep -Fx 'app-debug.apk'
