@@ -483,3 +483,51 @@ func TestControllerIgnoresLateAccountAndGameResponses(t *testing.T) {
 		t.Fatalf("late response caused transport calls: %#v", transport.calls)
 	}
 }
+
+
+func TestControllerDisconnectClearsSessionState(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	controller.account = "hero"
+	controller.certification = 1234
+	controller.server = "Main"
+	controller.character = "Warrior"
+	controller.servers = []ServerOption{{Name: "Main"}}
+	controller.characters = [2]CharacterSlot{{Name: "Warrior", Valid: true}}
+	controller.runGate = GateHandoff{Address: "127.0.0.1", Port: 7001}
+	controller.pending = pendingRunLogin
+	controller.state = StateEnteringGame
+
+	transport.errors <- errors.New("connection reset")
+	controller.Poll()
+
+	if controller.State() != StateDisconnected { t.Fatalf("state = %s, want disconnected", controller.State()) }
+	if controller.pending != pendingNone || controller.certification != 0 || controller.server != "" || controller.character != "" {
+		t.Fatalf("stale session identifiers retained: pending=%d cert=%d server=%q character=%q", controller.pending, controller.certification, controller.server, controller.character)
+	}
+	if len(controller.servers) != 0 || controller.characters != [2]CharacterSlot{} {
+		t.Fatalf("stale lists retained: servers=%+v characters=%+v", controller.servers, controller.characters)
+	}
+	if controller.runGate != (GateHandoff{}) { t.Fatalf("stale RunGate retained: %+v", controller.runGate) }
+	if controller.LastError() == nil { t.Fatal("disconnect error was not retained") }
+}
+
+func TestControllerClosedEventStreamClearsSessionState(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	controller.certification = 99
+	controller.character = "Warrior"
+	controller.pending = pendingCharacterSelection
+	controller.state = StateAwaitingRunGate
+	close(transport.events)
+
+	controller.Poll()
+
+	if controller.State() != StateDisconnected { t.Fatalf("state = %s, want disconnected", controller.State()) }
+	if controller.pending != pendingNone || controller.certification != 0 || controller.character != "" {
+		t.Fatalf("closed stream retained session state: pending=%d cert=%d character=%q", controller.pending, controller.certification, controller.character)
+	}
+	if controller.LastError() == nil { t.Fatal("closed event stream should record transport closure") }
+}
