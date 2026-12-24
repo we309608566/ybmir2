@@ -206,6 +206,26 @@ func TestActionSpeedPacketIsNotRegisteredAsRemoteActor(t *testing.T) {
 	}
 }
 
+func TestPlayerStatPacketsAreNotRegisteredAsRemoteActors(t *testing.T) {
+	controller, _ := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMNewMap, 0, 10, 20, 0), Body: "M2"}); err != nil { t.Fatal(err) }
+	abilityBody := make([]byte, 50)
+	binary.LittleEndian.PutUint16(abilityBody[0:2], 35) // Recog=level is not an actor ID.
+	messages := []clientnet.Event{
+		{Message: wire.MakeDefaultMsg(wire.SMAbility, 35, 0, 0, 0), Body: string(abilityBody)},
+		{Message: wire.MakeDefaultMsg(wire.SMWeightChanged, 140, 55, 31, 0)},
+		{Message: wire.MakeDefaultMsg(wire.SMPlayerActionSpeed, 125, 110, 640, 720)},
+	}
+	for _, msg := range messages {
+		if err := controller.HandleEvent(msg); err != nil { t.Fatal(err) }
+	}
+	if got := controller.ActorEntries(); len(got) != 0 {
+		t.Fatalf("player stat packets polluted remote actor registry: %+v", got)
+	}
+}
+
 func TestControllerIgnoresInvalidServerActionSpeed(t *testing.T) {
 	transport := newFakeTransport()
 	controller, _ := NewController(transport)
