@@ -82,8 +82,12 @@ func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActor
 	}
 
 	var hair *gameassets.HumanActorFrame
+	hairImageCount := assets.CommonImageCount(gameassets.HumanActorHairLibrary)
 	if libraries.Hair != nil {
-		hairRef, hasHair := DelphiHairAssetFrame(appearance.Hair, appearance.Sex, appearance.Frame, libraries.Hair.Count)
+		hairImageCount = libraries.Hair.Count
+	}
+	if hairImageCount > 0 {
+		hairRef, hasHair := DelphiHairAssetFrame(appearance.Hair, appearance.Sex, appearance.Frame, hairImageCount)
 		if hasHair {
 			// Actor.pas skips the hair layer when GetCachedImage returns nil.
 			hair, _ = assets.Frame(gameassets.HumanActorHairLibrary, false, 0, hairRef.FrameIndex, libraries.Hair)
