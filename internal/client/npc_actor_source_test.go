@@ -11,6 +11,7 @@ func TestDelphiNpcActorStandFrame(t *testing.T) {
 		appearance uint16
 		offset int
 		start int
+		stride int
 	}{
 		{23, 1380, 0},
 		{24, 1470, 30},
@@ -27,8 +28,8 @@ func TestDelphiNpcActorStandFrame(t *testing.T) {
 		{35, 2160, 0},
 		{36, 2220, 0},
 		{37, 2280, 0},
-		{38, 2340, 0},
-		{39, 2400, 0},
+		{38, 2340, 0, 20},
+		{39, 2400, 0, 20},
 		{40, 2460, 0},
 		{41, 2520, 0},
 	}
@@ -36,7 +37,11 @@ func TestDelphiNpcActorStandFrame(t *testing.T) {
 		for direction := 0; direction < 3; direction++ {
 			for defaultFrame := 0; defaultFrame < 4; defaultFrame++ {
 				got, ok := DelphiNpcActorStandFrame(50, tc.appearance, direction, defaultFrame)
-				want := tc.offset + tc.start + direction*10 + defaultFrame
+				stride := tc.stride
+				if stride == 0 {
+					stride = 10
+				}
+				want := tc.offset + tc.start + direction*stride + defaultFrame
 				if !ok || got != want {
 					t.Errorf("appearance=%d direction=%d frame=%d got=(%d,%v), want=(%d,true)",
 						tc.appearance, direction, defaultFrame, got, ok, want)
@@ -54,7 +59,7 @@ func TestDelphiNpcActorStandFrameRejectsUnverifiedMappings(t *testing.T) {
 	}{
 		{0, 23, 0},
 		{50, 22, 0},
-		{50, 33, 0}, // has a separate effect path; not part of this idle-only subset
+		{50, 42, 0}, // effect-only/no-body NPC appearance
 		{50, 23, -1},
 	} {
 		if frame, ok := DelphiNpcActorStandFrame(tc.race, tc.appearance, tc.direction, 0); ok {
