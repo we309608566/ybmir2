@@ -1440,6 +1440,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		if prepared!=nil {
 			g.mu.RLock()
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
+			actorLoadingKey, actorDesiredKey, actorFailedKey := g.humanActorLoadingKey, g.humanActorDesiredKey, g.humanActorFailedKey
 			npcErr := g.npcActorError
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
@@ -1614,6 +1615,19 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+actorDrawError.Error())
 			} else if actorErr != "" {
 				ebitenutil.DebugPrint(screen, "YBMir2 - human actor load failed: "+actorErr)
+			} else if actor == nil && controller != nil {
+				player := controller.PlayerEntry()
+				status := fmt.Sprintf("YBMir2 - local actor pending: id=%d tile=(%d,%d) dir=%d sex=%d dress=%d hair=%d weapon=%d race=%d feature=%d action=%d", player.RecogID, player.X, player.Y, player.Direction, player.Sex, player.Dress, player.Hair, player.Weapon, player.Race, player.Feature, player.ActionIdent)
+				if actorLoadingKey != "" {
+					status += "\\nloading=" + actorLoadingKey
+				} else if actorFailedKey != "" {
+					status += "\\nfailed=" + actorFailedKey
+				} else if actorDesiredKey != "" {
+					status += "\\nwaiting=" + actorDesiredKey
+				} else {
+					status += "\\nactor preparation has not started; check player identity and resource root"
+				}
+				ebitenutil.DebugPrint(screen, status)
 			} else if npcErr != "" {
 				ebitenutil.DebugPrint(screen, "YBMir2 - NPC actor load failed: "+npcErr)
 			} else if monsterErr != "" {
