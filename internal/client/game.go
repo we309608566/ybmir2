@@ -651,7 +651,13 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		Dress: int(player.Dress), Sex: int(player.Sex), Hair: int(player.Hair),
 		Weapon: int(player.Weapon), Frame: frame,
 	}
-	key := fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d", player.RecogID, actionIdent, appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame)
+	if actionIdent == wire.SMLongHit && player.HitEffectEnabled && player.HitEffectNumber > 0 {
+		if effectFrame, valid := DelphiHitEffectFrame(int(player.HitEffectNumber), int(player.Direction), currentFrame); valid {
+			appearance.HitEffectNumber = int(player.HitEffectNumber)
+			appearance.HitEffectFrame = effectFrame
+		}
+	}
+	key := fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d", player.RecogID, actionIdent, appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame, appearance.HitEffectFrame)
 	g.mu.Lock()
 	g.humanActorDesiredKey = key
 	if g.humanActorLoadedKey == key || g.humanActorFailedKey == key || g.humanActorLoadingKey != "" {
