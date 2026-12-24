@@ -114,7 +114,6 @@ type PlayerEntry struct {
 	RecogID int32
 	X, Y int
 	Direction uint8
-	Light uint8
 	Feature int32
 	Race uint8
 	Weapon uint8
@@ -609,7 +608,7 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.playerEntry = PlayerEntry{
 			RecogID: msg.Recog,
 			X: int(msg.Param), Y: int(msg.Tag),
-			Direction: uint8(series & 0xff), Light: uint8(series >> 8),
+			Direction: uint8(series & 0xff),
 			Feature: int32(binary.LittleEndian.Uint32(body[0:4])),
 			Race: uint8(body[0]), Weapon: uint8(body[1]), Hair: uint8(body[2]), Dress: uint8(body[3]),
 			Status: int32(binary.LittleEndian.Uint32(body[4:8])),
