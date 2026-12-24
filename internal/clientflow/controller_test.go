@@ -739,6 +739,24 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 		t.Fatalf("queued moves after +GOOD = %d, want 2", len(transport.moves))
 	}
 
+	// Delphi also calls ActionFailed directly for SM_MOVEFAIL.
+	moveFail := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMMoveFail, 77, 322, 654, 2)}
+	if err := controller.HandleEvent(moveFail); err != nil { t.Fatal(err) }
+	if err := controller.Move(2, false); !errors.Is(err, ErrMovementFailLocked) {
+		t.Fatalf("move after SM_MOVEFAIL = %v, want ErrMovementFailLocked", err)
+	}
+	controller.movementFailUntil = time.Now().Add(-time.Millisecond)
+	if err := controller.Move(2, false); err != nil { t.Fatalf("move after SM_MOVEFAIL lock expiry: %v", err) }
+	if len(transport.moves) != 3 {
+		t.Fatalf("queued moves after SM_MOVEFAIL lock expiry = %d, want 3", len(transport.moves))
+	}
+
+	// =DIG is a separate Delphi short control frame and sets the player flag.
+	if err := controller.HandleEvent(clientnet.Event{Control: "=DIG"}); err != nil { t.Fatal(err) }
+	if !controller.PlayerEntry().DigFragment {
+		t.Fatal("=DIG did not set the player's dig-fragment flag")
+	}
+
 	// +FAIL releases the in-flight lock but applies Delphi's one-second retry lock.
 	if err := controller.HandleEvent(clientnet.Event{Control: "+FAIL/"}); err != nil { t.Fatal(err) }
 	if err := controller.Move(2, false); !errors.Is(err, ErrMovementFailLocked) {
@@ -746,8 +764,8 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 	}
 	controller.movementFailUntil = time.Now().Add(-time.Millisecond)
 	if err := controller.Move(2, false); err != nil { t.Fatalf("move after failure lock expiry: %v", err) }
-	if len(transport.moves) != 3 {
-		t.Fatalf("queued moves after failure lock expiry = %d, want 3", len(transport.moves))
+	if len(transport.moves) != 4 {
+		t.Fatalf("queued moves after failure lock expiry = %d, want 4", len(transport.moves))
 	}
 
 	// Delphi's ServerAcceptNextAction has a ten-second missing-response watchdog.
@@ -758,7 +776,7 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 	if err := controller.Move(2, false); err != nil {
 		t.Fatalf("move on tick after watchdog release: %v", err)
 	}
-	if len(transport.moves) != 4 {
-		t.Fatalf("queued moves after watchdog expiry = %d, want 4", len(transport.moves))
+	if len(transport.moves) != 5 {
+		t.Fatalf("queued moves after watchdog expiry = %d, want 5", len(transport.moves))
 	}
 }
