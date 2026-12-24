@@ -49,6 +49,23 @@ type characterVisualState struct {
 	lastDark time.Time
 }
 
+type remoteHumanActorVisual struct {
+	entry clientflow.ActorEntry
+	prepared *PreparedHumanActor
+	desiredKey string
+	loadedKey string
+	loadingKey string
+	failedKey string
+	actionRevision uint64
+	actionIdent uint16
+	frame int
+	elapsedSeconds float64
+	lastUpdate time.Time
+	defaultFrame int
+	defaultElapsedSeconds float64
+	defaultLastUpdate time.Time
+}
+
 type Game struct {
 	mu          sync.RWMutex
 	controller  *clientflow.Controller
@@ -93,6 +110,12 @@ type Game struct {
 	preparedHumanPlayerX int
 	preparedHumanPlayerY int
 	preparedHumanDirection uint8
+	remoteHumanActors map[int32]*remoteHumanActorVisual
+	remoteHumanActorEntries []clientflow.ActorEntry
+	remoteHumanPresent map[int32]struct{}
+	remoteHumanPrepareJobs []remoteHumanPrepareJob
+	remoteHumanActorSnapshot []remoteHumanActorVisual
+	worldActorDraws []WorldActorDraw
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -230,6 +253,11 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.humanActorLoadedKey = ""
 		g.humanActorFailedKey = ""
 		g.humanActorError = ""
+		g.remoteHumanActors = nil
+		g.remoteHumanActorEntries = nil
+		g.remoteHumanPresent = nil
+		g.remoteHumanPrepareJobs = nil
+		g.remoteHumanActorSnapshot = nil
 	}
 	g.mu.Unlock()
 	if oldWorld != nil {
@@ -320,6 +348,7 @@ func (g *Game) Update() error {
 		g.mu.Unlock()
 		g.updateWorldMap(controller)
 		g.updateHumanActor(controller)
+		g.updateRemoteHumanActors(controller)
 		g.updateMovementAnimationGate(controller)
 		g.updateGameJoystick(controller)
 	} else {
@@ -568,6 +597,159 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 	}()
 }
 
+
+type remoteHumanPrepareJob struct {
+	recogID int32
+	state *remoteHumanActorVisual
+	key string
+	assets *gameassets.HumanActorAssets
+	appearance HumanActorAppearance
+}
+
+func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
+	if controller == nil {
+		return
+	}
+	playerID := controller.PlayerEntry().RecogID
+	now := time.Now()
+	g.mu.Lock()
+	entries := controller.ActorEntriesInto(g.remoteHumanActorEntries[:0])
+	g.remoteHumanActorEntries = entries
+	g.remoteHumanPrepareJobs = g.remoteHumanPrepareJobs[:0]
+	assets := g.humanActorAssets
+	if assets == nil {
+		g.mu.Unlock()
+		return
+	}
+	if g.remoteHumanActors == nil {
+		g.remoteHumanActors = make(map[int32]*remoteHumanActorVisual, len(entries))
+	}
+	if g.remoteHumanPresent == nil {
+		g.remoteHumanPresent = make(map[int32]struct{}, len(entries))
+	}
+	present := g.remoteHumanPresent
+	clear(present)
+	for _, entry := range entries {
+		// Human actors use the verified common body/hair/weapon libraries.
+		// NPCs and monsters have different Delphi classes and resource rules.
+		if entry.RecogID == 0 || entry.RecogID == playerID || entry.Race != 0 || !entry.Visible {
+			continue
+		}
+		present[entry.RecogID] = struct{}{}
+		state := g.remoteHumanActors[entry.RecogID]
+		if state == nil {
+			state = &remoteHumanActorVisual{}
+			g.remoteHumanActors[entry.RecogID] = state
+		}
+		state.entry = entry
+		actionIdent := entry.ActionIdent
+		if actionIdent == 0 {
+			actionIdent = 10
+		}
+		action, intervalMS, supported := DelphiHumanActionForActorState(actionIdent, entry.RushRight)
+		if !supported {
+			actionIdent = 10
+			action = DelphiHumanActionStand
+			intervalMS = 200
+		}
+		if state.actionRevision != entry.ActionRevision || state.actionIdent != actionIdent {
+			state.actionRevision = entry.ActionRevision
+			state.actionIdent = actionIdent
+			state.frame = 0
+			state.elapsedSeconds = 0
+			state.lastUpdate = now
+			state.defaultFrame = 0
+			state.defaultElapsedSeconds = 0
+			state.defaultLastUpdate = now
+		} else if state.lastUpdate.IsZero() {
+			state.lastUpdate = now
+		} else {
+			dtSeconds := now.Sub(state.lastUpdate).Seconds()
+			state.lastUpdate = now
+			if dtSeconds > 0 {
+				state.elapsedSeconds += dtSeconds
+				intervalSeconds := float64(intervalMS) / 1000
+				steps := int(state.elapsedSeconds / intervalSeconds)
+				if steps > 0 {
+					state.frame += steps
+					if state.frame >= action.Frame {
+						state.frame = action.Frame - 1
+					}
+					state.elapsedSeconds -= float64(steps) * intervalSeconds
+				}
+			}
+		}
+		idle, idleSupported := DelphiHumanActionIsIdle(actionIdent, entry.RushRight, state.frame)
+		var frame int
+		var ok bool
+		if idle && idleSupported && actionIdent != 32 && actionIdent != 34 {
+			if state.defaultLastUpdate.IsZero() {
+				state.defaultLastUpdate = now
+			} else {
+				state.defaultElapsedSeconds += now.Sub(state.defaultLastUpdate).Seconds()
+				state.defaultLastUpdate = now
+				steps := int(state.defaultElapsedSeconds / 0.5)
+				if steps > 0 {
+					state.defaultFrame = (state.defaultFrame + steps) % DelphiHumanActionStand.Frame
+					state.defaultElapsedSeconds -= float64(steps) * 0.5
+				}
+			}
+			frame, ok = DelphiHumanDefaultStandFrame(int(entry.Direction), state.defaultFrame)
+		} else {
+			state.defaultFrame = 0
+			state.defaultElapsedSeconds = 0
+			state.defaultLastUpdate = now
+			frame, _, ok = DelphiHumanActionFrameForActorState(actionIdent, entry.RushRight, int(entry.Direction), state.frame)
+		}
+		if !ok {
+			continue
+		}
+		appearance := HumanActorAppearance{
+			Dress: int(entry.Dress), Sex: int(entry.Sex), Hair: int(entry.Hair),
+			Weapon: int(entry.Weapon), Frame: frame,
+		}
+		key := fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d", entry.RecogID, actionIdent, entry.ActionRevision,
+			appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame)
+		state.desiredKey = key
+		if state.loadedKey == key || state.failedKey == key || state.loadingKey == key {
+			continue
+		}
+		state.loadingKey = key
+		g.remoteHumanPrepareJobs = append(g.remoteHumanPrepareJobs, remoteHumanPrepareJob{
+			recogID: entry.RecogID, state: state, key: key, assets: assets, appearance: appearance,
+		})
+	}
+	for recogID := range g.remoteHumanActors {
+		if _, ok := present[recogID]; !ok {
+			delete(g.remoteHumanActors, recogID)
+		}
+	}
+	jobs := g.remoteHumanPrepareJobs
+	g.mu.Unlock()
+
+	for _, job := range jobs {
+		job := job
+		go func() {
+			prepared, err := PrepareHumanActorFromAssets(job.assets, job.appearance)
+			g.mu.Lock()
+			state := g.remoteHumanActors[job.recogID]
+			if state == job.state && state.loadingKey == job.key {
+				state.loadingKey = ""
+				if state.desiredKey == job.key {
+					if err != nil {
+						state.failedKey = job.key
+					} else {
+						state.prepared = prepared
+						state.loadedKey = job.key
+						state.failedKey = ""
+					}
+				}
+			}
+			g.mu.Unlock()
+		}()
+	}
+}
+
 func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 	if controller == nil {
 		return
@@ -780,6 +962,13 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
 			animationCount := g.worldAnimationCount
+			g.remoteHumanActorSnapshot = g.remoteHumanActorSnapshot[:0]
+			for _, remote := range g.remoteHumanActors {
+				if remote != nil && remote.prepared != nil && remote.loadedKey == remote.desiredKey {
+					g.remoteHumanActorSnapshot = append(g.remoteHumanActorSnapshot, *remote)
+				}
+			}
+			remoteActors := g.remoteHumanActorSnapshot
 			g.mu.RUnlock()
 			actorTileX, actorTileY := actorPlayerX, actorPlayerY
 			shiftX, shiftY := 0, 0
@@ -813,34 +1002,71 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				return
 			}
 			var actorDrawError error
-			var drawActor func()
-			var drawActorIndexed func() bool
+			actorDraws := g.worldActorDraws[:0]
 			actorOrigin := func() (int, int) {
 				return DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
 			}
 			if actor != nil && actorRenderer != nil && controller != nil {
-				drawActor = func() {
+				localDraw := func() {
 					actorX, actorY := actorOrigin()
 					actorDrawError = actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY)
 				}
-				drawActorIndexed = func() bool {
+				localDrawIndexed := func() bool {
 					surface := g.worldMapRenderer.IndexedSurface()
-					if surface == nil { return true }
+					if surface == nil {
+						return true
+					}
 					actorX, actorY := actorOrigin()
 					return actorRenderer.DrawHumanActorIndexed(surface, actor, actorX, actorY, shiftX, shiftY)
 				}
+				actorDraws = append(actorDraws, WorldActorDraw{
+					Row: actorTileY, Order: 0, Draw: localDraw,
+					DrawIndexed: localDrawIndexed, FocusOverlay: true,
+				})
 			}
-			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorTileY, animationCount, drawActor, drawActorIndexed); err != nil {
+			for _, remote := range remoteActors {
+				entry := remote.entry
+				remoteTileX, remoteTileY := entry.X, entry.Y
+				remoteShiftX, remoteShiftY := 0, 0
+				if entry.HasMovementOrigin {
+					if step, reverse, moving := DelphiHumanMovementStep(remote.actionIdent); moving {
+						direction := int(entry.Direction)
+						if reverse {
+							direction = (direction + 4) & 7
+						}
+						if maxFrames, valid := DelphiHumanMovementFrameCount(remote.actionIdent); valid {
+							if offset, ok := DelphiHumanMovementShift(entry.X, entry.Y, direction, step, remote.frame, maxFrames); ok {
+								remoteTileX, remoteTileY = offset.TileX, offset.TileY
+								remoteShiftX, remoteShiftY = offset.ShiftX, offset.ShiftY
+							}
+						}
+					}
+				}
+				preparedActor := remote.prepared
+				drawRemote := func() {
+					remoteX, remoteY := DelphiHumanActorScreenOrigin(remoteTileX, remoteTileY, view)
+					if err := actorRenderer.DrawHumanActor(screen, preparedActor, remoteX, remoteY, remoteShiftX, remoteShiftY); err != nil {
+						actorDrawError = err
+					}
+				}
+				drawRemoteIndexed := func() bool {
+					surface := g.worldMapRenderer.IndexedSurface()
+					if surface == nil {
+						return true
+					}
+					remoteX, remoteY := DelphiHumanActorScreenOrigin(remoteTileX, remoteTileY, view)
+					return actorRenderer.DrawHumanActorIndexed(surface, preparedActor, remoteX, remoteY, remoteShiftX, remoteShiftY)
+				}
+				actorDraws = append(actorDraws, WorldActorDraw{
+					Row: remoteTileY, Order: entry.Sequence,
+					Draw: drawRemote, DrawIndexed: drawRemoteIndexed,
+				})
+			}
+			SortWorldActorDraws(actorDraws)
+			g.worldActorDraws = actorDraws
+			if err := g.worldMapRenderer.DrawFrontLayersWithActors(screen, prepared, view, actorDraws, animationCount); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
-			}
-			// PlayScn draws the local player once in its map-row pass and
-			// again in the final self/focus overlay pass.
-			if drawActor != nil {
-				drawActor()
-				if drawActorIndexed != nil && !drawActorIndexed() {
-					g.worldMapRenderer.InvalidateIndexedSurface()
-				}
 			}
 			if actorDrawError != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+actorDrawError.Error())

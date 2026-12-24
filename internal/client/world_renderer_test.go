@@ -153,3 +153,27 @@ func TestAdvanceWorldAnimationClockWrapsAtDelphiLimit(t *testing.T) {
 		t.Fatalf("wrapped clock=(%d,%v), want 0 and +50ms",count,last)
 	}
 }
+
+func TestSortWorldActorDrawsUsesMapRowThenDelphiActorOrder(t *testing.T) {
+	actors := []WorldActorDraw{
+		{Row: 12, Order: 2},
+		{Row: 10, Order: 9},
+		{Row: 12, Order: 1},
+		{Row: 10, Order: 3},
+		{Row: 11, Order: 5},
+	}
+	SortWorldActorDraws(actors)
+	want := []WorldActorDraw{
+		{Row: 10, Order: 3},
+		{Row: 10, Order: 9},
+		{Row: 11, Order: 5},
+		{Row: 12, Order: 1},
+		{Row: 12, Order: 2},
+	}
+	for i := range want {
+		if actors[i].Row != want[i].Row || actors[i].Order != want[i].Order {
+			t.Fatalf("actor[%d] = row %d order %d, want row %d order %d",
+				i, actors[i].Row, actors[i].Order, want[i].Row, want[i].Order)
+		}
+	}
+}
