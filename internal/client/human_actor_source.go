@@ -370,13 +370,18 @@ type DelphiActorAppearance struct {
 // HAIRfeature, DRESSfeature, APPRfeature, Horsefeature and Effectfeature
 // in Grobal2.pas at the pinned Delphi source revision.
 func DelphiDecodeActorAppearance(feature, featureEx uint32) DelphiActorAppearance {
+	race := uint8(feature)
 	dress := uint8(feature >> 24)
+	sex := uint8(0)
+	if race == 0 {
+		sex = dress % 2
+	}
 	return DelphiActorAppearance{
-		Race: uint8(feature),
+		Race: race,
 		Weapon: uint8(feature >> 8),
 		Hair: uint8(feature >> 16),
 		Dress: dress,
-		Sex: dress % 2,
+		Sex: sex,
 		Appearance: uint16(feature >> 16),
 		Horse: uint8(featureEx),
 		Effect: uint8(featureEx >> 8),
