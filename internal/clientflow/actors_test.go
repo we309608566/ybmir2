@@ -368,7 +368,7 @@ func TestActorRegistryTracksSourceMappedCombatActions(t *testing.T) {
 	registry.Apply(actorEvent(wire.SMTurn, 92, 12, 13, 0))
 	actions := []uint16{
 		wire.SMThrow, wire.SMFireHit, wire.SMHit, wire.SMHeavyHit, wire.SMBigHit,
-		wire.SMSpell, wire.SMSitDown, wire.SMPowerHit, wire.SMLongHit,
+		wire.SMSpell, wire.SMSitdown, wire.SMPowerHit, wire.SMLongHit,
 		wire.SMWideHit, wire.SMCrsHit, wire.SMTwinHit, wire.SMStruck,
 	}
 	for i, action := range actions {
