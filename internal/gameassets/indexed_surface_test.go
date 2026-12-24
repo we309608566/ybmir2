@@ -9,17 +9,16 @@ func TestIndexedSurfaceDrawAndAntiBlendFrame(t *testing.T) {
 	var palette [256]color.RGBA
 	palette[1] = color.RGBA{R: 255, G: 255, B: 255, A: 255}
 	palette[2] = color.RGBA{R: 100, G: 100, B: 100, A: 255}
-	surface, ok := NewIndexedSurface(3, 2, palette)
+	surface, ok := NewIndexedSurface(4, 2, palette)
 	if !ok { t.Fatal("failed to create indexed surface") }
 
-	background := &SceneFrame{Width: 3, Height: 2, Palette: palette, Indices: []byte{2, 2, 2, 2, 2, 2}}
+	background := &SceneFrame{Width: 4, Height: 2, Palette: palette, Indices: []byte{2, 2, 2, 2, 2, 2, 2, 2}}
 	if !surface.DrawFrame(background, 0, 0) { t.Fatal("background draw failed") }
-	effect := &SceneFrame{Width: 2, Height: 2, Palette: palette, Indices: []byte{1, 0, 0, 1}}
+	effect := &SceneFrame{Width: 4, Height: 2, Palette: palette, Indices: []byte{1, 0, 0, 1, 0, 1, 1, 0}}
 	if !surface.DrawAntiBlendFrame(effect, 1, 0) { t.Fatal("effect blend failed") }
 
-	if surface.Pixels[1] != 1 || surface.Pixels[2] != 2 ||
-		surface.Pixels[4] != 2 || surface.Pixels[5] != 1 {
-		t.Fatalf("unexpected indexed composition: %v", surface.Pixels)
+	if want := []byte{1, 2, 2, 1, 2, 1, 1, 2}; !equalBytes(surface.Pixels, want) {
+		t.Fatalf("unexpected indexed composition: %v, want %v", surface.Pixels, want)
 	}
 }
 
@@ -48,7 +47,7 @@ func TestIndexedSurfaceBlitsHandleExtremeCoordinates(t *testing.T) {
 	if !ok {
 		t.Fatal("failed to create indexed surface")
 	}
-	frame := &SceneFrame{Width: 1, Height: 1, Palette: palette, Indices: []byte{1}}
+	frame := &SceneFrame{Width: 2, Height: 2, Palette: palette, Indices: []byte{0, 0, 0, 1}}
 	minimum := -int(^uint(0)>>1) - 1
 	maximum := int(^uint(0) >> 1)
 	for _, position := range []int{minimum, maximum} {
