@@ -315,3 +315,21 @@ func TestRegistrationFieldsUseSourceDeclaredNamesAndLimits(t *testing.T) {
 		t.Fatal("unknown registration field unexpectedly resolved")
 	}
 }
+
+func TestChangePasswordFieldsUseDelphiLimits(t *testing.T) {
+	game := NewGame()
+	game.SetChangePasswordField("account", "123456789012345")
+	game.SetChangePasswordField("current-password", "123456789012345")
+	game.SetChangePasswordField("new-password", "123456789012345")
+	game.SetChangePasswordField("confirm-password", "123456789012345")
+	game.SetChangePasswordField("unknown", "ignored")
+	game.mu.RLock()
+	form := game.changePasswordForm
+	game.mu.RUnlock()
+	for name, value := range map[string]string{
+		"account":form.Account, "current-password":form.CurrentPassword,
+		"new-password":form.NewPassword, "confirm-password":form.ConfirmPassword,
+	} {
+		if len([]rune(value)) != 10 { t.Errorf("%s length = %d, want 10", name, len([]rune(value))) }
+	}
+}
