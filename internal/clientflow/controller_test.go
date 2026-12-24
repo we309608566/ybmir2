@@ -21,6 +21,7 @@ func newFakeTransport() *fakeTransport {
 	return &fakeTransport{events: make(chan clientnet.Event, 16), errors: make(chan error, 1), done: make(chan struct{})}
 }
 func (f *fakeTransport) SendLogin(a, p string) error { f.calls = append(f.calls, "login:"+a); return nil }
+func (f *fakeTransport) SendCreateAccount(reg clientnet.AccountRegistration) error { f.calls = append(f.calls, "register:"+reg.Account); return nil }
 func (f *fakeTransport) SendSelectServer(s string) error { f.calls = append(f.calls, "server:"+s); return nil }
 func (f *fakeTransport) SendQueryCharacters(a string, cert int32) error { f.calls = append(f.calls, "query:"+a); return nil }
 func (f *fakeTransport) SendCreateCharacter(a, n, h, j, s string) error { f.calls = append(f.calls, "create:"+n); return nil }
@@ -222,5 +223,64 @@ func TestCreateCharacterValidatesDelphiAppearanceValues(t *testing.T) {
 	}
 	if got := transport.calls[len(transport.calls)-1]; got != "create:New" {
 		t.Fatalf("last call = %q, want create:New", got)
+	}
+}
+
+func validTestRegistration() clientnet.AccountRegistration {
+	return clientnet.AccountRegistration{
+		Account: "NewHero", Password: "secret", ConfirmPassword: "secret",
+		UserName: "Hero Name", SSNo: "900101-1234567", BirthDay: "1990/01/01",
+		Quiz: "Question 1", Answer: "Answer 1",
+		Quiz2: "Question 2", Answer2: "Answer 2",
+	}
+}
+
+func TestControllerAccountRegistrationWaitsForServerResponse(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	reg := validTestRegistration()
+	if err := controller.RegisterAccount(reg); err != nil { t.Fatal(err) }
+	if controller.State() != StateRegisteringAccount { t.Fatalf("state = %s", controller.State()) }
+	if !reflect.DeepEqual(transport.calls, []string{"register:NewHero"}) { t.Fatalf("calls = %#v", transport.calls) }
+
+	if err := controller.HandleEvent(event(wire.SMNewIDSuccess, 0, "")); err != nil { t.Fatal(err) }
+	if controller.State() != StateConnected { t.Fatalf("state = %s, want connected after server success", controller.State()) }
+	if controller.LastError() != nil { t.Fatalf("unexpected registration error: %v", controller.LastError()) }
+}
+
+func TestControllerAccountRegistrationFailureDoesNotBlockTestLogin(t *testing.T) {
+	transport := newFakeTransport()
+	controller, _ := NewController(transport)
+	if err := controller.RegisterAccount(validTestRegistration()); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMNewIDFail, 0, "")); err == nil {
+		t.Fatal("expected server registration rejection")
+	}
+	if controller.State() != StateConnected { t.Fatalf("state = %s, want connected after rejection", controller.State()) }
+	if err := controller.Login("123456", "123456"); err != nil {
+		t.Fatalf("registration rejection blocked built-in test login: %v", err)
+	}
+	if controller.State() != StateAuthenticating { t.Fatalf("state = %s, want authenticating", controller.State()) }
+}
+
+func TestControllerRejectsInvalidDelphiRegistrationBeforeSending(t *testing.T) {
+	cases := []struct{name string; mutate func(*clientnet.AccountRegistration)}{
+		{"short account", func(r *clientnet.AccountRegistration) { r.Account = "ab" }},
+		{"short password", func(r *clientnet.AccountRegistration) { r.Password = "ab"; r.ConfirmPassword = "ab" }},
+		{"password mismatch", func(r *clientnet.AccountRegistration) { r.ConfirmPassword = "different" }},
+		{"missing security answer", func(r *clientnet.AccountRegistration) { r.Answer2 = "" }},
+		{"invalid identity number", func(r *clientnet.AccountRegistration) { r.SSNo = "bad" }},
+		{"invalid birthday", func(r *clientnet.AccountRegistration) { r.BirthDay = "1890/01/01" }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := newFakeTransport()
+			controller, _ := NewController(transport)
+			reg := validTestRegistration()
+			tc.mutate(&reg)
+			if err := controller.RegisterAccount(reg); err == nil { t.Fatal("expected validation error") }
+			if len(transport.calls) != 0 { t.Fatalf("invalid registration sent: %#v", transport.calls) }
+			if controller.State() != StateConnected { t.Fatalf("state = %s", controller.State()) }
+		})
 	}
 }
