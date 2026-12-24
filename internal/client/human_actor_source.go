@@ -82,6 +82,30 @@ func DelphiHumanRushAction(right bool) DelphiActionFrames {
 	return DelphiHumanActionRushLeft
 }
 
+// DelphiHumanActionForActorState applies the per-actor SM_RUSH toggle.
+// RushRight stores m_nRushDir after CalcActorFrame has toggled it, so the
+// current action is the opposite side: first message left, second right.
+func DelphiHumanActionForActorState(ident uint16, rushToggle bool) (DelphiActionFrames, int, bool) {
+	if ident == 6 {
+		return DelphiHumanRushAction(!rushToggle), 120, true
+	}
+	return DelphiHumanActionForMessage(ident)
+}
+
+// DelphiHumanActionFrameForActorState resolves the actual action frame,
+// including the alternating SM_RUSH descriptor.
+func DelphiHumanActionFrameForActorState(ident uint16, rushToggle bool, direction, currentFrame int) (int, int, bool) {
+	if ident == 0 { ident = 10 }
+	action, intervalMS, ok := DelphiHumanActionForActorState(ident, rushToggle)
+	if !ok {
+		action, intervalMS = DelphiHumanActionStand, 200
+		ident = 10
+	}
+	dead := ident == 32 || ident == 34
+	frame, valid := DelphiHumanActionFrame(action, direction, currentFrame, false, dead)
+	return frame, intervalMS, valid
+}
+
 // DelphiHumanActionFrameForState resolves the selected server action into the
 // frame index used by the human WIL libraries. Unknown messages fall back to
 // the verified standing action rather than guessing an animation.
@@ -109,7 +133,7 @@ type DelphiHumanMovementOffset struct {
 // DelphiHumanMovementStep mirrors THumActor.CalcActorFrame movement steps.
 func DelphiHumanMovementStep(ident uint16) (step int, reverse bool, ok bool) {
 	switch ident {
-	case 11, 7:
+	case 11, 7, 6:
 		return 1, false, true
 	case 9:
 		return 1, true, true
