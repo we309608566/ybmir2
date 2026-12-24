@@ -96,3 +96,25 @@ func TestActorRegistryIgnoresMalformedAndUnknownActorUpdates(t *testing.T) {
 		t.Fatal("SM_NOWDEATH must not create an unknown actor")
 	}
 }
+
+func TestControllerCollectsOnlyOtherActorsDuringGame(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	controller.state = StateInGame
+	controller.playerEntry.RecogID = 77
+
+	if err := controller.HandleEvent(actorEvent(wire.SMTurn, 88, 9, 10, 12)); err != nil {
+		t.Fatal(err)
+	}
+	if err := controller.HandleEvent(actorEvent(wire.SMTurn, 77, 9, 11, 0)); err != nil {
+		t.Fatal(err)
+	}
+	entries := controller.ActorEntries()
+	if len(entries) != 1 || entries[0].RecogID != 88 {
+		t.Fatalf("controller actor snapshot = %+v; self actor must remain in PlayerEntry", entries)
+	}
+	if !controller.ActorBlockedAt(9, 10, false, RunThroughPolicy{}) {
+		t.Fatal("server-observed other actor should block the occupied tile")
+	}
+}
