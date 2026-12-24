@@ -22,6 +22,8 @@ func TestDelphiNpcActorStandFrame(t *testing.T) {
 		{30, 1860, 0},
 		{31, 1920, 0},
 		{32, 1950, 30},
+		{33, 2040, 0},
+		{34, 2100, 0},
 	}
 	for _, tc := range cases {
 		for direction := 0; direction < 3; direction++ {
@@ -110,6 +112,27 @@ func TestDelphiNpcActorTurnAndAliveUseStandDescriptor(t *testing.T) {
 		want := 1470 + 30 + 2*10 + 3
 		if !ok || got != want || count != 4 || interval != 200 {
 			t.Errorf("action=%d got=(%d,%d,%d,%v), want=(%d,4,200,true)", action, got, count, interval, ok, want)
+		}
+	}
+}
+
+func TestDelphiNpcActorAppearance33And34UseStandForHit(t *testing.T) {
+	for _, tc := range []struct {
+		appearance uint16
+		offset int
+	}{{33, 2040}, {34, 2100}} {
+		for direction := 0; direction < 3; direction++ {
+			for frame := 0; frame < 4; frame++ {
+				got, count, interval, ok := DelphiNpcActorActionFrame(50, tc.appearance, wire.SMHit, direction, frame)
+				want := tc.offset + direction*10 + frame
+				if !ok || got != want || count != 4 || interval != 200 {
+					t.Errorf("appearance=%d direction=%d frame=%d got=(%d,%d,%d,%v), want=(%d,4,200,true)",
+						tc.appearance, direction, frame, got, count, interval, ok, want)
+				}
+			}
+		}
+		if frame, _, _, ok := DelphiNpcActorActionFrame(50, tc.appearance, wire.SMStruck, 0, 0); ok {
+			t.Errorf("appearance=%d unexpectedly supports SM_STRUCK frame %d", tc.appearance, frame)
 		}
 	}
 }
