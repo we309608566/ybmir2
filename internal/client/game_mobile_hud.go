@@ -16,7 +16,9 @@ func newMobileHUDLayout(width,height int) mobileHUDLayout {
 }
 func insideMobileHUDCircle(x,y,cx,cy,radius float64) bool { return radius>0 && math.Hypot(x-cx,y-cy)<=radius }
 func (g *Game) updateMobileHUDInput(controller *clientflow.Controller) {
- if g==nil || controller==nil { return }; width,height:=ebiten.WindowSize(); layout:=newMobileHUDLayout(width,height); if layout.attackRadius<=0 { return }
+ // TouchPosition is reported in Ebitengine logical screen coordinates. Use the same
+ // active scene dimensions as Draw(screen), not the Android window's outside size.
+ if g==nil || controller==nil { return }; width,height:=g.Layout(0,0); layout:=newMobileHUDLayout(width,height); if layout.attackRadius<=0 { return }
  g.mu.Lock(); g.pressedTouches=inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0]); pressed:=g.pressedTouches; g.mu.Unlock()
  for _,id:=range pressed { x,y:=ebiten.TouchPosition(id); fx,fy:=float64(x),float64(y)
   if insideMobileHUDCircle(fx,fy,layout.runX,layout.runY,layout.runRadius) { g.mu.Lock(); g.joystickRunning=!g.joystickRunning; g.mu.Unlock(); continue }
