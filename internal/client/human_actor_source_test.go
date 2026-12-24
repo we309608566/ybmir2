@@ -216,10 +216,7 @@ func TestDelphiHumanActionFrameForState(t *testing.T) {
 			t.Errorf("state ident=%d dir=%d frame=%d = (%d,%v), want (%d,true)", tc.ident, tc.direction, tc.current, got, ok, tc.want)
 		}
 	}
-	if !DelphiHumanActionLoops(10) {
-		t.Fatal("standing action must loop")
-	}
-	for _, ident := range []uint16{11, 13, 5010, 7, 9, 14, 31, 32, 34} {
+	for _, ident := range []uint16{10, 11, 13, 5010, 7, 9, 14, 31, 32, 34} {
 		if DelphiHumanActionLoops(ident) {
 			t.Errorf("action %d must complete once and hold its final frame", ident)
 		}
