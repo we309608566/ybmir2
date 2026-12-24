@@ -76,6 +76,7 @@ type Game struct {
 	humanActorError string
 	humanActorInitAttemptedRoot string
 	humanActionIdent uint16
+	humanActionRushRight bool
 	humanActionFrame int
 	humanActionLastUpdate time.Time
 	humanActionElapsedSeconds float64
@@ -322,8 +323,9 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		actionIdent = 10
 		action, intervalMS = DelphiHumanActionStand, 200
 	}
-	if g.humanActionIdent != actionIdent {
+	if g.humanActionIdent != actionIdent || (actionIdent == 6 && g.humanActionRushRight != player.RushRight) {
 		g.humanActionIdent = actionIdent
+		g.humanActionRushRight = player.RushRight
 		g.humanActionFrame = 0
 		g.humanActionElapsedSeconds = 0
 		g.humanActionLastUpdate = now
