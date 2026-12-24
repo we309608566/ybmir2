@@ -385,3 +385,66 @@ func TestControllerQueryCharactersFailureClearsStaleSelection(t *testing.T) {
 		t.Fatalf("stale RunGate retained: %+v", handoff)
 	}
 }
+
+func TestControllerIgnoresUnsolicitedCharacterAndGameResponses(t *testing.T) {
+	controller, transport := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	beforeCalls := append([]string(nil), transport.calls...)
+	beforeCharacters := controller.Characters()
+
+	for _, response := range []clientnet.Event{
+		event(wire.SMQueryChr, 0, "Intruder/0/1/1/0/"),
+		event(wire.SMNewChrSuccess, 0, ""),
+		event(wire.SMDelChrSuccess, 0, ""),
+		event(wire.SMStartPlay, 0, "127.0.0.1/7000/"),
+	} {
+		if err := controller.HandleEvent(response); err != nil {
+			t.Fatalf("unsolicited response %d returned error: %v", response.Message.Ident, err)
+		}
+	}
+	if controller.State() != StateCharacterSelection {
+		t.Fatalf("state = %s, want character-selection", controller.State())
+	}
+	if got := controller.Characters(); got != beforeCharacters {
+		t.Fatalf("unsolicited response replaced character slots: got %+v want %+v", got, beforeCharacters)
+	}
+	if got := controller.RunGate(); got.Address != "" || got.Port != 0 {
+		t.Fatalf("unsolicited SM_STARTPLAY installed RunGate: %+v", got)
+	}
+	if !reflect.DeepEqual(transport.calls, beforeCalls) {
+		t.Fatalf("unsolicited response caused transport calls: got %#v want %#v", transport.calls, beforeCalls)
+	}
+}
+
+func TestControllerIgnoresLateResponsesAfterStartFail(t *testing.T) {
+	controller, transport := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	if err := controller.SelectCharacter("Warrior"); err != nil {
+		t.Fatal(err)
+	}
+	if err := controller.HandleEvent(event(wire.SMStartFail, 7, "")); err == nil {
+		t.Fatal("expected game-entry failure")
+	}
+	beforeCalls := append([]string(nil), transport.calls...)
+	beforeCharacters := controller.Characters()
+
+	for _, response := range []clientnet.Event{
+		event(wire.SMStartPlay, 0, "127.0.0.1/7000/"),
+		event(wire.SMQueryChr, 0, "StaleHero/0/1/1/0/"),
+		event(wire.SMSelectServerOK, 0, "127.0.0.1/7000/5678/"),
+	} {
+		if err := controller.HandleEvent(response); err != nil {
+			t.Fatalf("late response %d returned error: %v", response.Message.Ident, err)
+		}
+	}
+	if controller.State() != StateServerSelection {
+		t.Fatalf("late response changed state to %s", controller.State())
+	}
+	if got := controller.Characters(); got != beforeCharacters {
+		t.Fatalf("late response replaced character slots: got %+v want %+v", got, beforeCharacters)
+	}
+	if got := controller.RunGate(); got.Address != "" || got.Port != 0 {
+		t.Fatalf("late response restored failed RunGate: %+v", got)
+	}
+	if !reflect.DeepEqual(transport.calls, beforeCalls) {
+		t.Fatalf("late response caused transport calls: got %#v want %#v", transport.calls, beforeCalls)
+	}
+}
