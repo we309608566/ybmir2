@@ -46,29 +46,32 @@ func TestEvaluateMovementPathChecksActorOccupancyOnBothRunTiles(t *testing.T) {
 }
 
 func TestEvaluateMovementPathRejectsInvalidDirectionAndNilChecks(t *testing.T) {
-	alwaysPass := func(int, int) bool { return true }
-	if path := EvaluateMovementPath(5, 5, 8, alwaysPass, alwaysPass); path.WalkOK || path.RunOK {
+	mapPassable := func(int, int) bool { return true }
+	actorBlocked := func(int, int) bool { return false }
+	if path := EvaluateMovementPath(5, 5, 8, mapPassable, actorBlocked); path.WalkOK || path.RunOK {
 		t.Fatalf("invalid direction should fail closed: %+v", path)
 	}
-	if path := EvaluateMovementPath(5, 5, 2, nil, alwaysPass); path.WalkOK || path.RunOK {
+	if path := EvaluateMovementPath(5, 5, 2, nil, actorBlocked); path.WalkOK || path.RunOK {
 		t.Fatalf("missing map check should fail closed: %+v", path)
 	}
-	if path := EvaluateMovementPath(5, 5, 2, alwaysPass, nil); path.WalkOK || path.RunOK {
+	if path := EvaluateMovementPath(5, 5, 2, mapPassable, nil); path.WalkOK || path.RunOK {
 		t.Fatalf("missing actor check should fail closed: %+v", path)
 	}
 }
 
 func TestEvaluateMovementPathDoesNotWrapNegativeCoordinates(t *testing.T) {
-	alwaysPass := func(int, int) bool { return true }
-	path := EvaluateMovementPath(0, 0, 0, alwaysPass, alwaysPass)
+	mapPassable := func(int, int) bool { return true }
+	actorBlocked := func(int, int) bool { return false }
+	path := EvaluateMovementPath(0, 0, 0, mapPassable, actorBlocked)
 	if path.WalkOK || path.RunOK {
 		t.Fatalf("negative northward coordinates must be rejected: %+v", path)
 	}
 }
 
 func TestEvaluateMovementPathKeepsWalkWhenRunCoordinateOverflows(t *testing.T) {
-	alwaysPass := func(int, int) bool { return true }
-	path := EvaluateMovementPath(65534, 5, 2, alwaysPass, alwaysPass)
+	mapPassable := func(int, int) bool { return true }
+	actorBlocked := func(int, int) bool { return false }
+	path := EvaluateMovementPath(65534, 5, 2, mapPassable, actorBlocked)
 	if !path.WalkOK || path.WalkX != 65535 || path.RunOK {
 		t.Fatalf("valid last-tile walk should remain available when run overflows: %+v", path)
 	}
