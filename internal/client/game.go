@@ -660,7 +660,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 					actorDrawError = actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY)
 				}
 			}
-			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorTileY, drawActor); err != nil {
+			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorPlayerY, drawActor); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
 			}
