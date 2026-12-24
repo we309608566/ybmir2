@@ -41,6 +41,8 @@ type ActorEntry struct {
 	PreviousX, PreviousY int
 	HasMovementOrigin bool
 	ActionRevision uint64
+	RushRight bool
+	Sequence uint64
 	Direction uint8
 	Light uint8
 	Feature uint32
@@ -76,6 +78,7 @@ type RunThroughPolicy struct {
 type ActorRegistry struct {
 	mu sync.RWMutex
 	actors map[int32]ActorEntry
+	nextSequence uint64
 }
 
 func (r *ActorRegistry) ensure() {
@@ -157,7 +160,7 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	createsOrUpdates := false
 	switch msg.Ident {
 	case wire.SMTurn, wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep,
-		wire.SMDeath, wire.SMSkeleton, wire.SMDigUp, wire.SMAlive:
+		wire.SMRush, wire.SMRushKung, wire.SMDeath, wire.SMSkeleton, wire.SMDigUp, wire.SMAlive:
 		createsOrUpdates = true
 	default:
 		return
@@ -184,6 +187,13 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 		actor.HasMovementOrigin = false
 	}
 	actor.ActionRevision++
+	if !existed {
+		r.nextSequence++
+		actor.Sequence = r.nextSequence
+	}
+	if msg.Ident == wire.SMRush {
+		actor.RushRight = !actor.RushRight
+	}
 	actor.RecogID = msg.Recog
 	actor.X, actor.Y = targetX, targetY
 	actor.Direction = uint8(msg.Series & 0xff)
@@ -264,6 +274,8 @@ func (r *ActorRegistry) CompleteChangeFace(recogID int32) bool {
 	if _, exists := r.actors[targetID]; !exists {
 		replacement := ActorEntry{
 			RecogID: targetID,
+			Sequence: actor.Sequence,
+			ActionRevision: actor.ActionRevision + 1,
 			X:       actor.X,
 			Y:       actor.Y,
 			Direction: actor.Direction,
@@ -287,5 +299,6 @@ func (r *ActorRegistry) Reset() {
 	}
 	r.mu.Lock()
 	r.actors = make(map[int32]ActorEntry)
+	r.nextSequence = 0
 	r.mu.Unlock()
 }
