@@ -377,5 +377,12 @@ func TestActorRegistryTracksSourceMappedCombatActions(t *testing.T) {
 		if got.ActionIdent != action || got.ActionRevision != uint64(i+2) {
 			t.Fatalf("action %d state = %+v, want ident %d revision %d", i, got, action, i+2)
 		}
+		if action == wire.SMLongHit {
+			if !got.HitEffectEnabled || got.HitEffectNumber != 2 || got.MagLight != 2 {
+				t.Fatalf("SM_LONGHIT effect state = %+v, want enabled effect 2 / MagLight 2", got)
+			}
+		} else if got.HitEffectEnabled || got.HitEffectNumber != 0 || got.MagLight != 0 {
+			t.Fatalf("non-thrust action %d retained thrust effect state: %+v", action, got)
+		}
 	}
 }
