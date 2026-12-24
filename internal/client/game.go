@@ -664,6 +664,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
 			}
+			// PlayScn draws the local player once in its map-row pass and
+			// again in the final self/focus overlay pass.
+			if drawActor != nil {
+				drawActor()
+			}
 			if actorDrawError != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+actorDrawError.Error())
 			} else if actorErr != "" {
