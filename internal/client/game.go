@@ -1286,7 +1286,9 @@ func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 				g.mu.Lock()
 				if g.worldResourceRoot == root && g.worldLoadingKey == key {
 					g.worldLoadingKey = ""
-					g.worldLoadedKey = key
+					// A failed load must remain retryable for the same map and
+					// position; only successful preparation may mark the key loaded.
+					g.worldLoadedKey = ""
 					g.worldEntry = entry
 					g.worldMap = nil
 					g.worldMapError = err.Error()
@@ -1305,6 +1307,9 @@ func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 			g.worldLoadingKey = ""
 			g.worldLoadedKey = key
 			if err != nil {
+				// Do not cache a failed viewport preparation as loaded. The
+				// next update may retry after resource files become available.
+				g.worldLoadedKey = ""
 				if g.worldMap == nil {
 					g.worldEntry = entry
 				}
