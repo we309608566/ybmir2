@@ -84,22 +84,24 @@ func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActor
 	if libraries.Hair != nil {
 		hairRef, hasHair := DelphiHairAssetFrame(appearance.Hair, appearance.Sex, appearance.Frame, libraries.Hair.Count)
 		if hasHair {
-			hair, _ = assets.Frame(gameassets.HumanActorHairLibrary, false, 0, hairRef.FrameIndex, libraries.Hair)
+			var hairErr error
+			hair, hairErr = assets.Frame(gameassets.HumanActorHairLibrary, false, 0, hairRef.FrameIndex, libraries.Hair)
+			if hairErr != nil {
+				return nil, fmt.Errorf("human actor hair: %w", hairErr)
+			}
 		}
 	}
 
-	var weapon *gameassets.HumanActorFrame
-	if appearance.Weapon >= 2 {
-		weaponRef := DelphiWeaponAssetFrame(appearance.Weapon, appearance.Sex, appearance.Frame)
-		var weaponErr error
-		weapon, weaponErr = assets.Frame(gameassets.HumanActorWeaponLibrary, weaponRef.DynamicLibrary, weaponRef.LibraryIndex, weaponRef.FrameIndex, libraries.Weapon)
-		if weaponErr != nil {
-			baseRef := DelphiWeaponAssetFrame(0, appearance.Sex, appearance.Frame)
-			weapon, weaponErr = assets.Frame(gameassets.HumanActorWeaponLibrary, false, 0, baseRef.FrameIndex, libraries.Weapon)
-		}
-		if weaponErr != nil {
-			return nil, fmt.Errorf("human actor weapon: %w", weaponErr)
-		}
+	// Actor.pas always requests a weapon frame and falls back to weapon 0
+	// when the selected weapon frame is absent, including feature values 0/1.
+	weaponRef := DelphiWeaponAssetFrame(appearance.Weapon, appearance.Sex, appearance.Frame)
+	weapon, weaponErr := assets.Frame(gameassets.HumanActorWeaponLibrary, weaponRef.DynamicLibrary, weaponRef.LibraryIndex, weaponRef.FrameIndex, libraries.Weapon)
+	if weaponErr != nil {
+		baseRef := DelphiWeaponAssetFrame(0, appearance.Sex, appearance.Frame)
+		weapon, weaponErr = assets.Frame(gameassets.HumanActorWeaponLibrary, false, 0, baseRef.FrameIndex, libraries.Weapon)
+	}
+	if weaponErr != nil {
+		return nil, fmt.Errorf("human actor weapon: %w", weaponErr)
 	}
 	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: weaponOrder, HideWeapon: appearance.HideWeapon}, nil
 }
