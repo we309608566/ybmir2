@@ -82,6 +82,9 @@ type Game struct {
 	humanActionElapsedSeconds float64
 	preparedHumanActionIdent uint16
 	preparedHumanActionFrame int
+	preparedHumanPlayerX int
+	preparedHumanPlayerY int
+	preparedHumanDirection uint8
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -395,6 +398,9 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 					g.preparedHumanActor = prepared
 					g.preparedHumanActionIdent = actionIdent
 					g.preparedHumanActionFrame = currentFrame
+					g.preparedHumanPlayerX = player.X
+					g.preparedHumanPlayerY = player.Y
+					g.preparedHumanDirection = player.Direction
 					g.humanActorLoadedKey = key
 					g.humanActorFailedKey = ""
 					g.humanActorError = ""
@@ -614,17 +620,18 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			g.mu.RLock()
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
+			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
 			g.mu.RUnlock()
 			if actor != nil && actorRenderer != nil && controller != nil {
 				player := controller.PlayerEntry()
-				actorTileX, actorTileY := player.X, player.Y
+				actorTileX, actorTileY := actorPlayerX, actorPlayerY
 				shiftX, shiftY := 0, 0
 				if step, reverse, moving := DelphiHumanMovementStep(actionIdent); moving {
-					direction := int(player.Direction)
+					direction := int(actorDirection)
 					if reverse {
 						direction = (direction + 4) & 7
 					}
-					if offset, ok := DelphiHumanMovementShift(player.X, player.Y, direction, step, actionFrame, 6); ok {
+					if offset, ok := DelphiHumanMovementShift(actorPlayerX, actorPlayerY, direction, step, actionFrame, 6); ok {
 						actorTileX, actorTileY = offset.TileX, offset.TileY
 						shiftX, shiftY = offset.ShiftX, offset.ShiftY
 					}
