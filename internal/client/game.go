@@ -80,6 +80,8 @@ type Game struct {
 	humanActionFrame int
 	humanActionLastUpdate time.Time
 	humanActionElapsedSeconds float64
+	preparedHumanActionIdent uint16
+	preparedHumanActionFrame int
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -260,6 +262,8 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		g.humanActionFrame = 0
 		g.humanActionElapsedSeconds = 0
 		g.humanActionLastUpdate = time.Time{}
+		g.preparedHumanActionIdent = 0
+		g.preparedHumanActionFrame = 0
 		g.mu.Unlock()
 		return
 	}
@@ -389,6 +393,8 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 					g.humanActorError = err.Error()
 				} else {
 					g.preparedHumanActor = prepared
+					g.preparedHumanActionIdent = actionIdent
+					g.preparedHumanActionFrame = currentFrame
 					g.humanActorLoadedKey = key
 					g.humanActorFailedKey = ""
 					g.humanActorError = ""
@@ -607,7 +613,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			}
 			g.mu.RLock()
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
-			actionIdent, actionFrame := g.humanActionIdent, g.humanActionFrame
+			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
 			g.mu.RUnlock()
 			if actor != nil && actorRenderer != nil && controller != nil {
 				player := controller.PlayerEntry()
