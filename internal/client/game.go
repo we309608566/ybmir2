@@ -776,6 +776,165 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 	}
 }
 
+
+type remoteNpcPrepareJob struct {
+	recogID int32
+	state *remoteNpcActorVisual
+	key string
+	assets *gameassets.NpcActorAssets
+	frame int
+}
+
+func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
+	if controller == nil {
+		return
+	}
+	playerID := controller.PlayerEntry().RecogID
+	now := time.Now()
+	g.mu.Lock()
+	entries := controller.ActorEntriesInto(g.remoteHumanActorEntries[:0])
+	g.remoteHumanActorEntries = entries
+	hasSupportedNPC := false
+	for _, entry := range entries {
+		if entry.RecogID != 0 && entry.RecogID != playerID {
+			if _, ok := DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0); ok {
+				hasSupportedNPC = true
+				break
+			}
+		}
+	}
+	if !hasSupportedNPC {
+		clear(g.remoteNpcActors)
+		g.mu.Unlock()
+		return
+	}
+	root := g.npcActorResourceRoot
+	if root == "" {
+		g.mu.Unlock()
+		return
+	}
+	if g.npcActorAssets == nil {
+		if g.npcActorLoadingKey != "" || (g.npcActorInitAttemptedRoot == root && g.npcActorError != "") {
+			g.mu.Unlock()
+			return
+		}
+		g.npcActorLoadingKey = root
+		g.mu.Unlock()
+		go func() {
+			assets, err := gameassets.NewNpcActorAssets(root)
+			if err == nil {
+				err = assets.Load()
+			}
+			if err != nil && assets != nil {
+				assets.Close()
+			}
+			g.mu.Lock()
+			if g.npcActorResourceRoot == root && g.npcActorLoadingKey == root {
+				g.npcActorLoadingKey = ""
+				g.npcActorInitAttemptedRoot = root
+				if err != nil {
+					g.npcActorError = err.Error()
+				} else {
+					g.npcActorAssets = assets
+					g.npcActorError = ""
+				}
+				g.mu.Unlock()
+				return
+			}
+			g.mu.Unlock()
+			if assets != nil {
+				assets.Close()
+			}
+		}()
+		return
+	}
+	if g.remoteNpcActors == nil {
+		g.remoteNpcActors = make(map[int32]*remoteNpcActorVisual)
+	}
+	if g.remoteNpcPresent == nil {
+		g.remoteNpcPresent = make(map[int32]struct{}, len(entries))
+	}
+	present := g.remoteNpcPresent
+	clear(present)
+	g.remoteNpcPrepareJobs = g.remoteNpcPrepareJobs[:0]
+	for _, entry := range entries {
+		if entry.RecogID == 0 || entry.RecogID == playerID {
+			continue
+		}
+		frame, supported := DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0)
+		if !supported {
+			continue
+		}
+		present[entry.RecogID] = struct{}{}
+		state := g.remoteNpcActors[entry.RecogID]
+		if state == nil {
+			state = &remoteNpcActorVisual{}
+			g.remoteNpcActors[entry.RecogID] = state
+		}
+		state.entry = entry
+		if state.actionRevision != entry.ActionRevision {
+			state.actionRevision = entry.ActionRevision
+			state.defaultFrame = 0
+			state.elapsedSeconds = 0
+			state.lastUpdate = now
+		} else if state.lastUpdate.IsZero() {
+			state.lastUpdate = now
+		} else {
+			state.elapsedSeconds += now.Sub(state.lastUpdate).Seconds()
+			state.lastUpdate = now
+			steps := int(state.elapsedSeconds / 0.5)
+			if steps > 0 {
+				state.defaultFrame = (state.defaultFrame + steps) % 4
+				state.elapsedSeconds -= float64(steps) * 0.5
+			}
+		}
+		frame, supported = DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), state.defaultFrame)
+		if !supported {
+			continue
+		}
+		key := fmt.Sprintf("%d/%d/%d/%d", entry.RecogID, entry.Appearance, entry.ActionRevision, frame)
+		state.desiredKey = key
+		if state.loadedKey == key || state.failedKey == key || state.loadingKey == key {
+			continue
+		}
+		state.loadingKey = key
+		g.remoteNpcPrepareJobs = append(g.remoteNpcPrepareJobs, remoteNpcPrepareJob{
+			recogID: entry.RecogID, state: state, key: key, assets: g.npcActorAssets, frame: frame,
+		})
+	}
+	for recogID := range g.remoteNpcActors {
+		if _, ok := present[recogID]; !ok {
+			delete(g.remoteNpcActors, recogID)
+		}
+	}
+	jobs := g.remoteNpcPrepareJobs
+	g.mu.Unlock()
+
+	for _, job := range jobs {
+		job := job
+		go func() {
+			prepared, err := PrepareNpcActorFromAssets(job.assets, job.frame)
+			g.mu.Lock()
+			state := g.remoteNpcActors[job.recogID]
+			if state == job.state && state.loadingKey == job.key {
+				state.loadingKey = ""
+				if state.desiredKey == job.key {
+					if err != nil {
+						state.failedKey = job.key
+						g.npcActorError = err.Error()
+					} else {
+						state.prepared = prepared
+						state.loadedKey = job.key
+						state.failedKey = ""
+						g.npcActorError = ""
+					}
+				}
+			}
+			g.mu.Unlock()
+		}()
+	}
+}
+
 func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 	if controller == nil {
 		return
