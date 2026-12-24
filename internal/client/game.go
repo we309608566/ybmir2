@@ -232,6 +232,11 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 	}
 	player := controller.PlayerEntry()
 	if player.RecogID == 0 {
+		g.mu.Lock()
+		g.preparedHumanActor = nil
+		g.humanActorDesiredKey = ""
+		g.humanActorLoadedKey = ""
+		g.mu.Unlock()
 		return
 	}
 	now := time.Now()
@@ -487,10 +492,10 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			g.mu.RLock()
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
 			g.mu.RUnlock()
-			if actor != nil && actorRenderer != nil {
-				// PlayScn.DrawChr derives the player origin from AAX=16,
-				// UNITX=48, UNITY=32 and the SWH800 viewport: (366,192).
-				if err := actorRenderer.DrawHumanActor(screen, actor, 366, 192, 0, 0); err != nil {
+			if actor != nil && actorRenderer != nil && controller != nil {
+				player := controller.PlayerEntry()
+				actorX, actorY := DelphiHumanActorScreenOrigin(player.X, player.Y, view)
+				if err := actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, 0, 0); err != nil {
 					ebitenutil.DebugPrint(screen,"YBMir2 - "+err.Error())
 				}
 			} else if actorErr != "" {
