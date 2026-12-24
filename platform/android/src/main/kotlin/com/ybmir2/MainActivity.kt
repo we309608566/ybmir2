@@ -62,6 +62,39 @@ class MainActivity : Activity() {
     }
     @Volatile private var startupStarted = false
     @Volatile private var serverStarted = false
+    @Volatile private var reconnectInProgress = false
+    private val reconnectHandler = Handler(Looper.getMainLooper())
+    private val reconnectPoll = object : Runnable {
+        override fun run() {
+            if (!serverStarted || isFinishing || gameView == null) return
+            if (!reconnectInProgress) {
+                val disconnected = try {
+                    JSONObject(Mobile.clientSnapshot()).optString("state") == "disconnected"
+                } catch (_: Exception) {
+                    false
+                }
+                if (disconnected) {
+                    reconnectInProgress = true
+                    Thread {
+                        val error = try {
+                            Mobile.connectLocalClient()
+                        } catch (e: Exception) {
+                            e.message ?: "unknown reconnect error"
+                        }
+                        runOnUiThread {
+                            reconnectInProgress = false
+                            if (error.isNotEmpty()) {
+                                android.util.Log.w("YBMir2", "Local client reconnect failed: $error")
+                            } else {
+                                android.util.Log.i("YBMir2", "Local client transport reconnected; login is required again")
+                            }
+                        }
+                    }.start()
+                }
+            }
+            reconnectHandler.postDelayed(this, 2500L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,7 +106,10 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         gameView?.resumeGame()
-        if (gameView != null) startHostActionPolling()
+        if (gameView != null) {
+            startHostActionPolling()
+            startReconnectMonitoring()
+        }
         if (::status.isInitialized && hasAllFilesAccess() && !startupStarted && !serverStarted) {
             checkResourceDirectories()
         }
@@ -81,12 +117,14 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         hostActionHandler.removeCallbacks(hostActionPoll)
+        reconnectHandler.removeCallbacks(reconnectPoll)
         gameView?.suspendGame()
         super.onPause()
     }
 
     override fun onDestroy() {
         hostActionHandler.removeCallbacks(hostActionPoll)
+        reconnectHandler.removeCallbacks(reconnectPoll)
         if (serverStarted) {
             serverStarted = false
             Thread {
@@ -198,6 +236,7 @@ class MainActivity : Activity() {
                         // Startup can finish after Activity.onResume; explicitly foreground this view.
                         view.resumeGame()
                         startHostActionPolling()
+                        startReconnectMonitoring()
                     } catch (e: Exception) {
                         gameView = null
                         showStatus("Ebitengine 游戏视图初始化失败\n${e.message}")
@@ -287,6 +326,11 @@ class MainActivity : Activity() {
                 imm.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
             }
         }
+    }
+
+    private fun startReconnectMonitoring() {
+        reconnectHandler.removeCallbacks(reconnectPoll)
+        reconnectHandler.postDelayed(reconnectPoll, 2500L)
     }
 
     private fun startHostActionPolling() {
