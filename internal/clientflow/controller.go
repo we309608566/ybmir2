@@ -87,6 +87,7 @@ type Transport interface {
 	SendRunLogin(account, character string, certification int32, clientVersion, runLoginCode int) error
 	SendMove(ident uint16, x, y int, direction uint16) error
 	SendHit(ident uint16, x, y int, direction uint16) error
+	SendSkillSpell(skillID uint16, direction uint16) error
 	Events() <-chan clientnet.Event
 	Errors() <-chan error
 	Done() <-chan struct{}
@@ -366,6 +367,16 @@ func (c *Controller) Attack(ident uint16) error {
 	c.movementPending = true
 	c.movementPendingSince = time.Now()
 	return nil
+}
+
+// ToggleThrustingSkill requests Delphi SKILL_ERGUM (12) through CM_SPELL.
+// The server owns the learned-skill check and confirms state with +LNG/+ULNG.
+func (c *Controller) ToggleThrustingSkill() error {
+	c.mu.Lock(); defer c.mu.Unlock()
+	if c.state != StateInGame { return fmt.Errorf("clientflow: skill toggle is not valid in state %s", c.state) }
+	if c.playerEntry.RecogID == 0 { return errors.New("clientflow: player actor is not initialized") }
+	if c.playerEntry.Direction > 7 { return fmt.Errorf("clientflow: invalid player direction %d", c.playerEntry.Direction) }
+	return c.transport.SendSkillSpell(12, uint16(c.playerEntry.Direction))
 }
 
 func (c *Controller) LastError() error { c.mu.Lock(); defer c.mu.Unlock(); return c.lastError }
