@@ -125,6 +125,7 @@ type PlayerEntry struct {
 	Tag1 int32
 	Tag2 int32
 	AllowGroup bool
+	ActionIdent uint16
 }
 
 type Controller struct {
@@ -624,6 +625,36 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 			Tag1: tag1,
 			Tag2: int32(binary.LittleEndian.Uint32(body[12:16])),
 			AllowGroup: uint8(tag1) == 1,
+		}
+
+	case wire.SMFeatureChanged:
+		if c.state != StateInGame || c.playerEntry.RecogID == 0 || msg.Recog != c.playerEntry.RecogID {
+			return nil
+		}
+		// ClMain.pas reconstructs the 32-bit feature from Param/Tag and
+		// the extended status from Series. Keep the byte fields in sync.
+		feature := int32(uint32(msg.Param) | uint32(msg.Tag)<<16)
+		c.playerEntry.Feature = feature
+		c.playerEntry.Race = uint8(feature)
+		c.playerEntry.Weapon = uint8(uint32(feature) >> 8)
+		c.playerEntry.Hair = uint8(uint32(feature) >> 16)
+		c.playerEntry.Dress = uint8(uint32(feature) >> 24)
+		c.playerEntry.Status = int32(msg.Series)
+
+	case wire.SMTurn, wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep,
+		wire.SMRush, wire.SMRushKung, wire.SMHit, wire.SMHeavyHit, wire.SMBigHit,
+		wire.SMSpell, wire.SMPowerHit, wire.SMLongHit, wire.SMWideHit, wire.SMFireHit,
+		wire.SMCrsHit, wire.SMTwinHit, wire.SMStruck, wire.SMDeath, wire.SMNowDeath,
+		wire.SMSkeleton, wire.SMAlive, wire.SMDigUp:
+		if c.state != StateInGame || c.playerEntry.RecogID == 0 || msg.Recog != c.playerEntry.RecogID {
+			return nil
+		}
+		c.playerEntry.X, c.playerEntry.Y = int(msg.Param), int(msg.Tag)
+		c.playerEntry.Direction = uint8(msg.Series & 0xff)
+		c.playerEntry.Light = uint8(msg.Series >> 8)
+		c.playerEntry.ActionIdent = msg.Ident
+		if msg.Ident == wire.SMAlive {
+			c.playerEntry.ActionIdent = 0
 		}
 
 	case wire.SMNewMap:
