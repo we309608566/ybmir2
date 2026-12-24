@@ -193,3 +193,31 @@ func TestSendCreateAccountUsesTwoDelphiShortStringRecords(t *testing.T) {
 		t.Fatal("TUserEntryAdd bytes do not match Delphi short-string layout")
 	}
 }
+
+
+func TestReceiveDelphiShortControlFrames(t *testing.T) {
+	serverConn, clientConn := net.Pipe()
+	defer serverConn.Close()
+	client := New(clientConn)
+	defer client.Close()
+
+	writeDone := make(chan error, 1)
+	go func() {
+		_, err := serverConn.Write([]byte(wire.FormatServerFrame("+GOOD/")))
+		writeDone <- err
+	}()
+	select {
+	case event := <-client.Events():
+		if event.Control != "+GOOD/" {
+			t.Fatalf("control frame = %q, want %q", event.Control, "+GOOD/")
+		}
+		if event.Message.Ident != 0 || event.Body != "" {
+			t.Fatalf("short control frame was decoded as a standard message: %+v", event)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for Delphi short control frame")
+	}
+	if err := <-writeDone; err != nil {
+		t.Fatal(err)
+	}
+}
