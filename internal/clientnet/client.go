@@ -204,6 +204,13 @@ func (c *Client) SendSelectCharacter(account, character string) error {
 	return c.SendEncoded(msg, wire.EncodeString(account+"/"+character))
 }
 
+// SendLoginNoticeOK acknowledges the modal notice shown by SM_SENDNOTICE.
+// Delphi ClMain.pas sends CM_LOGINNOTICEOK with CLIENTTYPE=RMCLIENT (99).
+func (c *Client) SendLoginNoticeOK() error {
+	msg := wire.MakeDefaultMsg(wire.CMLoginNoticeOK, 0, 0, 0, 99)
+	return c.SendEncoded(msg, "")
+}
+
 // SendDeleteCharacter sends CM_DELCHR with the character name.
 func (c *Client) SendDeleteCharacter(character string) error {
 	msg := wire.MakeDefaultMsg(wire.CMDelChr, 0, 0, 0, 0)
