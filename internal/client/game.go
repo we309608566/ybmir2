@@ -687,14 +687,13 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 		}
 		state.entry = entry
 		actionIdent := entry.ActionIdent
-		if actionIdent == 0 {
-			actionIdent = 10
+		if actionIdent == 0 || actionIdent == wire.SMAlive {
+			actionIdent = wire.SMTurn
 		}
 		action, intervalMS, supported := DelphiHumanActionForActorState(actionIdent, entry.RushRight)
 		if !supported {
-			actionIdent = 10
-			action = DelphiHumanActionStand
-			intervalMS = 200
+			state.desiredKey = ""
+			continue
 		}
 		if state.actionRevision != entry.ActionRevision || state.actionIdent != actionIdent {
 			state.actionRevision = entry.ActionRevision
