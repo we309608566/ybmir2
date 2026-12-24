@@ -81,6 +81,7 @@ const (
 	SMHorseRun     = upstream.SMHorseRun
 	SMFeatureChanged = upstream.SMFeatureChanged
 	SMCharStatusChanged = upstream.SMCharStatusChanged
+	SMChangeFace = upstream.SMChangeFace
 )
 
 func MakeDefaultMsg(ident uint16, recog int32, param, tag, series uint16) DefaultMessage {
