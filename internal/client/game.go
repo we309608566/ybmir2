@@ -131,17 +131,22 @@ func (g *Game) AttachController(controller *clientflow.Controller) {
 func (g *Game) AttachWorldMapResourceRoot(root string) {
 	g.mu.Lock()
 	g.worldResourceRoot = root
+	var oldHumanAssets *gameassets.HumanActorAssets
 	if g.humanActorResourceRoot != root {
 		g.humanActorResourceRoot = root
 		g.humanActorInitAttemptedRoot = ""
 		g.humanActorLoadingKey = ""
 		g.humanActorDesiredKey = ""
+		oldHumanAssets = g.humanActorAssets
 		g.humanActorAssets = nil
 		g.preparedHumanActor = nil
 		g.humanActorLoadedKey = ""
 		g.humanActorError = ""
 	}
 	g.mu.Unlock()
+	if oldHumanAssets != nil {
+		oldHumanAssets.Close()
+	}
 }
 
 // AttachLoginSceneAssets stores decoded Delphi UI frames for the scene renderer.
