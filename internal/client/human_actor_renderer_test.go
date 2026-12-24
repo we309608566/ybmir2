@@ -70,7 +70,7 @@ func TestDrawHumanActorIndexedUsesDelphiLayerOrder(t *testing.T) {
 	palette[5] = color.RGBA{R: 50, G: 50, A: 255}
 	newFrame := func(index byte) *gameassets.HumanActorFrame {
 		return &gameassets.HumanActorFrame{
-			Image: &wil.Image{Width: 1, Height: 1, Indices: []byte{index}},
+			Image: &wil.Image{Width: 4, Height: 1, Indices: []byte{index, index, index, index}},
 			Palette: palette,
 		}
 	}
