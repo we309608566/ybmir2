@@ -39,29 +39,6 @@ func indexedAntiBlendOverlay(surface *gameassets.IndexedSurface, source *gameass
 	return out
 }
 
-func drawIndexedAntiBlendOverlay(screen *ebiten.Image, surface *gameassets.IndexedSurface, source *gameassets.SceneFrame, x, y int) bool {
-	if screen == nil || surface == nil || source == nil ||
-		surface.Width <= 0 || surface.Height <= 0 ||
-		surface.Width > int(^uint(0)>>1)/surface.Height ||
-		len(surface.Pixels) != surface.Width*surface.Height ||
-		source.Width <= 0 || source.Height <= 0 ||
-		source.Width > int(^uint(0)>>1)/source.Height ||
-		len(source.Indices) != source.Width*source.Height ||
-		!surface.DrawAntiBlendFrame(source, x, y) {
-		return false
-	}
-	overlay := indexedAntiBlendOverlay(surface, source, x, y)
-	if overlay == nil {
-		return false
-	}
-	texture := ebiten.NewImageFromImage(overlay)
-	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Translate(float64(x), float64(y))
-	screen.DrawImage(texture, op)
-	return true
-}
-
-
 // indexedOverlayBuffer reuses one CPU pixel buffer and one GPU image for
 // changing indexed blend results. It grows only when a larger source frame is
 // encountered, avoiding per-frame texture allocation in the world renderer.
