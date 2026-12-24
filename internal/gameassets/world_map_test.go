@@ -81,3 +81,47 @@ func TestFrontImageIndexAppliesOnlyOpenedDoorOffset(t *testing.T) {
 		})
 	}
 }
+
+func TestWorldMapCanMoveHonorsTerrainAndDoorFlags(t *testing.T) {
+	root := t.TempDir()
+	mapDir, dataDir := filepath.Join(root, "map"), filepath.Join(root, "data")
+	if err := os.Mkdir(mapDir, 0o755); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(dataDir, 0o755); err != nil { t.Fatal(err) }
+
+	// Each raw map cell is 12 bytes: BkImg, MidImg, FrImg, DoorIndex,
+	// DoorOffset, animation metadata. The collision flag is bit 15 of
+	// BkImg/FrImg; a door uses bit 7 in DoorIndex and DoorOffset.
+	cells := make([]byte, 12*5)
+	// Cell 1: blocked by BkImg bit 15.
+	binary.LittleEndian.PutUint16(cells[12:14], 0x8000)
+	// Cell 2: blocked by FrImg bit 15.
+	binary.LittleEndian.PutUint16(cells[24+4:24+6], 0x8000)
+	// Cell 3: closed door group 1.
+	cells[36+6] = 0x81
+	// Cell 4: same door group, open.
+	cells[48+6] = 0x81
+	cells[48+7] = 0x80
+	writeTestWorldMap(t, filepath.Join(mapDir, "Collision.map"), 5, 1, cells)
+
+	world, err := LoadWorldMap(root, "Collision")
+	if err != nil { t.Fatal(err) }
+	defer world.Close()
+
+	for _, tc := range []struct {
+		x int
+		want bool
+	}{
+		{0, true},
+		{1, false},
+		{2, false},
+		{3, false},
+		{4, true},
+	} {
+		if got := world.CanMove(tc.x, 0); got != tc.want {
+			t.Errorf("CanMove(%d,0) = %v, want %v", tc.x, got, tc.want)
+		}
+	}
+	if world.CanMove(-1, 0) || world.CanMove(5, 0) {
+		t.Error("out-of-range cells must not be walkable")
+	}
+}
