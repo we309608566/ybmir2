@@ -50,6 +50,23 @@ type characterVisualState struct {
 	lastDark time.Time
 }
 
+type remoteMonsterActorVisual struct {
+	entry clientflow.ActorEntry
+	prepared *PreparedHumanActor
+	desiredKey string
+	loadedKey string
+	loadingKey string
+	failedKey string
+	actionRevision uint64
+	actionFrame int
+	actionComplete bool
+	actionElapsedSeconds float64
+	actionLastUpdate time.Time
+	defaultFrame int
+	elapsedSeconds float64
+	lastUpdate time.Time
+}
+
 type remoteNpcActorVisual struct {
 	entry clientflow.ActorEntry
 	prepared *PreparedHumanActor
@@ -128,6 +145,15 @@ type Game struct {
 	preparedHumanPlayerX int
 	preparedHumanPlayerY int
 	preparedHumanDirection uint8
+	monsterActorAssets *gameassets.MonsterActorAssets
+	monsterActorResourceRoot string
+	monsterActorLoadingKey string
+	monsterActorInitAttemptedRoot string
+	monsterActorError string
+	remoteMonsterActors map[int32]*remoteMonsterActorVisual
+	remoteMonsterPresent map[int32]struct{}
+	remoteMonsterPrepareJobs []remoteMonsterPrepareJob
+	remoteMonsterActorSnapshot []remoteMonsterActorVisual
 	npcActorAssets *gameassets.NpcActorAssets
 	npcActorResourceRoot string
 	npcActorLoadingKey string
@@ -299,6 +325,19 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.remoteNpcPrepareJobs = nil
 		g.remoteNpcActorSnapshot = nil
 	}
+	var oldMonsterAssets *gameassets.MonsterActorAssets
+	if g.monsterActorResourceRoot != root {
+		g.monsterActorResourceRoot = root
+		g.monsterActorLoadingKey = ""
+		g.monsterActorInitAttemptedRoot = ""
+		oldMonsterAssets = g.monsterActorAssets
+		g.monsterActorAssets = nil
+		g.monsterActorError = ""
+		g.remoteMonsterActors = nil
+		g.remoteMonsterPresent = nil
+		g.remoteMonsterPrepareJobs = nil
+		g.remoteMonsterActorSnapshot = nil
+	}
 	g.mu.Unlock()
 	if oldWorld != nil {
 		oldWorld.Close()
@@ -308,6 +347,9 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 	}
 	if oldNpcAssets != nil {
 		oldNpcAssets.Close()
+	}
+	if oldMonsterAssets != nil {
+		oldMonsterAssets.Close()
 	}
 }
 
@@ -393,6 +435,7 @@ func (g *Game) Update() error {
 		g.updateHumanActor(controller)
 		g.updateRemoteHumanActors(controller)
 		g.updateRemoteNpcActors(controller)
+		g.updateRemoteMonsterActors(controller)
 		g.updateMovementAnimationGate(controller)
 		g.updateGameJoystick(controller)
 	} else {
@@ -984,6 +1027,197 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 	}
 }
 
+
+type remoteMonsterPrepareJob struct {
+	recogID int32
+	state *remoteMonsterActorVisual
+	key string
+	assets *gameassets.MonsterActorAssets
+	frame int
+}
+
+func (g *Game) updateRemoteMonsterActors(controller *clientflow.Controller) {
+	if controller == nil {
+		return
+	}
+	playerID := controller.PlayerEntry().RecogID
+	now := time.Now()
+	g.mu.Lock()
+	entries := controller.ActorEntriesInto(g.remoteHumanActorEntries[:0])
+	g.remoteHumanActorEntries = entries
+	hasSupportedMonster := false
+	for _, entry := range entries {
+		if entry.RecogID != 0 && entry.RecogID != playerID &&
+			(entry.ActionIdent == 0 || entry.ActionIdent == wire.SMTurn || entry.ActionIdent == wire.SMAlive) {
+			if _, ok := DelphiMonsterStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0); ok {
+				hasSupportedMonster = true
+				break
+			}
+		}
+	}
+	if !hasSupportedMonster {
+		clear(g.remoteMonsterActors)
+		g.monsterActorError = ""
+		g.mu.Unlock()
+		return
+	}
+	root := g.monsterActorResourceRoot
+	if root == "" {
+		g.mu.Unlock()
+		return
+	}
+	if g.monsterActorAssets == nil {
+		if g.monsterActorLoadingKey != "" || (g.monsterActorInitAttemptedRoot == root && g.monsterActorError != "") {
+			g.mu.Unlock()
+			return
+		}
+		g.monsterActorLoadingKey = root
+		g.mu.Unlock()
+		go func() {
+			assets, err := gameassets.NewMonsterActorAssets(root)
+			if err == nil {
+				err = assets.Load()
+			}
+			if err != nil && assets != nil {
+				assets.Close()
+			}
+			g.mu.Lock()
+			if g.monsterActorResourceRoot == root && g.monsterActorLoadingKey == root {
+				g.monsterActorLoadingKey = ""
+				g.monsterActorInitAttemptedRoot = root
+				if err != nil {
+					g.monsterActorError = err.Error()
+				} else {
+					g.monsterActorAssets = assets
+					g.monsterActorError = ""
+				}
+				g.mu.Unlock()
+				return
+			}
+			g.mu.Unlock()
+			if assets != nil {
+				assets.Close()
+			}
+		}()
+		return
+	}
+	if g.remoteMonsterActors == nil {
+		g.remoteMonsterActors = make(map[int32]*remoteMonsterActorVisual)
+	}
+	if g.remoteMonsterPresent == nil {
+		g.remoteMonsterPresent = make(map[int32]struct{}, len(entries))
+	}
+	present := g.remoteMonsterPresent
+	clear(present)
+	g.remoteMonsterPrepareJobs = g.remoteMonsterPrepareJobs[:0]
+	for _, entry := range entries {
+		if entry.RecogID == 0 || entry.RecogID == playerID {
+			continue
+		}
+		if entry.ActionIdent != 0 && entry.ActionIdent != wire.SMTurn && entry.ActionIdent != wire.SMAlive {
+			continue
+		}
+		frame, supported := DelphiMonsterStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0)
+		if !supported {
+			continue
+		}
+		present[entry.RecogID] = struct{}{}
+		state := g.remoteMonsterActors[entry.RecogID]
+		if state == nil {
+			state = &remoteMonsterActorVisual{}
+			g.remoteMonsterActors[entry.RecogID] = state
+		}
+		state.entry = entry
+		if state.actionRevision != entry.ActionRevision {
+			state.actionRevision = entry.ActionRevision
+			state.actionFrame = 0
+			state.actionComplete = false
+			state.actionElapsedSeconds = 0
+			state.actionLastUpdate = now
+			state.defaultFrame = 0
+			state.elapsedSeconds = 0
+			state.lastUpdate = time.Time{}
+		} else if state.actionLastUpdate.IsZero() {
+			state.actionLastUpdate = now
+		} else {
+			state.actionElapsedSeconds += now.Sub(state.actionLastUpdate).Seconds()
+			state.actionLastUpdate = now
+			steps := int(state.actionElapsedSeconds / 0.2)
+			if steps > 0 {
+				if !state.actionComplete {
+					nextFrame := state.actionFrame + steps
+					if nextFrame > 3 {
+						state.actionFrame = 3
+						state.actionComplete = true
+					} else {
+						state.actionFrame = nextFrame
+					}
+				}
+				state.actionElapsedSeconds -= float64(steps) * 0.2
+			}
+		}
+		frameIndex := state.actionFrame
+		if state.actionComplete {
+			if state.lastUpdate.IsZero() {
+				state.lastUpdate = now
+			} else {
+				state.elapsedSeconds += now.Sub(state.lastUpdate).Seconds()
+				state.lastUpdate = now
+				steps := int(state.elapsedSeconds / 0.5)
+				if steps > 0 {
+					state.defaultFrame = (state.defaultFrame + steps) % 4
+					state.elapsedSeconds -= float64(steps) * 0.5
+				}
+			}
+			frameIndex = state.defaultFrame
+		}
+		frame, supported = DelphiMonsterStandFrame(entry.Race, entry.Appearance, int(entry.Direction), frameIndex)
+		if !supported {
+			continue
+		}
+		key := fmt.Sprintf("%d/%d/%d/%d", entry.RecogID, entry.Appearance, entry.ActionRevision, frame)
+		state.desiredKey = key
+		if state.loadedKey == key || state.failedKey == key || state.loadingKey == key {
+			continue
+		}
+		state.loadingKey = key
+		g.remoteMonsterPrepareJobs = append(g.remoteMonsterPrepareJobs, remoteMonsterPrepareJob{
+			recogID: entry.RecogID, state: state, key: key, assets: g.monsterActorAssets, frame: frame,
+		})
+	}
+	for recogID := range g.remoteMonsterActors {
+		if _, ok := present[recogID]; !ok {
+			delete(g.remoteMonsterActors, recogID)
+		}
+	}
+	jobs := g.remoteMonsterPrepareJobs
+	g.mu.Unlock()
+
+	for _, job := range jobs {
+		job := job
+		go func() {
+			prepared, err := PrepareMonsterActorFromAssets(job.assets, job.frame)
+			g.mu.Lock()
+			state := g.remoteMonsterActors[job.recogID]
+			if state == job.state && state.loadingKey == job.key {
+				state.loadingKey = ""
+				if state.desiredKey == job.key {
+					if err != nil {
+						state.failedKey = job.key
+						g.monsterActorError = err.Error()
+					} else {
+						state.prepared = prepared
+						state.loadedKey = job.key
+						state.failedKey = ""
+						g.monsterActorError = ""
+					}
+				}
+			}
+			g.mu.Unlock()
+		}()
+	}
+}
+
 func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 	if controller == nil {
 		return
@@ -1211,6 +1445,14 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				}
 			}
 			remoteNPCs := g.remoteNpcActorSnapshot
+			g.remoteMonsterActorSnapshot = g.remoteMonsterActorSnapshot[:0]
+			for _, remote := range g.remoteMonsterActors {
+				if remote != nil && remote.prepared != nil && remote.loadedKey == remote.desiredKey {
+					g.remoteMonsterActorSnapshot = append(g.remoteMonsterActorSnapshot, *remote)
+				}
+			}
+			remoteMonsters := g.remoteMonsterActorSnapshot
+			monsterErr := g.monsterActorError
 			g.mu.RUnlock()
 			actorTileX, actorTileY := actorPlayerX, actorPlayerY
 			shiftX, shiftY := 0, 0
@@ -1245,7 +1487,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			}
 			var actorDrawError error
 			actorDraws := g.worldActorDraws[:0]
-			if cap(actorDraws) < len(remoteActors)+len(remoteNPCs)+1 {
+			if cap(actorDraws) < len(remoteActors)+len(remoteNPCs)+len(remoteMonsters)+1 {
 				actorDraws = make([]WorldActorDraw, 0, len(remoteActors)+len(remoteNPCs)+1)
 			}
 			actorOrigin := func() (int, int) {
@@ -1328,6 +1570,27 @@ func (g *Game) Draw(screen *ebiten.Image) {
 					Draw: drawNPC, DrawIndexed: drawNPCIndexed,
 				})
 			}
+			for _, remoteMonster := range remoteMonsters {
+				entry := remoteMonster.entry
+				preparedMonster := remoteMonster.prepared
+				monsterX, monsterY := DelphiHumanActorScreenOrigin(entry.X, entry.Y, view)
+				drawMonster := func() {
+					if err := actorRenderer.DrawHumanActor(screen, preparedMonster, monsterX, monsterY, 0, 0); err != nil {
+						actorDrawError = err
+					}
+				}
+				drawMonsterIndexed := func() bool {
+					surface := g.worldMapRenderer.IndexedSurface()
+					if surface == nil {
+						return true
+					}
+					return actorRenderer.DrawHumanActorIndexed(surface, preparedMonster, monsterX, monsterY, 0, 0)
+				}
+				actorDraws = append(actorDraws, WorldActorDraw{
+					Row: entry.Y, Order: entry.Sequence,
+					Draw: drawMonster, DrawIndexed: drawMonsterIndexed,
+				})
+			}
 			SortWorldActorDraws(actorDraws)
 			g.worldActorDraws = actorDraws
 			if err := g.worldMapRenderer.DrawFrontLayersWithActors(screen, prepared, view, actorDraws, animationCount); err != nil {
@@ -1340,6 +1603,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				ebitenutil.DebugPrint(screen, "YBMir2 - human actor load failed: "+actorErr)
 			} else if npcErr != "" {
 				ebitenutil.DebugPrint(screen, "YBMir2 - NPC actor load failed: "+npcErr)
+			} else if monsterErr != "" {
+				ebitenutil.DebugPrint(screen, "YBMir2 - monster actor load failed: "+monsterErr)
 			}
 			return
 		}
