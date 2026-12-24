@@ -389,3 +389,27 @@ func TestDelphiHumanDefaultStandFrame(t *testing.T) {
 		t.Fatal("invalid direction must be rejected")
 	}
 }
+
+
+func TestDelphiHitEffectFrameMatchesPinnedMagicWilLayout(t *testing.T) {
+	for direction := 0; direction < 8; direction++ {
+		for frame := 0; frame < DelphiHumanActionHit.Frame; frame++ {
+			got, ok := DelphiHitEffectFrame(2, direction, frame)
+			want := 1410 + direction*10 + frame
+			if !ok || got != want {
+				t.Fatalf("assassin hit effect dir=%d frame=%d = (%d,%v), want (%d,true)", direction, frame, got, ok, want)
+			}
+		}
+	}
+	if got, ok := DelphiHitEffectFrame(1, 0, 0); !ok || got != 800 {
+		t.Fatalf("power hit effect base = (%d,%v), want (800,true)", got, ok)
+	}
+	if got, ok := DelphiHitEffectFrame(5, 7, 5); !ok || got != 3455 {
+		t.Fatalf("effect 5 final direction/frame = (%d,%v), want (3455,true)", got, ok)
+	}
+	for _, tc := range [][3]int{{0, 0, 0}, {6, 0, 0}, {2, -1, 0}, {2, 8, 0}, {2, 0, -1}, {2, 0, 6}} {
+		if _, ok := DelphiHitEffectFrame(tc[0], tc[1], tc[2]); ok {
+			t.Errorf("DelphiHitEffectFrame%v unexpectedly accepted invalid input", tc)
+		}
+	}
+}
