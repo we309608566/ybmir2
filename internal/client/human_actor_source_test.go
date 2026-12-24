@@ -193,3 +193,26 @@ func TestDelphiHumanActionForMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestDelphiHumanActionFrameForState(t *testing.T) {
+	cases := []struct {
+		ident uint16
+		direction, current, want int
+	}{
+		{0, 0, 2, 2},   // initial state resolves to standing
+		{10, 3, 1, 25}, // direction 3, stand frame 1
+		{11, 2, 4, 24}, // walk frame 4
+		{14, 1, 5, 211}, // hit frame 5
+		{31, 7, 2, 58}, // struck frame 2
+		{32, 4, 0, 567}, // death resolves to terminal frame
+	}
+	for _, tc := range cases {
+		got, _, ok := DelphiHumanActionFrameForState(tc.ident, tc.direction, tc.current)
+		if !ok || got != tc.want {
+			t.Errorf("state ident=%d dir=%d frame=%d = (%d,%v), want (%d,true)", tc.ident, tc.direction, tc.current, got, ok, tc.want)
+		}
+	}
+	if DelphiHumanActionLoops(10) != true || DelphiHumanActionLoops(11) != true || DelphiHumanActionLoops(14) || DelphiHumanActionLoops(31) {
+		t.Fatal("loop policy must repeat standing/walk and hold one-shot actions")
+	}
+}
