@@ -5,7 +5,7 @@
 1. 仓库不保存、不提交 `android/` 目录。该目录是构建时临时生成的 Android 平台工程，必须在仓库根目录的 `.gitignore` 中忽略。
 2. 构建顺序：
    - 删除旧的临时 `android/` 目录。
-   - 执行 `flutter create --platforms=android --project-name ybmir2 <项目根目录>`，临时生成 Android 平台文件。
+   - 在仓库根目录执行 `flutter create --platforms=android --project-name ybmir2 .`，临时生成 Android 平台文件。
    - 由 `scripts/build_android.sh` 自动修补 `android/app/src/main/AndroidManifest.xml`：声明 `MANAGE_EXTERNAL_STORAGE`、传统读写权限，并将 `MainActivity` 固定为横屏。
    - 执行 `flutter pub get`。
    - 执行 `flutter build apk --release`，并检查 APK 文件存在且非空。
