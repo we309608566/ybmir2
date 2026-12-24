@@ -82,6 +82,10 @@ func NewGame() *Game {
 		sceneText: newSceneTextRenderer(),
 		pressedTouches: make([]ebiten.TouchID, 0, 4),
 		releasedTouches: make([]ebiten.TouchID, 0, 4),
+		// Loopback MarfaGo always seeds this dedicated development account.
+		// This keeps client-flow testing independent of account registration.
+		account: "123456",
+		password: "123456",
 	}
 }
 
