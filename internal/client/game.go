@@ -288,6 +288,9 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 	if oldHumanAssets != nil {
 		oldHumanAssets.Close()
 	}
+	if oldNpcAssets != nil {
+		oldNpcAssets.Close()
+	}
 }
 
 // AttachLoginSceneAssets stores decoded Delphi UI frames for the scene renderer.
@@ -371,6 +374,7 @@ func (g *Game) Update() error {
 		g.updateWorldMap(controller)
 		g.updateHumanActor(controller)
 		g.updateRemoteHumanActors(controller)
+		g.updateRemoteNpcActors(controller)
 		g.updateMovementAnimationGate(controller)
 		g.updateGameJoystick(controller)
 	} else {
