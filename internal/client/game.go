@@ -946,7 +946,7 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 		if state.actionRevision != entry.ActionRevision {
 			state.actionRevision = entry.ActionRevision
 			state.actionFrame = 0
-			state.actionFrameShown = false
+			state.actionFrameShown = intervalMS == 0
 			state.actionComplete = false
 			state.actionElapsedSeconds = 0
 			state.actionLastUpdate = now
