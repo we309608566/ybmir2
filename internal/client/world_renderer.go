@@ -126,6 +126,7 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 type WorldMapRenderer struct {
 	world *gameassets.WorldMapAssets
 	textures map[worldTextureKey]*ebiten.Image
+	indexedScene *gameassets.IndexedSurface
 }
 
 func NewWorldMapRenderer() *WorldMapRenderer { return &WorldMapRenderer{textures:make(map[worldTextureKey]*ebiten.Image)} }
@@ -138,6 +139,7 @@ func (r *WorldMapRenderer) DrawBaseLayers(dst *ebiten.Image, prepared *PreparedW
 	if r.world!=prepared.World { r.Close(); r.world=prepared.World }
 	if r.textures==nil { r.textures=make(map[worldTextureKey]*ebiten.Image) }
 	data:=prepared.World.Data
+	r.resetIndexedScene(dst, prepared)
 	left,right:=worldMax(0,view.ClientLeft-2),worldMin(data.Width-1,view.ClientRight+1)
 	top,bottom:=worldMax(0,view.ClientTop-1),worldMin(data.Height-1,view.ClientBottom+1)
 	if left>right || top>bottom { return nil }
@@ -172,6 +174,12 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 	var options ebiten.DrawImageOptions
 	options.GeoM.Translate(float64(px),float64(py))
 	dst.DrawImage(texture,&options)
+	if r.indexedScene != nil {
+		indexedFrame := prepared.indexedFrames[key]
+		if indexedFrame == nil || !r.indexedScene.DrawFrame(indexedFrame, px, py) {
+			r.indexedScene = nil
+		}
+	}
 	return nil
 }
 
@@ -179,7 +187,7 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 // first, then larger objects in map-row order with the actor callback inserted
 // on its row. Animation follows PlayScn's 50ms m_nAniCount formula;
 // alpha-special GetObjsEx/DrawBlend handling remains pending.
-func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow, animationCount int, drawActor func()) error {
+func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow, animationCount int, drawActor func(), drawActorIndexed func() bool) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
 	if !sameWorldMapViewport(prepared.View,view) { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
 	if r.world!=prepared.World { r.Close(); r.world=prepared.World }
@@ -207,22 +215,49 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 			r.textures[key]=texture
 		}
 		px,py:=worldFrontObjectOrigin(x,y,meta.height,meta.hotX,meta.hotY,tileSized,cell.blend,view)
+		if cell.blend && !tileSized {
+			indexedFrame := prepared.indexedFrames[key]
+			if r.indexedScene != nil && indexedFrame != nil &&
+				drawIndexedAntiBlendOverlay(dst, r.indexedScene, indexedFrame, px, py) {
+				return nil
+			}
+			// The palette-index mirror is unavailable (for example, the
+			// frame uses a different palette). Keep the verified RGB equation
+			// as a fallback, but do not claim nearest-palette equivalence.
+			r.indexedScene = nil
+			options := ebiten.DrawImageOptions{Blend: delphiAntiBlend}
+			options.GeoM.Translate(float64(px),float64(py))
+			dst.DrawImage(texture,&options)
+			return nil
+		}
 		var options ebiten.DrawImageOptions
 		options.GeoM.Translate(float64(px),float64(py))
 		dst.DrawImage(texture,&options)
+		if r.indexedScene != nil {
+			indexedFrame := prepared.indexedFrames[key]
+			if indexedFrame == nil || !r.indexedScene.DrawFrame(indexedFrame, px, py) {
+				r.indexedScene = nil
+			}
+		}
 		return nil
 	}
 	// Delphi's first front pass only draws exactly one-cell-sized objects.
 	for y:=top;y<=bottom;y++ { for x:=left;x<=right;x++ {
 		if err:=drawCell(x,y,true);err!=nil{return err}
 	} }
+	drawActorPass := func() {
+		if drawActor != nil { drawActor() }
+		if r.indexedScene != nil && drawActorIndexed != nil && !drawActorIndexed() {
+			r.indexedScene = nil
+		}
+	}
 	actorDrawn:=false
-	if actorRow<top && drawActor!=nil { drawActor(); actorDrawn=true }
+	if actorRow<top && drawActor!=nil { drawActorPass(); actorDrawn=true }
 	for y:=top;y<=bottom;y++ {
 		for x:=left;x<=right;x++ { if err:=drawCell(x,y,false);err!=nil{return err} }
-		if y==actorRow && drawActor!=nil { drawActor(); actorDrawn=true }
+		if y==actorRow && drawActor!=nil { drawActorPass(); actorDrawn=true }
 	}
-	if !actorDrawn && drawActor!=nil { drawActor() }
+	if !actorDrawn && drawActor!=nil { drawActorPass() }
 	return nil
 }
 
@@ -249,11 +284,42 @@ func worldTileOrigin(cellX,cellY int,layer gameassets.WorldLayer,view WorldMapVi
 	return x,(cellY-view.ClientTop)*32+yBase-view.ShiftY
 }
 
+func (r *WorldMapRenderer) resetIndexedScene(dst *ebiten.Image, prepared *PreparedWorldMap) {
+	r.indexedScene = nil
+	if dst == nil || prepared == nil { return }
+	var paletteFrame *gameassets.SceneFrame
+	for _, library := range []string{"Tiles", "SmTiles"} {
+		for key, frame := range prepared.indexedFrames {
+			if key.library == library && frame != nil {
+				paletteFrame = frame
+				break
+			}
+		}
+		if paletteFrame != nil { break }
+	}
+	if paletteFrame == nil { return }
+	surface, ok := gameassets.NewIndexedSurface(dst.Bounds().Dx(), dst.Bounds().Dy(), paletteFrame.Palette)
+	if ok { r.indexedScene = surface }
+}
+
+// IndexedSurface exposes the CPU mirror used for source-accurate indexed blends.
+func (r *WorldMapRenderer) IndexedSurface() *gameassets.IndexedSurface {
+	if r == nil { return nil }
+	return r.indexedScene
+}
+
+// InvalidateIndexedSurface disables exact palette blending after a layer cannot
+// be represented in the same source palette as the existing mirror.
+func (r *WorldMapRenderer) InvalidateIndexedSurface() {
+	if r != nil { r.indexedScene = nil }
+}
+
 func (r *WorldMapRenderer) Close() {
 	if r==nil { return }
 	for key,texture:=range r.textures { texture.Dispose(); delete(r.textures,key) }
 	if r.world!=nil { r.world.Close() }
 	r.world=nil
+	r.indexedScene=nil
 }
 
 // advanceWorldAnimationClock mirrors PlayScn's one-step timer: when at least
