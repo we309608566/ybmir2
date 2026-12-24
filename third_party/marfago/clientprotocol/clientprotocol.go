@@ -27,6 +27,15 @@ const (
 	CMTurn = upstream.CMTurn
 	CMWalk = upstream.CMWalk
 	CMRun  = upstream.CMRun
+	CMHit = upstream.CMHit
+	CMHeavyHit = upstream.CMHeavyHit
+	CMBigHit = upstream.CMBigHit
+	CMPowerHit = upstream.CMPowerHit
+	CMLongHit = upstream.CMLongHit
+	CMWideHit = upstream.CMWideHit
+	CMFireHit = upstream.CMFireHit
+	CMCrsHit = upstream.CMCrsHit
+	CMTwinHit = upstream.CMTwinHit
 
 	SMCertificationSuccess = upstream.SMCertificationSuccess
 	SMCertificationFail    = upstream.SMCertificationFail
