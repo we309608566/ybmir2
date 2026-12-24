@@ -77,3 +77,37 @@ func TestSendMoveRejectsInvalidInput(t *testing.T) {
 		})
 	}
 }
+
+
+func TestNextPositionMatchesDelphiWalkRunAndHorseRunDeltas(t *testing.T) {
+	tests := []struct {
+		dir uint16
+		dx, dy int
+	}{
+		{0, 0, -1}, {1, 1, -1}, {2, 1, 0}, {3, 1, 1},
+		{4, 0, 1}, {5, -1, 1}, {6, -1, 0}, {7, -1, -1},
+	}
+	for _, tt := range tests {
+		for _, steps := range []int{1, 2, 3} {
+			x, y, err := NextPosition(100, 200, tt.dir, steps)
+			if err != nil {
+				t.Fatalf("dir=%d steps=%d: %v", tt.dir, steps, err)
+			}
+			if x != 100+tt.dx*steps || y != 200+tt.dy*steps {
+				t.Errorf("dir=%d steps=%d => (%d,%d), want (%d,%d)", tt.dir, steps, x, y, 100+tt.dx*steps, 200+tt.dy*steps)
+			}
+		}
+	}
+}
+
+func TestNextPositionRejectsInvalidDirectionStepAndBounds(t *testing.T) {
+	if _, _, err := NextPosition(1, 1, 8, 1); err == nil {
+		t.Fatal("expected invalid direction error")
+	}
+	if _, _, err := NextPosition(1, 1, 0, 0); err == nil {
+		t.Fatal("expected invalid step error")
+	}
+	if _, _, err := NextPosition(0, 0, 0, 1); err == nil {
+		t.Fatal("expected out-of-range tile error")
+	}
+}
