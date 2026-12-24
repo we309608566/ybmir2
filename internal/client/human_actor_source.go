@@ -103,6 +103,9 @@ func DelphiHumanActionFrameForActorState(ident uint16, rushToggle bool, directio
 		ident = 10
 	}
 	dead := ident == 32 || ident == 34
+	if ident == 9 { // SM_BACKSTEP decrements m_nCurrentFrame from end to start.
+		currentFrame = action.Frame - 1 - currentFrame
+	}
 	frame, valid := DelphiHumanActionFrame(action, direction, currentFrame, false, dead)
 	return frame, intervalMS, valid
 }
@@ -120,6 +123,9 @@ func DelphiHumanActionFrameForState(ident uint16, direction, currentFrame int) (
 		ident = 10
 	}
 	dead := ident == 32 || ident == 34 // SM_DEATH and SM_NOWDEATH use ActDie
+	if ident == 9 { // SM_BACKSTEP runs the walk descriptor in reverse frame order.
+		currentFrame = action.Frame - 1 - currentFrame
+	}
 	frame, valid := DelphiHumanActionFrame(action, direction, currentFrame, false, dead)
 	return frame, intervalMS, valid
 }
