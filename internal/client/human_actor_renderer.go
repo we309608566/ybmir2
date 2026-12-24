@@ -35,6 +35,7 @@ type PreparedHumanActor struct {
 	Hair   *gameassets.HumanActorFrame
 	Weapon *gameassets.HumanActorFrame
 	WeaponOrder int
+	ShowWeapon bool
 	HideWeapon bool
 }
 
@@ -100,7 +101,7 @@ func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActor
 	if weaponErr != nil {
 		return nil, fmt.Errorf("human actor weapon: %w", weaponErr)
 	}
-	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: weaponOrder, HideWeapon: appearance.HideWeapon}, nil
+	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: weaponOrder, ShowWeapon: appearance.Weapon >= 2, HideWeapon: appearance.HideWeapon}, nil
 }
 
 // PrepareHumanActorFromAssets opens the Delphi common libraries on demand
@@ -137,7 +138,7 @@ func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHu
 		r.lru = list.New()
 	}
 
-	hasWeapon := actor.Weapon != nil && !actor.HideWeapon
+	hasWeapon := actor.Weapon != nil && actor.ShowWeapon && !actor.HideWeapon
 	if hasWeapon && actor.WeaponOrder == 0 {
 		if err := r.drawFrame(dst, actor.Weapon, x, y, shiftX, shiftY); err != nil { return err }
 	}
