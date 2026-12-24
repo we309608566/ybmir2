@@ -131,6 +131,8 @@ type Game struct {
 	humanActorFailedKey string
 	humanActorError string
 	humanActorInitAttemptedRoot string
+	humanActorCommonRetryAfter time.Time
+	humanActorRetryAfter time.Time
 	humanActionIdent uint16
 	humanActionRevision uint64
 	humanActionGateRevision uint64
@@ -294,6 +296,8 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 	if g.humanActorResourceRoot != root {
 		g.humanActorResourceRoot = root
 		g.humanActorInitAttemptedRoot = ""
+		g.humanActorCommonRetryAfter = time.Time{}
+		g.humanActorRetryAfter = time.Time{}
 		g.humanActorLoadingKey = ""
 		g.humanActorDesiredKey = ""
 		oldHumanAssets = g.humanActorAssets
@@ -532,7 +536,7 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		return
 	}
 	if g.humanActorAssets == nil {
-		if g.humanActorInitAttemptedRoot == root && g.humanActorError != "" {
+		if g.humanActorInitAttemptedRoot == root && g.humanActorError != "" && now.Before(g.humanActorCommonRetryAfter) {
 			g.mu.Unlock()
 			return
 		}
@@ -556,9 +560,11 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 				g.humanActorInitAttemptedRoot = root
 				if err != nil {
 					g.humanActorError = err.Error()
+					g.humanActorCommonRetryAfter = time.Now().Add(2 * time.Second)
 				} else {
 					g.humanActorAssets = assets
 					g.humanActorError = ""
+					g.humanActorCommonRetryAfter = time.Time{}
 				}
 				g.mu.Unlock()
 				return
@@ -660,7 +666,7 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 	key := fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d", player.RecogID, actionIdent, appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame, appearance.HitEffectFrame)
 	g.mu.Lock()
 	g.humanActorDesiredKey = key
-	if g.humanActorLoadedKey == key || g.humanActorFailedKey == key || g.humanActorLoadingKey != "" {
+	if g.humanActorLoadedKey == key || (g.humanActorFailedKey == key && now.Before(g.humanActorRetryAfter)) || g.humanActorLoadingKey != "" {
 		g.mu.Unlock()
 		return
 	}
@@ -675,7 +681,9 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 				if err != nil {
 					g.humanActorFailedKey = key
 					g.humanActorError = err.Error()
+					g.humanActorRetryAfter = time.Now().Add(2 * time.Second)
 				} else {
+					g.humanActorRetryAfter = time.Time{}
 					g.preparedHumanActor = prepared
 					g.preparedHumanActionIdent = actionIdent
 					g.preparedHumanActionFrame = currentFrame
