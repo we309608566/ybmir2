@@ -2,6 +2,7 @@ package clientflow
 
 import (
 	"encoding/binary"
+	"strconv"
 	"testing"
 
 	"github.com/we309608566/ybmir2/internal/clientnet"
@@ -105,6 +106,26 @@ func TestActorRegistryNowDeathStartsNewActionRevision(t *testing.T) {
 	}
 	if after.HasMovementOrigin || after.PreviousX != after.X || after.PreviousY != after.Y {
 		t.Fatalf("immediate death must clear stale movement origin: %+v", after)
+	}
+}
+
+func TestActorRegistryDefersAllDelphiHideVariantsDuringChangeFace(t *testing.T) {
+	for _, ident := range []uint16{29, 30, 803} {
+		t.Run(strconv.Itoa(int(ident)), func(t *testing.T) {
+			var registry ActorRegistry
+			registry.Apply(actorEvent(wire.SMWalk, 101, 25, 31, 0))
+			body := make([]byte, 8)
+			binary.LittleEndian.PutUint32(body[:4], 0x02010400)
+			registry.Apply(clientnet.Event{
+				Message: wire.MakeDefaultMsg(wire.SMChangeFace, 101, 201, 0, 0),
+				Body: string(body),
+			})
+			registry.Apply(clientnet.Event{Message: wire.MakeDefaultMsg(ident, 101, 0, 0, 0)})
+			entries := registry.Entries()
+			if len(entries) != 1 || entries[0].WaitForRecogID != 201 {
+				t.Fatalf("hide variant %d removed pending change-face actor: %+v", ident, entries)
+			}
+		})
 	}
 }
 
