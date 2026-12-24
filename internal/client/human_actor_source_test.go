@@ -177,11 +177,7 @@ func TestDelphiHumanActionForMessage(t *testing.T) {
 	}{
 		{10, 0, 4, 4, 200},
 		{11, 64, 6, 2, 90},
-		{13, 128, 6, 2, 120},
 		{14, 200, 6, 2, 85},
-		{15, 264, 6, 2, 90},
-		{16, 328, 8, 0, 70},
-		{17, 392, 6, 2, 60},
 		{31, 472, 3, 5, 70},
 		{32, 536, 4, 4, 120},
 	}
@@ -191,7 +187,9 @@ func TestDelphiHumanActionForMessage(t *testing.T) {
 			t.Errorf("action ident=%d = (%+v,%d,%v), want start=%d frames=%d skip=%d interval=%d", tc.ident, action, interval, ok, tc.start, tc.frames, tc.skip, tc.interval)
 		}
 	}
-	if _, _, ok := DelphiHumanActionForMessage(999); ok {
-		t.Fatal("unsupported action must not be guessed")
+	for _, ident := range []uint16{13, 15, 16, 17, 5010, 999} {
+		if _, _, ok := DelphiHumanActionForMessage(ident); ok {
+			t.Errorf("unsupported action %d must not be guessed", ident)
+		}
 	}
 }
