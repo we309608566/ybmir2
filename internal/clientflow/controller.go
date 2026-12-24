@@ -132,6 +132,7 @@ type PlayerEntry struct {
 	ActionRevision uint64
 	RushRight bool
 	DigFragment bool
+	ThrustingEnabled bool
 }
 
 // Delphi state bit checked by TfrmMain.CanNextAction before player actions.
@@ -608,6 +609,15 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 				c.movementPending = false
 				c.movementPendingSince = time.Time{}
 				c.movementFailUntil = time.Time{}
+			case "LNG":
+				// Delphi SKILL_ERGUM toggles ThrustingOnOff and emits +LNG.
+				if c.state == StateInGame && c.playerEntry.RecogID != 0 {
+					c.playerEntry.ThrustingEnabled = true
+				}
+			case "ULNG":
+				if c.state == StateInGame && c.playerEntry.RecogID != 0 {
+					c.playerEntry.ThrustingEnabled = false
+				}
 			case "FAIL":
 				// Delphi ActionFailed clears the pending action and local
 				// actor animation, then blocks another action for 1000ms.
