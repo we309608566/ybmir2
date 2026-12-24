@@ -148,6 +148,7 @@ func (c *Controller) Servers() []ServerOption { c.mu.Lock(); defer c.mu.Unlock()
 func (c *Controller) SelectedServer() string { c.mu.Lock(); defer c.mu.Unlock(); return c.server }
 func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unlock(); return c.characters }
 func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
+func (c *Controller) WorldEntry() WorldEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.worldEntry }
 func (c *Controller) LastError() error { c.mu.Lock(); defer c.mu.Unlock(); return c.lastError }
 
 // Login starts account authentication. Credentials are retained only for the
