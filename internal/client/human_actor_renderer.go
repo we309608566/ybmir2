@@ -24,7 +24,7 @@ type HumanActorAppearance struct {
 	Hair       int
 	Weapon     int
 	Frame      int
-		HideWeapon bool
+	HideWeapon bool
 }
 
 // PreparedHumanActor contains CPU-side decoded WIL frames. Prepare it away from
