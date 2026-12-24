@@ -3,7 +3,6 @@ package client
 
 import (
 	"fmt"
-	"image"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/we309608566/ybmir2/internal/gameassets"
@@ -51,10 +50,10 @@ func (r *WorldMapRenderer) DrawBaseLayers(dst *ebiten.Image, world *gameassets.W
 	}
 
 	data := world.Data
-	left := maxInt(0, view.ClientLeft-2)
-	right := minInt(data.Width-1, view.ClientRight+1)
-	top := maxInt(0, view.ClientTop-1)
-	bottom := minInt(data.Height-1, view.ClientBottom+1)
+	left := worldMax(0, view.ClientLeft-2)
+	right := worldMin(data.Width-1, view.ClientRight+1)
+	top := worldMax(0, view.ClientTop-1)
+	bottom := worldMin(data.Height-1, view.ClientBottom+1)
 	if left > right || top > bottom {
 		return nil
 	}
@@ -130,3 +129,6 @@ func (r *WorldMapRenderer) Close() {
 	}
 	r.world = nil
 }
+
+func worldMax(a, b int) int { if a > b { return a }; return b }
+func worldMin(a, b int) int { if a < b { return a }; return b }
