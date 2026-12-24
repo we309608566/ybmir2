@@ -178,8 +178,8 @@ func TestCharacterCreationDialogMatchesPinnedDelphiAnchors(t *testing.T) {
 		}
 	}
 	if dialog.NameFieldAnchor.X != 71 || dialog.NameFieldAnchor.Y != 107 ||
-		dialog.NameFieldWidth != 137 || dialog.NameFieldHeight != 16 {
-		t.Fatalf("name field = anchor %+v size %dx%d, want (71,107) 137x16",
+		dialog.NameFieldWidth != 137 || dialog.NameFieldHeight != 16 || dialog.NameFieldMaxLength != 14 {
+		t.Fatalf("name field = anchor %+v size %dx%d, want (71,107) 137x16 max 14",
 			dialog.NameFieldAnchor, dialog.NameFieldWidth, dialog.NameFieldHeight)
 	}
 }
