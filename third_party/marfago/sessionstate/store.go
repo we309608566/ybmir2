@@ -112,15 +112,15 @@ func (s *Store) PutHandoff(h Handoff) {
 	s.handoffs[h.Certification] = h
 }
 
-// GetHandoff validates all three Delphi CheckSession dimensions: account,
-// remote IP and certification/session ID.
-func (s *Store) GetHandoff(certification int32, accountName, remoteIP string) (Handoff, bool) {
+// GetHandoff validates the account and certification/session ID used by
+// Delphi TFrmIDSoc.GetAdmission. That routine receives the remote IP but its
+// IP equality check is commented out in the pinned source, so reconnects are
+// not rejected solely because the client's network address changed.
+func (s *Store) GetHandoff(certification int32, accountName, _ string) (Handoff, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	h, ok := s.handoffs[certification]
-	if !ok || certification == 0 ||
-		!strings.EqualFold(h.AccountName, accountName) ||
-		h.RemoteIP != remoteIP {
+	if !ok || certification == 0 || !strings.EqualFold(h.AccountName, accountName) {
 		return Handoff{}, false
 	}
 	return h, true
