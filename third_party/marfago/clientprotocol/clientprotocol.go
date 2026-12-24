@@ -6,6 +6,8 @@ import upstream "github.com/guozi9999/marfago/internal/protocol"
 
 type DefaultMessage = upstream.DefaultMessage
 type FrameScanner = upstream.FrameScanner
+type UserEntry = upstream.UserEntry
+type UserEntryAdd = upstream.UserEntryAdd
 
 const (
 	DefBlockSize = upstream.DefBlockSize
@@ -54,6 +56,7 @@ func EncodeMessage(msg DefaultMessage) string { return upstream.EncodeMessage(ms
 func DecodeMessage(str string) DefaultMessage { return upstream.DecodeMessage(str) }
 func EncodeString(str string) string           { return upstream.EncodeString(str) }
 func DecodeString(str string) string           { return upstream.DecodeString(str) }
+func EncodeBuffer(buf []byte) string             { return upstream.EncodeBuffer(buf) }
 func FormatClientFrame(payload string, code *byte) string {
 	return upstream.FormatClientFrame(payload, code)
 }
