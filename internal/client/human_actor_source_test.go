@@ -150,3 +150,22 @@ func TestDelphiHumanStandFrame(t *testing.T) {
 		t.Fatal("invalid direction must be rejected")
 	}
 }
+
+func TestDelphiHumanWeaponVisible(t *testing.T) {
+	cases := []struct {
+		feature int
+		hide bool
+		want bool
+	}{
+		{0, false, false},
+		{1, false, false},
+		{2, false, true},
+		{255, false, true},
+		{2, true, false},
+	}
+	for _, tc := range cases {
+		if got := DelphiHumanWeaponVisible(tc.feature, tc.hide); got != tc.want {
+			t.Errorf("weapon visible feature=%d hide=%v = %v, want %v", tc.feature, tc.hide, got, tc.want)
+		}
+	}
+}
