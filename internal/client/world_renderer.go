@@ -195,7 +195,7 @@ func DelphiHumanActorScreenOrigin(actorX, actorY int, view WorldMapView) (int, i
 // n=defx-UNITX*2, m=defy-UNITY, then mmm=m+UNITY-imageHeight.
 func worldFrontObjectOrigin(cellX, cellY, imageWidth, imageHeight int, view WorldMapView) (int, int) {
 	x, y := worldTileOrigin(cellX, cellY, gameassets.WorldLayerBack, view)
-	return x - 96, y + 32 - imageHeight
+	return x, y + 32 - imageHeight
 }
 
 func worldTileOrigin(cellX,cellY int,layer gameassets.WorldLayer,view WorldMapView)(int,int) {
