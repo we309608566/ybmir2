@@ -42,6 +42,18 @@ func TestDarkenFrameRejectsDimensionOverflow(t *testing.T) {
 	}
 }
 
+func TestDarkenFrameRejectsRGBAOutputSizeOverflow(t *testing.T) {
+	maxInt := int(^uint(0) >> 1)
+	width := maxInt/4 + 1
+	frame := &SceneFrame{
+		Width: width, Height: 1,
+		Image: &image.RGBA{Rect: image.Rect(0, 0, width, 1)},
+	}
+	if _, ok := DarkenFrame(frame, 1); ok {
+		t.Fatal("accepted dimensions whose RGBA output byte count overflows int")
+	}
+}
+
 func TestDarkenFrameRejectsImageAndIndexDimensionMismatch(t *testing.T) {
 	frame := &SceneFrame{
 		Width: 2, Height: 1,
