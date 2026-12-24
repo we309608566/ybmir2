@@ -1635,11 +1635,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				ebitenutil.DebugPrint(screen, "YBMir2 - monster actor load failed: "+monsterErr)
 			}
 			g.drawMobileHUD(screen)
-			g.drawMobileHUD(screen)
 			return
 		}
 		g.worldMapRenderer.Close()
 		if loadErr!="" { ebitenutil.DebugPrint(screen,"YBMir2 - map load failed\n"+loadErr) } else { ebitenutil.DebugPrint(screen,"YBMir2 - loading map "+entry.MapName) }
+		g.drawMobileHUD(screen)
 		return
 	}
 	if controller == nil {
