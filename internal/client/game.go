@@ -1266,7 +1266,7 @@ func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 		// the initial SM_NEWMAP coordinates.
 		entry.X, entry.Y = player.X, player.Y
 	}
-	key := fmt.Sprintf("%s/%d/%d", entry.MapName, entry.X, entry.Y)
+	key := fmt.Sprintf("%s/%d/%d", strings.ToLower(entry.MapName), entry.X, entry.Y)
 
 	g.mu.Lock()
 	root := g.worldResourceRoot
@@ -1275,7 +1275,7 @@ func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 		return
 	}
 	var world *gameassets.WorldMapAssets
-	if g.worldMap != nil && g.worldMap.World != nil && g.worldMap.World.Name == entry.MapName {
+	if g.worldMap != nil && g.worldMap.World != nil && strings.EqualFold(g.worldMap.World.Name, entry.MapName) {
 		world = g.worldMap.World
 	}
 	g.worldLoadingKey = key
