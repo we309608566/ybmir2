@@ -2991,8 +2991,10 @@ func (p *PlayObject) SendAbility(server *netserver.TCPServer) {
 }
 
 func (p *PlayObject) sendWeightChanged(server *netserver.TCPServer) {
+	// Delphi ClMain.pas SM_WEIGHTCHANGED: Recog=Weight,
+	// Param=WearWeight, Tag=HandWeight. Maxima arrive in SM_ABILITY.
 	resp := protocol.MakeDefaultMsg(protocol.SMWeightChanged,
-		int32(p.WAbil.Weight), uint16(p.WAbil.MaxWeight), 0, 0)
+		int32(p.WAbil.Weight), p.WAbil.WearWeight, p.WAbil.HandWeight, 0)
 	server.Send(p.Session.ID, resp, "")
 }
 
