@@ -121,6 +121,12 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 }
 
 // Origin derives from Delphi m_MapSurface offsets/crop: X=-66, ground Y=-96, middle Y=-64.
+// DelphiHumanActorScreenOrigin mirrors PlayScn.DrawChr for SWH800 with
+// zero actor movement shift: defx=-UNITX*2+AAX+14=-66 and defy=-UNITY*2=-64.
+func DelphiHumanActorScreenOrigin(actorX, actorY int, view WorldMapView) (int, int) {
+	return (actorX-view.ClientLeft)*48 - 66, (actorY-view.ClientTop-1)*32 - 64
+}
+
 func worldTileOrigin(cellX,cellY int,layer gameassets.WorldLayer,view WorldMapView)(int,int) {
 	x:=(cellX-view.ClientLeft)*48-66-view.ShiftX
 	yBase:=-96
