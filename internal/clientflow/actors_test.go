@@ -90,6 +90,23 @@ func TestActorRegistryUpdatesMovementDeathAndRemoval(t *testing.T) {
 	}
 }
 
+func TestActorRegistryNowDeathStartsNewActionRevision(t *testing.T) {
+	var registry ActorRegistry
+	registry.Apply(actorEvent(wire.SMWalk, 98, 4, 7, 12))
+	before := registry.Entries()[0]
+	if !before.HasMovementOrigin {
+		t.Fatal("second observed actor action should retain movement origin")
+	}
+	registry.Apply(actorEvent(wire.SMNowDeath, 98, 4, 7, 12))
+	after := registry.Entries()[0]
+	if !after.Death || after.ActionIdent != wire.SMNowDeath || after.ActionRevision != before.ActionRevision+1 {
+		t.Fatalf("SM_NOWDEATH transition = %+v; previous action %+v", after, before)
+	}
+	if after.HasMovementOrigin || after.PreviousX != after.X || after.PreviousY != after.Y {
+		t.Fatalf("immediate death must clear stale movement origin: %+v", after)
+	}
+}
+
 func TestActorRegistryIgnoresMalformedAndUnknownActorUpdates(t *testing.T) {
 	var registry ActorRegistry
 	registry.Apply(clientnet.Event{Message:wire.MakeDefaultMsg(wire.SMWalk, 99, 2, 3, 0), Body:"short"})
