@@ -56,6 +56,8 @@ type ActorEntry struct {
 	WaitForFeature uint32
 	WaitForStatus uint32
 	ActionIdent uint16
+	ActionRevision uint64
+	Sequence uint64
 	Visible bool
 	HoldPlace bool
 	Death bool
@@ -73,6 +75,7 @@ type RunThroughPolicy struct {
 type ActorRegistry struct {
 	mu sync.RWMutex
 	actors map[int32]ActorEntry
+	nextSequence uint64
 }
 
 func (r *ActorRegistry) ensure() {
@@ -164,6 +167,10 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	feature := binary.LittleEndian.Uint32([]byte(event.Body)[0:4])
 	status := binary.LittleEndian.Uint32([]byte(event.Body)[4:8])
 	actor := r.actors[msg.Recog]
+	if actor.RecogID == 0 {
+		r.nextSequence++
+		actor.Sequence = r.nextSequence
+	}
 	actor.RecogID = msg.Recog
 	actor.X, actor.Y = int(msg.Param), int(msg.Tag)
 	actor.Direction = uint8(msg.Series & 0xff)
@@ -174,6 +181,7 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	actor.FeatureEx = 0
 	applyDelphiActorAppearance(&actor)
 	actor.ActionIdent = msg.Ident
+	actor.ActionRevision++
 	actor.Visible = true
 	actor.HoldPlace = true
 	if msg.Ident == wire.SMDeath || msg.Ident == wire.SMSkeleton {
@@ -244,6 +252,7 @@ func (r *ActorRegistry) CompleteChangeFace(recogID int32) bool {
 	if _, exists := r.actors[targetID]; !exists {
 		replacement := ActorEntry{
 			RecogID: targetID,
+			Sequence: actor.Sequence,
 			X:       actor.X,
 			Y:       actor.Y,
 			Direction: actor.Direction,
@@ -251,6 +260,7 @@ func (r *ActorRegistry) CompleteChangeFace(recogID int32) bool {
 			Feature:   actor.WaitForFeature,
 			Status:    actor.WaitForStatus,
 			ActionIdent: wire.SMTurn,
+			ActionRevision: actor.ActionRevision + 1,
 			Visible:    true,
 			HoldPlace:  true,
 		}
