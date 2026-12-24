@@ -749,4 +749,13 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 	if len(transport.moves) != 3 {
 		t.Fatalf("queued moves after failure lock expiry = %d, want 3", len(transport.moves))
 	}
+
+	// Delphi's ServerAcceptNextAction has a ten-second missing-response watchdog.
+	controller.movementPendingSince = time.Now().Add(-11 * time.Second)
+	if err := controller.Move(2, false); err != nil {
+		t.Fatalf("move after ten-second action watchdog: %v", err)
+	}
+	if len(transport.moves) != 4 {
+		t.Fatalf("queued moves after watchdog expiry = %d, want 4", len(transport.moves))
+	}
 }
