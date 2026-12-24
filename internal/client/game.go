@@ -333,6 +333,7 @@ func (g *Game) Update() error {
 		g.mu.Unlock()
 		g.updateWorldMap(controller)
 		g.updateHumanActor(controller)
+		g.updateRemoteHumanActors(controller)
 		g.updateMovementAnimationGate(controller)
 		g.updateGameJoystick(controller)
 	} else {
@@ -551,6 +552,134 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		}
 		g.mu.Unlock()
 	}()
+}
+
+
+type remoteHumanPrepareJob struct {
+	recogID int32
+	state *remoteHumanActorVisual
+	key string
+	assets *gameassets.HumanActorAssets
+	appearance HumanActorAppearance
+	actionIdent uint16
+	actionFrame int
+	entry clientflow.ActorEntry
+}
+
+func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
+	if controller == nil {
+		return
+	}
+	entries := controller.ActorEntries()
+	playerID := controller.PlayerEntry().RecogID
+	now := time.Now()
+	jobs := make([]remoteHumanPrepareJob, 0, len(entries))
+
+	g.mu.Lock()
+	assets := g.humanActorAssets
+	if assets == nil {
+		g.mu.Unlock()
+		return
+	}
+	if g.remoteHumanActors == nil {
+		g.remoteHumanActors = make(map[int32]*remoteHumanActorVisual, len(entries))
+	}
+	present := make(map[int32]struct{}, len(entries))
+	for _, entry := range entries {
+		// This pass intentionally handles only source-identified human actors.
+		// NPC and monster renderers have different Delphi classes/libraries.
+		if entry.RecogID == 0 || entry.RecogID == playerID || entry.Race != 0 || !entry.Visible {
+			continue
+		}
+		present[entry.RecogID] = struct{}{}
+		state := g.remoteHumanActors[entry.RecogID]
+		if state == nil {
+			state = &remoteHumanActorVisual{}
+			g.remoteHumanActors[entry.RecogID] = state
+		}
+		state.entry = entry
+		actionIdent := entry.ActionIdent
+		if actionIdent == 0 {
+			actionIdent = 10
+		}
+		action, intervalMS, supported := DelphiHumanActionForActorState(actionIdent, entry.RushRight)
+		if !supported {
+			actionIdent = 10
+			action = DelphiHumanActionStand
+			intervalMS = 200
+		}
+		if state.actionRevision != entry.ActionRevision || state.actionIdent != actionIdent {
+			state.actionRevision = entry.ActionRevision
+			state.actionIdent = actionIdent
+			state.frame = 0
+			state.elapsedSeconds = 0
+			state.lastUpdate = now
+		} else if state.lastUpdate.IsZero() {
+			state.lastUpdate = now
+		} else {
+			dtSeconds := now.Sub(state.lastUpdate).Seconds()
+			state.lastUpdate = now
+			if dtSeconds > 0 {
+				state.elapsedSeconds += dtSeconds
+				intervalSeconds := float64(intervalMS) / 1000
+				steps := int(state.elapsedSeconds / intervalSeconds)
+				if steps > 0 {
+					state.frame += steps
+					if state.frame >= action.Frame {
+						state.frame = action.Frame - 1
+					}
+					state.elapsedSeconds -= float64(steps) * intervalSeconds
+				}
+			}
+		}
+		frame, ok := DelphiHumanActionFrame(action, int(entry.Direction), state.frame, false, actionIdent == 32 || actionIdent == 34)
+		if !ok {
+			continue
+		}
+		appearance := HumanActorAppearance{
+			Dress: int(entry.Dress), Sex: int(entry.Sex), Hair: int(entry.Hair),
+			Weapon: int(entry.Weapon), Frame: frame,
+		}
+		key := fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d", entry.RecogID, actionIdent, entry.ActionRevision,
+			appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame)
+		state.desiredKey = key
+		if state.loadedKey == key || state.failedKey == key || state.loadingKey == key {
+			continue
+		}
+		state.loadingKey = key
+		jobs = append(jobs, remoteHumanPrepareJob{
+			recogID: entry.RecogID, state: state, key: key, assets: assets,
+			appearance: appearance, actionIdent: actionIdent, actionFrame: state.frame, entry: entry,
+		})
+	}
+	for recogID := range g.remoteHumanActors {
+		if _, ok := present[recogID]; !ok {
+			delete(g.remoteHumanActors, recogID)
+		}
+	}
+	g.mu.Unlock()
+
+	for _, job := range jobs {
+		job := job
+		go func() {
+			prepared, err := PrepareHumanActorFromAssets(job.assets, job.appearance)
+			g.mu.Lock()
+			state := g.remoteHumanActors[job.recogID]
+			if state == job.state && state.loadingKey == job.key {
+				state.loadingKey = ""
+				if state.desiredKey == job.key {
+					if err != nil {
+						state.failedKey = job.key
+					} else {
+						state.prepared = prepared
+						state.loadedKey = job.key
+						state.failedKey = ""
+					}
+				}
+			}
+			g.mu.Unlock()
+		}()
+	}
 }
 
 func (g *Game) updateWorldMap(controller *clientflow.Controller) {
