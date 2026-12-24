@@ -184,6 +184,12 @@ func (c *Controller) Move(direction uint16, running bool) error {
 	if c.state != StateInGame {
 		return fmt.Errorf("clientflow: movement is not valid in state %s", c.state)
 	}
+	if c.playerEntry.RecogID == 0 {
+		return errors.New("clientflow: player actor is not initialized")
+	}
+	if c.movementPending {
+		return ErrMovementPending
+	}
 	steps := 1
 	ident := uint16(wire.CMWalk)
 	if running {
@@ -193,9 +199,6 @@ func (c *Controller) Move(direction uint16, running bool) error {
 	x, y, err := clientnet.NextPosition(c.playerEntry.X, c.playerEntry.Y, direction, steps)
 	if err != nil {
 		return err
-	}
-	if c.movementPending {
-		return ErrMovementPending
 	}
 	if err := c.transport.SendMove(ident, x, y, direction); err != nil {
 		return err
@@ -230,6 +233,7 @@ func (c *Controller) Login(account, password string) error {
 	c.runGate = GateHandoff{}
 	c.worldEntry = WorldEntry{}
 	c.playerEntry = PlayerEntry{}
+	c.movementPending = false
 	c.lastError = nil
 	c.state = StateAuthenticating
 	return nil
@@ -260,6 +264,7 @@ func (c *Controller) SelectServer(name string) error {
 	c.runGate = GateHandoff{}
 	c.worldEntry = WorldEntry{}
 	c.playerEntry = PlayerEntry{}
+	c.movementPending = false
 	if err := c.transport.SendSelectServer(name); err != nil {
 		return c.fail(err)
 	}
@@ -789,6 +794,7 @@ func (c *Controller) markDisconnected(cause error) {
 
 func (c *Controller) fail(err error) error {
 	c.pending = pendingNone
+	c.movementPending = false
 	c.state = StateFailed
 	c.lastError = err
 	return err
