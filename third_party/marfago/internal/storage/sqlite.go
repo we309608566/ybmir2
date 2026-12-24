@@ -304,11 +304,21 @@ func (d *Database) migrateGuilds() error {
 	rows.Close()
 
 	if !hasMaster {
-		if _, err := d.db.Exec(`DROP TABLE guilds`); err != nil {
-			return fmt.Errorf("migrateGuilds: drop legacy table: %w", err)
+		// Preserve the legacy table verbatim: its historical columns do not map
+		// safely to the current guild model, so never discard or guess-convert
+		// its rows during startup. A pre-existing backup name is treated as an
+		// operator-managed conflict rather than overwritten.
+		var backupExists int
+		if err := d.db.QueryRow(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='guilds_legacy_backup'`).Scan(&backupExists); err == nil {
+			return fmt.Errorf("migrateGuilds: guilds_legacy_backup already exists; resolve the preserved legacy table before retrying")
+		} else if err != sql.ErrNoRows {
+			return fmt.Errorf("migrateGuilds: check legacy backup: %w", err)
+		}
+		if _, err := d.db.Exec(`ALTER TABLE guilds RENAME TO guilds_legacy_backup`); err != nil {
+			return fmt.Errorf("migrateGuilds: preserve legacy table: %w", err)
 		}
 		if _, err := d.db.Exec(guildsSchema); err != nil {
-			return fmt.Errorf("migrateGuilds: recreate table: %w", err)
+			return fmt.Errorf("migrateGuilds: create current table: %w", err)
 		}
 		return nil
 	}
