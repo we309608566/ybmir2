@@ -169,3 +169,29 @@ func TestDelphiHumanWeaponVisible(t *testing.T) {
 		}
 	}
 }
+
+func TestDelphiHumanActionForMessage(t *testing.T) {
+	cases := []struct {
+		ident uint16
+		start, frames, skip, interval int
+	}{
+		{10, 0, 4, 4, 200},
+		{11, 64, 6, 2, 90},
+		{13, 128, 6, 2, 120},
+		{14, 200, 6, 2, 85},
+		{15, 264, 6, 2, 90},
+		{16, 328, 8, 0, 70},
+		{17, 392, 6, 2, 60},
+		{31, 472, 3, 5, 70},
+		{32, 536, 4, 4, 120},
+	}
+	for _, tc := range cases {
+		action, interval, ok := DelphiHumanActionForMessage(tc.ident)
+		if !ok || action.Start != tc.start || action.Frame != tc.frames || action.Skip != tc.skip || interval != tc.interval {
+			t.Errorf("action ident=%d = (%+v,%d,%v), want start=%d frames=%d skip=%d interval=%d", tc.ident, action, interval, ok, tc.start, tc.frames, tc.skip, tc.interval)
+		}
+	}
+	if _, _, ok := DelphiHumanActionForMessage(999); ok {
+		t.Fatal("unsupported action must not be guessed")
+	}
+}
