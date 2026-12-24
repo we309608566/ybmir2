@@ -134,6 +134,8 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 	if g.humanActorResourceRoot != root {
 		g.humanActorResourceRoot = root
 		g.humanActorInitAttemptedRoot = ""
+		g.humanActorLoadingKey = ""
+		g.humanActorDesiredKey = ""
 		g.humanActorAssets = nil
 		g.preparedHumanActor = nil
 		g.humanActorLoadedKey = ""
