@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"testing"
+	"strings"
 	"time"
 
 	"github.com/we309608566/ybmir2/internal/clientflow"
@@ -479,5 +480,22 @@ func TestDisableJoystickClearsGeometryAndTouchCapture(t *testing.T) {
 	game.DisableJoystick()
 	if game.joystickRegion.Enabled || game.joystickInput.Captured() || game.hasJoystickTouch {
 		t.Fatal("disabling joystick must clear geometry and capture")
+	}
+}
+
+func TestFormatInGameResourceLoadStatusShowsMapAndActorFailuresTogether(t *testing.T) {
+	got := formatInGameResourceLoadStatus("Bichon", "world map: load Tiles.wil: bad WIX", "human assets: load common Hum.wil: unsupported header", "")
+	if !strings.Contains(got, "map load failed") || !strings.Contains(got, "bad WIX") {
+		t.Fatalf("map failure missing from status: %q", got)
+	}
+	if !strings.Contains(got, "human actor load failed") || !strings.Contains(got, "Hum.wil") {
+		t.Fatalf("actor failure missing from status: %q", got)
+	}
+}
+
+func TestFormatInGameResourceLoadStatusShowsActorLoadingWhenMapIsPending(t *testing.T) {
+	got := formatInGameResourceLoadStatus("Bichon", "", "", "common:/storage/emulated/0/mir2")
+	if !strings.Contains(got, "loading map Bichon") || !strings.Contains(got, "human actor loading=common:") {
+		t.Fatalf("pending resource status incomplete: %q", got)
 	}
 }
