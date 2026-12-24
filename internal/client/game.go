@@ -424,14 +424,19 @@ func (g *Game) Update() error {
 			g.updateCharacterSelectionTouch(controller, assets)
 		}
 	case clientflow.StateInGame:
-		g.pointerCapture.Cancel()
-		g.hasActiveTouch = false
+		if _, pending := controller.LoginNotice(); pending {
+			g.updateLoginNoticeTouch(controller)
+		} else {
+			g.pointerCapture.Cancel()
+			g.hasActiveTouch = false
+		}
 	default:
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
 		g.cancelGameJoystick()
 	}
 	if controller.State() == clientflow.StateInGame {
+		if _, pending := controller.LoginNotice(); pending { return nil }
 		now:=time.Now()
 		g.mu.Lock()
 		g.worldAnimationCount,g.worldAnimationLast=advanceWorldAnimationClock(g.worldAnimationCount,g.worldAnimationLast,now)
@@ -1454,6 +1459,12 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	state := clientflow.StateConnected
 	if controller != nil {
 		state = controller.State()
+		if state == clientflow.StateInGame {
+			if notice, pending := controller.LoginNotice(); pending {
+				drawLoginNotice(screen, notice)
+				return
+			}
+		}
 	}
 	if assets != nil {
 		switch state {
@@ -1698,6 +1709,64 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		status += "\n" + err.Error()
 	}
 	ebitenutil.DebugPrint(screen, status)
+}
+
+// updateLoginNoticeTouch mirrors Delphi's modal DMessageDlg([mbOk]):
+// gameplay input remains blocked until the user presses the visible OK control.
+func (g *Game) updateLoginNoticeTouch(controller *clientflow.Controller) {
+	if g == nil || controller == nil { return }
+	bounds := image.Rect(0, 0, LogicalWidth, LogicalHeight)
+	okRect := loginNoticeOKRect(bounds)
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		x, y := ebiten.TouchPosition(id)
+		if image.Pt(x, y).In(okRect) { _ = controller.AcknowledgeLoginNotice(); return }
+	}
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		x, y := ebiten.CursorPosition()
+		if image.Pt(x, y).In(okRect) { _ = controller.AcknowledgeLoginNotice() }
+	}
+}
+
+func loginNoticeOKRect(bounds image.Rectangle) image.Rectangle {
+	cx, cy := bounds.Dx()/2, bounds.Dy()/2
+	return image.Rect(cx-58, cy+105, cx+58, cy+143)
+}
+
+func drawLoginNotice(screen *ebiten.Image, notice string) {
+	if screen == nil { return }
+	bounds := screen.Bounds()
+	panel := image.Rect(bounds.Min.X+32, bounds.Min.Y+28, bounds.Max.X-32, bounds.Max.Y-28)
+	vector.DrawFilledRect(screen, float32(panel.Min.X), float32(panel.Min.Y), float32(panel.Dx()), float32(panel.Dy()), color.RGBA{R: 20, G: 18, B: 16, A: 245}, false)
+	vector.StrokeRect(screen, float32(panel.Min.X), float32(panel.Min.Y), float32(panel.Dx()), float32(panel.Dy()), 2, color.RGBA{R: 190, G: 165, B: 112, A: 255}, false)
+	lines := wrapLoginNotice(notice, 88)
+	for i, line := range lines {
+		y := panel.Min.Y + 20 + i*16
+		if y+12 >= panel.Max.Y-58 { break }
+		ebitenutil.DebugPrintAt(screen, line, panel.Min.X+16, y)
+	}
+	ok := loginNoticeOKRect(bounds)
+	vector.DrawFilledRect(screen, float32(ok.Min.X), float32(ok.Min.Y), float32(ok.Dx()), float32(ok.Dy()), color.RGBA{R: 92, G: 70, B: 42, A: 255}, false)
+	vector.StrokeRect(screen, float32(ok.Min.X), float32(ok.Min.Y), float32(ok.Dx()), float32(ok.Dy()), 1, color.RGBA{R: 220, G: 195, B: 140, A: 255}, false)
+	ebitenutil.DebugPrintAt(screen, "OK", ok.Min.X+49, ok.Min.Y+13)
+}
+
+func wrapLoginNotice(value string, limit int) []string {
+	if limit < 1 { return []string{value} }
+	var lines []string
+	for _, paragraph := range strings.Split(value, "\\n") {
+		runes := []rune(paragraph)
+		for len(runes) > limit {
+			cut := limit
+			for cut > 0 && runes[cut] != ' ' { cut-- }
+			if cut == 0 { cut = limit }
+			lines = append(lines, string(runes[:cut]))
+			runes = runes[cut:]
+			for len(runes) > 0 && runes[0] == ' ' { runes = runes[1:] }
+		}
+		lines = append(lines, string(runes))
+	}
+	return lines
 }
 
 // drawLoginScene follows IntroScn.TLoginScene.PlayScene and TDControl.DirectPaint:
