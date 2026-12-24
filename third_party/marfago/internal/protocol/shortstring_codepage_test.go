@@ -14,13 +14,13 @@ func TestUserEntryShortStringsUseDelphiCodePage936(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bytes := entry.Bytes()
+	raw := entry.Bytes()
 	const userNameOffset = 11 + 11
-	if int(bytes[userNameOffset]) != len(encoded) {
+	if int(raw[userNameOffset]) != len(encoded) {
 		t.Fatalf("short-string length = %d, want GBK byte length %d", bytes[userNameOffset], len(encoded))
 	}
-	if !bytes.Equal(bytes[userNameOffset+1:userNameOffset+1+len(encoded)], encoded) {
-		t.Fatalf("wire bytes = %v, want GBK %v", bytes[userNameOffset+1:userNameOffset+1+len(encoded)], encoded)
+	if !bytes.Equal(raw[userNameOffset+1:userNameOffset+1+len(encoded)], encoded) {
+		t.Fatalf("wire bytes = %v, want GBK %v", raw[userNameOffset+1:userNameOffset+1+len(encoded)], encoded)
 	}
 	if got := entry.UserName(); got != "传奇" {
 		t.Fatalf("decoded user name = %q, want UTF-8 original", got)
