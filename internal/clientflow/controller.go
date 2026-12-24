@@ -184,10 +184,10 @@ func (c *Controller) Move(direction uint16, running bool) error {
 		return fmt.Errorf("clientflow: movement is not valid in state %s", c.state)
 	}
 	steps := 1
-	ident := wire.CMWalk
+	ident := uint16(wire.CMWalk)
 	if running {
 		steps = 2
-		ident = wire.CMRun
+		ident = uint16(wire.CMRun)
 	}
 	x, y, err := clientnet.NextPosition(c.playerEntry.X, c.playerEntry.Y, direction, steps)
 	if err != nil {
