@@ -65,3 +65,19 @@ func TestIndexedSurfaceBlitsHandleExtremeCoordinates(t *testing.T) {
 		t.Fatalf("partially visible pixel = %d, want 1", surface.Pixels[0])
 	}
 }
+
+func TestIndexedSurfaceResetReusesAndClearsPixelBuffer(t *testing.T) {
+	var first, second [256]color.RGBA
+	first[1] = color.RGBA{R: 10, A: 255}
+	second[2] = color.RGBA{G: 20, A: 255}
+	surface, ok := NewIndexedSurface(3, 2, first)
+	if !ok { t.Fatal("failed to create indexed surface") }
+	for i := range surface.Pixels { surface.Pixels[i] = 1 }
+	storage := &surface.Pixels[0]
+	if !surface.Reset(second) { t.Fatal("reset rejected valid surface") }
+	if &surface.Pixels[0] != storage { t.Fatal("reset reallocated pixel storage") }
+	for i, pixel := range surface.Pixels {
+		if pixel != 0 { t.Fatalf("pixel %d after reset = %d, want 0", i, pixel) }
+	}
+	if surface.Palette != second { t.Fatal("reset did not update palette") }
+}
