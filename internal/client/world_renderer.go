@@ -22,7 +22,8 @@ func WorldMapViewForPlayer(rx, ry, shiftX, shiftY int) WorldMapView {
 
 type worldTextureKey struct { library string; index int }
 type worldCellKey struct { x, y int }
-type preparedFrontCell struct { texture worldTextureKey; width, height int; hotX, hotY int; blend bool; animationFrames, animationTick, doorOffset int }
+type preparedFrontCell struct { texture worldTextureKey; blend bool; animationFrames, animationTick, doorOffset int }
+type frontFrameMeta struct { width, height, hotX, hotY int }
 
 // PreparedWorldMap contains CPU-decoded frames for the current viewport.
 // PrepareWorldMap must run off the Ebitengine game loop; DrawBaseLayers performs no file IO or WIL decoding.
@@ -31,13 +32,14 @@ type PreparedWorldMap struct {
 	View WorldMapView
 	frames map[worldTextureKey]*image.RGBA
 	frontCells map[worldCellKey]preparedFrontCell
+	frontMeta map[worldTextureKey]frontFrameMeta
 }
 
 // PrepareWorldMap pre-decodes visible ground, middle, and front frames. Call it from a worker goroutine.
 func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*PreparedWorldMap, error) {
 	if world == nil || world.Data == nil { return nil, fmt.Errorf("world renderer: map is nil") }
 	if view.ClientRight < view.ClientLeft || view.ClientBottom < view.ClientTop { return nil, fmt.Errorf("world renderer: invalid client rectangle") }
-	prepared := &PreparedWorldMap{World: world, View: view, frames: make(map[worldTextureKey]*image.RGBA), frontCells: make(map[worldCellKey]preparedFrontCell)}
+	prepared := &PreparedWorldMap{World: world, View: view, frames: make(map[worldTextureKey]*image.RGBA), frontCells: make(map[worldCellKey]preparedFrontCell), frontMeta: make(map[worldTextureKey]frontFrameMeta)}
 	data := world.Data
 	left, right := worldMax(0, view.ClientLeft-2), worldMin(data.Width-1, view.ClientRight+1)
 	top, bottom := worldMax(0, view.ClientTop-1), worldMin(data.Height-1, view.ClientBottom+1)
@@ -94,11 +96,12 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 			if frame==nil||frame.RGBA==nil { continue }
 			key:=worldTextureKey{library:library,index:index}
 			if _,exists:=prepared.frames[key];!exists { prepared.frames[key]=frame.RGBA }
+			prepared.frontMeta[key] = frontFrameMeta{width:frame.Width,height:frame.Height,hotX:int(frame.HotX),hotY:int(frame.HotY)}
 			if animationStep==0 { baseFrame=frame }
 		}
 		if baseFrame==nil { continue }
 		key:=worldTextureKey{library:library,index:baseIndex+doorOffset}
-		prepared.frontCells[worldCellKey{x:x,y:y}]=preparedFrontCell{texture:key,width:baseFrame.Width,height:baseFrame.Height,hotX:int(baseFrame.HotX),hotY:int(baseFrame.HotY),blend:info.FrontAniFrame&0x80!=0,animationFrames:animationFrames,animationTick:animationTick,doorOffset:doorOffset}
+		prepared.frontCells[worldCellKey{x:x,y:y}]=preparedFrontCell{texture:key,blend:info.FrontAniFrame&0x80!=0,animationFrames:animationFrames,animationTick:animationTick,doorOffset:doorOffset}
 	} }
 	return prepared,nil
 }
@@ -170,14 +173,16 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 	drawCell:=func(x,y int, tileSized bool) error {
 		cell,ok:=prepared.frontCells[worldCellKey{x:x,y:y}]
 		if !ok { return nil }
-		isTile:=cell.width==48 && cell.height==32
-		if isTile!=tileSized { return nil }
 		index:=cell.texture.index
 		if cell.animationFrames>0 {
 			cycle:=cell.animationFrames*(1+cell.animationTick)
 			if cycle>0 { index+= frontAnimationOffset(animationCount,cell.animationFrames,cell.animationTick) }
 		}
 		key:=worldTextureKey{library:cell.texture.library,index:index}
+		meta,metaOK:=prepared.frontMeta[key]
+		if !metaOK { return fmt.Errorf("world renderer: front frame metadata %s[%d] is missing",key.library,key.index) }
+		isTile:=meta.width==48 && meta.height==32
+		if isTile!=tileSized { return nil }
 		texture:=r.textures[key]
 		if texture==nil {
 			pixels:=prepared.frames[key]
@@ -185,7 +190,7 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 			texture=ebiten.NewImageFromImage(pixels)
 			r.textures[key]=texture
 		}
-		px,py:=worldFrontObjectOrigin(x,y,cell.height,cell.hotX,cell.hotY,tileSized,cell.blend,view)
+		px,py:=worldFrontObjectOrigin(x,y,meta.height,meta.hotX,meta.hotY,tileSized,cell.blend,view)
 		var options ebiten.DrawImageOptions
 		options.GeoM.Translate(float64(px),float64(py))
 		dst.DrawImage(texture,&options)
