@@ -215,6 +215,17 @@ func (c *Controller) ActorEntries() []ActorEntry {
 	return c.actors.Entries()
 }
 
+// ActorEntriesInto appends the current remote actor snapshot into reusable
+// caller storage, avoiding a fresh allocation on every game tick.
+func (c *Controller) ActorEntriesInto(dst []ActorEntry) []ActorEntry {
+	if c == nil {
+		return dst[:0]
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.actors.AppendEntries(dst)
+}
+
 // ActorBlockedAt applies Delphi walk or run actor occupancy rules to a tile.
 // The run-through flags must come from verified client/server configuration.
 func (c *Controller) ActorBlockedAt(x, y int, running bool, policy RunThroughPolicy) bool {
