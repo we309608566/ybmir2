@@ -98,6 +98,29 @@ func (m *WorldMapAssets) FrameForCell(x, y int, layer WorldLayer) (*wil.Image, [
 	return frame, file.Palette, nil
 }
 
+// FrameForFrontImage decodes a specific zero-based frame from the front object's
+// Objects{area+1}.wil library. The caller supplies animation and door offsets
+// computed from the map cell's Delphi metadata.
+func (m *WorldMapAssets) FrameForFrontImage(x, y, index int) (*wil.Image, error) {
+	if m == nil || m.Data == nil { return nil, fmt.Errorf("world map: map is not loaded") }
+	if x < 0 || x >= m.Data.Width || y < 0 || y >= m.Data.Height { return nil, fmt.Errorf("world map: cell (%d,%d) outside %dx%d",x,y,m.Data.Width,m.Data.Height) }
+	info:=m.Data.InfoAt(x,y)
+	if info.FrontImage < 0 || index < 0 { return nil,nil }
+	library:=fmt.Sprintf("Objects%d",int(info.FrontArea)+1)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	file:=m.libraries[library]
+	if file==nil {
+		path,err:=findWorldFile(m.dataDir,library,".wil"); if err!=nil{return nil,err}
+		file,err=wil.Load(path); if err!=nil{return nil,fmt.Errorf("world map: load %s: %w",filepath.Base(path),err)}
+		m.libraries[library]=file
+	}
+	if index>=file.Count{return nil,fmt.Errorf("world map: %s frame %d outside image count %d",library,index,file.Count)}
+	frame:=file.GetImage(index)
+	if frame==nil||frame.RGBA==nil||frame.Width<=0||frame.Height<=0{return nil,fmt.Errorf("world map: %s frame %d failed to decode",library,index)}
+	return frame,nil
+}
+
 // CanMove delegates collision and door checks to the shared map parser.
 func (m *WorldMapAssets) CanMove(x, y int) bool { return m != nil && m.Data != nil && m.Data.CanMove(x, y) }
 
