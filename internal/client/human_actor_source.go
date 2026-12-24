@@ -85,3 +85,39 @@ func DelphiHairAssetFrame(hair, sex, frame, hairImageCount int) (DelphiHumanAsse
 		FrameIndex:   DelphiHumanFrameCount*(hair+sex) + frame,
 	}, true
 }
+
+
+// DelphiHumanDrawPart is one layer in THumActor.DrawChr.
+type DelphiHumanDrawPart uint8
+
+const (
+	DelphiHumanWeaponBehind DelphiHumanDrawPart = iota
+	DelphiHumanBody
+	DelphiHumanHair
+	DelphiHumanWeaponFront
+)
+
+// DelphiHumanDrawOrder mirrors the weapon/body/hair order in Actor.pas.
+// weaponOrder is the current-frame WORDER[sex][frame] entry.
+func DelphiHumanDrawOrder(weaponOrder int, hasWeapon, hasBody, hasHair, hideWeapon bool) []DelphiHumanDrawPart {
+	parts := make([]DelphiHumanDrawPart, 0, 4)
+	if hasWeapon && !hideWeapon && weaponOrder == 0 {
+		parts = append(parts, DelphiHumanWeaponBehind)
+	}
+	if hasBody {
+		parts = append(parts, DelphiHumanBody)
+	}
+	if hasHair {
+		parts = append(parts, DelphiHumanHair)
+	}
+	if hasWeapon && !hideWeapon && weaponOrder == 1 {
+		parts = append(parts, DelphiHumanWeaponFront)
+	}
+	return parts
+}
+
+// DelphiHumanPartOrigin applies the independent WIL anchor and actor shift
+// used by DrawChr: dx/dy + part offset + m_nShiftX/m_nShiftY.
+func DelphiHumanPartOrigin(actorX, actorY, hotX, hotY, shiftX, shiftY int) (int, int) {
+	return actorX + hotX + shiftX, actorY + hotY + shiftY
+}
