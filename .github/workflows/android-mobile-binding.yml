@@ -33,9 +33,7 @@ permissions:
 # expensive and can take a long time; do not cancel the active build for a
 # follow-up source commit. GitHub keeps only the newest pending run per group.
 concurrency:
-  # Do not let a stale runner for an earlier commit block a newer APK build.
-  # Each run is isolated; job timeout remains the hard upper bound.
-  group: ybmir2-android-${{ github.run_id }}
+  group: ybmir2-android-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
