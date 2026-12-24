@@ -58,6 +58,7 @@ type remoteNpcActorVisual struct {
 	failedKey string
 	actionRevision uint64
 	actionFrame int
+	actionComplete bool
 	actionElapsedSeconds float64
 	actionLastUpdate time.Time
 	defaultFrame int
@@ -878,6 +879,7 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 		if state.actionRevision != entry.ActionRevision {
 			state.actionRevision = entry.ActionRevision
 			state.actionFrame = 0
+			state.actionComplete = false
 			state.actionElapsedSeconds = 0
 			state.actionLastUpdate = now
 			state.defaultFrame = 0
@@ -890,15 +892,20 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 			state.actionLastUpdate = now
 			steps := int(state.actionElapsedSeconds / 0.2)
 			if steps > 0 {
-				state.actionFrame += steps
-				if state.actionFrame > 3 {
-					state.actionFrame = 3
+				if !state.actionComplete {
+					nextFrame := state.actionFrame + steps
+					if nextFrame > 3 {
+						state.actionFrame = 3
+						state.actionComplete = true
+					} else {
+						state.actionFrame = nextFrame
+					}
 				}
 				state.actionElapsedSeconds -= float64(steps) * 0.2
 			}
 		}
 		frameIndex := state.actionFrame
-		if state.actionFrame >= 3 {
+		if state.actionComplete {
 			if state.lastUpdate.IsZero() {
 				state.lastUpdate = now
 			} else {
