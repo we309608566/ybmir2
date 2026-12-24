@@ -251,13 +251,7 @@ func (g *Game) Update() error {
 	if controller.State() == clientflow.StateInGame {
 		now:=time.Now()
 		g.mu.Lock()
-		if g.worldAnimationLast.IsZero() {
-			g.worldAnimationLast=now
-		} else if now.Sub(g.worldAnimationLast)>=50*time.Millisecond {
-			g.worldAnimationCount++
-			if g.worldAnimationCount>100000 { g.worldAnimationCount=0 }
-			g.worldAnimationLast=now
-		}
+		g.worldAnimationCount,g.worldAnimationLast=advanceWorldAnimationClock(g.worldAnimationCount,g.worldAnimationLast,now)
 		g.mu.Unlock()
 		g.updateWorldMap(controller)
 		g.updateHumanActor(controller)
