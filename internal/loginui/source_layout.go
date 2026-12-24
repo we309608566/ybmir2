@@ -136,7 +136,8 @@ var CharacterCreationDialog = struct {
 	Buttons [9]Button
 	NameFieldAnchor Anchor
 	NameFieldWidth int
-	NameFieldHeight int
+ 	NameFieldHeight int
+	NameFieldMaxLength int
 }{
 	Background: FrameRef{Library: MainImages, Index: 73},
 	Buttons: [9]Button{
