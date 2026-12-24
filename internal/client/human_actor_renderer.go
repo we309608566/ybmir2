@@ -154,6 +154,29 @@ func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHu
 	return nil
 }
 
+// DrawHumanActorIndexed mirrors the same body/hair/weapon order into the
+// palette-index scene surface so later Delphi DrawBlend calls see the exact
+// destination indices rather than an RGBA approximation.
+func (r *HumanActorRenderer) DrawHumanActorIndexed(surface *gameassets.IndexedSurface, actor *PreparedHumanActor, x, y, shiftX, shiftY int) bool {
+	if surface == nil || actor == nil { return false }
+	draw := func(frame *gameassets.HumanActorFrame) bool {
+		if frame == nil { return true }
+		if frame.Image == nil || len(frame.Image.Indices) != frame.Image.Width*frame.Image.Height { return false }
+		source := &gameassets.SceneFrame{
+			Width: frame.Image.Width, Height: frame.Image.Height,
+			HotX: frame.HotX, HotY: frame.HotY,
+			Palette: frame.Palette, Indices: frame.Image.Indices,
+		}
+		px, py := DelphiHumanPartOrigin(x, y, int(frame.HotX), int(frame.HotY), shiftX, shiftY)
+		return surface.DrawFrame(source, px, py)
+	}
+	hasWeapon := actor.Weapon != nil && actor.ShowWeapon && !actor.HideWeapon
+	if hasWeapon && actor.WeaponOrder == 0 && !draw(actor.Weapon) { return false }
+	if !draw(actor.Body) || !draw(actor.Hair) { return false }
+	if hasWeapon && actor.WeaponOrder == 1 && !draw(actor.Weapon) { return false }
+	return true
+}
+
 func (r *HumanActorRenderer) drawFrame(dst *ebiten.Image, frame *gameassets.HumanActorFrame, x, y, shiftX, shiftY int) error {
 	if frame == nil || frame.Image == nil || frame.Image.RGBA == nil {
 		return nil
