@@ -130,12 +130,16 @@ func (g *Game) Update() error {
 	if g.registrationPending && controller.State() == clientflow.StateConnected {
 		g.registrationPending = false
 		if controller.LastError() == nil {
+			g.account = g.registration.Account
+			g.password = g.registration.Password
 			g.loginPanel = "login"
 		}
 	}
 	if g.passwordChangePending && controller.State() == clientflow.StateConnected {
 		g.passwordChangePending = false
 		if controller.LastError() == nil {
+			g.account = strings.ToLower(strings.TrimSpace(g.changePasswordForm.Account))
+			g.password = g.changePasswordForm.NewPassword
 			g.loginPanel = "login"
 		}
 	}
