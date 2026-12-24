@@ -1,0 +1,61 @@
+package gameassets
+
+import (
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func writeTestWorldMap(t *testing.T, path string, width, height uint16, cells []byte) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil { t.Fatal(err) }
+	defer f.Close()
+	type header struct {
+		Width uint16
+		Height uint16
+		TitleLen uint8
+		Title [16]byte
+		UpdateDate float64
+		Reserved [23]byte
+	}
+	if err := binary.Write(f, binary.LittleEndian, header{Width: width, Height: height}); err != nil { t.Fatal(err) }
+	if _, err := f.Write(cells); err != nil { t.Fatal(err) }
+}
+
+func TestLoadWorldMapUsesFixedCategories(t *testing.T) {
+	root := t.TempDir()
+	mapDir, dataDir := filepath.Join(root, "Map"), filepath.Join(root, "Data")
+	if err := os.Mkdir(mapDir, 0o755); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(dataDir, 0o755); err != nil { t.Fatal(err) }
+	cell := make([]byte, 12)
+	binary.LittleEndian.PutUint16(cell[:2], 1)
+	writeTestWorldMap(t, filepath.Join(mapDir, "Test.map"), 1, 1, cell)
+
+	world, err := LoadWorldMap(root, "test")
+	if err != nil { t.Fatal(err) }
+	defer world.Close()
+	if world.Name != "Test" || world.Data.Width != 1 || world.Data.Height != 1 { t.Fatalf("unexpected map metadata: %+v", world) }
+	if !world.CanMove(0, 0) { t.Fatal("empty map cell should be walkable") }
+	if world.CanMove(-1, 0) { t.Fatal("out-of-range cell must not be walkable") }
+}
+
+func TestLoadWorldMapRejectsTraversalAndMissingDirectories(t *testing.T) {
+	root := t.TempDir()
+	if _, err := LoadWorldMap(root, "../outside"); err == nil { t.Fatal("expected path traversal rejection") }
+	if _, err := LoadWorldMap(root, "Test"); err == nil { t.Fatal("expected missing map directory error") }
+}
+
+func TestFrameForCellDoesNotLoadEmptyLayer(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"map", "data"} {
+		if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil { t.Fatal(err) }
+	}
+	writeTestWorldMap(t, filepath.Join(root, "map", "Test.map"), 1, 1, make([]byte, 12))
+	world, err := LoadWorldMap(root, "Test")
+	if err != nil { t.Fatal(err) }
+	defer world.Close()
+	if _, _, err := world.FrameForCell(1, 0, WorldLayerBack); err == nil { t.Fatal("expected bounds error") }
+	if _, _, err := world.FrameForCell(0, 0, WorldLayerBack); err != nil { t.Fatalf("empty layer should not load WIL: %v", err) }
+}
