@@ -3,6 +3,7 @@ package wil
 import (
 	"container/list"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"image"
 	"image/color"
@@ -114,8 +115,31 @@ func Load(wilPath string) (*File, error) {
 	// client/resource set, so fail explicitly rather than misreading it as a
 	// legacy title/header and producing misleading offsets.
 	if string(magic[:4]) == "WILI" {
+		// Capture bounded, read-only evidence for format analysis. Do not infer
+		// offsets or decode this variant until the layout is verified against
+		// the matching WIX and original client resources.
+		stat, statErr := f.Stat()
+		fileSize := int64(-1)
+		if statErr == nil {
+			fileSize = stat.Size()
+		}
+		prefix := make([]byte, 64)
+		n, _ := f.ReadAt(prefix, 0)
+		prefixHex := hex.EncodeToString(prefix[:n])
+		wixPath := resolveInsensitive(wilPath, ".wix")
+		wixInfo := "missing"
+		if wixPath != "" {
+			if wixStat, wixErr := os.Stat(wixPath); wixErr == nil {
+				wixInfo = fmt.Sprintf("%s (%d bytes)", filepath.Base(wixPath), wixStat.Size())
+			} else {
+				wixInfo = fmt.Sprintf("%s (stat error: %v)", filepath.Base(wixPath), wixErr)
+			}
+		}
 		f.Close()
-		return nil, fmt.Errorf("unsupported WIL variant %q: WILI header layout is not yet verified", string(magic[:4]))
+		return nil, fmt.Errorf(
+			"unsupported WIL variant %q: layout is not verified; file=%s size=%d prefix64=%s companionWIX=%s",
+			string(magic[:4]), filepath.Base(wilPath), fileSize, prefixHex, wixInfo,
+		)
 	}
 
 	wf := &File{file: f, path: wilPath}
