@@ -68,8 +68,7 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 
 	// Delphi DrawChrMap scans front objects from ClientTop-1 through
 	// ClientBottom+LONGHEIGHT_IMAGE (35 rows), and two cells beyond X.
-	frontLeft, frontRight := worldMax(0, view.ClientLeft-2), worldMin(data.Width-1, view.ClientRight+2)
-	frontTop, frontBottom := worldMax(0, view.ClientTop-1), worldMin(data.Height-1, view.ClientBottom+35)
+	frontLeft, frontRight, frontTop, frontBottom := frontObjectScanBounds(view, data.Width, data.Height)
 	for y:=frontTop; y<=frontBottom; y++ { for x:=frontLeft; x<=frontRight; x++ {
 		info := data.InfoAt(x,y)
 		if info.FrontImage < 0 { continue }
@@ -149,8 +148,7 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 	if r.world!=prepared.World { r.Close(); r.world=prepared.World }
 	if r.textures==nil { r.textures=make(map[worldTextureKey]*ebiten.Image) }
 	data:=prepared.World.Data
-	left,right:=worldMax(0,view.ClientLeft-2),worldMin(data.Width-1,view.ClientRight+2)
-	top,bottom:=worldMax(0,view.ClientTop-1),worldMin(data.Height-1,view.ClientBottom+35)
+	left,right,top,bottom:=frontObjectScanBounds(view,data.Width,data.Height)
 	drawCell:=func(x,y int, tileSized bool) error {
 		cell,ok:=prepared.frontCells[worldCellKey{x:x,y:y}]
 		if !ok { return nil }
@@ -202,6 +200,13 @@ func (r *WorldMapRenderer) Close() {
 	for key,texture:=range r.textures { texture.Dispose(); delete(r.textures,key) }
 	if r.world!=nil { r.world.Close() }
 	r.world=nil
+}
+
+// frontObjectScanBounds ports the Delphi DrawChrMap scan window:
+// two columns of horizontal overhang and 35 rows of tall-object overhang.
+func frontObjectScanBounds(view WorldMapView, mapWidth, mapHeight int) (left, right, top, bottom int) {
+	return worldMax(0,view.ClientLeft-2), worldMin(mapWidth-1,view.ClientRight+2),
+		worldMax(0,view.ClientTop-1), worldMin(mapHeight-1,view.ClientBottom+35)
 }
 
 func worldMax(a,b int)int { if a>b{return a};return b }
