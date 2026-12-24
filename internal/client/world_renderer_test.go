@@ -49,8 +49,3 @@ func TestWorldMapViewForPlayerMatchesDelphiSWH800ClientRect(t *testing.T) {
 	}
 }
 
-func TestWorldMapViewForPlayerMatchesDelphiSWH800ClientRect(t *testing.T) {
-	got := WorldMapViewForPlayer(320, 240, -4, 7)
-	want := WorldMapView{ClientLeft:311,ClientTop:231,ClientRight:329,ClientBottom:248,ShiftX:-4,ShiftY:7}
-	if got!=want { t.Fatalf("view = %+v, want %+v",got,want) }
-}
