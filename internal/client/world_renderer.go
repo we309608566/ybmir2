@@ -164,7 +164,10 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 			texture=ebiten.NewImageFromImage(pixels)
 			r.textures[cell.texture]=texture
 		}
-		px,baseY:=worldTileOrigin(x,y,gameassets.WorldLayerMiddle,view)
+		// Delphi front-object pass starts each row at defx-UNITX*2
+		// and defy-UNITY; this is 96px left and 32px above the middle layer.
+		px,baseY:=worldTileOrigin(x,y,gameassets.WorldLayerBack,view)
+		px -= 96
 		var options ebiten.DrawImageOptions
 		options.GeoM.Translate(float64(px),float64(baseY+32-cell.height))
 		dst.DrawImage(texture,&options)
