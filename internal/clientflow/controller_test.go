@@ -155,6 +155,25 @@ func TestControllerPollKeepsSocketErrorWhenEventStreamCloses(t *testing.T) {
 	}
 }
 
+func TestControllerStartFailReturnsToCharacterSelection(t *testing.T) {
+	controller, _ := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	if err := controller.SelectCharacter("Warrior"); err != nil {
+		t.Fatal(err)
+	}
+	if controller.State() != StateAwaitingRunGate {
+		t.Fatalf("state = %s, want awaiting-run-gate", controller.State())
+	}
+	if err := controller.HandleEvent(event(wire.SMStartFail, 7, "")); err == nil {
+		t.Fatal("expected game-entry failure to be surfaced")
+	}
+	if controller.State() != StateCharacterSelection {
+		t.Fatalf("state = %s, want character-selection after SM_STARTFAIL", controller.State())
+	}
+	if controller.LastError() == nil || !strings.Contains(controller.LastError().Error(), "game entry") {
+		t.Fatalf("LastError = %v, want game-entry failure", controller.LastError())
+	}
+}
+
 func TestControllerRejectsMalformedRunGateHandoffWithoutRunLogin(t *testing.T) {
 	transport := newFakeTransport()
 	controller, err := NewController(transport)
