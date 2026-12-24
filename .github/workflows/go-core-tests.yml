@@ -11,6 +11,12 @@ on:
 permissions:
   contents: read
 
+# Keep the newest pending validation for each ref instead of building every
+# intermediate commit in a rapid implementation sequence.
+concurrency:
+  group: ybmir2-core-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   core-tests:
     runs-on: ubuntu-latest
