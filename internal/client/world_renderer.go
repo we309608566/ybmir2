@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"image"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/guozi9999/marfago/wil"
@@ -238,6 +239,15 @@ func (r *WorldMapRenderer) Close() {
 	for key,texture:=range r.textures { texture.Dispose(); delete(r.textures,key) }
 	if r.world!=nil { r.world.Close() }
 	r.world=nil
+}
+
+// advanceWorldAnimationClock advances every elapsed Delphi 50ms animation tick,
+// retaining the fractional remainder when Update runs at a slower or uneven rate.
+func advanceWorldAnimationClock(count int, last, now time.Time) (int, time.Time) {
+	if last.IsZero() || now.Before(last) { return count, now }
+	steps:=int(now.Sub(last)/(50*time.Millisecond))
+	if steps<=0 { return count,last }
+	return (count+steps)%100001, last.Add(time.Duration(steps)*50*time.Millisecond)
 }
 
 // frontAnimationOffset ports PlayScn.DrawChrMap's 50ms animation formula.
