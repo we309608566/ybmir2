@@ -146,6 +146,9 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 		if actor, ok := r.actors[msg.Recog]; ok {
 			actor.Death = true
 			actor.ActionIdent = msg.Ident
+			actor.PreviousX, actor.PreviousY = actor.X, actor.Y
+			actor.HasMovementOrigin = false
+			actor.ActionRevision++
 			r.actors[msg.Recog] = actor
 			return
 		}
