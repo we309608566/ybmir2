@@ -133,6 +133,9 @@ type PlayerEntry struct {
 	RushRight bool
 	DigFragment bool
 	ThrustingEnabled bool
+	HitEffectEnabled bool
+	HitEffectNumber uint8
+	MagLight uint8
 }
 
 // Delphi state bit checked by TfrmMain.CanNextAction before player actions.
@@ -899,6 +902,13 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.playerEntry.Direction = uint8(msg.Series & 0xff)
 		c.playerEntry.Light = uint8(msg.Series >> 8)
 		c.playerEntry.ActionIdent = msg.Ident
+		c.playerEntry.HitEffectEnabled = msg.Ident == wire.SMLongHit
+		c.playerEntry.HitEffectNumber = 0
+		c.playerEntry.MagLight = 0
+		if c.playerEntry.HitEffectEnabled {
+			c.playerEntry.HitEffectNumber = 2
+			c.playerEntry.MagLight = 2
+		}
 		c.playerEntry.ActionRevision++
 		if msg.Ident == wire.SMRush {
 			// Actor.pas starts with m_nRushDir=0 (left), then toggles
