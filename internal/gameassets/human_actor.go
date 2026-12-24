@@ -82,13 +82,17 @@ func (a *HumanActorAssets) LoadCommonLibraries() error {
 	if len(a.common) == 3 {
 		return nil
 	}
-	files := map[HumanActorLibraryKind]string{
-		HumanActorBodyLibrary: "Hum.wil",
-		HumanActorHairLibrary: "Hair.wil",
-		HumanActorWeaponLibrary: "Weapon.wil",
+	files := []struct {
+		kind HumanActorLibraryKind
+		name string
+	}{
+		{HumanActorBodyLibrary, "Hum.wil"},
+		{HumanActorHairLibrary, "Hair.wil"},
+		{HumanActorWeaponLibrary, "Weapon.wil"},
 	}
 	loaded := make(map[HumanActorLibraryKind]*wil.File, len(files))
-	for kind, name := range files {
+	for _, item := range files {
+		kind, name := item.kind, item.name
 		if a.common[kind] != nil {
 			loaded[kind] = a.common[kind]
 			continue
