@@ -84,11 +84,8 @@ func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActor
 	if libraries.Hair != nil {
 		hairRef, hasHair := DelphiHairAssetFrame(appearance.Hair, appearance.Sex, appearance.Frame, libraries.Hair.Count)
 		if hasHair {
-			var hairErr error
-			hair, hairErr = assets.Frame(gameassets.HumanActorHairLibrary, false, 0, hairRef.FrameIndex, libraries.Hair)
-			if hairErr != nil {
-				return nil, fmt.Errorf("human actor hair: %w", hairErr)
-			}
+			// Actor.pas skips the hair layer when GetCachedImage returns nil.
+			hair, _ = assets.Frame(gameassets.HumanActorHairLibrary, false, 0, hairRef.FrameIndex, libraries.Hair)
 		}
 	}
 
