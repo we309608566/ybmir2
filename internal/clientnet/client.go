@@ -130,6 +130,7 @@ func (c *Client) SendSelectServer(serverName string) error {
 type AccountRegistration struct {
 	Account     string
 	Password    string
+	ConfirmPassword string // client-side only; Delphi does not transmit this field
 	UserName    string
 	SSNo        string
 	Phone       string
