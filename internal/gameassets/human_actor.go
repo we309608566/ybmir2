@@ -101,7 +101,16 @@ func (a *HumanActorAssets) LoadCommonLibraries() error {
 			loaded[kind] = a.common[kind]
 			continue
 		}
-		file, err := wil.Load(filepath.Join(a.dataDir, name))
+		wilPath, err := findWorldFile(a.dataDir, strings.TrimSuffix(name, filepath.Ext(name)), filepath.Ext(name))
+		if err != nil {
+			for loadedKind, opened := range loaded {
+				if a.common[loadedKind] == nil {
+					opened.Close()
+				}
+			}
+			return fmt.Errorf("human assets: locate common %s: %w", name, err)
+		}
+		file, err := wil.Load(wilPath)
 		if err != nil {
 			for loadedKind, opened := range loaded {
 				if a.common[loadedKind] == nil {
@@ -131,7 +140,11 @@ func (a *HumanActorAssets) HitEffectFrame(frameIndex int) (*HumanActorFrame, err
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.hitEffects == nil {
-		file, err := wil.Load(filepath.Join(a.dataDir, "Magic.wil"))
+		wilPath, err := findWorldFile(a.dataDir, "Magic", ".wil")
+		if err != nil {
+			return nil, fmt.Errorf("human assets: locate hit effects Magic.wil: %w", err)
+		}
+		file, err := wil.Load(wilPath)
 		if err != nil {
 			return nil, fmt.Errorf("human assets: load hit effects Magic.wil: %w", err)
 		}
@@ -200,7 +213,10 @@ func (a *HumanActorAssets) Frame(kind HumanActorLibraryKind, dynamic bool, libra
 		key := fmt.Sprintf("%d/%d", kind, libraryIndex)
 		file = a.files[key]
 		if file == nil {
-			path := filepath.Join(dir, strconv.Itoa(libraryIndex)+".wil")
+			path, err := findWorldFile(dir, strconv.Itoa(libraryIndex), ".wil")
+			if err != nil {
+				return nil, fmt.Errorf("human assets: locate dynamic library %d: %w", libraryIndex, err)
+			}
 			loaded, err := wil.Load(path)
 			if err != nil {
 				return nil, fmt.Errorf("human assets: load %s: %w", filepath.Base(path), err)
