@@ -77,6 +77,7 @@ type remoteNpcActorVisual struct {
 	failedKey string
 	actionRevision uint64
 	actionFrame int
+	actionFrameShown bool
 	actionComplete bool
 	actionElapsedSeconds float64
 	actionLastUpdate time.Time
