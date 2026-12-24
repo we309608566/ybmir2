@@ -764,8 +764,13 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 		t.Fatal("=DIG did not set the player's dig-fragment flag")
 	}
 
-	// +FAIL releases the in-flight lock but applies Delphi's one-second retry lock.
+	// +FAIL releases the in-flight lock, ends the local actor action, and
+	// applies Delphi's one-second retry lock.
+	beforeFailRevision := controller.PlayerEntry().ActionRevision
 	if err := controller.HandleEvent(clientnet.Event{Control: "+FAIL/"}); err != nil { t.Fatal(err) }
+	if got := controller.PlayerEntry(); got.ActionIdent != wire.SMTurn || got.ActionRevision != beforeFailRevision+1 {
+		t.Fatalf("player action after +FAIL = ident %d revision %d, want SM_TURN revision %d", got.ActionIdent, got.ActionRevision, beforeFailRevision+1)
+	}
 	if err := controller.Move(2, false); !errors.Is(err, ErrMovementFailLocked) {
 		t.Fatalf("move immediately after +FAIL = %v, want ErrMovementFailLocked", err)
 	}
