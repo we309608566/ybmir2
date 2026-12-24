@@ -11,9 +11,11 @@ import (
 
 // applyDelphiActorAppearance mirrors Grobal2.pas feature helpers and
 // TPlayScene.NewActor. Feature is packed as race|weapon|hair|dress bytes;
-// FeatureEx carries horse|effect in its low word and appearance in its high.
+// FeatureEx carries horse|effect in its low word; APPRfeature comes from Feature's high word.
 func applyDelphiActorAppearance(actor *ActorEntry) {
-	if actor == nil { return }
+	if actor == nil {
+		return
+	}
 	feature := actor.Feature
 	featureEx := actor.FeatureEx
 	actor.Race = uint8(feature)
@@ -25,7 +27,7 @@ func applyDelphiActorAppearance(actor *ActorEntry) {
 	} else {
 		actor.Sex = 0
 	}
-	actor.Appearance = uint16(featureEx >> 16)
+	actor.Appearance = uint16(feature >> 16)
 	actor.Horse = uint8(featureEx)
 	actor.Effect = uint8(featureEx >> 8)
 }
@@ -50,6 +52,9 @@ type ActorEntry struct {
 	Appearance uint16
 	Horse uint8
 	Effect uint8
+	WaitForRecogID int32
+	WaitForFeature uint32
+	WaitForStatus uint32
 	ActionIdent uint16
 	Visible bool
 	HoldPlace bool
@@ -89,8 +94,29 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	r.ensure()
 
 	switch msg.Ident {
-	case 29, 30, 803: // SM_HIDE, SM_DISAPPEAR, SM_GHOST
+	case 29: // SM_HIDE: Delphi defers removal during a pending change-face swap.
+		if actor, ok := r.actors[msg.Recog]; ok && actor.WaitForRecogID != 0 {
+			return
+		}
 		delete(r.actors, msg.Recog)
+		return
+	case 30, 803: // SM_DISAPPEAR, SM_GHOST
+		delete(r.actors, msg.Recog)
+		return
+	case wire.SMChangeFace:
+		actor, ok := r.actors[msg.Recog]
+		if !ok || len(event.Body) < 8 {
+			return
+		}
+		target := int32(uint32(msg.Param) | uint32(msg.Tag)<<16)
+		if target == 0 {
+			return
+		}
+		body := []byte(event.Body)
+		actor.WaitForRecogID = target
+		actor.WaitForFeature = binary.LittleEndian.Uint32(body[0:4])
+		actor.WaitForStatus = binary.LittleEndian.Uint32(body[4:8])
+		r.actors[msg.Recog] = actor
 		return
 	case wire.SMFeatureChanged:
 		actor, ok := r.actors[msg.Recog]
@@ -199,6 +225,40 @@ func (r *ActorRegistry) BlockedAt(x, y int, running bool, policy RunThroughPolic
 		return true
 	}
 	return false
+}
+ 
+// CompleteChangeFace must be called only after the source actor reaches
+// TActor.IsIdle. It mirrors PlayScn's deferred SM_CHANGEFACE replacement.
+func (r *ActorRegistry) CompleteChangeFace(recogID int32) bool {
+	if r == nil || recogID == 0 {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	actor, ok := r.actors[recogID]
+	if !ok || actor.WaitForRecogID == 0 {
+		return false
+	}
+	targetID := actor.WaitForRecogID
+	if _, exists := r.actors[targetID]; !exists {
+		replacement := ActorEntry{
+			RecogID: targetID,
+			X:       actor.X,
+			Y:       actor.Y,
+			Direction: actor.Direction,
+			Light:     actor.Light,
+			Feature:   actor.WaitForFeature,
+			Status:    actor.WaitForStatus,
+			ActionIdent: wire.SMTurn,
+			Visible:    true,
+			HoldPlace:  true,
+		}
+		applyDelphiActorAppearance(&replacement)
+		r.actors[targetID] = replacement
+	}
+	delete(r.actors, recogID)
+	return true
 }
 
 func (r *ActorRegistry) Reset() {

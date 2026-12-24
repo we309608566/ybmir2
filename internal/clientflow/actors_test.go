@@ -199,3 +199,37 @@ func TestActorRegistryDecodesDelphiHumanAppearance(t *testing.T) {
 		t.Fatalf("feature extension update = horse:%d effect:%d status:%#x", got.Horse, got.Effect, got.Status)
 	}
 }
+
+func TestActorRegistryDefersHideUntilChangeFaceCompletes(t *testing.T) {
+	var registry ActorRegistry
+	registry.Apply(actorEvent(wire.SMWalk, 100, 25, 31, 0))
+	feature := uint32(0x02010400) // human, weapon 4, hair 1, dress 2
+	body := make([]byte, 8)
+	binary.LittleEndian.PutUint32(body[:4], feature)
+	binary.LittleEndian.PutUint32(body[4:], 0x7788)
+	registry.Apply(clientnet.Event{
+		Message: wire.MakeDefaultMsg(wire.SMChangeFace, 100, 200, 0, 0),
+		Body: string(body),
+	})
+	registry.Apply(clientnet.Event{Message: wire.MakeDefaultMsg(29, 100, 0, 0, 0)})
+	if got := registry.Entries(); len(got) != 1 || got[0].RecogID != 100 || got[0].WaitForRecogID != 200 {
+		t.Fatalf("SM_HIDE removed actor with pending change-face: %+v", got)
+	}
+	if registry.CompleteChangeFace(100) != true {
+		t.Fatal("CompleteChangeFace() = false, want true")
+	}
+	entries := registry.Entries()
+	if len(entries) != 1 || entries[0].RecogID != 200 {
+		t.Fatalf("actors after change-face completion = %+v, want replacement recog 200", entries)
+	}
+	got := entries[0]
+	if got.X != 25 || got.Y != 31 || got.Direction != 3 || got.Feature != feature || got.Status != 0x7788 {
+		t.Fatalf("replacement actor did not preserve source fields: %+v", got)
+	}
+	if got.Dress != 2 || got.Sex != 0 || got.Hair != 1 || got.Weapon != 4 {
+		t.Fatalf("replacement appearance decode = %+v", got)
+	}
+	if registry.CompleteChangeFace(100) {
+		t.Fatal("second CompleteChangeFace() must be a no-op")
+	}
+}
