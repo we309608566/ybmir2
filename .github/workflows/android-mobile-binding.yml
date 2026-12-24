@@ -37,6 +37,11 @@ concurrency:
 jobs:
   android-aar:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # Limit concurrent Go package compilation during the four-ABI gomobile build.
+      # This avoids excessive memory pressure on the hosted runner.
+      GOFLAGS: -p=2
     steps:
       - name: Check out ybmir2
         uses: actions/checkout@v4
