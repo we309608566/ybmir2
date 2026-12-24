@@ -18,6 +18,7 @@ type ActorEntry struct {
 	Direction uint8
 	Light uint8
 	Feature uint32
+	FeatureEx uint32
 	Status uint32
 	HitSpeed int8
 	Race uint8
@@ -69,8 +70,8 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 			return
 		}
 		actor.Feature = uint32(msg.Param) | uint32(msg.Tag)<<16
+		actor.FeatureEx = uint32(msg.Series)
 		actor.Race = uint8(actor.Feature)
-		actor.Status = uint32(msg.Series)
 		r.actors[msg.Recog] = actor
 		return
 	case wire.SMCharStatusChanged:
