@@ -26,22 +26,23 @@ func EvaluateMovementPath(
 	if canMove == nil || actorBlocked == nil {
 		return path
 	}
-	walkX, walkY, err := clientnet.NextPosition(x, y, direction, 1)
-	if err != nil {
-		return path
-	}
-	runX, runY, err := clientnet.NextPosition(x, y, direction, 2)
-	if err != nil {
+	walkX, walkY, walkErr := clientnet.NextPosition(x, y, direction, 1)
+	if walkErr != nil {
 		return path
 	}
 	path.WalkX, path.WalkY = walkX, walkY
-	path.RunX, path.RunY = runX, runY
 
 	passable := func(px, py int) bool {
 		return canMove(px, py) && !actorBlocked(px, py)
 	}
 	path.WalkOK = passable(walkX, walkY)
+
+	runX, runY, runErr := clientnet.NextPosition(x, y, direction, 2)
+	if runErr != nil {
+		return path
+	}
+	path.RunX, path.RunY = runX, runY
 	// Delphi CanRun checks the adjacent tile as well as the final tile.
-	path.RunOK = passable(walkX, walkY) && passable(runX, runY)
+	path.RunOK = path.WalkOK && passable(runX, runY)
 	return path
 }
