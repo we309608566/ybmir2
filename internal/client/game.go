@@ -1037,6 +1037,14 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 	}
 }
 
+type remoteMonsterPrepareJob struct {
+	recogID int32
+	state *remoteMonsterActorVisual
+	key string
+	assets *gameassets.MonsterActorAssets
+	frame int
+}
+
 func (g *Game) updateRemoteMonsterActors(controller *clientflow.Controller) {
 	if controller == nil {
 		return
