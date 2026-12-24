@@ -264,6 +264,7 @@ func (g *Game) Update() error {
 	} else {
 		g.mu.Lock()
 		g.worldAnimationLast=time.Time{}
+		g.worldAnimationCount=0
 		g.mu.Unlock()
 	}
 	return nil
