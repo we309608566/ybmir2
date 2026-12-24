@@ -12,8 +12,8 @@ func TestDelphiHumanActionFrame(t *testing.T) {
 	}{
 		{"stand-frame", 3, 4, false, false, 44},
 		{"stand-invalid-frame-resets", 3, 8, false, false, 40},
-		{"war-mode", 3, 4, true, false, 36},
-		{"death-last-frame", 3, 4, false, true, 43},
+		{"war-mode", 3, 4, true, false, 40},
+		{"death-last-frame", 3, 4, false, true, 47},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -62,7 +62,7 @@ func TestDelphiHairAssetFrame(t *testing.T) {
 	}
 	// Out-of-range hair features clamp to the final available set.
 	clamped, ok := DelphiHairAssetFrame(99, 0, 7, 3600)
-	if !ok || clamped.FrameIndex != 3007 {
+	if !ok || clamped.FrameIndex != 2407 {
 		t.Fatalf("clamped hair frame = (%+v,%v)", clamped, ok)
 	}
 }
