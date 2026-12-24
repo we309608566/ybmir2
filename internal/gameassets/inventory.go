@@ -189,11 +189,16 @@ type WorldActorInventory struct {
 	DataDir string `json:"dataDir,omitempty"`
 	GraphicsHumanDir string `json:"graphicsHumanDir,omitempty"`
 	GraphicsWeaponDir string `json:"graphicsWeaponDir,omitempty"`
+	DynamicHumanLibraries []string `json:"dynamicHumanLibraries"`
+	DynamicWeaponLibraries []string `json:"dynamicWeaponLibraries"`
+	MapDir string `json:"mapDir,omitempty"`
+	MapFiles []string `json:"mapFiles"`
+	Objects []LibraryStatus `json:"objects"`
 	Libraries []LibraryStatus `json:"libraries"`
 }
 
 func InspectWorldActor(root string) WorldActorInventory {
-	out := WorldActorInventory{Root: root, Libraries: make([]LibraryStatus, 0, 7)}
+	out := WorldActorInventory{Root: root, Libraries: make([]LibraryStatus, 0, 7), MapFiles: make([]string, 0), Objects: make([]LibraryStatus, 0), DynamicHumanLibraries: make([]string, 0), DynamicWeaponLibraries: make([]string, 0)}
 	dataDir := findDataDir(root)
 	if dataDir == "" {
 		for _, name := range []string{"Tiles", "SmTiles", "Hum", "Hair", "Weapon", "Magic"} {
@@ -205,14 +210,23 @@ func InspectWorldActor(root string) WorldActorInventory {
 	for _, name := range []string{"Tiles", "SmTiles", "Hum", "Hair", "Weapon", "Magic"} {
 		out.Libraries = append(out.Libraries, inspectLibrary(dataDir, name))
 	}
+	for _, base := range listWILBases(dataDir, "Objects") {
+		out.Objects = append(out.Objects, inspectLibrary(dataDir, base))
+	}
 	graphicsDir, err := findHumanDirectory(root, "Graphics")
 	if err == nil {
 		if dir, dirErr := findHumanDirectory(graphicsDir, "Human"); dirErr == nil {
 			out.GraphicsHumanDir = dir
+			out.DynamicHumanLibraries = listWILBases(dir, "")
 		}
 		if dir, dirErr := findHumanDirectory(graphicsDir, "Weapon"); dirErr == nil {
 			out.GraphicsWeaponDir = dir
+			out.DynamicWeaponLibraries = listWILBases(dir, "")
 		}
+	}
+	if mapDir, mapErr := findWorldCategory(root, "map"); mapErr == nil {
+		out.MapDir = mapDir
+		out.MapFiles = listFilesWithExtension(mapDir, ".map")
 	}
 	return out
 }
@@ -223,4 +237,36 @@ func InspectWorldActorJSON(root string) string {
 		return fmt.Sprintf("{\"error\":%q}", err.Error())
 	}
 	return string(data)
+}
+
+
+// listWILBases inventories regular WIL files directly inside a source-defined
+// category directory. It never searches arbitrary descendants or other asset
+// categories.
+func listWILBases(dir, prefix string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil { return []string{} }
+	out := make([]string, 0)
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".wil") { continue }
+		base := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
+		if prefix != "" && !strings.HasPrefix(strings.ToLower(base), strings.ToLower(prefix)) { continue }
+		info, err := os.Lstat(filepath.Join(dir, entry.Name()))
+		if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() { continue }
+		out = append(out, base)
+	}
+	return out
+}
+
+func listFilesWithExtension(dir, extension string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil { return []string{} }
+	out := make([]string, 0)
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), extension) { continue }
+		info, err := os.Lstat(filepath.Join(dir, entry.Name()))
+		if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() { continue }
+		out = append(out, entry.Name())
+	}
+	return out
 }
