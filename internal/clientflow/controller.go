@@ -84,6 +84,7 @@ type Transport interface {
 	SendCreateCharacter(account, name, hair, job, sex string) error
 	SendDeleteCharacter(character string) error
 	SendSelectCharacter(account, character string) error
+	SendLoginNoticeOK() error
 	SendRunLogin(account, character string, certification int32, clientVersion, runLoginCode int) error
 	SendMove(ident uint16, x, y int, direction uint16) error
 	SendHit(ident uint16, x, y int, direction uint16) error
@@ -187,6 +188,8 @@ type Controller struct {
 	characters    [2]CharacterSlot
 	runGate       GateHandoff
 	worldEntry    WorldEntry
+	loginNoticeText string
+	loginNoticePending bool
 	playerEntry   PlayerEntry
 	playerAbility PlayerAbility
 	actionSpeed   ActionSpeed
@@ -222,6 +225,19 @@ func (c *Controller) SelectedServer() string { c.mu.Lock(); defer c.mu.Unlock();
 func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unlock(); return c.characters }
 func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
 func (c *Controller) WorldEntry() WorldEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.worldEntry }
+func (c *Controller) LoginNotice() (string, bool) { c.mu.Lock(); defer c.mu.Unlock(); return c.loginNoticeText, c.loginNoticePending }
+
+// AcknowledgeLoginNotice mirrors Delphi ClientGetSendNotice: the game-entry
+// handshake continues only after the user confirms the modal notice.
+func (c *Controller) AcknowledgeLoginNotice() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.loginNoticePending { return errors.New("clientflow: no login notice is awaiting acknowledgement") }
+	if err := c.transport.SendLoginNoticeOK(); err != nil { return c.fail(err) }
+	c.loginNoticePending = false
+	c.loginNoticeText = ""
+	return nil
+}
 func (c *Controller) PlayerEntry() PlayerEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.playerEntry }
 func (c *Controller) PlayerAbility() PlayerAbility { c.mu.Lock(); defer c.mu.Unlock(); return c.playerAbility }
 func (c *Controller) ActionSpeed() ActionSpeed { c.mu.Lock(); defer c.mu.Unlock(); return c.actionSpeed }
@@ -1038,6 +1054,13 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		if msg.Ident == wire.SMAlive {
 			c.playerEntry.ActionIdent = 0
 		}
+
+	case wire.SMSendNotice:
+		// Delphi ClientGetSendNotice splits decoded text on ASCII ESC (0x1b),
+		// displays a modal [mbOk] dialog, then sends CM_LOGINNOTICEOK.
+		// Keep the handshake pending until the UI explicitly confirms it.
+		c.loginNoticeText = strings.ReplaceAll(event.Body, "\x1b", "\n")
+		c.loginNoticePending = true
 
 	case wire.SMNewMap:
 		if (c.state == StateEnteringGame && c.pending == pendingRunLogin) || c.state == StateInGame {
