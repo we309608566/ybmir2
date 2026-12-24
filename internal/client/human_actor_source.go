@@ -1,0 +1,87 @@
+package client
+
+// This file isolates the human-actor frame and library selection rules
+// verified against lzxsz/MIR2 GameOfMir/MirClient/Actor.pas and ClMain.pas
+// at 98711dad31567d9a7e272956f6c5a2487000848.
+//
+// It deliberately returns library indices rather than filesystem paths:
+// the Delphi source obtains the directories from runtime configuration.
+const DelphiHumanFrameCount = 600
+
+// DelphiActionFrames describes one direction-grouped action in the HA table.
+// Frame and Skip are the exact values from the source action descriptor.
+type DelphiActionFrames struct {
+	Start int
+	Frame int
+	Skip  int
+}
+
+// DelphiHumanActionFrame reproduces THumActor.GetDefaultFrame.
+// currentFrame is used only for standing; war mode uses the first frame in
+// each direction group, and death uses the final frame in each direction group.
+func DelphiHumanActionFrame(action DelphiActionFrames, direction int, currentFrame int, warMode, dead bool) (int, bool) {
+	if direction < 0 || direction > 7 || action.Frame <= 0 {
+		return 0, false
+	}
+	base := action.Start + direction*(action.Frame+action.Skip)
+	switch {
+	case dead:
+		return base + action.Frame - 1, true
+	case warMode:
+		return base, true
+	default:
+		if currentFrame < 0 || currentFrame >= action.Frame {
+			currentFrame = 0
+		}
+		return base + currentFrame, true
+	}
+}
+
+// DelphiHumanAssetFrame identifies a frame in either the common WIL library
+// or a dynamically selected appearance library (the latter is <index>.wil).
+type DelphiHumanAssetFrame struct {
+	DynamicLibrary bool
+	LibraryIndex   int
+	FrameIndex     int
+}
+
+// DelphiBodyAssetFrame mirrors TfrmMain.GetWHumImg.
+// For dynamic libraries LibraryIndex is (dress-sex)/2 and frame indexing
+// restarts at the sex-specific 600-frame block.
+func DelphiBodyAssetFrame(dress, sex, frame int) DelphiHumanAssetFrame {
+	library := (dress - sex) / 2
+	if library < 50 {
+		return DelphiHumanAssetFrame{LibraryIndex: 0, FrameIndex: DelphiHumanFrameCount*dress + frame}
+	}
+	return DelphiHumanAssetFrame{DynamicLibrary: true, LibraryIndex: library, FrameIndex: DelphiHumanFrameCount*sex + frame}
+}
+
+// DelphiWeaponAssetFrame mirrors TfrmMain.GetWWeaponImg.
+func DelphiWeaponAssetFrame(weapon, sex, frame int) DelphiHumanAssetFrame {
+	library := (weapon - sex) / 2
+	if library < 100 {
+		return DelphiHumanAssetFrame{LibraryIndex: 0, FrameIndex: DelphiHumanFrameCount*weapon + frame}
+	}
+	return DelphiHumanAssetFrame{DynamicLibrary: true, LibraryIndex: library, FrameIndex: DelphiHumanFrameCount*sex + frame}
+}
+
+// DelphiHairAssetFrame mirrors TActor.FeatureChanged / THumActor.LoadSurface.
+// hairCount is the frame count of the common hair WIL library. Hair feature
+// 0 and 1 resolve to no hair after the source's *2 conversion.
+func DelphiHairAssetFrame(hair, sex, frame, hairImageCount int) (DelphiHumanAssetFrame, bool) {
+	hairCount := hairImageCount / DelphiHumanFrameCount / 2
+	if hairCount <= 0 {
+		return DelphiHumanAssetFrame{}, false
+	}
+	if hair > hairCount-1 {
+		hair = hairCount - 1
+	}
+	hair *= 2
+	if hair <= 1 {
+		return DelphiHumanAssetFrame{}, false
+	}
+	return DelphiHumanAssetFrame{
+		LibraryIndex: 0,
+		FrameIndex:   DelphiHumanFrameCount*(hair+sex) + frame,
+	}, true
+}
