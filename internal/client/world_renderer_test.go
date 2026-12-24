@@ -1,0 +1,38 @@
+package client
+
+import (
+	"testing"
+
+	"github.com/we309608566/ybmir2/internal/gameassets"
+)
+
+func TestWorldTileOriginMatchesDelphiMapSurfaceCrop(t *testing.T) {
+	view := WorldMapView{ClientLeft: 100, ClientTop: 200, ShiftX: 5, ShiftY: -3}
+	cases := []struct {
+		name string
+		x, y int
+		layer gameassets.WorldLayer
+		wantX, wantY int
+	}{
+		{"ground origin", 100, 200, gameassets.WorldLayerBack, -71, -93},
+		{"middle origin", 100, 200, gameassets.WorldLayerMiddle, -71, -61},
+		{"ground offset cell", 102, 203, gameassets.WorldLayerBack, 25, 3},
+		{"middle offset cell", 102, 203, gameassets.WorldLayerMiddle, 25, 35},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			x, y := worldTileOrigin(tc.x, tc.y, tc.layer, view)
+			if x != tc.wantX || y != tc.wantY {
+				t.Fatalf("origin=(%d,%d), want (%d,%d)", x, y, tc.wantX, tc.wantY)
+			}
+		})
+	}
+}
+
+func TestWorldMapRendererRejectsInvalidView(t *testing.T) {
+	r := NewWorldMapRenderer()
+	defer r.Close()
+	if err := r.DrawBaseLayers(nil, nil, WorldMapView{}); err == nil {
+		t.Fatal("expected nil destination/map error")
+	}
+}
