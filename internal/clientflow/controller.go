@@ -472,6 +472,9 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		}
 		// Delphi ClMain.pas handles SM_STARTFAIL with ClientGetSelectServer(),
 		// returning to the server-selection dialog rather than the character list.
+		// Drop the failed character/handoff so a later attempt cannot reuse it.
+		c.character = ""
+		c.runGate = GateHandoff{}
 		c.state = StateServerSelection
 		return c.setError(fmt.Errorf("clientflow: server rejected game entry (code %d)", msg.Recog))
 
