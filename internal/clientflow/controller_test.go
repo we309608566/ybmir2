@@ -575,3 +575,37 @@ func TestControllerClosedEventStreamClearsSessionState(t *testing.T) {
 	}
 	if controller.LastError() == nil { t.Fatal("closed event stream should record transport closure") }
 }
+
+func TestControllerTracksSelfActorUpdates(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	controller.state = StateInGame
+	controller.playerEntry = PlayerEntry{RecogID: 77, X: 10, Y: 20, Direction: 2, Sex: 1}
+
+	feature := uint32(9) | uint32(4)<<8 | uint32(2)<<16 | uint32(7)<<24
+	featureEvent := clientnet.Event{Message: wire.DefaultMessage{
+		Recog: 77, Ident: wire.SMFeatureChanged,
+		Param: uint16(feature), Tag: uint16(feature >> 16), Series: 0x1234,
+	}}
+	if err := controller.HandleEvent(featureEvent); err != nil { t.Fatal(err) }
+	got := controller.PlayerEntry()
+	if got.Feature != int32(feature) || got.Race != 9 || got.Weapon != 4 || got.Hair != 2 || got.Dress != 7 || got.Status != 0x1234 {
+		t.Fatalf("feature update was not decoded: %+v", got)
+	}
+
+	moveEvent := clientnet.Event{Message: wire.DefaultMessage{
+		Recog: 77, Ident: wire.SMTurn, Param: 31, Tag: 42, Series: 0x0506,
+	}}
+	if err := controller.HandleEvent(moveEvent); err != nil { t.Fatal(err) }
+	got = controller.PlayerEntry()
+	if got.X != 31 || got.Y != 42 || got.Direction != 6 || got.Light != 5 || got.ActionIdent != wire.SMTurn {
+		t.Fatalf("turn update was not applied: %+v", got)
+	}
+
+	moveEvent.Message.Ident = wire.SMAlive
+	if err := controller.HandleEvent(moveEvent); err != nil { t.Fatal(err) }
+	if got = controller.PlayerEntry(); got.ActionIdent != 0 {
+		t.Fatalf("SM_ALIVE should clear current action, got %d", got.ActionIdent)
+	}
+}
