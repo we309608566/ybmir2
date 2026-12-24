@@ -45,6 +45,35 @@ var (
 	DelphiHumanActionDie = DelphiActionFrames{Start: 536, Frame: 4, Skip: 4}
 )
 
+// DelphiHumanActionLoops mirrors the actions whose frame sequence is
+// repeatedly advanced by the client. Walk-family actions and standing loop;
+// hit, struck, and death actions hold their final frame until another message.
+func DelphiHumanActionLoops(ident uint16) bool {
+	switch ident {
+	case 10, 11, 6, 7, 9: // TURN, WALK, RUSH, RUSHKUNG, BACKSTEP
+		return true
+	default:
+		return false
+	}
+}
+
+// DelphiHumanActionFrameForState resolves the selected server action into the
+// frame index used by the human WIL libraries. Unknown messages fall back to
+// the verified standing action rather than guessing an animation.
+func DelphiHumanActionFrameForState(ident uint16, direction, currentFrame int) (int, int, bool) {
+	if ident == 0 { // SM_ALIVE / initial logged-on state
+		ident = 10 // SM_TURN
+	}
+	action, intervalMS, ok := DelphiHumanActionForMessage(ident)
+	if !ok {
+		action, intervalMS = DelphiHumanActionStand, 200
+		ident = 10
+	}
+	dead := ident == 32 // SM_DEATH sets the actor to its terminal frame
+	frame, valid := DelphiHumanActionFrame(action, direction, currentFrame, false, dead)
+	return frame, intervalMS, valid
+}
+
 // DelphiHumanStandFrame resolves the source standing action for one direction.
 func DelphiHumanStandFrame(direction, currentFrame int) (int, bool) {
 	return DelphiHumanActionFrame(DelphiHumanStandAction, direction, currentFrame, false, false)
