@@ -1154,6 +1154,13 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				}
 			}
 			remoteActors := g.remoteHumanActorSnapshot
+			g.remoteNpcActorSnapshot = g.remoteNpcActorSnapshot[:0]
+			for _, remote := range g.remoteNpcActors {
+				if remote != nil && remote.prepared != nil && remote.loadedKey == remote.desiredKey {
+					g.remoteNpcActorSnapshot = append(g.remoteNpcActorSnapshot, *remote)
+				}
+			}
+			remoteNPCs := g.remoteNpcActorSnapshot
 			g.mu.RUnlock()
 			actorTileX, actorTileY := actorPlayerX, actorPlayerY
 			shiftX, shiftY := 0, 0
@@ -1245,6 +1252,27 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				actorDraws = append(actorDraws, WorldActorDraw{
 					Row: remoteTileY, Order: entry.Sequence,
 					Draw: drawRemote, DrawIndexed: drawRemoteIndexed,
+				})
+			}
+			for _, remoteNPC := range remoteNPCs {
+				entry := remoteNPC.entry
+				preparedNPC := remoteNPC.prepared
+				npcX, npcY := DelphiHumanActorScreenOrigin(entry.X, entry.Y, view)
+				drawNPC := func() {
+					if err := actorRenderer.DrawHumanActor(screen, preparedNPC, npcX, npcY, 0, 0); err != nil {
+						actorDrawError = err
+					}
+				}
+				drawNPCIndexed := func() bool {
+					surface := g.worldMapRenderer.IndexedSurface()
+					if surface == nil {
+						return true
+					}
+					return actorRenderer.DrawHumanActorIndexed(surface, preparedNPC, npcX, npcY, 0, 0)
+				}
+				actorDraws = append(actorDraws, WorldActorDraw{
+					Row: entry.Y, Order: entry.Sequence,
+					Draw: drawNPC, DrawIndexed: drawNPCIndexed,
 				})
 			}
 			SortWorldActorDraws(actorDraws)
