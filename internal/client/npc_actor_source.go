@@ -1,47 +1,65 @@
 package client
 
-// DelphiNpcActorStandFrame ports the supported race-50 merchant idle frame
-// lookup from Actor.pas: GetNpcOffset, GetRaceByPM, and TNpcActor.GetDefaultFrame.
-// The initial port intentionally covers appearances 23..32, whose stand
-// frames have no separate effect layer.
-func DelphiNpcActorStandFrame(race uint8, appearance uint16, direction, defaultFrame int) (int, bool) {
+import wire "github.com/guozi9999/marfago/clientprotocol"
+
+// DelphiNpcActorActionFrame ports the verified race-50 merchant action
+// descriptors for appearances 23..32. It returns the absolute Npc.wil frame,
+// action frame count, and source frame interval in milliseconds.
+func DelphiNpcActorActionFrame(race uint8, appearance uint16, actionIdent uint16, direction, currentFrame int) (int, int, int, bool) {
 	if race != 50 || direction < 0 {
-		return 0, false
+		return 0, 0, 0, false
 	}
-	type standSpec struct {
+	type actionSpec struct {
 		offset int
-		start int
+		standStart int
+		attackCount int
+		attackSkip int
 	}
-	var spec standSpec
+	var spec actionSpec
 	switch appearance {
 	case 23:
-		spec = standSpec{offset: 1380, start: 0} // MA36
+		spec = actionSpec{offset: 1380, standStart: 0, attackCount: 20, attackSkip: 0} // MA36
 	case 24:
-		spec = standSpec{offset: 1470, start: 30} // MA37
+		spec = actionSpec{offset: 1470, standStart: 30, attackCount: 4, attackSkip: 6} // MA37
 	case 25:
-		spec = standSpec{offset: 1530, start: 30} // MA37
+		spec = actionSpec{offset: 1530, standStart: 30, attackCount: 4, attackSkip: 6} // MA37
 	case 26:
-		spec = standSpec{offset: 1620, start: 0} // MA35
+		spec = actionSpec{offset: 1620, standStart: 0, attackCount: 10, attackSkip: 0} // MA35
 	case 27:
-		spec = standSpec{offset: 1650, start: 30} // MA37
+		spec = actionSpec{offset: 1650, standStart: 30, attackCount: 4, attackSkip: 6} // MA37
 	case 28:
-		spec = standSpec{offset: 1740, start: 0} // MA35
+		spec = actionSpec{offset: 1740, standStart: 0, attackCount: 10, attackSkip: 0} // MA35
 	case 29:
-		spec = standSpec{offset: 1800, start: 0} // MA35
+		spec = actionSpec{offset: 1800, standStart: 0, attackCount: 10, attackSkip: 0} // MA35
 	case 30:
-		spec = standSpec{offset: 1860, start: 0} // MA35
+		spec = actionSpec{offset: 1860, standStart: 0, attackCount: 10, attackSkip: 0} // MA35
 	case 31:
-		spec = standSpec{offset: 1920, start: 0} // MA35
+		spec = actionSpec{offset: 1920, standStart: 0, attackCount: 10, attackSkip: 0} // MA35
 	case 32:
-		spec = standSpec{offset: 1950, start: 30} // MA37
+		spec = actionSpec{offset: 1950, standStart: 30, attackCount: 4, attackSkip: 6} // MA37
 	default:
-		return 0, false
+		return 0, 0, 0, false
 	}
-	const frameCount = 4
-	const frameSkip = 6
-	if defaultFrame < 0 || defaultFrame >= frameCount {
-		defaultFrame = 0
+	start, frameCount, skip, intervalMS := 0, 0, 0, 0
+	switch actionIdent {
+	case wire.SMTurn, wire.SMAlive:
+		start, frameCount, skip, intervalMS = spec.standStart, 4, 6, 200
+	case wire.SMHit:
+		start, frameCount, skip, intervalMS = 30, spec.attackCount, spec.attackSkip, 150
+	case wire.SMStruck:
+		start, frameCount, skip, intervalMS = 0, 1, 9, 0
+	default:
+		return 0, 0, 0, false
+	}
+	if currentFrame < 0 || currentFrame >= frameCount {
+		currentFrame = 0
 	}
 	direction %= 3 // TNpcActor.DrawChr/GetDefaultFrame use three directions.
-	return spec.offset + spec.start + direction*(frameCount+frameSkip) + defaultFrame, true
+	return spec.offset + start + direction*(frameCount+skip) + currentFrame, frameCount, intervalMS, true
+}
+
+// DelphiNpcActorStandFrame is the idle-only convenience wrapper.
+func DelphiNpcActorStandFrame(race uint8, appearance uint16, direction, defaultFrame int) (int, bool) {
+	frame, _, _, ok := DelphiNpcActorActionFrame(race, appearance, wire.SMTurn, direction, defaultFrame)
+	return frame, ok
 }
