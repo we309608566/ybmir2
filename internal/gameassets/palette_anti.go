@@ -33,18 +33,18 @@ func WarmAntiBlendPalette(palette [256]color.RGBA) {
 // This CPU-side primitive lets the renderer maintain an indexed scene mirror;
 // it does not read pixels back from an Ebitengine GPU image.
 func AntiBlendIndexedFrame(destination []byte, destinationWidth, destinationHeight int, source *SceneFrame, x, y int) bool {
-	maxInt := int(^uint(0) >> 1)
+	maximum := int(^uint(0) >> 1)
 	if source == nil || destinationWidth <= 0 || destinationHeight <= 0 ||
-		destinationWidth > maxInt/destinationHeight ||
+		destinationWidth > maximum/destinationHeight ||
 		source.Width <= 0 || source.Height <= 0 ||
-		source.Width > maxInt/source.Height ||
+		source.Width > maximum/source.Height ||
 		len(destination) != destinationWidth*destinationHeight ||
 		len(source.Indices) != source.Width*source.Height {
 		return false
 	}
 
-	left, top := maxIntValue(0, -x), maxIntValue(0, -y)
-	right, bottom := minIntValue(source.Width, destinationWidth-x), minIntValue(source.Height, destinationHeight-y)
+	left, top := maxInt(0, -x), maxInt(0, -y)
+	right, bottom := minInt(source.Width, destinationWidth-x), minInt(source.Height, destinationHeight-y)
 	if left >= right || top >= bottom {
 		return true
 	}
@@ -102,12 +102,12 @@ func antiBlendChannel(source, destination uint8) int {
 	return clampPaletteChannel(int(math.RoundToEven(value)))
 }
 
-func maxIntValue(a, b int) int {
+func maxInt(a, b int) int {
 	if a > b { return a }
 	return b
 }
 
-func minIntValue(a, b int) int {
+func minInt(a, b int) int {
 	if a < b { return a }
 	return b
 }
