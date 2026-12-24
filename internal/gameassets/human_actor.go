@@ -193,10 +193,15 @@ func (a *HumanActorAssets) Close() {
 func findHumanDirectory(parent, name string) (string, error) {
 	entries, err := os.ReadDir(parent)
 	if err != nil {
+		if os.IsNotExist(err) {
+			// Delphi only opens dynamic appearance libraries when the selected
+			// dress/weapon crosses its dynamic-library threshold.
+			return filepath.Join(parent, name), nil
+		}
 		return "", fmt.Errorf("human assets: read directory %q: %w", parent, err)
 	}
 	for _, entry := range entries {
-		if !entry.IsDir() || !strings.EqualFold(entry.Name(), name) {
+		if !strings.EqualFold(entry.Name(), name) {
 			continue
 		}
 		path := filepath.Join(parent, entry.Name())
@@ -209,5 +214,8 @@ func findHumanDirectory(parent, name string) (string, error) {
 		}
 		return path, nil
 	}
-	return "", fmt.Errorf("human assets: %s directory not found under %q", name, parent)
+	// Missing dynamic directories are valid for characters that use only the
+	// common Hum.wil and Weapon.wil libraries. A selected dynamic file will
+	// produce a precise load error when requested.
+	return filepath.Join(parent, name), nil
 }
