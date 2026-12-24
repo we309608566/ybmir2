@@ -438,6 +438,7 @@ func (g *Game) Update() error {
 		g.updateRemoteNpcActors(controller)
 		g.updateRemoteMonsterActors(controller)
 		g.updateMovementAnimationGate(controller)
+		g.updateMobileHUDInput(controller)
 		g.updateGameJoystick(controller)
 	} else {
 		g.mu.Lock()
@@ -1633,6 +1634,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			} else if monsterErr != "" {
 				ebitenutil.DebugPrint(screen, "YBMir2 - monster actor load failed: "+monsterErr)
 			}
+			g.drawMobileHUD(screen)
+			g.drawMobileHUD(screen)
 			return
 		}
 		g.worldMapRenderer.Close()
