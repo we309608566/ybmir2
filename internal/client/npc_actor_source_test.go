@@ -48,8 +48,8 @@ func TestDelphiNpcActorStandFrameRejectsUnverifiedMappings(t *testing.T) {
 			t.Errorf("unsupported race=%d appearance=%d direction=%d returned frame %d", tc.race, tc.appearance, tc.direction, frame)
 		}
 	}
-	if got, ok := DelphiNpcActorStandFrame(50, 23, 3, 0); !ok || got != 1410 {
-		t.Fatalf("direction 3 should wrap to Delphi direction 0: got=(%d,%v), want=(1410,true)", got, ok)
+	if got, ok := DelphiNpcActorStandFrame(50, 23, 3, 0); !ok || got != 1380 {
+		t.Fatalf("direction 3 should wrap to Delphi direction 0: got=(%d,%v), want=(1380,true)", got, ok)
 	}
 	if got, ok := DelphiNpcActorStandFrame(50, 23, 0, 9); !ok || got != 1380 {
 		t.Fatalf("default frame outside range should reset to zero: got=(%d,%v), want=(1380,true)", got, ok)
