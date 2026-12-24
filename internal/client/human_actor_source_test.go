@@ -245,8 +245,8 @@ func TestDelphiHumanRushAlternatesDescriptors(t *testing.T) {
 			t.Fatalf("right rush dir=%d frame=%d ok=%v", direction, rightFrame, ok)
 		}
 	}
-	if !DelphiHumanActionLoops(6) {
-		t.Fatal("SM_RUSH must loop while active")
+	if DelphiHumanActionLoops(6) {
+		t.Fatal("SM_RUSH is a single server-triggered motion, not a looping idle action")
 	}
 }
 
@@ -256,7 +256,7 @@ func TestDelphiHumanMovementStepAndShift(t *testing.T) {
 		step int
 		reverse bool
 	}{
-		{11, 1, false}, {7, 1, false}, {9, 1, true}, {13, 2, false}, {5010, 3, false},
+		{11, 1, false}, {7, 1, false}, {9, 1, true}, {13, 2, false}, {5010, 3, false}, {6, 1, false},
 	}
 	for _, tc := range steps {
 		step, reverse, ok := DelphiHumanMovementStep(tc.ident)
@@ -264,8 +264,11 @@ func TestDelphiHumanMovementStepAndShift(t *testing.T) {
 			t.Errorf("movement ident=%d = (%d,%v,%v), want (%d,%v,true)", tc.ident, step, reverse, ok, tc.step, tc.reverse)
 		}
 	}
-	if _, _, ok := DelphiHumanMovementStep(6); ok {
-		t.Fatal("SM_RUSH requires the source's alternating left/right state and must remain unsupported")
+	if frames, ok := DelphiHumanMovementFrameCount(6); !ok || frames != 3 {
+		t.Fatalf("SM_RUSH frame span = (%d,%v), want (3,true)", frames, ok)
+	}
+	if frames, ok := DelphiHumanMovementFrameCount(11); !ok || frames != 6 {
+		t.Fatalf("SM_WALK frame span = (%d,%v), want (6,true)", frames, ok)
 	}
 
 	start, ok := DelphiHumanMovementShift(20, 30, 2, 1, 0, 6)
