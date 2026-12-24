@@ -353,7 +353,13 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 	assets := g.humanActorAssets
 	g.mu.Unlock()
 
-	frame, _, ok := DelphiHumanActionFrameForState(actionIdent, int(player.Direction), currentFrame)
+	var frame int
+	var ok bool
+	if actionIdent == 6 {
+		frame, ok = DelphiHumanActionFrame(action, int(player.Direction), currentFrame, false, false)
+	} else {
+		frame, _, ok = DelphiHumanActionFrameForState(actionIdent, int(player.Direction), currentFrame)
+	}
 	if !ok {
 		return
 	}
