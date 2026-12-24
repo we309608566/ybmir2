@@ -288,3 +288,22 @@ func TestDelphiHumanMovementStepAndShift(t *testing.T) {
 		t.Fatalf("run initial tile = %+v, ok=%v", runStart, ok)
 	}
 }
+
+func TestDelphiHumanRushActionAlternatesPerActorState(t *testing.T) {
+	left, interval, ok := DelphiHumanActionForActorState(6, false)
+	if !ok || interval != 120 || left != DelphiHumanActionRushLeft {
+		t.Fatalf("first rush = (%+v,%d,%v), want left descriptor", left, interval, ok)
+	}
+	right, interval, ok := DelphiHumanActionForActorState(6, true)
+	if !ok || interval != 120 || right != DelphiHumanActionRushRight {
+		t.Fatalf("second rush = (%+v,%d,%v), want right descriptor", right, interval, ok)
+	}
+	leftFrame, _, ok := DelphiHumanActionFrameForActorState(6, false, 0, 2)
+	if !ok || leftFrame != 130 {
+		t.Fatalf("left rush frame = %d, ok=%v; want 130", leftFrame, ok)
+	}
+	rightFrame, _, ok := DelphiHumanActionFrameForActorState(6, true, 0, 2)
+	if !ok || rightFrame != 133 {
+		t.Fatalf("right rush frame = %d, ok=%v; want 133", rightFrame, ok)
+	}
+}
