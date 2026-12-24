@@ -136,42 +136,44 @@ func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHu
 	if r.lru == nil {
 		r.lru = list.New()
 	}
-	draw := func(frame *gameassets.HumanActorFrame) error {
-		if frame == nil || frame.Image == nil || frame.Image.RGBA == nil {
-			return nil
-		}
-		pixels := frame.Image.RGBA
-		var texture *ebiten.Image
-		if element := r.textures[pixels]; element != nil {
-			r.lru.MoveToFront(element)
-			texture = element.Value.(*humanActorTextureEntry).texture
-		} else {
-			texture = ebiten.NewImageFromImage(pixels)
-			element := r.lru.PushFront(&humanActorTextureEntry{key: pixels, texture: texture})
-			r.textures[pixels] = element
-			if r.lru.Len() > humanActorTextureCacheLimit {
-				oldest := r.lru.Back()
-				entry := oldest.Value.(*humanActorTextureEntry)
-				entry.texture.Dispose()
-				delete(r.textures, entry.key)
-				r.lru.Remove(oldest)
-			}
-		}
-		px, py := DelphiHumanPartOrigin(x, y, int(frame.HotX), int(frame.HotY), shiftX, shiftY)
-		var options ebiten.DrawImageOptions
-		options.GeoM.Translate(float64(px), float64(py))
-		dst.DrawImage(texture, &options)
-		return nil
-	}
+
 	hasWeapon := actor.Weapon != nil && !actor.HideWeapon
 	if hasWeapon && actor.WeaponOrder == 0 {
-		if err := draw(actor.Weapon); err != nil { return err }
+		if err := r.drawFrame(dst, actor.Weapon, x, y, shiftX, shiftY); err != nil { return err }
 	}
-	if err := draw(actor.Body); err != nil { return err }
-	if err := draw(actor.Hair); err != nil { return err }
+	if err := r.drawFrame(dst, actor.Body, x, y, shiftX, shiftY); err != nil { return err }
+	if err := r.drawFrame(dst, actor.Hair, x, y, shiftX, shiftY); err != nil { return err }
 	if hasWeapon && actor.WeaponOrder == 1 {
-		if err := draw(actor.Weapon); err != nil { return err }
+		if err := r.drawFrame(dst, actor.Weapon, x, y, shiftX, shiftY); err != nil { return err }
 	}
+	return nil
+}
+
+func (r *HumanActorRenderer) drawFrame(dst *ebiten.Image, frame *gameassets.HumanActorFrame, x, y, shiftX, shiftY int) error {
+	if frame == nil || frame.Image == nil || frame.Image.RGBA == nil {
+		return nil
+	}
+	pixels := frame.Image.RGBA
+	var texture *ebiten.Image
+	if element := r.textures[pixels]; element != nil {
+		r.lru.MoveToFront(element)
+		texture = element.Value.(*humanActorTextureEntry).texture
+	} else {
+		texture = ebiten.NewImageFromImage(pixels)
+		element := r.lru.PushFront(&humanActorTextureEntry{key: pixels, texture: texture})
+		r.textures[pixels] = element
+		if r.lru.Len() > humanActorTextureCacheLimit {
+			oldest := r.lru.Back()
+			entry := oldest.Value.(*humanActorTextureEntry)
+			entry.texture.Dispose()
+			delete(r.textures, entry.key)
+			r.lru.Remove(oldest)
+		}
+	}
+	px, py := DelphiHumanPartOrigin(x, y, int(frame.HotX), int(frame.HotY), shiftX, shiftY)
+	var options ebiten.DrawImageOptions
+	options.GeoM.Translate(float64(px), float64(py))
+	dst.DrawImage(texture, &options)
 	return nil
 }
 
