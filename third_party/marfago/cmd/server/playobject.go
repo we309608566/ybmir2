@@ -2935,7 +2935,7 @@ func (p *PlayObject) encodeLogonBody() string {
 	return protocol.EncodeBuffer(buf)
 }
 
-// encodeAbilityBody 构建 SMAbility 消息体：固定 60 字节布局，
+// encodeAbilityBody 构建 SMAbility 消息体：Delphi TAbility 前 50 字节，后接 MarfaGo 扩展至 72 字节。
 // 双端统一定义（Go 闭环）。客户端镜像见 GameState.ParseAbility。
 func (p *PlayObject) encodeAbilityBody() string {
 	buf := make([]byte, 0, 60)
@@ -2954,9 +2954,10 @@ func (p *PlayObject) encodeAbilityBody() string {
 	putU32(p.WAbil.DC)
 	putU32(p.WAbil.MC)
 	putU32(p.WAbil.SC)
+	// Delphi TAbility packed order: HP, MP, MaxHP, MaxMP.
 	putU16(p.WAbil.HP)
-	putU16(p.WAbil.MaxHP)
 	putU16(p.WAbil.MP)
+	putU16(p.WAbil.MaxHP)
 	putU16(p.WAbil.MaxMP)
 	putU32(p.WAbil.Exp)
 	putU32(p.GetMaxExp())
