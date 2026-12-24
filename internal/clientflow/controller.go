@@ -766,6 +766,7 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 			Tag1: tag1,
 			Tag2: int32(binary.LittleEndian.Uint32(body[12:16])),
 			AllowGroup: uint8(tag1) == 1,
+			ActionRevision: 1,
 		}
 
 	case wire.SMFeatureChanged:
@@ -794,6 +795,7 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.playerEntry.Direction = uint8(msg.Series & 0xff)
 		c.playerEntry.Light = uint8(msg.Series >> 8)
 		c.playerEntry.ActionIdent = msg.Ident
+		c.playerEntry.ActionRevision++
 		if msg.Ident == wire.SMRush {
 			// Actor.pas starts with m_nRushDir=0 (left), then toggles
 			// between ActRushLeft and ActRushRight on each SM_RUSH.
