@@ -25,6 +25,8 @@ type HumanActorAppearance struct {
 	Hair       int
 	Weapon     int
 	Frame      int
+	HitEffectNumber int
+	HitEffectFrame int
 	HideWeapon bool
 }
 
@@ -34,6 +36,8 @@ type PreparedHumanActor struct {
 	Body   *gameassets.HumanActorFrame
 	Hair   *gameassets.HumanActorFrame
 	Weapon *gameassets.HumanActorFrame
+	HitEffect *gameassets.HumanActorFrame
+	HitEffectError string
 	WeaponOrder int
 	ShowWeapon bool
 	HideWeapon bool
@@ -105,7 +109,16 @@ func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActor
 	if weaponErr != nil {
 		return nil, fmt.Errorf("human actor weapon: %w", weaponErr)
 	}
-	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: weaponOrder, ShowWeapon: DelphiHumanWeaponVisible(appearance.Weapon, false), HideWeapon: appearance.HideWeapon}, nil
+	prepared := &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: weaponOrder, ShowWeapon: DelphiHumanWeaponVisible(appearance.Weapon, false), HideWeapon: appearance.HideWeapon}
+	if appearance.HitEffectNumber > 0 {
+		effect, effectErr := assets.HitEffectFrame(appearance.HitEffectFrame)
+		if effectErr != nil {
+			prepared.HitEffectError = effectErr.Error()
+		} else {
+			prepared.HitEffect = effect
+		}
+	}
+	return prepared, nil
 }
 
 // PrepareHumanActorFromAssets opens the Delphi common libraries on demand
@@ -151,6 +164,9 @@ func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHu
 	if hasWeapon && actor.WeaponOrder == 1 {
 		if err := r.drawFrame(dst, actor.Weapon, x, y, shiftX, shiftY); err != nil { return err }
 	}
+	// Delphi THumActor.DrawBody composites the hit-effect layer after the
+	// body, hair, and weapon layers using the effect frame's own hotspot.
+	if err := r.drawFrame(dst, actor.HitEffect, x, y, shiftX, shiftY); err != nil { return err }
 	return nil
 }
 
@@ -174,6 +190,7 @@ func (r *HumanActorRenderer) DrawHumanActorIndexed(surface *gameassets.IndexedSu
 	if hasWeapon && actor.WeaponOrder == 0 && !draw(actor.Weapon) { return false }
 	if !draw(actor.Body) || !draw(actor.Hair) { return false }
 	if hasWeapon && actor.WeaponOrder == 1 && !draw(actor.Weapon) { return false }
+	if !draw(actor.HitEffect) { return false }
 	return true
 }
 
