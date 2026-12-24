@@ -14,6 +14,7 @@ on:
       - "internal/clientnet/**"
       - "internal/viewport/**"
       - "internal/marfago/**"
+      - "internal/resources/**"
       - "internal/sessionstate/**"
       - "third_party/marfago/**"
       - "platform/android/**"
