@@ -733,9 +733,10 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 			DC: binary.LittleEndian.Uint32(body[10:14]),
 			MC: binary.LittleEndian.Uint32(body[14:18]),
 			SC: binary.LittleEndian.Uint32(body[18:22]),
+			// Delphi TAbility packed order is HP, MP, MaxHP, MaxMP.
 			HP: binary.LittleEndian.Uint16(body[22:24]),
-			MaxHP: binary.LittleEndian.Uint16(body[24:26]),
-			MP: binary.LittleEndian.Uint16(body[26:28]),
+			MP: binary.LittleEndian.Uint16(body[24:26]),
+			MaxHP: binary.LittleEndian.Uint16(body[26:28]),
 			MaxMP: binary.LittleEndian.Uint16(body[28:30]),
 			Exp: binary.LittleEndian.Uint32(body[30:34]),
 			MaxExp: binary.LittleEndian.Uint32(body[34:38]),
