@@ -1175,6 +1175,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		if prepared!=nil {
 			g.mu.RLock()
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
+			npcErr := g.npcActorError
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
 			animationCount := g.worldAnimationCount
@@ -1319,6 +1320,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+actorDrawError.Error())
 			} else if actorErr != "" {
 				ebitenutil.DebugPrint(screen, "YBMir2 - human actor load failed: "+actorErr)
+			} else if npcErr != "" {
+				ebitenutil.DebugPrint(screen, "YBMir2 - NPC actor load failed: "+npcErr)
 			}
 			return
 		}
