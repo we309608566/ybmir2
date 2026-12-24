@@ -1,6 +1,10 @@
 package client
 
-import "testing"
+import (
+	"testing"
+
+	wire "github.com/guozi9999/marfago/clientprotocol"
+)
 
 func TestDelphiNpcActorStandFrame(t *testing.T) {
 	cases := []struct {
@@ -71,7 +75,7 @@ func TestDelphiNpcActorAttackAndStruckFrames(t *testing.T) {
 	for _, tc := range cases {
 		for direction := 0; direction < 3; direction++ {
 			for frame := 0; frame < tc.count; frame++ {
-				got, count, interval, ok := DelphiNpcActorActionFrame(50, tc.appearance, 14, direction, frame)
+				got, count, interval, ok := DelphiNpcActorActionFrame(50, tc.appearance, wire.SMHit, direction, frame)
 				want := tc.offset + 30 + direction*(tc.count+tc.skip) + frame
 				if !ok || got != want || count != tc.count || interval != 150 {
 					t.Errorf("attack appearance=%d dir=%d frame=%d got=(%d,%d,%d,%v), want=(%d,%d,150,true)",
@@ -82,7 +86,7 @@ func TestDelphiNpcActorAttackAndStruckFrames(t *testing.T) {
 	}
 	for _, tc := range cases {
 		for direction := 0; direction < 3; direction++ {
-			got, count, interval, ok := DelphiNpcActorActionFrame(50, tc.appearance, 31, direction, 0)
+			got, count, interval, ok := DelphiNpcActorActionFrame(50, tc.appearance, wire.SMStruck, direction, 0)
 			want := tc.offset + direction*10
 			if !ok || got != want || count != 1 || interval != 0 {
 				t.Errorf("struck appearance=%d dir=%d got=(%d,%d,%d,%v), want=(%d,1,0,true)",
@@ -93,7 +97,7 @@ func TestDelphiNpcActorAttackAndStruckFrames(t *testing.T) {
 }
 
 func TestDelphiNpcActorActionFrameRejectsUnsupportedActions(t *testing.T) {
-	for _, action := range []uint16{11, 32, 34} { // walk and the zero-frame MA35/36/37 death descriptors
+	for _, action := range []uint16{wire.SMWalk, wire.SMDeath, wire.SMNowDeath} { // walk and the zero-frame MA35/36/37 death descriptors
 		if frame, _, _, ok := DelphiNpcActorActionFrame(50, 23, action, 0, 0); ok {
 			t.Errorf("unsupported NPC action %d returned frame %d", action, frame)
 		}
