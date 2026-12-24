@@ -226,20 +226,20 @@ func Parse(path string) (*MapData, error) {
 
 	width := int(hdr.Width)
 	height := int(hdr.Height)
-	totalCells := width * height
 	remaining := len(data) - headerSize
+	maxInt := int(^uint(0) >> 1)
+	if width == 0 || height == 0 || width > maxInt/height {
+		return nil, fmt.Errorf("invalid map dimensions (%dx%d)", width, height)
+	}
+	totalCells := width * height
 
 	// Delphi TMapInfo is a packed 12-byte record (MapUnit.pas).
 	// LoadMapArr computes each column offset with SizeOf(TMapInfo)*Header.wHeight
 	// and each row offset with SizeOf(TMapInfo), so the cell stride is fixed.
 	// Some map files append auxiliary bytes after the cell array; Delphi ignores
 	// that tail rather than treating it as a wider per-cell record.
-	if totalCells == 0 {
-		return nil, fmt.Errorf("zero cells (%dx%d)", width, height)
-	}
-	requiredCellBytes := totalCells * cellSize
-	if remaining < requiredCellBytes {
-		return nil, fmt.Errorf("truncated Delphi map cells: have %d bytes, need %d for %d cells", remaining, requiredCellBytes, totalCells)
+	if totalCells > remaining/cellSize {
+		return nil, fmt.Errorf("truncated Delphi map cells: have %d bytes, need at least %d cells of %d bytes", remaining, totalCells, cellSize)
 	}
 	detectedCellSize := cellSize
 
