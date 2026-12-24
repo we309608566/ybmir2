@@ -197,8 +197,8 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \\
-              --title "YBMir2 Native Android ${GITHUB_SHA:0:7}" \\
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
+              --title "YBMir2 Native Android ${GITHUB_SHA:0:7}" \
               --notes "$NOTES" --prerelease
           fi
           gh release view "$TAG" --json assets --jq '.assets[] | select(.name == "app-debug.apk") | .name' | grep -Fx 'app-debug.apk'
