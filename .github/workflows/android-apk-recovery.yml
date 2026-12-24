@@ -54,6 +54,11 @@ jobs:
           test -s ../../app/src/main/assets/serverconfig/server.jsonc
           test -d ../../app/src/main/assets/serverconfig/maps
 
+      - name: Verify APK version metadata
+        run: |
+          grep -F 'versionCode = 3' app/build.gradle.kts
+          grep -F 'versionName = "0.0.3"' app/build.gradle.kts
+
       - name: Download verified Android AAR from source commit 252658d
         uses: actions/download-artifact@v4
         with:
