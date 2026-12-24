@@ -322,6 +322,7 @@ func ClientSnapshot() string {
 		Servers    []clientflow.ServerOption   `json:"servers"`
 		Characters [2]clientflow.CharacterSlot `json:"characters"`
 		RunGate    clientflow.GateHandoff      `json:"runGate"`
+		World      clientflow.WorldEntry        `json:"world"`
 		Error      string                      `json:"error,omitempty"`
 	}{
 		State: flow.State().String(), Servers: flow.Servers(),
