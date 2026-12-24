@@ -9,8 +9,9 @@ import (
 )
 
 // restoreHandoff rebinds a new Delphi gate connection to the account session
-// created by CM_SELECTSERVER. The account, remote IP and certification must
-// all match, mirroring LoginSrv CheckSession + DBServer QueryChr.
+// created by CM_SELECTSERVER. Account and certification must match. The pinned
+// Delphi TFrmIDSoc.GetAdmission receives the remote IP but does not compare it
+// (its IP equality condition is commented out).
 func restoreHandoff(session *netserver.Session, account string, certification int32, state *sessionstate.Store) bool {
 	if session == nil || state == nil || certification == 0 {
 		return false
