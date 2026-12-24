@@ -173,6 +173,12 @@ func (c *Controller) SelectServer(name string) error {
 	if !found {
 		return fmt.Errorf("clientflow: server %q is not in the received server list", name)
 	}
+	// A new server selection invalidates every character/game-entry value
+	// received from the previously selected server before the next response.
+	c.certification = 0
+	c.character = ""
+	c.characters = [2]CharacterSlot{}
+	c.runGate = GateHandoff{}
 	if err := c.transport.SendSelectServer(name); err != nil {
 		return c.fail(err)
 	}
@@ -412,6 +418,10 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		return c.fail(fmt.Errorf("clientflow: login rejected (message %d, code %d)", msg.Ident, msg.Recog))
 
 	case wire.SMSelectServerOK:
+		// Do not let a delayed/retried server response inherit character state.
+		c.character = ""
+		c.characters = [2]CharacterSlot{}
+		c.runGate = GateHandoff{}
 		handoff, err := ParseSelectServerHandoff(msg, event.Body)
 		if err != nil {
 			return c.fail(err)
@@ -437,6 +447,10 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.lastError = nil
 
 	case wire.SMQueryChrFail:
+		c.certification = 0
+		c.character = ""
+		c.characters = [2]CharacterSlot{}
+		c.runGate = GateHandoff{}
 		c.state = StateServerSelection
 		return c.setError(fmt.Errorf("clientflow: server rejected character-list request (code %d)", msg.Recog))
 
