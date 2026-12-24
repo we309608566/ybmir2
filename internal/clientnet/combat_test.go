@@ -1,6 +1,7 @@
 package clientnet
 
 import (
+	"fmt"
 	"net"
 	"testing"
 	"time"
@@ -14,7 +15,7 @@ func TestSendHitUsesDelphiPackedCoordinatesAndDirection(t *testing.T) {
 		wire.CMLongHit, wire.CMWideHit, wire.CMFireHit, wire.CMCrsHit, wire.CMTwinHit,
 	}
 	for _, ident := range idents {
-		t.Run(wire.MessageName(ident), func(t *testing.T) {
+		t.Run(fmt.Sprintf("ident_%d", ident), func(t *testing.T) {
 			serverConn, clientConn := net.Pipe()
 			defer serverConn.Close()
 			client := New(clientConn)
