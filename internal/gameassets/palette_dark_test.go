@@ -34,6 +34,14 @@ func TestDarkenFrameMatchesDelphiHeavyDarkPaletteLookup(t *testing.T) {
 	}
 }
 
+func TestDarkenFrameRejectsDimensionOverflow(t *testing.T) {
+	maxInt := int(^uint(0) >> 1)
+	frame := &SceneFrame{Width: maxInt, Height: 2, Image: image.NewRGBA(image.Rect(0, 0, 1, 1)), Indices: []byte{1}}
+	if _, ok := DarkenFrame(frame, 1); ok {
+		t.Fatal("accepted overflowing frame dimensions")
+	}
+}
+
 func TestDarkenFrameRejectsNonIndexedAndInvalidLevels(t *testing.T) {
 	frame := &SceneFrame{Width: 1, Height: 1, Image: image.NewRGBA(image.Rect(0, 0, 1, 1))}
 	if _, ok := DarkenFrame(frame, 1); ok { t.Fatal("accepted frame without original palette indices") }
