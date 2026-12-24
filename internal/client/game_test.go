@@ -147,23 +147,30 @@ func TestFreezingTransitionUsesStrict50msBoundary(t *testing.T) {
 	}
 }
 
-func TestDeleteCharacterHostActionRequiresSelectedThawedSlot(t *testing.T) {
+func TestDeleteCharacterConfirmationRequiresSelectedThawedSlot(t *testing.T) {
 	game := NewGame()
 	game.selectedCharacter = "Warrior"
 	game.characterVisuals[0] = characterVisualState{name: "Warrior", valid: true, selected: true, freezeState: true}
 	game.requestSelectedCharacterDeletion()
+	if game.pendingCharacterDeletion != "" {
+		t.Fatalf("frozen selected character opened confirmation for %q", game.pendingCharacterDeletion)
+	}
 	if got := game.ConsumeHostAction(); got != "" {
-		t.Fatalf("frozen selected character produced delete action %q", got)
+		t.Fatalf("frozen selected character produced host action %q", got)
 	}
 	game.characterVisuals[0].freezeState = false
 	game.requestSelectedCharacterDeletion()
-	if got := game.ConsumeHostAction(); got != "confirm-character-delete:Warrior" {
-		t.Fatalf("thawed selected character action = %q", got)
+	if game.pendingCharacterDeletion != "Warrior" {
+		t.Fatalf("thawed selected character confirmation = %q, want Warrior", game.pendingCharacterDeletion)
 	}
+	if got := game.ConsumeHostAction(); got != "" {
+		t.Fatalf("source-rendered confirmation unexpectedly produced host action %q", got)
+	}
+	game.pendingCharacterDeletion = ""
 	game.characterVisuals[0].selected = false
 	game.requestSelectedCharacterDeletion()
-	if got := game.ConsumeHostAction(); got != "" {
-		t.Fatalf("unselected character produced delete action %q", got)
+	if game.pendingCharacterDeletion != "" {
+		t.Fatalf("unselected character opened confirmation for %q", game.pendingCharacterDeletion)
 	}
 }
 
