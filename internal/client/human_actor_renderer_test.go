@@ -2,7 +2,6 @@ package client
 
 import (
 	"os"
-	"github.com/hajimehoshi/ebiten/v2"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,9 +52,7 @@ func TestPrepareHumanActorRequiresCommonBodyLibrary(t *testing.T) {
 
 func TestHumanActorRendererRejectsInvalidDrawOrder(t *testing.T) {
 	renderer := NewHumanActorRenderer()
-	dst := ebiten.NewImage(1, 1)
-	defer dst.Dispose()
-	if err := renderer.DrawHumanActor(dst, &PreparedHumanActor{WeaponOrder: 2}, 0, 0, 0, 0); err == nil || !strings.Contains(err.Error(), "WORDER") {
+	if err := renderer.DrawHumanActor(nil, &PreparedHumanActor{WeaponOrder: 2}, 0, 0, 0, 0); err == nil || !strings.Contains(err.Error(), "WORDER") {
 		t.Fatalf("invalid WORDER error = %v", err)
 	}
 	if err := renderer.DrawHumanActor(nil, &PreparedHumanActor{WeaponOrder: 0}, 0, 0, 0, 0); err == nil {
