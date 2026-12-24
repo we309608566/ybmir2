@@ -50,6 +50,7 @@ const (
 	SMLogon                = upstream.SMLogon
 	SMNewMap               = upstream.SMNewMap
 	SMAbility              = upstream.SMAbility
+	SMWeightChanged        = upstream.SMWeightChanged
 	SMSendNotice           = upstream.SMSendNotice
 	SMPassOKSelectServer   = upstream.SMPassOKSelectServer
 	SMSelectServerOK       = upstream.SMSelectServerOK
