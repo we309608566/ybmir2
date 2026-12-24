@@ -34,3 +34,24 @@ func TestIndexedAntiBlendOverlayKeepsTransparentSourcePixels(t *testing.T) {
 		t.Fatalf("transparent source pixel alpha = %d, want 0", got)
 	}
 }
+
+
+func TestIndexedAntiBlendOverlayRejectsMalformedBuffers(t *testing.T) {
+	var palette [256]color.RGBA
+	surface, ok := gameassets.NewIndexedSurface(2, 1, palette)
+	if !ok {
+		t.Fatal("NewIndexedSurface failed")
+	}
+	malformedFrame := &gameassets.SceneFrame{Width: 2, Height: 1, Palette: palette, Indices: []byte{1}}
+	if got := indexedAntiBlendOverlay(surface, malformedFrame, 0, 0); got != nil {
+		t.Fatal("indexedAntiBlendOverlay accepted a truncated source buffer")
+	}
+	if surface.DrawAntiBlendFrame(malformedFrame, 0, 0) {
+		t.Fatal("DrawAntiBlendFrame accepted a truncated source buffer")
+	}
+	surface.Pixels = surface.Pixels[:1]
+	validFrame := &gameassets.SceneFrame{Width: 1, Height: 1, Palette: palette, Indices: []byte{1}}
+	if got := indexedAntiBlendOverlay(surface, validFrame, 0, 0); got != nil {
+		t.Fatal("indexedAntiBlendOverlay accepted a truncated surface buffer")
+	}
+}
