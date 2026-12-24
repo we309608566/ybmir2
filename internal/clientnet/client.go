@@ -125,6 +125,48 @@ func (c *Client) SendSelectServer(serverName string) error {
 	return c.SendEncoded(msg, wire.EncodeString(serverName))
 }
 
+// AccountRegistration contains the Delphi TUserEntry and TUserEntryAdd fields.
+// Empty optional fields are encoded as zero-length Delphi short strings.
+type AccountRegistration struct {
+	Account     string
+	Password    string
+	UserName    string
+	SSNo        string
+	Phone       string
+	Quiz        string
+	Answer      string
+	Email       string
+	Quiz2       string
+	Answer2     string
+	BirthDay    string
+	MobilePhone string
+}
+
+// SendCreateAccount sends CM_ADDNEWUSER exactly as Delphi ClMain.pas:
+// EncodeMessage + EncodeBuffer(TUserEntry) + EncodeBuffer(TUserEntryAdd).
+// The two records MUST remain separately 6Bit-encoded segments.
+func (c *Client) SendCreateAccount(reg AccountRegistration) error {
+	var ue wire.UserEntry
+	ue.SetAccount(strings.ToLower(strings.TrimSpace(reg.Account)))
+	ue.SetPassword(reg.Password)
+	ue.SetUserName(reg.UserName)
+	ue.SetSSNo(reg.SSNo)
+	ue.SetPhone(reg.Phone)
+	ue.SetQuiz(reg.Quiz)
+	ue.SetAnswer(reg.Answer)
+	ue.SetEMail(reg.Email)
+
+	var ua wire.UserEntryAdd
+	ua.SetQuiz2(reg.Quiz2)
+	ua.SetAnswer2(reg.Answer2)
+	ua.SetBirthDay(reg.BirthDay)
+	ua.SetMobilePhone(reg.MobilePhone)
+
+	msg := wire.MakeDefaultMsg(wire.CMAddNewUser, 0, 0, 0, 0)
+	body := wire.EncodeBuffer(ue.Bytes()) + wire.EncodeBuffer(ua.Bytes())
+	return c.SendEncoded(msg, body)
+}
+
 // SendChangePassword sends CM_CHANGEPASSWORD with Delphi's tab-delimited body.
 func (c *Client) SendChangePassword(account, currentPassword, newPassword string) error {
 	msg := wire.MakeDefaultMsg(wire.CMChangePassword, 0, 0, 0, 0)
