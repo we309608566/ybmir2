@@ -615,4 +615,12 @@ func TestControllerTracksSelfActorUpdates(t *testing.T) {
 	if got = controller.PlayerEntry(); got.ActionIdent != wire.SMTurn || got.X != 32 || got.Y != 43 || got.Direction != 7 || got.Light != 2 {
 		t.Fatalf("SM_MOVEFAIL should resolve to source SM_TURN state: %+v", got)
 	}
+
+	before := got
+	moveEvent.Message.Recog = 88
+	moveEvent.Message.Param, moveEvent.Message.Tag, moveEvent.Message.Series = 99, 98, 0x0103
+	if err := controller.HandleEvent(moveEvent); err != nil { t.Fatal(err) }
+	if got = controller.PlayerEntry(); got != before {
+		t.Fatalf("updates for another actor must not mutate the local player: got %+v, want %+v", got, before)
+	}
 }
