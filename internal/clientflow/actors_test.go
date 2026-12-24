@@ -98,7 +98,12 @@ func TestActorRegistryIgnoresMalformedAndUnknownActorUpdates(t *testing.T) {
 	}
 	registry.Apply(clientnet.Event{Message:wire.MakeDefaultMsg(wire.SMNowDeath, 99, 2, 3, 0), Body:""})
 	if len(registry.Entries()) != 0 {
-		t.Fatal("SM_NOWDEATH must not create an unknown actor")
+		t.Fatal("truncated SM_NOWDEATH must not create an actor")
+	}
+	registry.Apply(actorEvent(wire.SMNowDeath, 99, 2, 3, 12))
+	entries := registry.Entries()
+	if len(entries) != 1 || entries[0].RecogID != 99 || entries[0].ActionIdent != wire.SMDeath || !entries[0].Death {
+		t.Fatalf("unseen SM_NOWDEATH should follow Delphi's new-actor SM_DEATH path: %+v", entries)
 	}
 }
 
