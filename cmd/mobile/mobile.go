@@ -365,6 +365,17 @@ func SetRegistrationField(field, value string) {
 	}
 }
 
+// SetChangePasswordField passes a value into one of the Delphi password
+// dialog's source-declared TEdit controls.
+func SetChangePasswordField(field, value string) {
+	flowMu.Lock()
+	game := localGame
+	flowMu.Unlock()
+	if game != nil {
+		game.SetChangePasswordField(field, value)
+	}
+}
+
 // SetCharacterName passes the native Android IME value to the active
 // Delphi-compatible character-creation dialog.
 func SetCharacterName(value string) {
