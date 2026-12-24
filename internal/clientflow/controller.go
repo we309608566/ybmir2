@@ -587,9 +587,7 @@ func (c *Controller) Poll() int {
 			if !ok {
 				c.mu.Lock()
 				c.eventsClosed = true
-				if c.state != StateInGame {
-					c.state = StateDisconnected
-				}
+				c.markDisconnected(io.EOF)
 				c.mu.Unlock()
 				return c.pollError(processed)
 			}
@@ -609,19 +607,35 @@ func (c *Controller) pollError(processed int) int {
 	select {
 	case err := <-c.errors:
 		if err != nil {
-			c.lastError = fmt.Errorf("clientflow: network: %w", err)
-			c.state = StateDisconnected
+			c.markDisconnected(err)
 		}
 	default:
 		select {
 		case <-c.done:
-			if c.state != StateInGame {
-				c.state = StateDisconnected
-			}
+			c.markDisconnected(ErrTransportClosed)
 		default:
 		}
 	}
 	return processed
+}
+
+// ErrTransportClosed marks an orderly transport shutdown without a socket error.
+var ErrTransportClosed = errors.New("clientflow: transport closed")
+
+// markDisconnected invalidates all state that belongs to the dead TCP session.
+// It is called with c.mu held by Poll/pollError.
+func (c *Controller) markDisconnected(cause error) {
+	c.pending = pendingNone
+	c.certification = 0
+	c.server = ""
+	c.character = ""
+	c.servers = nil
+	c.characters = [2]CharacterSlot{}
+	c.runGate = GateHandoff{}
+	c.state = StateDisconnected
+	if cause != nil {
+		c.lastError = fmt.Errorf("clientflow: network: %w", cause)
+	}
 }
 
 func (c *Controller) fail(err error) error {
