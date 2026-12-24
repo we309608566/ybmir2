@@ -2136,11 +2136,6 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 				break
 			}
 		}
-		if g.selectedCharacter == "" {
-			for _, slot := range slots {
-				if slot.Valid { g.selectedCharacter = slot.Name; break }
-			}
-		}
 	}
 	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
 	for _, id := range g.pressedTouches {
@@ -2194,12 +2189,13 @@ func (g *Game) updateCharacterVisuals(slots [2]clientflow.CharacterSlot, now tim
 	if !g.characterVisualsSynced || !selectedValid {
 		selected := -1
 		for i, slot := range slots { if slot.Valid && slot.Selected { selected = i; break } }
-		if selected < 0 { for i, slot := range slots { if slot.Valid { selected = i; break } } }
 		for i := range g.characterVisuals { g.characterVisuals[i].selected = i == selected }
 		if selected >= 0 {
 			v := &g.characterVisuals[selected]
 			if v.freezeState { v.unfreezing = true; v.aniIndex = 0; v.effIndex = 0; v.darkLevel = 30; v.lastFrame, v.lastEffect, v.lastDark = now, now, now } else if v.selected { v.darkLevel = 30; v.lastDark = now }
 			g.selectedCharacter = v.name
+		} else {
+			g.selectedCharacter = ""
 		}
 		g.characterVisualsSynced = true
 	}
