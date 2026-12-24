@@ -367,10 +367,15 @@ func TestControllerSelectingAnotherServerClearsPreviousCharacterState(t *testing
 
 func TestControllerQueryCharactersFailureClearsStaleSelection(t *testing.T) {
 	controller, _ := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
-	if err := controller.SelectCharacter("Warrior"); err != nil {
+	if err := controller.SelectServer("Main"); err != nil {
 		t.Fatal(err)
 	}
-	// Exercise the failure path while an old character/handoff is present.
+	if err := controller.HandleEvent(event(wire.SMSelectServerOK, 0, "127.0.0.1/7000/5678/")); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate stale UI values while a new character query is pending.
+	controller.character = "Warrior"
+	controller.characters = [2]CharacterSlot{{Name: "Warrior", Valid: true}}
 	controller.runGate = GateHandoff{Address: "127.0.0.1", Port: 7001}
 	if err := controller.HandleEvent(event(wire.SMQueryChrFail, 3, "")); err == nil {
 		t.Fatal("expected character-query failure")
