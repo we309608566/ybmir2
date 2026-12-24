@@ -2136,6 +2136,11 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 				break
 			}
 		}
+		if g.selectedCharacter == "" {
+			for _, slot := range slots {
+				if slot.Valid { g.selectedCharacter = slot.Name; break }
+			}
+		}
 	}
 	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
 	for _, id := range g.pressedTouches {
