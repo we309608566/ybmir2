@@ -299,21 +299,6 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun showDeleteCharacterDialog(characterName: String) {
-        if (isFinishing || characterName.isBlank()) return
-        AlertDialog.Builder(this)
-            .setTitle("删除角色")
-            .setMessage("“$characterName”删除后无法恢复，一段时间内不能使用相同的角色名称。\n确定要删除这个角色吗？")
-            .setNegativeButton("取消", null)
-            .setPositiveButton("删除") { _, _ ->
-                val error = Mobile.deleteCharacter(characterName)
-                if (error.isNotEmpty()) {
-                    Toast.makeText(this, error, Toast.LENGTH_LONG).show()
-                }
-            }
-            .show()
-    }
-
     private fun startHostActionPolling() {
         hostActionHandler.removeCallbacks(hostActionPoll)
         hostActionHandler.post(hostActionPoll)
