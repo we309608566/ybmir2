@@ -698,6 +698,8 @@ func (g *Game) SetSourceEditField(scope, field, value string) {
 		g.SetRegistrationField(field, value)
 	case "change-password":
 		g.SetChangePasswordField(field, value)
+	case "character-create":
+		if field == "name" { g.SetCharacterName(value) }
 	}
 }
 
@@ -805,7 +807,7 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 		case "select-right":
 			if slots[1].Valid { g.selectCharacterVisual(1, slots[1].Name, time.Now()) }
 		case "new-character":
-			g.beginCharacterCreation(controller)
+			g.beginCharacterCreation(controller, assets)
 		case "delete-character":
 			g.requestSelectedCharacterDeletion()
 		case "start":
@@ -879,7 +881,7 @@ func (g *Game) requestSelectedCharacterDeletion() {
 	}
 }
 
-func (g *Game) beginCharacterCreation(controller *clientflow.Controller) {
+func (g *Game) beginCharacterCreation(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
 	if controller == nil || controller.State() != clientflow.StateCharacterSelection { return }
 	slots := controller.Characters()
 	slot := -1
@@ -895,7 +897,7 @@ func (g *Game) beginCharacterCreation(controller *clientflow.Controller) {
 	g.characterCreationName = ""
 	g.characterCreationJob = 0 // IntroScn.MakeNewChar clears TUserCharacterInfo.
 	g.characterCreationSex = 0
-	g.setHostAction("edit-character-name")
+	g.requestCharacterNameEdit(assets)
 }
 
 func (g *Game) characterCreationOrigin(assets *gameassets.LoginSceneAssets) (int, int, bool) {
@@ -930,12 +932,24 @@ func (g *Game) drawCharacterCreationDialog(screen *ebiten.Image, assets *gameass
 		_ = g.drawSourceFrame(screen, assets, string(loginui.MainImages), overlay.frame,
 			x+button.Anchor.X, y+button.Anchor.Y)
 	}
-	// The original edit control is an opaque black 137×16 field. Text entry is
-	// handled by Android's native IME; a source-compatible game font is still
-	// required before drawing the entered glyphs into this field.
-	field := image.Rect(x+dialog.NameFieldAnchor.X, y+dialog.NameFieldAnchor.Y,
-		x+dialog.NameFieldAnchor.X+dialog.NameFieldWidth, y+dialog.NameFieldAnchor.Y+dialog.NameFieldHeight)
-	vector.DrawFilledRect(screen, float32(field.Min.X), float32(field.Min.Y), float32(field.Dx()), float32(field.Dy()), color.Black, false)
+	// The original TEdit remains rendered by the game; Android supplies only IME input.
+	g.mu.RLock()
+	name := g.characterCreationName
+	g.mu.RUnlock()
+	g.drawDelphiEditField(screen, name, x+dialog.NameFieldAnchor.X, y+dialog.NameFieldAnchor.Y,
+		dialog.NameFieldWidth, dialog.NameFieldHeight)
+}
+
+func (g *Game) requestCharacterNameEdit(assets *gameassets.LoginSceneAssets) {
+	x, y, ok := g.characterCreationOrigin(assets)
+	if !ok { return }
+	dialog := loginui.CharacterCreationDialog
+	g.mu.RLock()
+	name := g.characterCreationName
+	g.mu.RUnlock()
+	g.setHostAction(sourceEditAction("character-create", "name",
+		x+dialog.NameFieldAnchor.X, y+dialog.NameFieldAnchor.Y,
+		dialog.NameFieldWidth, dialog.NameFieldHeight, dialog.NameFieldMaxLength, false, name))
 }
 
 func (g *Game) updateCharacterCreationTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
@@ -960,7 +974,7 @@ func (g *Game) updateCharacterCreationTouch(controller *clientflow.Controller, a
 		g.hasActiveTouch = false
 		switch activated {
 		case "character-name":
-			g.setHostAction("edit-character-name")
+			g.requestCharacterNameEdit(assets)
 		case "job-warrior": g.characterCreationJob = 0
 		case "job-wizard": g.characterCreationJob = 1
 		case "job-taoist": g.characterCreationJob = 2
@@ -974,7 +988,7 @@ func (g *Game) updateCharacterCreationTouch(controller *clientflow.Controller, a
 			name := strings.TrimSpace(g.characterCreationName)
 			job, sex := g.characterCreationJob, g.characterCreationSex
 			g.mu.RUnlock()
-			if name == "" { g.setHostAction("edit-character-name"); break }
+			if name == "" { g.requestCharacterNameEdit(assets); break }
 			hair := strconv.Itoa(rand.Intn(5)+1) // IntroScn.SelChrNewOk uses 1 + Random(5).
 			if err := controller.CreateCharacter(name, hair, strconv.Itoa(job), strconv.Itoa(sex)); err == nil {
 				g.characterCreationPending = false
