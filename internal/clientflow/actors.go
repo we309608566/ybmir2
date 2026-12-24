@@ -277,5 +277,6 @@ func (r *ActorRegistry) Reset() {
 	}
 	r.mu.Lock()
 	r.actors = make(map[int32]ActorEntry)
+	r.nextSequence = 0
 	r.mu.Unlock()
 }
