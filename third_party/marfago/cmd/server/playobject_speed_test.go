@@ -54,7 +54,9 @@ func TestPlayerHitActionIntervalMirrorsDelphiCanNextHit(t *testing.T) {
 }
 
 func TestPlayerHitActionIntervalClampsAtZero(t *testing.T) {
-	if got := playerHitActionInterval(100, 99, 20, 0, 0, 100); got != 0 {
-		t.Fatalf("playerHitActionInterval() = %d, want 0", got)
+	for _, speed := range []int64{100, 200} {
+		if got := playerHitActionInterval(100, 99, 20, 0, 0, speed); got != 0 {
+			t.Fatalf("playerHitActionInterval(speed=%d) = %d, want 0", speed, got)
+		}
 	}
 }
