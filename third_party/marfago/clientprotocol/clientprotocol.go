@@ -80,6 +80,7 @@ const (
 	SMNowDeath     = upstream.SMNowDeath
 	SMHorseRun     = upstream.SMHorseRun
 	SMFeatureChanged = upstream.SMFeatureChanged
+	SMCharStatusChanged = upstream.SMCharStatusChanged
 )
 
 func MakeDefaultMsg(ident uint16, recog int32, param, tag, series uint16) DefaultMessage {
