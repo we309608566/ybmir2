@@ -106,3 +106,16 @@ func TestDelphiHumanActorOriginIncludesMapScrollOffset(t *testing.T) {
 		t.Fatalf("shifted actor origin = (%d,%d), base=(%d,%d)", shiftX, shiftY, baseX, baseY)
 	}
 }
+
+func TestFrontAnimationOffsetMatchesDelphi50msFormula(t *testing.T) {
+	cases:=[]struct{count,frames,tick,want int}{
+		{0,3,0,0},{1,3,0,1},{2,3,0,2},{3,3,0,0},
+		{0,3,1,0},{1,3,1,0},{2,3,1,1},{3,3,1,1},{4,3,1,2},{5,3,1,2},{6,3,1,0},
+		{99,0,0,0},
+	}
+	for _,tc:=range cases{
+		if got:=frontAnimationOffset(tc.count,tc.frames,tc.tick);got!=tc.want{
+			t.Fatalf("frontAnimationOffset(%d,%d,%d)=%d, want %d",tc.count,tc.frames,tc.tick,got,tc.want)
+		}
+	}
+}
