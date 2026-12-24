@@ -1445,6 +1445,14 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				}
 			}
 			remoteNPCs := g.remoteNpcActorSnapshot
+			g.remoteMonsterActorSnapshot = g.remoteMonsterActorSnapshot[:0]
+			for _, remote := range g.remoteMonsterActors {
+				if remote != nil && remote.prepared != nil && remote.loadedKey == remote.desiredKey {
+					g.remoteMonsterActorSnapshot = append(g.remoteMonsterActorSnapshot, *remote)
+				}
+			}
+			remoteMonsters := g.remoteMonsterActorSnapshot
+			monsterErr := g.monsterActorError
 			g.mu.RUnlock()
 			actorTileX, actorTileY := actorPlayerX, actorPlayerY
 			shiftX, shiftY := 0, 0
@@ -1479,7 +1487,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			}
 			var actorDrawError error
 			actorDraws := g.worldActorDraws[:0]
-			if cap(actorDraws) < len(remoteActors)+len(remoteNPCs)+1 {
+			if cap(actorDraws) < len(remoteActors)+len(remoteNPCs)+len(remoteMonsters)+1 {
 				actorDraws = make([]WorldActorDraw, 0, len(remoteActors)+len(remoteNPCs)+1)
 			}
 			actorOrigin := func() (int, int) {
@@ -1562,6 +1570,27 @@ func (g *Game) Draw(screen *ebiten.Image) {
 					Draw: drawNPC, DrawIndexed: drawNPCIndexed,
 				})
 			}
+			for _, remoteMonster := range remoteMonsters {
+				entry := remoteMonster.entry
+				preparedMonster := remoteMonster.prepared
+				monsterX, monsterY := DelphiHumanActorScreenOrigin(entry.X, entry.Y, view)
+				drawMonster := func() {
+					if err := actorRenderer.DrawHumanActor(screen, preparedMonster, monsterX, monsterY, 0, 0); err != nil {
+						actorDrawError = err
+					}
+				}
+				drawMonsterIndexed := func() bool {
+					surface := g.worldMapRenderer.IndexedSurface()
+					if surface == nil {
+						return true
+					}
+					return actorRenderer.DrawHumanActorIndexed(surface, preparedMonster, monsterX, monsterY, 0, 0)
+				}
+				actorDraws = append(actorDraws, WorldActorDraw{
+					Row: entry.Y, Order: entry.Sequence,
+					Draw: drawMonster, DrawIndexed: drawMonsterIndexed,
+				})
+			}
 			SortWorldActorDraws(actorDraws)
 			g.worldActorDraws = actorDraws
 			if err := g.worldMapRenderer.DrawFrontLayersWithActors(screen, prepared, view, actorDraws, animationCount); err != nil {
@@ -1574,6 +1603,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				ebitenutil.DebugPrint(screen, "YBMir2 - human actor load failed: "+actorErr)
 			} else if npcErr != "" {
 				ebitenutil.DebugPrint(screen, "YBMir2 - NPC actor load failed: "+npcErr)
+			} else if monsterErr != "" {
+				ebitenutil.DebugPrint(screen, "YBMir2 - monster actor load failed: "+monsterErr)
 			}
 			return
 		}
