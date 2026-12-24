@@ -75,7 +75,8 @@ type Game struct {
 	humanActorError string
 	humanActorInitAttemptedRoot string
 	humanStandFrame int
-	humanStandFrameAt time.Time
+	humanStandLastUpdate time.Time
+	humanStandElapsedSeconds float64
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -285,12 +286,18 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		}()
 		return
 	}
-	if g.humanStandFrameAt.IsZero() {
-		g.humanStandFrameAt = now
-	} else if elapsed := now.Sub(g.humanStandFrameAt); elapsed >= 200*time.Millisecond {
-		steps := int(elapsed / (200 * time.Millisecond))
-		g.humanStandFrame = (g.humanStandFrame + steps) % DelphiHumanStandAction.Frame
-		g.humanStandFrameAt = g.humanStandFrameAt.Add(time.Duration(steps) * 200 * time.Millisecond)
+	if g.humanStandLastUpdate.IsZero() {
+		g.humanStandLastUpdate = now
+	} else {
+		dtSeconds := now.Sub(g.humanStandLastUpdate).Seconds()
+		g.humanStandLastUpdate = now
+		if dtSeconds > 0 {
+			g.humanStandElapsedSeconds += dtSeconds
+			for g.humanStandElapsedSeconds >= 0.2 {
+				g.humanStandFrame = (g.humanStandFrame + 1) % DelphiHumanStandAction.Frame
+				g.humanStandElapsedSeconds -= 0.2
+			}
+		}
 	}
 	currentFrame := g.humanStandFrame
 	assets := g.humanActorAssets
