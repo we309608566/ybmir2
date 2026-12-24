@@ -16,6 +16,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	wire "github.com/guozi9999/marfago/clientprotocol"
 	"github.com/we309608566/ybmir2/internal/clientflow"
 	"github.com/we309608566/ybmir2/internal/clientnet"
 	"github.com/we309608566/ybmir2/internal/gameassets"
@@ -876,6 +877,9 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 	g.remoteNpcPrepareJobs = g.remoteNpcPrepareJobs[:0]
 	for _, entry := range entries {
 		if entry.RecogID == 0 || entry.RecogID == playerID {
+			continue
+		}
+		if entry.ActionIdent != 0 && entry.ActionIdent != wire.SMTurn && entry.ActionIdent != wire.SMAlive {
 			continue
 		}
 		frame, supported := DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0)
