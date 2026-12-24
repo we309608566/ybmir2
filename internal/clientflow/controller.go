@@ -84,6 +84,7 @@ type Transport interface {
 	SendDeleteCharacter(character string) error
 	SendSelectCharacter(account, character string) error
 	SendRunLogin(account, character string, certification int32, clientVersion, runLoginCode int) error
+	SendMove(ident uint16, x, y int, direction uint16) error
 	Events() <-chan clientnet.Event
 	Errors() <-chan error
 	Done() <-chan struct{}
@@ -172,6 +173,29 @@ func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unl
 func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
 func (c *Controller) WorldEntry() WorldEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.worldEntry }
 func (c *Controller) PlayerEntry() PlayerEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.playerEntry }
+
+// Move queues a source-compatible walk or run command from the latest
+// server-confirmed player tile. Position is not advanced optimistically:
+// the next SM_WALK/SM_RUN event remains authoritative.
+func (c *Controller) Move(direction uint16, running bool) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateInGame {
+		return fmt.Errorf("clientflow: movement is not valid in state %s", c.state)
+	}
+	steps := 1
+	ident := wire.CMWalk
+	if running {
+		steps = 2
+		ident = wire.CMRun
+	}
+	x, y, err := clientnet.NextPosition(c.playerEntry.X, c.playerEntry.Y, direction, steps)
+	if err != nil {
+		return err
+	}
+	return c.transport.SendMove(ident, x, y, direction)
+}
+
 func (c *Controller) LastError() error { c.mu.Lock(); defer c.mu.Unlock(); return c.lastError }
 
 // Login starts account authentication. Credentials are retained only for the
