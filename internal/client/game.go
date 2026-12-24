@@ -898,7 +898,7 @@ func (g *Game) drawCharacterDeleteDialog(screen *ebiten.Image, assets *gameasset
 	}
 	if g.sceneText == nil || g.sceneText.normalFace == nil { return }
 	lines := [...]string{
-		fmt.Sprintf("\"%s\" 删除角色是不可以恢复的.", g.pendingCharacterDeletion),
+		fmt.Sprintf(`"%s" 删除角色是不可以恢复的.`, g.pendingCharacterDeletion),
 		"一段时间内，你将不可以使用相同的角色名字.",
 		"你真的想删除角色吗?",
 	}
