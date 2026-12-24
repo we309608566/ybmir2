@@ -354,6 +354,17 @@ func SetLoginField(field, value string) {
 	}
 }
 
+// SetRegistrationField passes a value into one of the source-declared
+// Delphi TEdit controls in the original account-registration dialog.
+func SetRegistrationField(field, value string) {
+	flowMu.Lock()
+	game := localGame
+	flowMu.Unlock()
+	if game != nil {
+		game.SetRegistrationField(field, value)
+	}
+}
+
 // SetCharacterName passes the native Android IME value to the active
 // Delphi-compatible character-creation dialog.
 func SetCharacterName(value string) {
