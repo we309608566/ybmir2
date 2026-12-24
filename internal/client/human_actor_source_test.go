@@ -300,6 +300,16 @@ func TestDelphiHumanMovementStepAndShift(t *testing.T) {
 	if !ok || rushEnd.TileX != 20 || rushEnd.ShiftX != 0 {
 		t.Fatalf("rush terminal offset = %+v, ok=%v", rushEnd, ok)
 	}
+	directions := []struct{ dir, x, y int }{
+		{0, 20, 31}, {1, 19, 31}, {2, 19, 30}, {3, 19, 29},
+		{4, 20, 29}, {5, 21, 29}, {6, 21, 30}, {7, 21, 31},
+	}
+	for _, tc := range directions {
+		got, ok := DelphiHumanMovementShift(20, 30, tc.dir, 1, 0, 6)
+		if !ok || got.TileX != tc.x || got.TileY != tc.y || got.ShiftX != 0 || got.ShiftY != 0 {
+			t.Errorf("direction %d initial shift = %+v, ok=%v; want tile (%d,%d)", tc.dir, got, ok, tc.x, tc.y)
+		}
+	}
 }
 
 func TestDelphiHumanRushActionAlternatesPerActorState(t *testing.T) {
