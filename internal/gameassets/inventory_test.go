@@ -74,3 +74,33 @@ func TestInspectReportsTruncatedWILHeader(t *testing.T) {
 		t.Fatalf("status=%q error=%q", got.Status, got.Error)
 	}
 }
+
+
+func TestInspectWorldActorInventoriesMapObjectsAndDynamicLibraries(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "dAtA")
+	maps := filepath.Join(root, "mAp")
+	human := filepath.Join(root, "Graphics", "Human")
+	weapon := filepath.Join(root, "Graphics", "Weapon")
+	for _, dir := range []string{data, maps, human, weapon} {
+		if err := os.MkdirAll(dir, 0o755); err != nil { t.Fatal(err) }
+	}
+	for _, name := range []string{"Objects1.wil", "Objects1.wix", "objects3.WIL", "objects3.WIX"} {
+		if err := os.WriteFile(filepath.Join(data, name), []byte("WILI?"), 0o600); err != nil { t.Fatal(err) }
+	}
+	for _, name := range []string{"12.wil", "99.WIL", "ignore.txt"} {
+		if err := os.WriteFile(filepath.Join(human, name), []byte("x"), 0o600); err != nil { t.Fatal(err) }
+	}
+	if err := os.WriteFile(filepath.Join(weapon, "7.wil"), []byte("x"), 0o600); err != nil { t.Fatal(err) }
+	for _, name := range []string{"B001.MAP", "not-map.txt"} {
+		if err := os.WriteFile(filepath.Join(maps, name), []byte("x"), 0o600); err != nil { t.Fatal(err) }
+	}
+	got := InspectWorldActor(root)
+	if got.DataDir != data || got.MapDir != maps { t.Fatalf("unexpected directories: %+v", got) }
+	if len(got.Objects) != 2 { t.Fatalf("objects inventory=%+v", got.Objects) }
+	if len(got.DynamicHumanLibraries) != 2 || got.DynamicHumanLibraries[0] != "12" || got.DynamicHumanLibraries[1] != "99" {
+		t.Fatalf("dynamic human libraries=%v", got.DynamicHumanLibraries)
+	}
+	if len(got.DynamicWeaponLibraries) != 1 || got.DynamicWeaponLibraries[0] != "7" { t.Fatalf("dynamic weapon libraries=%v", got.DynamicWeaponLibraries) }
+	if len(got.MapFiles) != 1 || got.MapFiles[0] != "B001.MAP" { t.Fatalf("map files=%v", got.MapFiles) }
+}
