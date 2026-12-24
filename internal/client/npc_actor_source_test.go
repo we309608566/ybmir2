@@ -47,7 +47,7 @@ func TestDelphiNpcActorStandFrameRejectsUnverifiedMappings(t *testing.T) {
 	}{
 		{0, 23, 0},
 		{50, 22, 0},
-		{50, 33, 0}, // has a separate effect path; not part of this idle-only subset
+		{50, 42, 0}, // effect-only/no-body NPC appearance
 		{50, 23, -1},
 	} {
 		if frame, ok := DelphiNpcActorStandFrame(tc.race, tc.appearance, tc.direction, 0); ok {
