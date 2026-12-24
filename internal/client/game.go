@@ -49,6 +49,19 @@ type characterVisualState struct {
 	lastDark time.Time
 }
 
+type remoteNpcActorVisual struct {
+	entry clientflow.ActorEntry
+	prepared *PreparedHumanActor
+	desiredKey string
+	loadedKey string
+	loadingKey string
+	failedKey string
+	actionRevision uint64
+	defaultFrame int
+	elapsedSeconds float64
+	lastUpdate time.Time
+}
+
 type remoteHumanActorVisual struct {
 	entry clientflow.ActorEntry
 	prepared *PreparedHumanActor
@@ -110,6 +123,15 @@ type Game struct {
 	preparedHumanPlayerX int
 	preparedHumanPlayerY int
 	preparedHumanDirection uint8
+	npcActorAssets *gameassets.NpcActorAssets
+	npcActorResourceRoot string
+	npcActorLoadingKey string
+	npcActorInitAttemptedRoot string
+	npcActorError string
+	remoteNpcActors map[int32]*remoteNpcActorVisual
+	remoteNpcPresent map[int32]struct{}
+	remoteNpcPrepareJobs []remoteNpcPrepareJob
+	remoteNpcActorSnapshot []remoteNpcActorVisual
 	remoteHumanActors map[int32]*remoteHumanActorVisual
 	remoteHumanActorEntries []clientflow.ActorEntry
 	remoteHumanPresent map[int32]struct{}
