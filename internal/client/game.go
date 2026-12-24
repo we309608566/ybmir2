@@ -1276,7 +1276,7 @@ func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 		return
 	}
 	var world *gameassets.WorldMapAssets
-	if g.worldMap != nil && g.worldMap.World != nil && strings.EqualFold(g.worldMap.World.Name, entry.MapName) {
+	if g.worldMap != nil && g.worldMap.World != nil && strings.TrimSuffix(strings.ToLower(strings.TrimSpace(g.worldMap.World.Name)), ".map") == mapIdentity {
 		world = g.worldMap.World
 	}
 	g.worldLoadingKey = key
