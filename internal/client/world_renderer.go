@@ -132,6 +132,7 @@ type WorldMapRenderer struct {
 	world *gameassets.WorldMapAssets
 	textures map[worldTextureKey]*ebiten.Image
 	indexedScene *gameassets.IndexedSurface
+	blendOverlay indexedOverlayBuffer
 }
 
 func NewWorldMapRenderer() *WorldMapRenderer { return &WorldMapRenderer{textures:make(map[worldTextureKey]*ebiten.Image)} }
@@ -224,7 +225,7 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 		if cell.blend && !tileSized {
 			indexedFrame := prepared.indexedFrames[key]
 			if r.indexedScene != nil && indexedFrame != nil &&
-				drawIndexedAntiBlendOverlay(dst, r.indexedScene, indexedFrame, px, py) {
+				r.blendOverlay.Draw(dst, r.indexedScene, indexedFrame, px, py) {
 				return nil
 			}
 			// The palette-index mirror is unavailable (for example, the
@@ -317,6 +318,7 @@ func (r *WorldMapRenderer) Close() {
 	if r.world!=nil { r.world.Close() }
 	r.world=nil
 	r.indexedScene=nil
+	r.blendOverlay.Close()
 }
 
 // advanceWorldAnimationClock mirrors PlayScn's one-step timer: when at least
