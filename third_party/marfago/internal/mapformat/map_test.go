@@ -108,3 +108,18 @@ func TestParseRejectsTruncatedDelphiCellArray(t *testing.T) {
 		t.Fatal("expected truncated map error")
 	}
 }
+
+func TestParseRejectsDimensionsThatCannotFitPayload(t *testing.T) {
+	var data bytes.Buffer
+	header := Header{Width: 0xFFFF, Height: 0xFFFF}
+	if err := binary.Write(&data, binary.LittleEndian, header); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "oversized.map")
+	if err := os.WriteFile(path, data.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Parse(path); err == nil {
+		t.Fatal("expected invalid dimensions or truncated payload error")
+	}
+}
