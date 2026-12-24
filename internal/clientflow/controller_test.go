@@ -24,6 +24,7 @@ type fakeTransport struct {
 	done   chan struct{}
 	calls  []string
 	moves  []movementCall
+	hits   []movementCall
 }
 
 func newFakeTransport() *fakeTransport {
@@ -39,6 +40,10 @@ func (f *fakeTransport) SendDeleteCharacter(n string) error { f.calls = append(f
 func (f *fakeTransport) SendSelectCharacter(a, n string) error { f.calls = append(f.calls, "select:"+n); return nil }
 func (f *fakeTransport) SendMove(ident uint16, x, y int, direction uint16) error {
 	f.moves = append(f.moves, movementCall{ident: ident, x: x, y: y, direction: direction})
+	return nil
+}
+func (f *fakeTransport) SendHit(ident uint16, x, y int, direction uint16) error {
+	f.hits = append(f.hits, movementCall{ident: ident, x: x, y: y, direction: direction})
 	return nil
 }
 func (f *fakeTransport) SendRunLogin(a, n string, cert int32, version, code int) error {
