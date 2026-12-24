@@ -373,33 +373,82 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 }
 
 func (g *Game) updateWorldMap(controller *clientflow.Controller) {
-	entry:=controller.WorldEntry()
-	if entry.MapName=="" { return }
-	key:=fmt.Sprintf("%s/%d/%d",entry.MapName,entry.X,entry.Y)
+	if controller == nil {
+		return
+	}
+	entry := controller.WorldEntry()
+	if entry.MapName == "" {
+		return
+	}
+	player := controller.PlayerEntry()
+	if player.RecogID != 0 {
+		// The viewport follows the authoritative server position, not only
+		// the initial SM_NEWMAP coordinates.
+		entry.X, entry.Y = player.X, player.Y
+	}
+	key := fmt.Sprintf("%s/%d/%d", entry.MapName, entry.X, entry.Y)
+
 	g.mu.Lock()
-	if g.worldResourceRoot=="" || g.worldLoadingKey==key || g.worldLoadedKey==key { g.mu.Unlock(); return }
-	root:=g.worldResourceRoot
-	g.worldLoadingKey=key
-	g.worldLoadedKey=""
-	g.worldMap=nil
-	g.worldEntry=entry
-	g.worldMapError=""
+	root := g.worldResourceRoot
+	if root == "" || g.worldLoadingKey == key || g.worldLoadedKey == key {
+		g.mu.Unlock()
+		return
+	}
+	var world *gameassets.WorldMapAssets
+	if g.worldMap != nil && g.worldMap.World != nil && g.worldMap.World.Name == entry.MapName {
+		world = g.worldMap.World
+	}
+	g.worldLoadingKey = key
+	g.worldMapError = ""
 	g.mu.Unlock()
+
 	go func() {
-		world,err:=gameassets.LoadWorldMap(root,entry.MapName)
-		var prepared *PreparedWorldMap
-		if err==nil { prepared,err=PrepareWorldMap(world,WorldMapViewForPlayer(entry.X,entry.Y,0,0)) }
-		if err!=nil && world!=nil { world.Close() }
+		createdWorld := false
+		if world == nil {
+			var err error
+			world, err = gameassets.LoadWorldMap(root, entry.MapName)
+			if err == nil {
+				createdWorld = true
+			}
+			if err != nil {
+				g.mu.Lock()
+				if g.worldResourceRoot == root && g.worldLoadingKey == key {
+					g.worldLoadingKey = ""
+					g.worldLoadedKey = key
+					g.worldEntry = entry
+					g.worldMap = nil
+					g.worldMapError = err.Error()
+				}
+				g.mu.Unlock()
+				return
+			}
+		}
+		prepared, err := PrepareWorldMap(world, WorldMapViewForPlayer(entry.X, entry.Y, 0, 0))
+		var oldWorld *gameassets.WorldMapAssets
 		g.mu.Lock()
-		if g.worldLoadingKey==key {
-			g.worldLoadingKey=""
-			g.worldLoadedKey=key
-			if err!=nil { g.worldMapError=err.Error() } else { g.worldMap=prepared; g.worldMapError="" }
+		if g.worldResourceRoot == root && g.worldLoadingKey == key {
+			if g.worldMap != nil && g.worldMap.World != nil && g.worldMap.World != world {
+				oldWorld = g.worldMap.World
+			}
+			g.worldLoadingKey = ""
+			g.worldLoadedKey = key
+			g.worldEntry = entry
+			if err != nil {
+				g.worldMapError = err.Error()
+			} else {
+				g.worldMap = prepared
+				g.worldMapError = ""
+			}
 			g.mu.Unlock()
+			if oldWorld != nil {
+				oldWorld.Close()
+			}
 			return
 		}
 		g.mu.Unlock()
-		if world!=nil { world.Close() }
+		if createdWorld && world != nil {
+			world.Close()
+		}
 	}()
 }
 
