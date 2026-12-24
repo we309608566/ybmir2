@@ -76,13 +76,17 @@ func TestFrontObjectScanBoundsMatchDelphiDrawChrMap(t *testing.T) {
 
 func TestWorldFrontObjectOriginMatchesDelphiDrawChrMap(t *testing.T) {
 	view := WorldMapViewForPlayer(100, 200, 5, -3)
-	x, y := worldFrontObjectOrigin(100, 200, 32, 0, 0, true, view)
+	x, y := worldFrontObjectOrigin(100, 200, 32, 0, 0, true, false, view)
 	if x != 361 || y != 195 {
 		t.Fatalf("tile-sized front origin = (%d,%d), want (361,195)", x, y)
 	}
-	x, y = worldFrontObjectOrigin(101, 201, 80, 2, 20, false, view)
+	x, y = worldFrontObjectOrigin(101, 201, 80, 2, 20, false, true, view)
 	if x != 409 || y != 179 {
-		t.Fatalf("tall front origin = (%d,%d), want (409,179)", x, y)
+		t.Fatalf("alpha tall front origin = (%d,%d), want (409,179)", x, y)
+	}
+	x, y = worldFrontObjectOrigin(101, 201, 80, 50, 60, false, false, view)
+	if x != 409 || y != 179 {
+		t.Fatalf("normal tall front origin = (%d,%d), want (409,179)", x, y)
 	}
 }
 
