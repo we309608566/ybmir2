@@ -313,19 +313,19 @@ func TestDelphiHumanMovementStepAndShift(t *testing.T) {
 }
 
 func TestDelphiHumanRushActionAlternatesPerActorState(t *testing.T) {
-	left, interval, ok := DelphiHumanActionForActorState(6, false)
+	left, interval, ok := DelphiHumanActionForActorState(6, true)
 	if !ok || interval != 120 || left != DelphiHumanActionRushLeft {
-		t.Fatalf("first rush = (%+v,%d,%v), want left descriptor", left, interval, ok)
+		t.Fatalf("first rush (m_nRushDir=1) = (%+v,%d,%v), want left descriptor", left, interval, ok)
 	}
-	right, interval, ok := DelphiHumanActionForActorState(6, true)
+	right, interval, ok := DelphiHumanActionForActorState(6, false)
 	if !ok || interval != 120 || right != DelphiHumanActionRushRight {
-		t.Fatalf("second rush = (%+v,%d,%v), want right descriptor", right, interval, ok)
+		t.Fatalf("second rush (m_nRushDir=0) = (%+v,%d,%v), want right descriptor", right, interval, ok)
 	}
-	leftFrame, _, ok := DelphiHumanActionFrameForActorState(6, false, 0, 2)
+	leftFrame, _, ok := DelphiHumanActionFrameForActorState(6, true, 0, 2)
 	if !ok || leftFrame != 130 {
 		t.Fatalf("left rush frame = %d, ok=%v; want 130", leftFrame, ok)
 	}
-	rightFrame, _, ok := DelphiHumanActionFrameForActorState(6, true, 0, 2)
+	rightFrame, _, ok := DelphiHumanActionFrameForActorState(6, false, 0, 2)
 	if !ok || rightFrame != 133 {
 		t.Fatalf("right rush frame = %d, ok=%v; want 133", rightFrame, ok)
 	}
