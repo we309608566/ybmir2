@@ -223,6 +223,18 @@ class MainActivity : Activity() {
                 Mobile.stopLocalClient()
                 Mobile.stopLocalServer()
             }
+            val worldActorDiagnostics = if (error.isEmpty() && connectError.isEmpty()) {
+                try {
+                    Mobile.inspectWorldActorResources(resourceRoot.absolutePath)
+                } catch (e: Exception) {
+                    "{\\"error\\":\\"${e.message ?: "world/actor diagnostics failed"}\\"}"
+                }
+            } else {
+                ""
+            }
+            if (worldActorDiagnostics.isNotEmpty()) {
+                android.util.Log.i("YBMir2", "World/actor resource inventory: $worldActorDiagnostics")
+            }
             val resourceError = if (error.isEmpty() && connectError.isEmpty()) {
                 try {
                     JSONObject(Mobile.loadLoginSceneResources(resourceRoot.absolutePath)).optString("error")
