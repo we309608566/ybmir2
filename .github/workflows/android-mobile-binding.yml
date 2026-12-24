@@ -149,6 +149,7 @@ jobs:
           javap -classpath build/classes.jar com.ybmir2.mobile.EbitenView > build/ebiten-view-api.txt
           grep -F 'startLocalServer' build/mobile-api.txt
           grep -F 'connectLocalClient' build/mobile-api.txt
+          grep -F 'clientSnapshot' build/mobile-api.txt
           grep -F 'startGame' build/mobile-api.txt
           grep -F 'loadLoginSceneResources' build/mobile-api.txt
           grep -F 'inspectGameResources' build/mobile-api.txt
