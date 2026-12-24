@@ -62,9 +62,9 @@ var (
 	DelphiHumanActionDie = DelphiActionFrames{Start: 536, Frame: 4, Skip: 4}
 )
 
-// DelphiHumanActionLoops mirrors the actions whose frame sequence is
-// repeatedly advanced by the client. Walk-family actions and standing loop;
-// hit, struck, and death actions hold their final frame until another message.
+// DelphiHumanActionLoops identifies standing and locomotion actions whose
+// frame sequence repeats while the server keeps that action active. One-shot
+// actions hold their final frame until another message.
 func DelphiHumanActionLoops(ident uint16) bool {
 	switch ident {
 	case 10, 11, 13, 5010, 7, 9: // TURN, WALK, RUN, HORSERUN, RUSHKUNG, BACKSTEP
@@ -105,8 +105,8 @@ type DelphiActionFrames struct {
 }
 
 // DelphiHumanActionFrame reproduces THumActor.GetDefaultFrame.
-// currentFrame is used only for standing; war mode uses the first frame in
-// each direction group, and death uses the final frame in each direction group.
+// currentFrame selects a frame within the direction group; war mode uses the
+// first frame, and death uses the final frame in that group.
 func DelphiHumanActionFrame(action DelphiActionFrames, direction int, currentFrame int, warMode, dead bool) (int, bool) {
 	if direction < 0 || direction > 7 || action.Frame <= 0 {
 		return 0, false
