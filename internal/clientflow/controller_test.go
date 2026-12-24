@@ -453,3 +453,33 @@ func TestControllerIgnoresLateResponsesAfterStartFail(t *testing.T) {
 		t.Fatalf("late response caused transport calls: got %#v want %#v", transport.calls, beforeCalls)
 	}
 }
+
+func TestControllerIgnoresLateAccountAndGameResponses(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	responses := []clientnet.Event{
+		event(wire.SMChgPasswdSuccess, 0, ""),
+		event(wire.SMChgPasswdFail, 1, ""),
+		event(wire.SMNewIDSuccess, 0, ""),
+		event(wire.SMNewIDFail, 1, ""),
+		event(wire.SMStartFail, 1, ""),
+	}
+	for _, response := range responses {
+		if err := controller.HandleEvent(response); err != nil {
+			t.Fatalf("late response %d returned error: %v", response.Message.Ident, err)
+		}
+	}
+	if controller.State() != StateConnected {
+		t.Fatalf("state = %s, want connected", controller.State())
+	}
+	if controller.LastError() != nil {
+		t.Fatalf("late response replaced LastError: %v", controller.LastError())
+	}
+	if len(transport.calls) != 0 {
+		t.Fatalf("late response caused transport calls: %#v", transport.calls)
+	}
+}
