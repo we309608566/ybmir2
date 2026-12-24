@@ -59,3 +59,23 @@ func TestFrameForCellDoesNotLoadEmptyLayer(t *testing.T) {
 	if _, _, err := world.FrameForCell(1, 0, WorldLayerBack); err == nil { t.Fatal("expected bounds error") }
 	if _, _, err := world.FrameForCell(0, 0, WorldLayerBack); err != nil { t.Fatalf("empty layer should not load WIL: %v", err) }
 }
+
+func TestFrontImageIndexAppliesOnlyOpenedDoorOffset(t *testing.T) {
+	cases := []struct {
+		name string
+		info CellInfo
+		want int
+	}{
+		{"ordinary object", CellInfo{FrontImage: 12, FrontDoorIndex: 0, FrontDoorOffset: 7}, 12},
+		{"closed door", CellInfo{FrontImage: 12, FrontDoorIndex: 0x81, FrontDoorOffset: 7}, 12},
+		{"opened door", CellInfo{FrontImage: 12, FrontDoorIndex: 0x81, FrontDoorOffset: 0x85}, 17},
+		{"empty front", CellInfo{FrontImage: -1, FrontDoorIndex: 0x81, FrontDoorOffset: 0x85}, -1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := frontImageIndex(&tc.info); got != tc.want {
+				t.Fatalf("frontImageIndex() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
