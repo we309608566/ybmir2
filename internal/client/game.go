@@ -2142,6 +2142,11 @@ func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, 
 		activated := g.pointerCapture.End(characterSelectionHitTargets(assets), image.Pt(x, y))
 		g.hasActiveTouch = false
 		switch activated {
+		case "exit":
+			// The Delphi character-selection exit control returns to the login
+			// scene. Recreate only the client session; keep the embedded server
+			// alive so the user can sign in again without restarting the APK.
+			g.setHostAction("return-login")
 		case "select-left":
 			if slots[0].Valid { g.selectCharacterVisual(0, slots[0].Name, time.Now()) }
 		case "select-right":
