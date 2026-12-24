@@ -85,6 +85,9 @@ type Game struct {
 	humanActionFrame int
 	humanActionLastUpdate time.Time
 	humanActionElapsedSeconds float64
+	humanDefaultFrame int
+	humanDefaultLastUpdate time.Time
+	humanDefaultElapsedSeconds float64
 	preparedHumanActionIdent uint16
 	preparedHumanActionFrame int
 	preparedHumanPlayerX int
@@ -395,6 +398,9 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		g.humanActionFrame = 0
 		g.humanActionElapsedSeconds = 0
 		g.humanActionLastUpdate = time.Time{}
+		g.humanDefaultFrame = 0
+		g.humanDefaultLastUpdate = time.Time{}
+		g.humanDefaultElapsedSeconds = 0
 		g.preparedHumanActionIdent = 0
 		g.preparedHumanActionFrame = 0
 		g.mu.Unlock()
@@ -462,6 +468,9 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		g.humanActionFrame = 0
 		g.humanActionElapsedSeconds = 0
 		g.humanActionLastUpdate = now
+		g.humanDefaultFrame = 0
+		g.humanDefaultElapsedSeconds = 0
+		g.humanDefaultLastUpdate = now
 	} else if g.humanActionLastUpdate.IsZero() {
 		g.humanActionLastUpdate = now
 	} else {
@@ -486,11 +495,33 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 	}
 	currentFrame := g.humanActionFrame
 	assets := g.humanActorAssets
+	idle, idleSupported := DelphiHumanActionIsIdle(actionIdent, player.RushRight, currentFrame)
+	defaultFrame := 0
+	if idle && idleSupported && actionIdent != 32 && actionIdent != 34 {
+		if g.humanDefaultLastUpdate.IsZero() {
+			g.humanDefaultLastUpdate = now
+		} else {
+			g.humanDefaultElapsedSeconds += now.Sub(g.humanDefaultLastUpdate).Seconds()
+			g.humanDefaultLastUpdate = now
+			steps := int(g.humanDefaultElapsedSeconds / 0.5)
+			if steps > 0 {
+				g.humanDefaultFrame = (g.humanDefaultFrame + steps) % DelphiHumanActionStand.Frame
+				g.humanDefaultElapsedSeconds -= float64(steps) * 0.5
+			}
+		}
+		defaultFrame = g.humanDefaultFrame
+	} else {
+		g.humanDefaultFrame = 0
+		g.humanDefaultElapsedSeconds = 0
+		g.humanDefaultLastUpdate = now
+	}
 	g.mu.Unlock()
 
 	var frame int
 	var ok bool
-	if actionIdent == 6 {
+	if idle && idleSupported && actionIdent != 32 && actionIdent != 34 {
+		frame, ok = DelphiHumanDefaultStandFrame(int(player.Direction), defaultFrame)
+	} else if actionIdent == 6 {
 		frame, ok = DelphiHumanActionFrame(action, int(player.Direction), currentFrame, false, false)
 	} else {
 		frame, _, ok = DelphiHumanActionFrameForState(actionIdent, int(player.Direction), currentFrame)
