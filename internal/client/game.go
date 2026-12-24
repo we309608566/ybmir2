@@ -1468,7 +1468,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		state = controller.State()
 		if state == clientflow.StateInGame {
 			if notice, pending := controller.LoginNotice(); pending {
-				drawLoginNotice(screen, notice)
+				g.drawLoginNotice(screen, notice)
 				return
 			}
 		}
@@ -1740,22 +1740,26 @@ func loginNoticeOKRect(bounds image.Rectangle) image.Rectangle {
 	return image.Rect(cx-58, cy+105, cx+58, cy+143)
 }
 
-func drawLoginNotice(screen *ebiten.Image, notice string) {
+func (g *Game) drawLoginNotice(screen *ebiten.Image, notice string) {
 	if screen == nil { return }
 	bounds := screen.Bounds()
 	panel := image.Rect(bounds.Min.X+32, bounds.Min.Y+28, bounds.Max.X-32, bounds.Max.Y-28)
 	vector.DrawFilledRect(screen, float32(panel.Min.X), float32(panel.Min.Y), float32(panel.Dx()), float32(panel.Dy()), color.RGBA{R: 20, G: 18, B: 16, A: 245}, false)
 	vector.StrokeRect(screen, float32(panel.Min.X), float32(panel.Min.Y), float32(panel.Dx()), float32(panel.Dy()), 2, color.RGBA{R: 190, G: 165, B: 112, A: 255}, false)
-	lines := wrapLoginNotice(notice, 88)
+	lines := wrapLoginNotice(notice, 55)
 	for i, line := range lines {
 		y := panel.Min.Y + 20 + i*16
 		if y+12 >= panel.Max.Y-58 { break }
-		ebitenutil.DebugPrintAt(screen, line, panel.Min.X+16, y)
+		if g != nil && g.sceneText != nil && g.sceneText.normalFace != nil {
+			g.sceneText.drawOutlinedText(screen, line, float64(panel.Min.X+16), float64(y), g.sceneText.normalFace, color.White, false)
+		} else {
+			ebitenutil.DebugPrintAt(screen, line, panel.Min.X+16, y)
+		}
 	}
 	ok := loginNoticeOKRect(bounds)
 	vector.DrawFilledRect(screen, float32(ok.Min.X), float32(ok.Min.Y), float32(ok.Dx()), float32(ok.Dy()), color.RGBA{R: 92, G: 70, B: 42, A: 255}, false)
 	vector.StrokeRect(screen, float32(ok.Min.X), float32(ok.Min.Y), float32(ok.Dx()), float32(ok.Dy()), 1, color.RGBA{R: 220, G: 195, B: 140, A: 255}, false)
-	ebitenutil.DebugPrintAt(screen, "OK", ok.Min.X+49, ok.Min.Y+13)
+	if g != nil { g.drawServerButtonText(screen, "确定", ok.Min.X, ok.Min.Y, ok.Dx(), ok.Dy()) } else { ebitenutil.DebugPrintAt(screen, "OK", ok.Min.X+49, ok.Min.Y+13) }
 }
 
 func wrapLoginNotice(value string, limit int) []string {
