@@ -3,7 +3,7 @@ package client
 import wire "github.com/guozi9999/marfago/clientprotocol"
 
 // DelphiNpcActorActionFrame ports the verified race-50 merchant action
-// descriptors for appearances 23..32. It returns the absolute Npc.wil frame,
+// descriptors for appearances 23..34. It returns the absolute Npc.wil frame,
 // action frame count, and source frame interval in milliseconds.
 func DelphiNpcActorActionFrame(race uint8, appearance uint16, actionIdent uint16, direction, currentFrame int) (int, int, int, bool) {
 	if race != 50 || direction < 0 {
