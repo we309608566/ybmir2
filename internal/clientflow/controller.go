@@ -743,6 +743,8 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		if (c.state == StateEnteringGame && c.pending == pendingRunLogin) || c.state == StateInGame {
 			// Delphi ClMain.pas passes SM_NEWMAP Param/Tag/Series as map X/Y/darkness
 			// and decodes its body as the map filename before PlayScene.SendMsg.
+			c.movementPending = false
+			c.movementPendingSince = time.Time{}
 			c.worldEntry = WorldEntry{MapName: strings.TrimSpace(event.Body), X: int(msg.Param), Y: int(msg.Tag), Darkness: int(msg.Series)}
 			if c.playerEntry.RecogID != 0 {
 				c.playerEntry.X, c.playerEntry.Y = int(msg.Param), int(msg.Tag)
