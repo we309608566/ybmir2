@@ -84,3 +84,9 @@ The Go client already has:
 - server-authoritative player position updates from `SM_WALK` / `SM_RUN`
 
 The current Ebitengine `Game.Update` path does not yet dispatch in-game touch movement. Before adding a visible joystick, its hit area, size, and anchor must be grounded in the chosen mobile UI reference/assets; do not invent original Delphi control coordinates (the desktop Delphi client uses target/mouse/keyboard input rather than a native mobile joystick). The eventual touch adapter should send direction changes at an action-safe cadence and preserve server-authoritative coordinates.
+
+## Server-side GOOD/FAIL emission evidence
+
+At the same pinned Delphi commit, `GameOfMir/Common/Grobal2.pas` defines `sSTATUS_GOOD = '+GOOD/'` and `sSTATUS_FAIL = '+FAIL/'`. `GameOfMir/M2Server/ObjBase.pas` emits these short statuses from the `CM_TURN` (3010), `CM_WALK` (3011), and `CM_RUN` (3013) processing branches after the corresponding `ClientChangeDir`, `ClientWalkXY`, or `ClientRunXY` call. The successful branch updates the server-side action tick and then emits `+GOOD/` plus the tick value; immediate rejection emits `+FAIL/` plus the tick value. This confirms that the transport must recognize the whole short `#...!` frame payload, including the slash-delimited tick suffix, and the controller must parse the status token before `/`.
+
+The client transport now preserves the full control payload; the controller extracts the first slash-delimited token, accepts `GOOD` and `FAIL`, and handles `=DIG` separately. Network tests cover receiving the short `+GOOD/` frame; controller tests cover the movement gate, actor-scoped updates, `+GOOD`, `+FAIL`, and the Delphi ten-second missing-response watchdog.
