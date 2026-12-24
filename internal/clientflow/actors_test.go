@@ -322,6 +322,9 @@ func TestActorRegistryTracksRushAlternationForRemoteActors(t *testing.T) {
 	if !after.RushRight || after.ActionIdent != wire.SMRush || after.ActionRevision != 2 {
 		t.Fatalf("first rush state = %+v, want right toggle and revision 2", after)
 	}
+	if !after.HasMovementOrigin || after.PreviousX != 20 || after.X != 22 {
+		t.Fatalf("first rush movement origin = %+v, want source x=20 and target x=22", after)
+	}
 	registry.Apply(actorEvent(wire.SMRush, 77, 23, 21, 0))
 	after = registry.Entries()[0]
 	if after.RushRight || after.ActionRevision != 3 {
