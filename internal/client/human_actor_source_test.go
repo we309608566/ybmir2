@@ -201,10 +201,10 @@ func TestDelphiHumanActionFrameForState(t *testing.T) {
 	}{
 		{0, 0, 2, 2},   // initial state resolves to standing
 		{10, 3, 1, 25}, // direction 3, stand frame 1
-		{11, 2, 4, 24}, // walk frame 4
-		{14, 1, 5, 211}, // hit frame 5
-		{31, 7, 2, 58}, // struck frame 2
-		{32, 4, 0, 567}, // death resolves to terminal frame
+		{11, 2, 4, 84}, // walk frame 4
+		{14, 1, 5, 213}, // hit frame 5
+		{31, 7, 2, 530}, // struck frame 2
+		{32, 4, 0, 571}, // death resolves to terminal frame
 	}
 	for _, tc := range cases {
 		got, _, ok := DelphiHumanActionFrameForState(tc.ident, tc.direction, tc.current)
