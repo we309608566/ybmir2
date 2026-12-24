@@ -1266,7 +1266,8 @@ func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 		// the initial SM_NEWMAP coordinates.
 		entry.X, entry.Y = player.X, player.Y
 	}
-	key := fmt.Sprintf("%s/%d/%d", strings.ToLower(entry.MapName), entry.X, entry.Y)
+	mapIdentity := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(entry.MapName)), ".map")
+	key := fmt.Sprintf("%s/%d/%d", mapIdentity, entry.X, entry.Y)
 
 	g.mu.Lock()
 	root := g.worldResourceRoot
