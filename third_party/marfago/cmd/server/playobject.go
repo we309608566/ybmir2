@@ -718,6 +718,48 @@ func (p *PlayObject) HandleSitDown(msg SendMessage, server *netserver.TCPServer)
 	sendCtrl(server, p.Session.ID, "GOOD")
 }
 
+// movementActionInterval mirrors Delphi TActor weight slowdown: each
+// exceeded inventory/equipment weight limit adds one skipped animation tick.
+// The server applies the equivalent interval multiplier and the configured
+// global movement-speed percentage to keep movement authoritative.
+func movementActionInterval(base int64, ability protocol.Ability, moveSpeed int64) int64 {
+	slowLevel := 0
+	if ability.MaxWeight > 0 && ability.Weight > ability.MaxWeight {
+		slowLevel += int(ability.Weight / ability.MaxWeight)
+	}
+	if ability.MaxWearWeight > 0 && ability.WearWeight > ability.MaxWearWeight {
+		slowLevel += int(ability.WearWeight / ability.MaxWearWeight)
+	}
+	interval := base * int64(slowLevel+1)
+	return protocol.ScaleActionInterval(interval, moveSpeed)
+}
+
+// playerHitActionInterval mirrors Delphi TfrmMain.CanNextHit: level and
+// equipment HitSpeed reduce the base interval, while exceeding hand weight
+// adds the original 1500 ms penalty. The server-wide attack-speed setting is
+// then applied to the resulting interval.
+func playerHitActionInterval(base int64, level uint16, hitSpeed int, handWeight, maxHandWeight uint16, attackSpeed int64) int64 {
+	levelFastTime := min(370, int(level)*14)
+	levelFastTime = min(800, levelFastTime+hitSpeed*60)
+	interval := base - int64(levelFastTime)
+	if handWeight > maxHandWeight {
+		interval += 1500
+	}
+	if interval < 0 {
+		interval = 0
+	}
+	return protocol.ScaleActionInterval(interval, attackSpeed)
+}
+
+func (p *PlayObject) movementActionInterval(base int64) int64 {
+	return movementActionInterval(base, p.WAbil, p.Engine.Config.getGameplayRates().MoveSpeed)
+}
+
+func (p *PlayObject) hitActionInterval() int64 {
+	return playerHitActionInterval(p.Engine.Config.GetHitIntervalTime(), p.WAbil.Level, p.HitSpeed,
+		p.WAbil.HandWeight, p.WAbil.MaxHandWeight, p.Engine.Config.getGameplayRates().AttackSpeed)
+}
+
 func (p *PlayObject) HandleWalk(msg SendMessage, server *netserver.TCPServer) {
 	// Delphi ClientWalkXY（ObjBase.pas:9593-9594）：麻痹/石化无论是否延迟消息都拦截。
 	if !p.CanMoveCheck() {
@@ -727,10 +769,7 @@ func (p *PlayObject) HandleWalk(msg SendMessage, server *netserver.TCPServer) {
 	}
 	if !msg.LateDelivery {
 		now := time.Now().UnixMilli()
-		interval := p.Engine.Config.GetWalkInterval()
-		if p.WAbil.Weight > p.WAbil.MaxWeight && p.WAbil.MaxWeight > 0 {
-			interval *= 2
-		}
+		interval := p.movementActionInterval(p.Engine.Config.GetWalkInterval())
 		// Delphi: 步频过快 → 延迟重投而非 +FAIL（ObjBase.pas:9604-9626）
 		if !p.checkMoveInterval(now, interval, protocol.CMWalk, msg, server) {
 			return
@@ -795,10 +834,7 @@ func (p *PlayObject) HandleRun(msg SendMessage, server *netserver.TCPServer) {
 	}
 	if !msg.LateDelivery {
 		now := time.Now().UnixMilli()
-		interval := p.Engine.Config.GetRunInterval()
-		if p.WAbil.Weight > p.WAbil.MaxWeight && p.WAbil.MaxWeight > 0 {
-			interval *= 2
-		}
+		interval := p.movementActionInterval(p.Engine.Config.GetRunInterval())
 		// Delphi: 步频过快 → 延迟重投（ClientRunXY, ObjBase.pas:9521-9543）
 		if !p.checkMoveInterval(now, interval, protocol.CMRun, msg, server) {
 			return
@@ -1094,7 +1130,7 @@ func hitSkillMagID(ident int) (int, bool) {
 
 // HandleHit 处理近战出刀及其附带的剑术效果。
 func (p *PlayObject) HandleHit(msg SendMessage, server *netserver.TCPServer) {
-	p.handleHit(msg, server, time.Now().UnixMilli(), p.Engine.Config.GetHitIntervalTime(), false)
+	p.handleHit(msg, server, time.Now().UnixMilli(), p.hitActionInterval(), false)
 }
 
 // lockedMeleePollInterval 是待处理攻击请求的轮询间隔。
@@ -1105,7 +1141,7 @@ func (p *PlayObject) processLockedMelee(server *netserver.TCPServer, now int64) 
 	if now >= p.lockedMeleeUntil {
 		return
 	}
-	interval := p.Engine.Config.GetHitIntervalTime()
+	interval := p.hitActionInterval()
 	if now-p.HitTick < interval {
 		return
 	}
