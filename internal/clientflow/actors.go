@@ -61,6 +61,9 @@ type ActorEntry struct {
 	WaitForFeature uint32
 	WaitForStatus uint32
 	ActionIdent uint16
+	HitEffectEnabled bool
+	HitEffectNumber uint8
+	MagLight uint8
 	Visible bool
 	HoldPlace bool
 	Death bool
@@ -207,6 +210,15 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	actor.FeatureEx = 0
 	applyDelphiActorAppearance(&actor)
 	actor.ActionIdent = msg.Ident
+	// Actor.pas selects the thrusting hit overlay on SM_LONGHIT.
+	// The effect number and MagLight are source values, not guessed WIL indices.
+	actor.HitEffectEnabled = msg.Ident == wire.SMLongHit
+	actor.HitEffectNumber = 0
+	actor.MagLight = 0
+	if actor.HitEffectEnabled {
+		actor.HitEffectNumber = 2
+		actor.MagLight = 2
+	}
 	actor.Visible = true
 	actor.HoldPlace = true
 	if msg.Ident == wire.SMDeath || msg.Ident == wire.SMSkeleton {
