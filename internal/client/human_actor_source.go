@@ -1,5 +1,7 @@
 package client
 
+import "math"
+
 // This file isolates the human-actor frame and library selection rules
 // verified against lzxsz/MIR2 GameOfMir/MirClient/Actor.pas and ClMain.pas
 // at 98711dad31567d9a7e272956f6c5a2487000848.
@@ -100,6 +102,86 @@ func DelphiHumanActionFrameForState(ident uint16, direction, currentFrame int) (
 	dead := ident == 32 || ident == 34 // SM_DEATH and SM_NOWDEATH use ActDie
 	frame, valid := DelphiHumanActionFrame(action, direction, currentFrame, false, dead)
 	return frame, intervalMS, valid
+}
+
+// DelphiHumanMovementOffset is the interpolated actor origin returned by
+// TActor.Shift: tile coordinates plus the per-actor pixel shift.
+type DelphiHumanMovementOffset struct {
+	TileX, TileY int
+	ShiftX, ShiftY int
+}
+
+// DelphiHumanMovementStep mirrors THumActor.CalcActorFrame movement steps.
+// SM_RUSH alternates ActRushLeft/ActRushRight and is not guessed here.
+func DelphiHumanMovementStep(ident uint16) (step int, reverse bool, ok bool) {
+	switch ident {
+	case 11, 7:
+		return 1, false, true
+	case 9:
+		return 1, true, true
+	case 13:
+		return 2, false, true
+	case 5010:
+		return 3, false, true
+	default:
+		return 0, false, false
+	}
+}
+
+// DelphiHumanMovementShift ports TActor.Shift from the pinned Actor.pas.
+// currentFrame is zero-based: frame zero uses the initial cur=0; later frames
+// use currentFrame+1 as Run does after advancing the action frame.
+func DelphiHumanMovementShift(targetX, targetY, direction, step, currentFrame, maxFrames int) (DelphiHumanMovementOffset, bool) {
+	if direction < 0 || direction > 7 || step < 0 || currentFrame < 0 || maxFrames <= 0 {
+		return DelphiHumanMovementOffset{}, false
+	}
+	cur := 0
+	if currentFrame > 0 { cur = currentFrame + 1 }
+	if cur > maxFrames { cur = maxFrames }
+	unx, uny := 48*step, 32*step
+	round := func(v float64) int { return int(math.RoundToEven(v)) }
+	ss, v := 0, 0
+	out := DelphiHumanMovementOffset{TileX: targetX, TileY: targetY}
+	switch direction {
+	case 0:
+		ss = round(float64(maxFrames-cur)/float64(maxFrames))*step
+		out.TileY = targetY+ss
+		if ss == step { out.ShiftY = -round(float64(uny)/float64(maxFrames)*float64(cur)) } else { out.ShiftY = round(float64(uny)/float64(maxFrames)*float64(maxFrames-cur)) }
+	case 1:
+		if maxFrames >= 6 { v = 2 }
+		ss = round(float64(maxFrames-cur+v)/float64(maxFrames))*step
+		out.TileX, out.TileY = targetX-ss, targetY+ss
+		if ss == step { out.ShiftX = round(float64(unx)/float64(maxFrames)*float64(cur)); out.ShiftY = -round(float64(uny)/float64(maxFrames)*float64(cur)) } else { out.ShiftX = -round(float64(unx)/float64(maxFrames)*float64(maxFrames-cur)); out.ShiftY = round(float64(uny)/float64(maxFrames)*float64(maxFrames-cur)) }
+	case 2:
+		ss = round(float64(maxFrames-cur)/float64(maxFrames))*step
+		out.TileX = targetX-ss
+		if ss == step { out.ShiftX = round(float64(unx)/float64(maxFrames)*float64(cur)) } else { out.ShiftX = -round(float64(unx)/float64(maxFrames)*float64(maxFrames-cur)) }
+	case 3:
+		if maxFrames >= 6 { v = 2 }
+		ss = round(float64(maxFrames-cur-v)/float64(maxFrames))*step
+		out.TileX, out.TileY = targetX-ss, targetY-ss
+		if ss == step { out.ShiftX = round(float64(unx)/float64(maxFrames)*float64(cur)); out.ShiftY = round(float64(uny)/float64(maxFrames)*float64(cur)) } else { out.ShiftX = -round(float64(unx)/float64(maxFrames)*float64(maxFrames-cur)); out.ShiftY = -round(float64(uny)/float64(maxFrames)*float64(maxFrames-cur)) }
+	case 4:
+		if maxFrames >= 6 { v = 1 }
+		ss = round(float64(maxFrames-cur-v)/float64(maxFrames))*step
+		out.TileY = targetY-ss
+		if ss == step { out.ShiftY = round(float64(uny)/float64(maxFrames)*float64(cur)) } else { out.ShiftY = -round(float64(uny)/float64(maxFrames)*float64(maxFrames-cur)) }
+	case 5:
+		if maxFrames >= 6 { v = 2 }
+		ss = round(float64(maxFrames-cur-v)/float64(maxFrames))*step
+		out.TileX, out.TileY = targetX+ss, targetY-ss
+		if ss == step { out.ShiftX = -round(float64(unx)/float64(maxFrames)*float64(cur)); out.ShiftY = round(float64(uny)/float64(maxFrames)*float64(cur)) } else { out.ShiftX = round(float64(unx)/float64(maxFrames)*float64(maxFrames-cur)); out.ShiftY = -round(float64(uny)/float64(maxFrames)*float64(maxFrames-cur)) }
+	case 6:
+		ss = round(float64(maxFrames-cur)/float64(maxFrames))*step
+		out.TileX = targetX+ss
+		if ss == step { out.ShiftX = -round(float64(unx)/float64(maxFrames)*float64(cur)) } else { out.ShiftX = round(float64(unx)/float64(maxFrames)*float64(maxFrames-cur)) }
+	case 7:
+		if maxFrames >= 6 { v = 2 }
+		ss = round(float64(maxFrames-cur+v)/float64(maxFrames))*step
+		out.TileX, out.TileY = targetX+ss, targetY+ss
+		if ss == step { out.ShiftX = -round(float64(unx)/float64(maxFrames)*float64(cur)); out.ShiftY = -round(float64(uny)/float64(maxFrames)*float64(cur)) } else { out.ShiftX = round(float64(unx)/float64(maxFrames)*float64(maxFrames-cur)); out.ShiftY = round(float64(uny)/float64(maxFrames)*float64(maxFrames-cur)) }
+	}
+	return out, true
 }
 
 // DelphiHumanStandFrame resolves the source standing action for one direction.
