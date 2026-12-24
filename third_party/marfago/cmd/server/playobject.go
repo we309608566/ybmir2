@@ -745,8 +745,8 @@ func playerHitActionInterval(base int64, level uint16, hitSpeed int, handWeight,
 	if handWeight > maxHandWeight {
 		interval += 1500
 	}
-	if interval < 0 {
-		interval = 0
+	if interval <= 0 {
+		return 0
 	}
 	return protocol.ScaleActionInterval(interval, attackSpeed)
 }
