@@ -285,6 +285,19 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.remoteHumanPrepareJobs = nil
 		g.remoteHumanActorSnapshot = nil
 	}
+	var oldNpcAssets *gameassets.NpcActorAssets
+	if g.npcActorResourceRoot != root {
+		g.npcActorResourceRoot = root
+		g.npcActorLoadingKey = ""
+		g.npcActorInitAttemptedRoot = ""
+		oldNpcAssets = g.npcActorAssets
+		g.npcActorAssets = nil
+		g.npcActorError = ""
+		g.remoteNpcActors = nil
+		g.remoteNpcPresent = nil
+		g.remoteNpcPrepareJobs = nil
+		g.remoteNpcActorSnapshot = nil
+	}
 	g.mu.Unlock()
 	if oldWorld != nil {
 		oldWorld.Close()
