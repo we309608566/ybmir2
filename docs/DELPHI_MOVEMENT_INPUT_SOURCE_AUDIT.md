@@ -69,7 +69,7 @@ The Delphi constants in `Grobal2.pas` include `CM_TURN=3010`, `CM_WALK=3011`, an
 - `ActionFailed` clears the current target and starts `ActionFailLock`; `IsUnLockAction` releases that lock after 1000ms.
 - The short `=DIG` frame sets `g_MySelf.m_boDigFragment := TRUE`.
 
-These are not `SM_WALK`/`SM_RUN` animation messages. The actor action message updates the authoritative tile/action state; the separate `+GOOD`/`+FAIL` control frame releases `ServerAcceptNextAction`.
+These are not `SM_WALK`/`SM_RUN` animation messages. The actor action message updates the authoritative tile/action state; the separate `+GOOD`/`+FAIL` control frame releases `ServerAcceptNextAction`. A separate short `=DIG` frame sets `g_MySelf.m_boDigFragment := TRUE`; it is not an action acknowledgement.
 
 The Go transport now preserves `+` and `=` short control frames as `clientnet.Event.Control` rather than treating them as truncated standard messages. `clientflow.Controller` uses `+GOOD` to release its in-flight movement gate; `+FAIL` and `SM_MOVEFAIL` release it while applying the source-defined one-second retry lock. The `=DIG` flag is also retained on the local player entry.
 
