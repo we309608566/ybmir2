@@ -69,7 +69,6 @@ const (
 	SMTwinHit      = upstream.SMTwinHit
 	SMAlive        = upstream.SMAlive
 	SMMoveFail     = upstream.SMMoveFail
-	SMMoveFail     = upstream.SMMoveFail
 	SMStruck       = upstream.SMStruck
 	SMDeath        = upstream.SMDeath
 	SMSkeleton     = upstream.SMSkeleton
