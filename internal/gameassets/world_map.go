@@ -47,6 +47,15 @@ func LoadWorldMap(root, mapName string) (*WorldMapAssets, error) {
 	return &WorldMapAssets{Name: strings.TrimSuffix(filepath.Base(mapPath), filepath.Ext(mapPath)), Data: data, dataDir: dataDir, libraries: make(map[string]*wil.File)}, nil
 }
 
+func frontImageIndex(info *clientmap.CellInfo) int {
+	if info == nil || info.FrontImage < 0 { return -1 }
+	index := info.FrontImage
+	if info.FrontDoorIndex&0x7F > 0 && info.FrontDoorOffset&0x80 != 0 {
+		index += int(info.FrontDoorOffset & 0x7F)
+	}
+	return index
+}
+
 // FrameForCell lazily decodes the source-referenced image for one map layer.
 // A nil image with nil error means that the cell has no image on that layer.
 func (m *WorldMapAssets) FrameForCell(x, y int, layer WorldLayer) (*wil.Image, [256]color.RGBA, error) {
@@ -65,11 +74,7 @@ func (m *WorldMapAssets) FrameForCell(x, y int, layer WorldLayer) (*wil.Image, [
 		library, index = "SmTiles", info.MiddleImage
 	case WorldLayerFront:
 		if info.FrontImage < 0 { return nil, empty, nil }
-		library, index = fmt.Sprintf("Objects%d", int(info.FrontArea)+1), info.FrontImage
-		// PlayScn.pas applies the opened-door frame offset before drawing.
-		if info.FrontDoorIndex&0x7F > 0 && info.FrontDoorOffset&0x80 != 0 {
-			index += int(info.FrontDoorOffset & 0x7F)
-		}
+		library, index = fmt.Sprintf("Objects%d", int(info.FrontArea)+1), frontImageIndex(info)
 	default:
 		return nil, empty, fmt.Errorf("world map: unknown layer %d", layer)
 	}
