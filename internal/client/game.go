@@ -640,9 +640,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 					if reverse {
 						direction = (direction + 4) & 7
 					}
-					if offset, ok := DelphiHumanMovementShift(actorPlayerX, actorPlayerY, direction, step, actionFrame, 6); ok {
-						actorTileX, actorTileY = offset.TileX, offset.TileY
-						shiftX, shiftY = offset.ShiftX, offset.ShiftY
+					if maxFrames, valid := DelphiHumanMovementFrameCount(actionIdent); valid {
+						if offset, ok := DelphiHumanMovementShift(actorPlayerX, actorPlayerY, direction, step, actionFrame, maxFrames); ok {
+							actorTileX, actorTileY = offset.TileX, offset.TileY
+							shiftX, shiftY = offset.ShiftX, offset.ShiftY
+						}
 					}
 				}
 				actorX, actorY := DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
