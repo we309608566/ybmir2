@@ -84,5 +84,9 @@ func (g *Game) RequestMovement(direction uint16, running bool) error {
 
 // worldMatchesMapEntry prevents stale terrain from validating movement after SM_NEWMAP.
 func worldMatchesMapEntry(loadedMap string, entry clientflow.WorldEntry) bool {
-	return loadedMap != "" && entry.MapName != "" && strings.EqualFold(loadedMap, entry.MapName)
+	normalize := func(name string) string {
+		name = strings.ToLower(strings.TrimSpace(name))
+		return strings.TrimSuffix(name, ".map")
+	}
+	return normalize(loadedMap) != "" && normalize(entry.MapName) != "" && normalize(loadedMap) == normalize(entry.MapName)
 }
