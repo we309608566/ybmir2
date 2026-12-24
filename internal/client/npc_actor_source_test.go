@@ -103,3 +103,13 @@ func TestDelphiNpcActorActionFrameRejectsUnsupportedActions(t *testing.T) {
 		}
 	}
 }
+
+func TestDelphiNpcActorTurnAndAliveUseStandDescriptor(t *testing.T) {
+	for _, action := range []uint16{wire.SMTurn, wire.SMAlive} {
+		got, count, interval, ok := DelphiNpcActorActionFrame(50, 24, action, 2, 3)
+		want := 1470 + 30 + 2*10 + 3
+		if !ok || got != want || count != 4 || interval != 200 {
+			t.Errorf("action=%d got=(%d,%d,%d,%v), want=(%d,4,200,true)", action, got, count, interval, ok, want)
+		}
+	}
+}
