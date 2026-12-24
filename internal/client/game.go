@@ -2539,6 +2539,13 @@ func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameass
 	return true
 }
 
+// characterPreviewVisible keeps the inactive character slot empty, as in
+// the original character-selection scene. Its frozen animation state is
+// retained internally for a later selection, but is never painted.
+func characterPreviewVisible(visual characterVisualState) bool {
+	return visual.valid && visual.selected
+}
+
 func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, indexedScene *gameassets.IndexedSurface) {
 	g.mu.RLock()
 	controller := g.controller
@@ -2549,7 +2556,7 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 		// Delphi's character-selection scene presents the active character
 		// only. The inactive slot remains an empty frame; its internal
 		// freeze-state animation must not render a second character preview.
-		if !visual.valid || !visual.selected { continue }
+		if !characterPreviewVisible(visual) { continue }
 		var slot clientflow.CharacterSlot
 		found := false
 		for _, candidate := range slots {
