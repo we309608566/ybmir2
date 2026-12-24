@@ -155,7 +155,7 @@ func TestControllerPollKeepsSocketErrorWhenEventStreamCloses(t *testing.T) {
 	}
 }
 
-func TestControllerStartFailReturnsToCharacterSelection(t *testing.T) {
+func TestControllerStartFailReturnsToServerSelection(t *testing.T) {
 	controller, _ := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
 	if err := controller.SelectCharacter("Warrior"); err != nil {
 		t.Fatal(err)
@@ -166,8 +166,8 @@ func TestControllerStartFailReturnsToCharacterSelection(t *testing.T) {
 	if err := controller.HandleEvent(event(wire.SMStartFail, 7, "")); err == nil {
 		t.Fatal("expected game-entry failure to be surfaced")
 	}
-	if controller.State() != StateCharacterSelection {
-		t.Fatalf("state = %s, want character-selection after SM_STARTFAIL", controller.State())
+	if controller.State() != StateServerSelection {
+		t.Fatalf("state = %s, want server-selection after SM_STARTFAIL", controller.State())
 	}
 	if controller.LastError() == nil || !strings.Contains(controller.LastError().Error(), "game entry") {
 		t.Fatalf("LastError = %v, want game-entry failure", controller.LastError())
