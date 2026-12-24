@@ -192,13 +192,12 @@ func (c *Controller) Move(direction uint16, running bool) error {
 	}
 	if c.movementPending {
 		if time.Since(c.movementPendingSince) > 10*time.Second {
-			// Delphi ServerAcceptNextAction releases a missing server response
-			// after its ten-second ActionLock watchdog.
+			// Delphi ServerAcceptNextAction clears ActionLock after ten seconds
+			// but still rejects this tick; the following tick may proceed.
 			c.movementPending = false
 			c.movementPendingSince = time.Time{}
-		} else {
-			return ErrMovementPending
 		}
+		return ErrMovementPending
 	}
 	if time.Now().Before(c.movementFailUntil) {
 		return ErrMovementFailLocked
