@@ -1,6 +1,7 @@
 package clientnet
 
 import (
+	"bytes"
 	"net"
 	"strings"
 	"testing"
