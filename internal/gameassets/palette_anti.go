@@ -43,27 +43,61 @@ func AntiBlendIndexedFrame(destination []byte, destinationWidth, destinationHeig
 		return false
 	}
 
-	sourceX, sourceY, destinationX, destinationY, width, height, visible := clipIndexedBlit(source.Width, source.Height, destinationWidth, destinationHeight, x, y)
-	if !visible {
+	// Port cliUtil.DrawBlendEx's SWH800 clipping and MMX copy width.
+	// It truncates writable rows to a multiple of four bytes (rep movsd).
+	if x >= destinationWidth || y >= destinationHeight ||
+		x <= -source.Width || y <= -source.Height || source.Width > 900 {
+		return true
+	}
+	sourceLeft, sourceTop := 0, 0
+	sourceWidth, sourceBottom := source.Width, source.Height
+	destX, destY := x, y
+	if destX < 0 {
+		sourceLeft = -destX
+		sourceWidth += destX
+		destX = 0
+	}
+	if destY < 0 {
+		sourceTop = -destY
+		sourceBottom = source.Height
+		destY = 0
+	}
+	if sourceWidth > source.Width-sourceLeft {
+		sourceWidth = source.Width-sourceLeft
+	}
+	if sourceBottom > source.Height {
+		sourceBottom = source.Height
+	}
+	if sourceWidth > destinationWidth-destX {
+		sourceWidth = (destinationWidth-destX)/4*4
+	}
+	if sourceBottom-sourceTop > destinationHeight-destY {
+		sourceBottom = destinationHeight-destY+sourceTop
+	}
+	if (destX+sourceWidth)*(destY+sourceBottom-sourceTop) > destinationWidth*destinationHeight {
+		sourceBottom = sourceTop+(sourceBottom-sourceTop)/2
+	}
+	if sourceWidth <= 0 || sourceBottom <= 0 || sourceLeft >= source.Width || sourceTop >= source.Height || sourceTop >= sourceBottom {
+		return true
+	}
+	copyWidth := sourceWidth/4*4
+	if copyWidth <= 0 {
 		return true
 	}
 
 	lookup := lookupAntiPalette(source.Palette)
-	for row := 0; row < height; row++ {
-		sourceOffset := (sourceY+row)*source.Width + sourceX
-		destinationOffset := (destinationY+row)*destinationWidth + destinationX
-		for column := 0; column < width; column++ {
-			sourceIndex := source.Indices[sourceOffset+column]
-			if sourceIndex == 0 {
-				continue
-			}
-			destinationIndex := destination[destinationOffset+column]
-			destination[destinationOffset+column] = lookup[sourceIndex][destinationIndex]
+	for sy := sourceTop; sy < sourceBottom; sy++ {
+		sourceOffset := sy*source.Width
+		destinationOffset := (destY+sy-sourceTop)*destinationWidth + destX
+		for sx := 0; sx < copyWidth; sx++ {
+			sourceIndex := source.Indices[sourceOffset+sourceLeft+sx]
+			if sourceIndex == 0 { continue }
+			destinationIndex := destination[destinationOffset+sx]
+			destination[destinationOffset+sx] = lookup[sourceIndex][destinationIndex]
 		}
 	}
 	return true
 }
-
 func lookupAntiPalette(palette [256]color.RGBA) *antiPaletteLookup {
 	if cached, ok := antiPaletteCache.Load(palette); ok {
 		return cached.(*antiPaletteLookup)
