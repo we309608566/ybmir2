@@ -73,3 +73,15 @@ func TestFrontObjectScanBoundsMatchDelphiDrawChrMap(t *testing.T) {
 		t.Fatalf("clamped front scan bounds = (%d,%d)-(%d,%d), want (98,199)-(109,219)", left, right, top, bottom)
 	}
 }
+
+func TestWorldFrontObjectOriginMatchesDelphiDrawChrMap(t *testing.T) {
+	view := WorldMapViewForPlayer(100, 200, 5, -3)
+	x, y := worldFrontObjectOrigin(100, 200, 48, 32, view)
+	if x != -167 || y != -93 {
+		t.Fatalf("tile-sized front origin = (%d,%d), want (-167,-93)", x, y)
+	}
+	x, y = worldFrontObjectOrigin(101, 201, 96, 80, view)
+	if x != -119 || y != -109 {
+		t.Fatalf("tall front origin = (%d,%d), want (-119,-109)", x, y)
+	}
+}
