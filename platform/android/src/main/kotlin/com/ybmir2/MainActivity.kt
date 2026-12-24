@@ -54,7 +54,7 @@ class MainActivity : Activity() {
                     action == "finish-activity" -> finish()
                     action.startsWith("edit-field:") -> showSourceEditField(action)
                     action.startsWith("character-delete-error:") ->
-                        Toast.makeText(this, action.removePrefix("character-delete-error:"), Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, action.removePrefix("character-delete-error:"), Toast.LENGTH_LONG).show()
                 }
                 if (!isFinishing) hostActionHandler.postDelayed(this, 100L)
             }
