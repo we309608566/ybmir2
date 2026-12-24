@@ -74,3 +74,15 @@ func TestDispatchMovementFailsClosedWithoutWorldOrPlayer(t *testing.T) {
 		t.Fatalf("missing player error = %v", err)
 	}
 }
+
+func TestWorldMatchesMapEntryRejectsStaleTerrain(t *testing.T) {
+	if !worldMatchesMapEntry("D011", clientflow.WorldEntry{MapName:"d011"}) {
+		t.Fatal("case-insensitive matching map should be accepted")
+	}
+	if worldMatchesMapEntry("D011", clientflow.WorldEntry{MapName:"D012"}) {
+		t.Fatal("previous map terrain must not be used after map transition")
+	}
+	if worldMatchesMapEntry("D011", clientflow.WorldEntry{}) {
+		t.Fatal("movement must wait until SM_NEWMAP supplies a map id")
+	}
+}
