@@ -318,15 +318,7 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 			Origin: image.Pt(dialogX+button.Anchor.X, dialogY+button.Anchor.Y),
 		})
 	}
-	for _, field := range loginui.LoginFields {
-		cx := loginui.ScreenWidth/2 + field.CenterOffsetX
-		cy := loginui.ScreenHeight/2 + field.CenterOffsetY
-		rect := image.Rect(cx-field.Width/2, cy-field.Height/2, cx+(field.Width+1)/2, cy+(field.Height+1)/2)
-		targets = append(targets, loginui.HitTarget{
-			Name: "field-" + field.Name, Frame: opaqueRect{image.Rect(0, 0, field.Width, field.Height)},
-			Origin: image.Pt(rect.Min.X, rect.Min.Y),
-		})
-	}
+	targets = append(targets, loginFieldHitTargets()...)
 	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
 	for _, id := range g.pressedTouches {
 		if g.hasActiveTouch { break }
@@ -360,6 +352,24 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 			g.setHostAction("finish-activity")
 		}
 	}
+}
+
+// loginFieldHitTargets maps Delphi TEdit Left/Top directly from the
+// source offsets. These are rectangular text controls (not WIL sprites), so
+// their source-defined width and height form the hit area; offsets are not
+// interpreted as center coordinates.
+func loginFieldHitTargets() []loginui.HitTarget {
+	targets := make([]loginui.HitTarget, 0, len(loginui.LoginFields))
+	for _, field := range loginui.LoginFields {
+		left := loginui.ScreenWidth/2 + field.CenterOffsetX
+		top := loginui.ScreenHeight/2 + field.CenterOffsetY
+		targets = append(targets, loginui.HitTarget{
+			Name: "field-" + field.Name,
+			Frame: opaqueRect{rect: image.Rect(0, 0, field.Width, field.Height)},
+			Origin: image.Pt(left, top),
+		})
+	}
+	return targets
 }
 
 type opaqueRect struct { rect image.Rectangle }
