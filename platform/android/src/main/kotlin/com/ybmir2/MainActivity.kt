@@ -40,7 +40,7 @@ import java.io.FileOutputStream
  */
 class MainActivity : Activity() {
     private val resourceRoot = File("/storage/emulated/0/mir2")
-    private val configRoot by lazy { File(filesDir, "serverconfig") }
+    private val configRoot by lazy { File(resourceRoot, "server") }
     private lateinit var status: TextView
     private var gameView: EbitenView? = null
     private var gameRoot: FrameLayout? = null
@@ -135,17 +135,17 @@ class MainActivity : Activity() {
         }
         if (startupStarted || serverStarted) return
         startupStarted = true
-        showStatus("原版资源检查通过\n正在准备 APK 内置 MarfaGo 服务端配置…")
+        showStatus("原版资源检查通过\n正在初始化 /mir2/server 服务端配置…")
         Thread {
             val preparationError = try {
                 copyAssetTree("serverconfig", configRoot)
                 if (!File(configRoot, "server.jsonc").isFile) {
-                    "APK 内缺少 serverconfig/server.jsonc（请检查服务端配置打包步骤）"
+                    "缺少 /mir2/server/server.jsonc，且 APK 未提供可用的默认配置"
                 } else {
                     ""
                 }
             } catch (e: Exception) {
-                "释放 APK 内置服务端配置失败：${e.message}"
+                "初始化 /mir2/server 服务端配置失败：${e.message}"
             }
             val error = if (preparationError.isEmpty()) {
                 Mobile.startLocalServer(resourceRoot.absolutePath, configRoot.absolutePath)
@@ -305,6 +305,8 @@ class MainActivity : Activity() {
             }
             return
         }
+        // Keep user-edited server configuration and persistent data intact.
+        if (target.exists()) return
         target.parentFile?.let {
             if (!it.exists() && !it.mkdirs()) {
                 throw IllegalStateException("无法创建目录：${it.absolutePath}")
