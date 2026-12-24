@@ -309,6 +309,12 @@ func runServer(ctx context.Context, opts Options, ready chan<- startupResult) er
 		if err != nil {
 			log.Logf(log.LevelError, "Server", "[**RunLogin] character %q not found, account %d: %v",
 				charName, session.AccountID, err)
+			// A second lookup can fail after SM_STARTPLAY (for example, if the
+			// character was removed between selection and RunLogin). Report the
+			// same Delphi game-entry failure instead of leaving the client waiting
+			// forever for the first in-game map message.
+			failResp := protocol.MakeDefaultMsg(protocol.SMStartFail, 0, 0, 0, 0)
+			server.Send(session.ID, failResp, "")
 			return true
 		}
 		log.Logf(log.LevelInfo, "Server", "[**RunLogin] character loaded: %s id=%d map=%s(%d,%d)",
