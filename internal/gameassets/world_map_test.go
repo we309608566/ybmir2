@@ -133,3 +133,21 @@ func TestWorldMapCanMoveHonorsTerrainAndDoorFlags(t *testing.T) {
 		t.Error("out-of-range cells must not be walkable")
 	}
 }
+
+func TestLoadWorldMapResolvesMarfaGoTerrainAlias(t *testing.T) {
+	root := t.TempDir()
+	mapDir, dataDir := filepath.Join(root, "map"), filepath.Join(root, "data")
+	if err := os.Mkdir(mapDir, 0o755); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(dataDir, 0o755); err != nil { t.Fatal(err) }
+	writeTestWorldMap(t, filepath.Join(mapDir, "D011.map"), 1, 1, make([]byte, 12))
+
+	world, err := LoadWorldMap(root, "d00x_bq1")
+	if err != nil { t.Fatal(err) }
+	defer world.Close()
+	if world.Name != "d00x_bq1" {
+		t.Fatalf("world identity = %q, want server map id d00x_bq1", world.Name)
+	}
+	if world.Data.Width != 1 || world.Data.Height != 1 {
+		t.Fatalf("unexpected terrain dimensions: %dx%d", world.Data.Width, world.Data.Height)
+	}
+}
