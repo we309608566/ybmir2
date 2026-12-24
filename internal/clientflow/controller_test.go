@@ -342,3 +342,46 @@ func TestControllerPasswordChangeValidatesBeforeSending(t *testing.T) {
 		})
 	}
 }
+
+func TestControllerSelectingAnotherServerClearsPreviousCharacterState(t *testing.T) {
+	controller, _ := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	if err := controller.SelectCharacter("Warrior"); err != nil {
+		t.Fatal(err)
+	}
+	if err := controller.HandleEvent(event(wire.SMStartFail, 7, "")); err == nil {
+		t.Fatal("expected game-entry failure")
+	}
+	if err := controller.SelectServer("Main"); err != nil {
+		t.Fatal(err)
+	}
+	if controller.certification != 0 {
+		t.Fatalf("certification = %d, want cleared while loading another server", controller.certification)
+	}
+	if controller.character != "" || controller.characters != [2]CharacterSlot{} {
+		t.Fatalf("stale character selection retained: character=%q slots=%+v", controller.character, controller.characters)
+	}
+	if handoff := controller.RunGate(); handoff.Address != "" || handoff.Port != 0 {
+		t.Fatalf("stale RunGate retained: %+v", handoff)
+	}
+}
+
+func TestControllerQueryCharactersFailureClearsStaleSelection(t *testing.T) {
+	controller, _ := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	if err := controller.SelectCharacter("Warrior"); err != nil {
+		t.Fatal(err)
+	}
+	// Exercise the failure path while an old character/handoff is present.
+	controller.runGate = GateHandoff{Address: "127.0.0.1", Port: 7001}
+	if err := controller.HandleEvent(event(wire.SMQueryChrFail, 3, "")); err == nil {
+		t.Fatal("expected character-query failure")
+	}
+	if controller.State() != StateServerSelection {
+		t.Fatalf("state = %s, want server-selection", controller.State())
+	}
+	if controller.certification != 0 || controller.character != "" || controller.characters != [2]CharacterSlot{} {
+		t.Fatalf("stale character state retained: certification=%d character=%q slots=%+v", controller.certification, controller.character, controller.characters)
+	}
+	if handoff := controller.RunGate(); handoff.Address != "" || handoff.Port != 0 {
+		t.Fatalf("stale RunGate retained: %+v", handoff)
+	}
+}
