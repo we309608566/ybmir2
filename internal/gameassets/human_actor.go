@@ -127,7 +127,8 @@ func (a *HumanActorAssets) CommonLibrary(kind HumanActorLibraryKind) *wil.File {
 }
 
 // Frame returns one decoded frame. dynamic=false uses the caller-owned common
-// WIL; dynamic=true opens and caches <libraryIndex>.wil from the source-specific
+// WIL (or the manager-owned common WIL when common is nil); dynamic=true
+// opens and caches <libraryIndex>.wil from the source-specific
 // Human or Weapon directory. Hair always uses its supplied common library.
 func (a *HumanActorAssets) Frame(kind HumanActorLibraryKind, dynamic bool, libraryIndex, frameIndex int, common *wil.File) (*HumanActorFrame, error) {
 	if a == nil {
@@ -140,6 +141,9 @@ func (a *HumanActorAssets) Frame(kind HumanActorLibraryKind, dynamic bool, libra
 	defer a.mu.Unlock()
 
 	file := common
+	if !dynamic && file == nil {
+		file = a.common[kind]
+	}
 	if dynamic {
 		if kind == HumanActorHairLibrary {
 			return nil, fmt.Errorf("human assets: Delphi hair uses the common library")
