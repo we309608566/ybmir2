@@ -105,7 +105,7 @@ func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActor
 	if weaponErr != nil {
 		return nil, fmt.Errorf("human actor weapon: %w", weaponErr)
 	}
-	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: weaponOrder, ShowWeapon: appearance.Weapon >= 2, HideWeapon: appearance.HideWeapon}, nil
+	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: weaponOrder, ShowWeapon: DelphiHumanWeaponVisible(appearance.Weapon, false), HideWeapon: appearance.HideWeapon}, nil
 }
 
 // PrepareHumanActorFromAssets opens the Delphi common libraries on demand
