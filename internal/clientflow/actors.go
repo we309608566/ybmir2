@@ -1,0 +1,167 @@
+package clientflow
+
+import (
+	"encoding/binary"
+	"sort"
+	"sync"
+
+	"github.com/we309608566/ybmir2/internal/clientnet"
+	wire "github.com/guozi9999/marfago/clientprotocol"
+)
+
+// ActorEntry is the collision-relevant subset of a visible Delphi TActor.
+// NewActor initializes Visible and HoldPlace to true; Actor.pas does not
+// mutate HoldPlace in this source revision. Hide/disappear removes the entry.
+type ActorEntry struct {
+	RecogID int32
+	X, Y int
+	Direction uint8
+	Light uint8
+	Feature uint32
+	Status uint32
+	Race uint8
+	ActionIdent uint16
+	Visible bool
+	HoldPlace bool
+	Death bool
+}
+
+// RunThroughPolicy mirrors Delphi g_boCanRunHuman/Npc/Mon. Defaults are
+// false, matching the original client unless server configuration enables
+// an individual pass-through category.
+type RunThroughPolicy struct {
+	Humans bool
+	NPCs bool
+	Monsters bool
+}
+
+type ActorRegistry struct {
+	mu sync.RWMutex
+	actors map[int32]ActorEntry
+}
+
+func (r *ActorRegistry) ensure() {
+	if r.actors == nil {
+		r.actors = make(map[int32]ActorEntry)
+	}
+}
+
+// Apply consumes only the actor-presence/action messages that TPlayScene.SendMsg
+// uses to create, update, or remove actors. event.Body begins with TCharDesc
+// (Feature, Status), each a little-endian 32-bit value, for these messages.
+func (r *ActorRegistry) Apply(event clientnet.Event) {
+	if r == nil || event.Control != "" || event.Message.Recog == 0 {
+		return
+	}
+	msg := event.Message
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ensure()
+
+	switch msg.Ident {
+	case 29, 30, 803: // SM_HIDE, SM_DISAPPEAR, SM_GHOST
+		delete(r.actors, msg.Recog)
+		return
+	case wire.SMFeatureChanged:
+		actor, ok := r.actors[msg.Recog]
+		if !ok {
+			return
+		}
+		actor.Feature = uint32(msg.Param) | uint32(msg.Tag)<<16
+		actor.Race = uint8(actor.Feature)
+		actor.Status = uint32(msg.Series)
+		r.actors[msg.Recog] = actor
+		return
+	case wire.SMNowDeath:
+		actor, ok := r.actors[msg.Recog]
+		if ok {
+			actor.Death = true
+			actor.ActionIdent = msg.Ident
+			r.actors[msg.Recog] = actor
+		}
+		return
+	}
+
+	createsOrUpdates := false
+	switch msg.Ident {
+	case wire.SMTurn, wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep,
+		wire.SMDeath, wire.SMSkeleton, wire.SMDigUp, wire.SMAlive:
+		createsOrUpdates = true
+	default:
+		return
+	}
+	if !createsOrUpdates || len(event.Body) < 8 {
+		return
+	}
+
+	feature := binary.LittleEndian.Uint32([]byte(event.Body)[0:4])
+	status := binary.LittleEndian.Uint32([]byte(event.Body)[4:8])
+	actor := r.actors[msg.Recog]
+	actor.RecogID = msg.Recog
+	actor.X, actor.Y = int(msg.Param), int(msg.Tag)
+	actor.Direction = uint8(msg.Series & 0xff)
+	actor.Light = uint8(msg.Series >> 8)
+	actor.Feature, actor.Status = feature, status
+	actor.Race = uint8(feature)
+	actor.ActionIdent = msg.Ident
+	actor.Visible = true
+	actor.HoldPlace = true
+	if msg.Ident == wire.SMDeath || msg.Ident == wire.SMSkeleton {
+		actor.Death = true
+	} else if msg.Ident == wire.SMAlive {
+		actor.Death = false
+	}
+	r.actors[msg.Recog] = actor
+}
+
+// Entries returns a stable snapshot for rendering and collision queries.
+func (r *ActorRegistry) Entries() []ActorEntry {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	entries := make([]ActorEntry, 0, len(r.actors))
+	for _, actor := range r.actors {
+		entries = append(entries, actor)
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].RecogID < entries[j].RecogID })
+	return entries
+}
+
+// BlockedAt mirrors Delphi PlayScene.CrashMan (walk) and CrashManEx (run).
+// Walk always blocks on a visible, holding, living actor. Run can selectively
+// pass humans, merchants (NPCs), and monsters according to RunThroughPolicy.
+func (r *ActorRegistry) BlockedAt(x, y int, running bool, policy RunThroughPolicy) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, actor := range r.actors {
+		if !actor.Visible || !actor.HoldPlace || actor.Death || actor.X != x || actor.Y != y {
+			continue
+		}
+		if running {
+			switch {
+			case actor.Race == 0 && policy.Humans:
+				continue
+			case actor.Race == 50 && policy.NPCs:
+				continue
+			case actor.Race > 0 && actor.Race != 50 && policy.Monsters:
+				continue
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func (r *ActorRegistry) Reset() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.actors = make(map[int32]ActorEntry)
+	r.mu.Unlock()
+}
