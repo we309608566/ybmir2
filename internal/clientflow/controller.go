@@ -90,6 +90,18 @@ type Transport interface {
 
 // Controller consumes network events and issues the next protocol command.
 // It performs no blocking socket I/O; all sends are queued by clientnet.
+type pendingAction uint8
+
+const (
+	pendingNone pendingAction = iota
+	pendingServerSelection
+	pendingCharacterQuery
+	pendingCharacterCreate
+	pendingCharacterDelete
+	pendingCharacterSelection
+	pendingRunLogin
+)
+
 type Controller struct {
 	mu sync.Mutex
 	transport Transport
@@ -106,6 +118,7 @@ type Controller struct {
 	characters    [2]CharacterSlot
 	runGate       GateHandoff
 	lastError     error
+	pending       pendingAction
 	eventsClosed  bool
 }
 
@@ -147,6 +160,7 @@ func (c *Controller) Login(account, password string) error {
 	}
 	c.account = account
 	c.certification = 0
+	c.pending = pendingNone
 	c.server, c.character = "", ""
 	c.servers = nil
 	c.characters = [2]CharacterSlot{}
@@ -183,6 +197,7 @@ func (c *Controller) SelectServer(name string) error {
 		return c.fail(err)
 	}
 	c.server = name
+	c.pending = pendingServerSelection
 	c.state = StateCharacterLoading
 	c.lastError = nil
 	return nil
@@ -313,6 +328,7 @@ func (c *Controller) CreateCharacter(name, hair, job, sex string) error {
 	if err := c.transport.SendCreateCharacter(c.account, strings.TrimSpace(name), hair, job, sex); err != nil {
 		return c.fail(err)
 	}
+	c.pending = pendingCharacterCreate
 	c.state = StateCharacterLoading
 	c.lastError = nil
 	return nil
@@ -339,6 +355,7 @@ func (c *Controller) DeleteCharacter(name string) error {
 	if err := c.transport.SendDeleteCharacter(name); err != nil {
 		return c.fail(err)
 	}
+	c.pending = pendingCharacterDelete
 	c.state = StateCharacterLoading
 	c.lastError = nil
 	return nil
@@ -357,6 +374,7 @@ func (c *Controller) SelectCharacter(name string) error {
 		return c.fail(err)
 	}
 	c.character = name
+	c.pending = pendingCharacterSelection
 	c.state = StateAwaitingRunGate
 	c.lastError = nil
 	return nil
@@ -378,11 +396,15 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 	msg := event.Message
 	switch msg.Ident {
 	case wire.SMPassOKSelectServer:
+		if c.state != StateAuthenticating {
+			return nil // Ignore a delayed login response from an earlier attempt.
+		}
 		servers, err := ParseServerList(msg, event.Body)
 		if err != nil {
 			return c.fail(err)
 		}
 		c.servers = servers
+		c.pending = pendingNone
 		c.state = StateServerSelection
 		c.lastError = nil
 
@@ -415,9 +437,15 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		return c.setError(fmt.Errorf("clientflow: account registration rejected (code %d)", msg.Recog))
 
 	case wire.SMPasswdFail, wire.SMIDNotFound:
+		if c.state != StateAuthenticating {
+			return nil
+		}
 		return c.fail(fmt.Errorf("clientflow: login rejected (message %d, code %d)", msg.Ident, msg.Recog))
 
 	case wire.SMSelectServerOK:
+		if c.state != StateCharacterLoading || c.pending != pendingServerSelection {
+			return nil // Ignore an unsolicited or stale server-selection response.
+		}
 		// Do not let a delayed/retried server response inherit character state.
 		c.character = ""
 		c.characters = [2]CharacterSlot{}
@@ -434,19 +462,28 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		if err := c.transport.SendQueryCharacters(c.account, c.certification); err != nil {
 			return c.fail(err)
 		}
+		c.pending = pendingCharacterQuery
 		c.state = StateCharacterLoading
 		c.lastError = nil
 
 	case wire.SMQueryChr:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterQuery {
+			return nil
+		}
 		characters, err := ParseCharacterList(msg, event.Body)
 		if err != nil {
 			return c.fail(err)
 		}
 		c.characters = characters
+		c.pending = pendingNone
 		c.state = StateCharacterSelection
 		c.lastError = nil
 
 	case wire.SMQueryChrFail:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterQuery {
+			return nil
+		}
+		c.pending = pendingNone
 		c.certification = 0
 		c.character = ""
 		c.characters = [2]CharacterSlot{}
@@ -454,18 +491,48 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.state = StateServerSelection
 		return c.setError(fmt.Errorf("clientflow: server rejected character-list request (code %d)", msg.Recog))
 
-	case wire.SMNewChrSuccess, wire.SMDelChrSuccess:
+	case wire.SMNewChrSuccess:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterCreate {
+			return nil
+		}
 		if err := c.transport.SendQueryCharacters(c.account, c.certification); err != nil {
 			return c.fail(err)
 		}
+		c.pending = pendingCharacterQuery
 		c.state = StateCharacterLoading
 		c.lastError = nil
 
-	case wire.SMNewChrFail, wire.SMDelChrFail:
+	case wire.SMDelChrSuccess:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterDelete {
+			return nil
+		}
+		if err := c.transport.SendQueryCharacters(c.account, c.certification); err != nil {
+			return c.fail(err)
+		}
+		c.pending = pendingCharacterQuery
+		c.state = StateCharacterLoading
+		c.lastError = nil
+
+	case wire.SMNewChrFail:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterCreate {
+			return nil
+		}
+		c.pending = pendingNone
+		c.state = StateCharacterSelection
+		return c.setError(fmt.Errorf("clientflow: character operation failed (message %d, code %d)", msg.Ident, msg.Recog))
+
+	case wire.SMDelChrFail:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterDelete {
+			return nil
+		}
+		c.pending = pendingNone
 		c.state = StateCharacterSelection
 		return c.setError(fmt.Errorf("clientflow: character operation failed (message %d, code %d)", msg.Ident, msg.Recog))
 
 	case wire.SMStartPlay:
+		if c.state != StateAwaitingRunGate || c.pending != pendingCharacterSelection {
+			return nil
+		}
 		handoff, err := ParseRunGateHandoff(msg, event.Body)
 		if err != nil {
 			return c.fail(err)
@@ -477,11 +544,13 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		if err := c.transport.SendRunLogin(c.account, c.character, c.certification, DelphiClientVersion, DelphiRunLoginCode); err != nil {
 			return c.fail(err)
 		}
+		c.pending = pendingRunLogin
 		c.state = StateEnteringGame
 		c.lastError = nil
 
 	case wire.SMStartFail:
-		if c.state != StateAwaitingRunGate && c.state != StateEnteringGame {
+		if (c.state != StateAwaitingRunGate || c.pending != pendingCharacterSelection) &&
+			(c.state != StateEnteringGame || c.pending != pendingRunLogin) {
 			return c.setError(fmt.Errorf("clientflow: unexpected game-entry failure in state %s", c.state))
 		}
 		// Delphi ClMain.pas handles SM_STARTFAIL with ClientGetSelectServer(),
@@ -489,11 +558,15 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		// Drop the failed character/handoff so a later attempt cannot reuse it.
 		c.character = ""
 		c.runGate = GateHandoff{}
+		c.pending = pendingNone
 		c.state = StateServerSelection
 		return c.setError(fmt.Errorf("clientflow: server rejected game entry (code %d)", msg.Recog))
 
 	case wire.SMNewMap:
-		if c.state == StateEnteringGame || c.state == StateInGame {
+		if c.state == StateEnteringGame && c.pending == pendingRunLogin {
+			c.pending = pendingNone
+			c.state = StateInGame
+		} else if c.state == StateInGame {
 			c.state = StateInGame
 			c.lastError = nil
 		}
@@ -552,6 +625,7 @@ func (c *Controller) pollError(processed int) int {
 }
 
 func (c *Controller) fail(err error) error {
+	c.pending = pendingNone
 	c.state = StateFailed
 	c.lastError = err
 	return err
