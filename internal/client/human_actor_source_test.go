@@ -208,6 +208,7 @@ func TestDelphiHumanActionFrameForState(t *testing.T) {
 		{14, 1, 5, 213}, // hit frame 5
 		{31, 7, 2, 530}, // struck frame 2
 		{32, 4, 0, 571}, // death resolves to terminal frame
+		{34, 4, 0, 571}, // now-death also sets m_boDeath and resolves to terminal frame
 	}
 	for _, tc := range cases {
 		got, _, ok := DelphiHumanActionFrameForState(tc.ident, tc.direction, tc.current)
