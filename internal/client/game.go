@@ -293,10 +293,9 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		g.humanStandLastUpdate = now
 		if dtSeconds > 0 {
 			g.humanStandElapsedSeconds += dtSeconds
-			for g.humanStandElapsedSeconds >= 0.2 {
-				g.humanStandFrame = (g.humanStandFrame + 1) % DelphiHumanStandAction.Frame
-				g.humanStandElapsedSeconds -= 0.2
-			}
+			steps := int(g.humanStandElapsedSeconds / 0.2)
+			g.humanStandFrame = (g.humanStandFrame + steps) % DelphiHumanStandAction.Frame
+			g.humanStandElapsedSeconds -= float64(steps) * 0.2
 		}
 	}
 	currentFrame := g.humanStandFrame
