@@ -124,11 +124,14 @@ func PrepareHumanActorFromAssets(assets *gameassets.HumanActorAssets, appearance
 // DrawHumanActor composites the prepared parts using each WIL frame's own
 // hotspot. Call only from Ebitengine Draw; no disk IO or WIL decode occurs here.
 func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHumanActor, x, y, shiftX, shiftY int) error {
-	if r == nil || dst == nil || actor == nil {
-		return fmt.Errorf("human actor renderer: renderer, destination, or actor is nil")
+	if r == nil || actor == nil {
+		return fmt.Errorf("human actor renderer: renderer or actor is nil")
 	}
 	if actor.WeaponOrder != 0 && actor.WeaponOrder != 1 {
 		return fmt.Errorf("human actor renderer: unsupported WORDER value %d", actor.WeaponOrder)
+	}
+	if dst == nil {
+		return fmt.Errorf("human actor renderer: destination is nil")
 	}
 	if r.textures == nil {
 		r.textures = make(map[*image.RGBA]*list.Element)
