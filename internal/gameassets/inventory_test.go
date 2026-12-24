@@ -98,9 +98,9 @@ func TestInspectWorldActorInventoriesMapObjectsAndDynamicLibraries(t *testing.T)
 	got := InspectWorldActor(root)
 	if got.DataDir != data || got.MapDir != maps { t.Fatalf("unexpected directories: %+v", got) }
 	if len(got.Objects) != 2 { t.Fatalf("objects inventory=%+v", got.Objects) }
-	if len(got.DynamicHumanLibraries) != 2 || got.DynamicHumanLibraries[0] != "12" || got.DynamicHumanLibraries[1] != "99" {
+	if len(got.DynamicHumanLibraries) != 2 || got.DynamicHumanLibraries[0].Name != "12" || got.DynamicHumanLibraries[1].Name != "99" {
 		t.Fatalf("dynamic human libraries=%v", got.DynamicHumanLibraries)
 	}
-	if len(got.DynamicWeaponLibraries) != 1 || got.DynamicWeaponLibraries[0] != "7" { t.Fatalf("dynamic weapon libraries=%v", got.DynamicWeaponLibraries) }
+	if len(got.DynamicWeaponLibraries) != 1 || got.DynamicWeaponLibraries[0].Name != "7" { t.Fatalf("dynamic weapon libraries=%v", got.DynamicWeaponLibraries) }
 	if len(got.MapFiles) != 1 || got.MapFiles[0] != "B001.MAP" { t.Fatalf("map files=%v", got.MapFiles) }
 }
