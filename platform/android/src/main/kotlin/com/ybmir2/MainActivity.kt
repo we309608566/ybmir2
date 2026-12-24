@@ -225,7 +225,7 @@ class MainActivity : Activity() {
         val height = parts[6].toIntOrNull() ?: return
         val maxLength = parts[7].toIntOrNull() ?: return
         val password = parts[8] == "1"
-        val initial = try {
+        val initial = if (parts[9] == "-") "" else try {
             String(android.util.Base64.decode(parts[9], android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP))
         } catch (_: IllegalArgumentException) { "" }
         val root = gameRoot ?: return
