@@ -168,10 +168,10 @@ func DelphiHumanMovementShift(targetX, targetY, direction, step, currentFrame, m
 	if direction < 0 || direction > 7 || step < 0 || currentFrame < 0 || maxFrames <= 0 {
 		return DelphiHumanMovementOffset{}, false
 	}
-	// Move() passes curstep=currentFrame-startFrame+1 after advancing
-	// the animation frame. Frame zero is the pre-move pose (cur=0); each
-	// subsequent frame advances the shift by exactly one step.
-	cur := currentFrame
+	// CalcActorFrame initializes Shift with cur=0. After movement begins,
+	// Move advances the frame and passes curstep=currentFrame-startFrame+1.
+	cur := 0
+	if currentFrame > 0 { cur = currentFrame + 1 }
 	if cur > maxFrames { cur = maxFrames }
 	unx, uny := 48*step, 32*step
 	round := func(v float64) int { return int(math.RoundToEven(v)) }
