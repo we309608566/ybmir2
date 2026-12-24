@@ -151,7 +151,7 @@ var CharacterCreationDialog = struct {
 		{Name: "close", Frame: FrameRef{Library: MainImages, Index: 64}, Anchor: Anchor{Space: DialogLocal, X: 247, Y: 30}},
 	},
 	NameFieldAnchor: Anchor{Space: DialogLocal, X: 71, Y: 107},
-	NameFieldWidth: 137, NameFieldHeight: 16,
+	NameFieldWidth: 137, NameFieldHeight: 16, NameFieldMaxLength: 14,
 }
 
 // DialogEditField mirrors the runtime-created Delphi TEdit controls in
