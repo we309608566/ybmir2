@@ -2194,6 +2194,11 @@ func (g *Game) updateCharacterVisuals(slots [2]clientflow.CharacterSlot, now tim
 	if !g.characterVisualsSynced || !selectedValid {
 		selected := -1
 		for i, slot := range slots { if slot.Valid && slot.Selected { selected = i; break } }
+		// Delphi ClearChrs selects the first valid slot when the server has not
+		// marked a selection. The other valid slot remains hidden/frozen.
+		if selected < 0 {
+			for i, slot := range slots { if slot.Valid { selected = i; break } }
+		}
 		for i := range g.characterVisuals { g.characterVisuals[i].selected = i == selected }
 		if selected >= 0 {
 			v := &g.characterVisuals[selected]
