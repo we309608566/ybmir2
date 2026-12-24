@@ -183,3 +183,35 @@ func TestCharacterCreationDialogMatchesPinnedDelphiAnchors(t *testing.T) {
 			dialog.NameFieldAnchor, dialog.NameFieldWidth, dialog.NameFieldHeight)
 	}
 }
+
+func TestAccountAndPasswordEditFieldsMatchDelphiRuntimeControls(t *testing.T) {
+	wantAccount := []DialogEditField{
+		{Name:"account",X:161,Y:117,Width:116,Height:16,MaxLength:10},
+		{Name:"password",X:161,Y:138,Width:116,Height:16,MaxLength:10,PasswordMask:'*'},
+		{Name:"confirm-password",X:162,Y:159,Width:116,Height:16,MaxLength:10,PasswordMask:'*'},
+		{Name:"user-name",X:161,Y:188,Width:116,Height:16,MaxLength:20},
+		{Name:"ss-no",X:161,Y:207,Width:116,Height:16,MaxLength:18},
+		{Name:"birthday",X:161,Y:227,Width:116,Height:16,MaxLength:10},
+		{Name:"quiz-1",X:161,Y:257,Width:162,Height:16,MaxLength:20},
+		{Name:"answer-1",X:161,Y:277,Width:162,Height:16,MaxLength:12},
+		{Name:"quiz-2",X:161,Y:297,Width:162,Height:16,MaxLength:20},
+		{Name:"answer-2",X:161,Y:317,Width:162,Height:16,MaxLength:12},
+		{Name:"phone",X:161,Y:348,Width:116,Height:16,MaxLength:14},
+		{Name:"mobile-phone",X:161,Y:368,Width:116,Height:16,MaxLength:13},
+		{Name:"email",X:161,Y:387,Width:162,Height:16,MaxLength:40},
+	}
+	if len(NewAccountFields) != len(wantAccount) { t.Fatalf("account fields = %d", len(NewAccountFields)) }
+	for i, want := range wantAccount {
+		if NewAccountFields[i] != want { t.Errorf("account field[%d] = %+v, want %+v", i, NewAccountFields[i], want) }
+	}
+	wantPassword := []DialogEditField{
+		{Name:"account",X:239,Y:118,Width:137,Height:16,MaxLength:10},
+		{Name:"current-password",X:239,Y:150,Width:137,Height:16,MaxLength:10,PasswordMask:'*'},
+		{Name:"new-password",X:239,Y:177,Width:137,Height:16,MaxLength:10,PasswordMask:'*'},
+		{Name:"confirm-password",X:239,Y:208,Width:137,Height:16,MaxLength:10,PasswordMask:'*'},
+	}
+	if len(ChangePasswordFields) != len(wantPassword) { t.Fatalf("password fields = %d", len(ChangePasswordFields)) }
+	for i, want := range wantPassword {
+		if ChangePasswordFields[i] != want { t.Errorf("password field[%d] = %+v, want %+v", i, ChangePasswordFields[i], want) }
+	}
+}
