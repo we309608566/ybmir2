@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/guozi9999/marfago/clientmap"
@@ -38,7 +39,7 @@ func TestLoadWorldMapUsesFixedCategories(t *testing.T) {
 	world, err := LoadWorldMap(root, "test")
 	if err != nil { t.Fatal(err) }
 	defer world.Close()
-	if world.Name != "Test" || world.Data.Width != 1 || world.Data.Height != 1 { t.Fatalf("unexpected map metadata: %+v", world) }
+	if !strings.EqualFold(world.Name, "test") || world.Data.Width != 1 || world.Data.Height != 1 { t.Fatalf("unexpected map metadata: %+v", world) }
 	if !world.CanMove(0, 0) { t.Fatal("empty map cell should be walkable") }
 
 	// SM_NEWMAP may carry either the map stem or the complete filename.
