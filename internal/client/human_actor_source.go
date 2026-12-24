@@ -343,7 +343,17 @@ func DelphiHumanPartOrigin(actorX, actorY, hotX, hotY, shiftX, shiftY int) (int,
 	return actorX + hotX + shiftX, actorY + hotY + shiftY
 }
 
-// DelphiHumanActionIsIdle mirrors TActor.IsIdle for the action-frame portion
+// DelphiHumanDefaultStandFrame mirrors THumActor.GetDefaultFrame(false):
+// the idle pose uses HA.ActStand and m_nCurrentDefFrame, which advances every
+// 500ms in TActor.Run after the action has completed.
+func DelphiHumanDefaultStandFrame(direction, defaultFrame int) (int, bool) {
+	return DelphiHumanActionFrame(DelphiHumanActionStand, direction, defaultFrame, false, false)
+}
+
+// DelphiHumanActionIsIdle mirrors the action-frame portion of TActor.IsIdle.
+// A one-shot action is idle only on its final frame; the message-queue-empty
+// portion is tracked separately by the controller's GOOD/FAIL lifecycle.
+func DelphiHumanActionIsIdle for the action-frame portion
 // represented by this client. A one-shot action is idle only on its final
 // frame; SM_TURN is the repeating standing action and remains idle.
 func DelphiHumanActionIsIdle(ident uint16, rushToggle bool, currentFrame int) (idle, supported bool) {
