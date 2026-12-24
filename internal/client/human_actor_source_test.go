@@ -339,8 +339,10 @@ func TestDelphiHumanActionIsIdleUsesActionFrameCompletion(t *testing.T) {
 		wantIdle bool
 		wantSupported bool
 	}{
-		{name:"standing loop", ident:10, frame:0, wantIdle:true, wantSupported:true},
-		{name:"initial alive resolves to standing", ident:0, frame:0, wantIdle:true, wantSupported:true},
+		{name:"turn action active", ident:10, frame:0, wantIdle:false, wantSupported:true},
+		{name:"turn action final frame", ident:10, frame:3, wantIdle:true, wantSupported:true},
+		{name:"initial alive resolves to turn action", ident:0, frame:0, wantIdle:false, wantSupported:true},
+		{name:"initial alive turn action final frame", ident:0, frame:3, wantIdle:true, wantSupported:true},
 		{name:"walk active", ident:11, frame:4, wantIdle:false, wantSupported:true},
 		{name:"walk final frame", ident:11, frame:5, wantIdle:true, wantSupported:true},
 		{name:"run active", ident:13, frame:4, wantIdle:false, wantSupported:true},
