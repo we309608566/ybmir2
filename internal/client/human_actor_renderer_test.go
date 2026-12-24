@@ -1,0 +1,58 @@
+package client
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/we309608566/ybmir2/internal/gameassets"
+)
+
+func newHumanActorTestAssets(t *testing.T) *gameassets.HumanActorAssets {
+	t.Helper()
+	root := t.TempDir()
+	for _, dir := range []string{
+		filepath.Join(root, "data"),
+		filepath.Join(root, "data", "Graphics"),
+		filepath.Join(root, "data", "Graphics", "Human"),
+		filepath.Join(root, "data", "Graphics", "Weapon"),
+	} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assets, err := gameassets.NewHumanActorAssets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(assets.Close)
+	return assets
+}
+
+func TestPrepareHumanActorRejectsInvalidFrameAndSex(t *testing.T) {
+	assets := newHumanActorTestAssets(t)
+	_, err := PrepareHumanActor(assets, HumanActorLibraries{}, HumanActorAppearance{Frame: -1})
+	if err == nil || !strings.Contains(err.Error(), "frame") {
+		t.Fatalf("negative frame error = %v", err)
+	}
+	_, err = PrepareHumanActor(assets, HumanActorLibraries{}, HumanActorAppearance{Frame: 0, Sex: 2})
+	if err == nil || !strings.Contains(err.Error(), "sex") {
+		t.Fatalf("invalid sex error = %v", err)
+	}
+}
+
+func TestPrepareHumanActorRequiresCommonBodyLibrary(t *testing.T) {
+	assets := newHumanActorTestAssets(t)
+	_, err := PrepareHumanActor(assets, HumanActorLibraries{}, HumanActorAppearance{Frame: 0, Sex: 0})
+	if err == nil || !strings.Contains(err.Error(), "human actor body") {
+		t.Fatalf("missing common body error = %v", err)
+	}
+}
+
+func TestHumanActorRendererRejectsInvalidDrawOrder(t *testing.T) {
+	renderer := NewHumanActorRenderer()
+	if err := renderer.DrawHumanActor(nil, &PreparedHumanActor{WeaponOrder: 2}, 0, 0, 0, 0); err == nil {
+		t.Fatal("nil destination must be rejected")
+	}
+}
