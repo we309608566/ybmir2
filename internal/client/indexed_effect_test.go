@@ -20,6 +20,9 @@ func TestIndexedAntiBlendOverlayKeepsTransparentSourcePixels(t *testing.T) {
 		Width: 2, Height: 1, Palette: palette,
 		Indices: []byte{1, 0},
 	}
+	if !surface.DrawAntiBlendFrame(source, 0, 0) {
+		t.Fatal("DrawAntiBlendFrame failed")
+	}
 	overlay := indexedAntiBlendOverlay(surface, source, 0, 0)
 	if overlay == nil {
 		t.Fatal("indexedAntiBlendOverlay returned nil")
