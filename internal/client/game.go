@@ -894,6 +894,12 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
 			animationCount := g.worldAnimationCount
+			remoteActors := make([]remoteHumanActorVisual, 0, len(g.remoteHumanActors))
+			for _, remote := range g.remoteHumanActors {
+				if remote != nil && remote.prepared != nil && remote.loadedKey == remote.desiredKey {
+					remoteActors = append(remoteActors, *remote)
+				}
+			}
 			g.mu.RUnlock()
 			actorTileX, actorTileY := actorPlayerX, actorPlayerY
 			shiftX, shiftY := 0, 0
@@ -927,34 +933,68 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				return
 			}
 			var actorDrawError error
-			var drawActor func()
-			var drawActorIndexed func() bool
+			actorDraws := make([]WorldActorDraw, 0, len(remoteActors)+1)
 			actorOrigin := func() (int, int) {
 				return DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
 			}
 			if actor != nil && actorRenderer != nil && controller != nil {
-				drawActor = func() {
+				localDraw := func() {
 					actorX, actorY := actorOrigin()
 					actorDrawError = actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY)
 				}
-				drawActorIndexed = func() bool {
+				localDrawIndexed := func() bool {
 					surface := g.worldMapRenderer.IndexedSurface()
-					if surface == nil { return true }
+					if surface == nil {
+						return true
+					}
 					actorX, actorY := actorOrigin()
 					return actorRenderer.DrawHumanActorIndexed(surface, actor, actorX, actorY, shiftX, shiftY)
 				}
+				actorDraws = append(actorDraws, WorldActorDraw{
+					Row: actorTileY, Order: 0, Draw: localDraw,
+					DrawIndexed: localDrawIndexed, FocusOverlay: true,
+				})
 			}
-			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorTileY, animationCount, drawActor, drawActorIndexed); err != nil {
+			for _, remote := range remoteActors {
+				entry := remote.entry
+				remoteTileX, remoteTileY := entry.X, entry.Y
+				remoteShiftX, remoteShiftY := 0, 0
+				if step, reverse, moving := DelphiHumanMovementStep(remote.actionIdent); moving {
+					direction := int(entry.Direction)
+					if reverse {
+						direction = (direction + 4) & 7
+					}
+					if maxFrames, valid := DelphiHumanMovementFrameCount(remote.actionIdent); valid {
+						if offset, ok := DelphiHumanMovementShift(entry.X, entry.Y, direction, step, remote.frame, maxFrames); ok {
+							remoteTileX, remoteTileY = offset.TileX, offset.TileY
+							remoteShiftX, remoteShiftY = offset.ShiftX, offset.ShiftY
+						}
+					}
+				}
+				preparedActor := remote.prepared
+				drawRemote := func() {
+					remoteX, remoteY := DelphiHumanActorScreenOrigin(remoteTileX, remoteTileY, view)
+					if err := actorRenderer.DrawHumanActor(screen, preparedActor, remoteX, remoteY, remoteShiftX, remoteShiftY); err != nil {
+						actorDrawError = err
+					}
+				}
+				drawRemoteIndexed := func() bool {
+					surface := g.worldMapRenderer.IndexedSurface()
+					if surface == nil {
+						return true
+					}
+					remoteX, remoteY := DelphiHumanActorScreenOrigin(remoteTileX, remoteTileY, view)
+					return actorRenderer.DrawHumanActorIndexed(surface, preparedActor, remoteX, remoteY, remoteShiftX, remoteShiftY)
+				}
+				actorDraws = append(actorDraws, WorldActorDraw{
+					Row: remoteTileY, Order: entry.Sequence,
+					Draw: drawRemote, DrawIndexed: drawRemoteIndexed,
+				})
+			}
+			SortWorldActorDraws(actorDraws)
+			if err := g.worldMapRenderer.DrawFrontLayersWithActors(screen, prepared, view, actorDraws, animationCount); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
-			}
-			// PlayScn draws the local player once in its map-row pass and
-			// again in the final self/focus overlay pass.
-			if drawActor != nil {
-				drawActor()
-				if drawActorIndexed != nil && !drawActorIndexed() {
-					g.worldMapRenderer.InvalidateIndexedSurface()
-				}
 			}
 			if actorDrawError != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+actorDrawError.Error())
