@@ -476,7 +476,7 @@ func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 		var oldWorld *gameassets.WorldMapAssets
 		g.mu.Lock()
 		if g.worldResourceRoot == root && g.worldLoadingKey == key {
-			if g.worldMap != nil && g.worldMap.World != nil && g.worldMap.World != world {
+			if err == nil && g.worldMap != nil && g.worldMap.World != nil && g.worldMap.World != world {
 				oldWorld = g.worldMap.World
 			}
 			g.worldLoadingKey = ""
@@ -494,6 +494,9 @@ func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 			g.mu.Unlock()
 			if oldWorld != nil {
 				oldWorld.Close()
+			}
+			if err != nil && createdWorld && world != nil {
+				world.Close()
 			}
 			return
 		}
