@@ -142,6 +142,18 @@ func TestControllerCapturesServerActionSpeed(t *testing.T) {
 	}
 }
 
+func TestActionSpeedPacketIsNotRegisteredAsRemoteActor(t *testing.T) {
+	controller, _ := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMNewMap, 0, 10, 20, 0), Body: "M2"}); err != nil { t.Fatal(err) }
+	msg := wire.MakeDefaultMsg(wire.SMPlayerActionSpeed, 125, 110, 640, 720)
+	if err := controller.HandleEvent(clientnet.Event{Message: msg}); err != nil { t.Fatal(err) }
+	if got := controller.ActorEntries(); len(got) != 0 {
+		t.Fatalf("speed packet was registered as remote actor: %+v", got)
+	}
+}
+
 func TestControllerIgnoresInvalidServerActionSpeed(t *testing.T) {
 	transport := newFakeTransport()
 	controller, _ := NewController(transport)
