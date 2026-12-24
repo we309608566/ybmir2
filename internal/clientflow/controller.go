@@ -292,6 +292,36 @@ func (c *Controller) Move(direction uint16, running bool) error {
 // Attack queues a Delphi melee action from the current server-confirmed
 // player tile. The same action lock used by movement serializes hit commands;
 // the server decides target range, skill eligibility and attack speed.
+// hasThrustingTargetInFacingDirectionLocked mirrors the Delphi client
+// condition: an adjacent target is selected first, then the second tile in
+// that same direction is checked for a living thrusting target.
+func (c *Controller) hasThrustingTargetInFacingDirectionLocked() bool {
+	if c.playerEntry.Direction > 7 {
+		return false
+	}
+	x1, y1, err := clientnet.NextPosition(c.playerEntry.X, c.playerEntry.Y, uint16(c.playerEntry.Direction), 1)
+	if err != nil {
+		return false
+	}
+	x2, y2, err := clientnet.NextPosition(c.playerEntry.X, c.playerEntry.Y, uint16(c.playerEntry.Direction), 2)
+	if err != nil {
+		return false
+	}
+	adjacent, second := false, false
+	for _, actor := range c.actors.Entries() {
+		if !actor.Visible || actor.Death {
+			continue
+		}
+		if actor.X == x1 && actor.Y == y1 {
+			adjacent = true
+		}
+		if actor.X == x2 && actor.Y == y2 {
+			second = true
+		}
+	}
+	return adjacent && second
+}
+
 func (c *Controller) Attack(ident uint16) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -319,6 +349,13 @@ func (c *Controller) Attack(ident uint16) error {
 	}
 	if time.Now().Before(c.movementFailUntil) {
 		return ErrMovementFailLocked
+	}
+	// The ordinary mobile attack control follows Delphi AttackTarget:
+	// when the learned 刺杀 skill is enabled and both the adjacent target and
+	// the second-tile thrust target are alive in the facing direction, send
+	// CM_LONGHIT instead of CM_HIT. The server remains authoritative.
+	if ident == uint16(wire.CMHit) && c.playerEntry.ThrustingEnabled && c.hasThrustingTargetInFacingDirectionLocked() {
+		ident = uint16(wire.CMLongHit)
 	}
 	if err := c.transport.SendHit(ident, c.playerEntry.X, c.playerEntry.Y, uint16(c.playerEntry.Direction)); err != nil {
 		return err
