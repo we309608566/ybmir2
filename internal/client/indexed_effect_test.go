@@ -11,14 +11,14 @@ func TestIndexedAntiBlendOverlayKeepsTransparentSourcePixels(t *testing.T) {
 	var palette [256]color.RGBA
 	palette[1] = color.RGBA{R: 255, G: 255, B: 255, A: 255}
 	palette[2] = color.RGBA{R: 0, G: 0, B: 0, A: 255}
-	surface, ok := gameassets.NewIndexedSurface(2, 1, palette)
+	surface, ok := gameassets.NewIndexedSurface(4, 1, palette)
 	if !ok {
 		t.Fatal("NewIndexedSurface failed")
 	}
-	surface.Pixels[0], surface.Pixels[1] = 2, 2
+	for i := range surface.Pixels { surface.Pixels[i] = 2 }
 	source := &gameassets.SceneFrame{
-		Width: 2, Height: 1, Palette: palette,
-		Indices: []byte{1, 0},
+		Width: 4, Height: 1, Palette: palette,
+		Indices: []byte{1, 0, 1, 0},
 	}
 	if !surface.DrawAntiBlendFrame(source, 0, 0) {
 		t.Fatal("DrawAntiBlendFrame failed")
