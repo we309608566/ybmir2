@@ -623,7 +623,6 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
 			g.mu.RUnlock()
 			if actor != nil && actorRenderer != nil && controller != nil {
-				player := controller.PlayerEntry()
 				actorTileX, actorTileY := actorPlayerX, actorPlayerY
 				shiftX, shiftY := 0, 0
 				if step, reverse, moving := DelphiHumanMovementStep(actionIdent); moving {
