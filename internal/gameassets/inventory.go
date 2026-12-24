@@ -220,7 +220,7 @@ func InspectWorldActor(root string) WorldActorInventory {
 func InspectWorldActorJSON(root string) string {
 	data, err := json.Marshal(InspectWorldActor(root))
 	if err != nil {
-		return fmt.Sprintf("{\\"error\\":%q}", err.Error())
+		return fmt.Sprintf("{\"error\":%q}", err.Error())
 	}
 	return string(data)
 }
