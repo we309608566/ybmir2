@@ -70,12 +70,7 @@ var (
 // frame sequence repeats while the server keeps that action active. One-shot
 // actions hold their final frame until another message.
 func DelphiHumanActionLoops(ident uint16) bool {
-	switch ident {
-	case 10, 11, 13, 5010, 7, 9, 6: // TURN, WALK, RUN, HORSERUN, RUSHKUNG, BACKSTEP, RUSH
-		return true
-	default:
-		return false
-	}
+	return ident == 10 // only SM_TURN is a repeating human animation
 }
 
 // DelphiHumanRushAction selects the alternating rush descriptor used by
