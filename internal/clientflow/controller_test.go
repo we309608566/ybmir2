@@ -752,6 +752,15 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 	if !controller.PlayerEntry().ThrustingEnabled {
 		t.Fatal("+LNG did not enable the learned thrusting skill")
 	}
+	// Delphi AttackTarget requires the selected adjacent target and a living
+	// second-tile target along the same direction before choosing CM_LONGHIT.
+	if err := controller.HandleEvent(actorEvent(wire.SMTurn, 101, 322, 654, 12)); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(actorEvent(wire.SMTurn, 102, 323, 654, 12)); err != nil { t.Fatal(err) }
+	if err := controller.Attack(uint16(wire.CMHit)); err != nil { t.Fatal(err) }
+	if len(transport.hits) != 1 || transport.hits[0].ident != uint16(wire.CMLongHit) {
+		t.Fatalf("ordinary attack with active thrusting targets = %+v, want CM_LONGHIT", transport.hits)
+	}
+	if err := controller.HandleEvent(clientnet.Event{Control: "+GOOD/"}); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(clientnet.Event{Control: "+ULNG"}); err != nil { t.Fatal(err) }
 	if controller.PlayerEntry().ThrustingEnabled {
 		t.Fatal("+ULNG did not disable the thrusting skill")
