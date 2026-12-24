@@ -1,0 +1,1356 @@
+// Package client contains the platform-independent Ebitengine game client.
+package client
+
+import (
+	"encoding/base64"
+	"fmt"
+	"image"
+	"image/color"
+	"math/rand"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+	"github.com/we309608566/ybmir2/internal/clientflow"
+	"github.com/we309608566/ybmir2/internal/clientnet"
+	"github.com/we309608566/ybmir2/internal/gameassets"
+	"github.com/we309608566/ybmir2/internal/loginui"
+)
+
+// Gameplay uses the original 800×445 object surface. The Delphi login,
+// server-selection, and character-selection scenes use an 800×600 centered
+// scene area (IntroScn.pas, TLoginScene.PlayScene).
+const (
+	LogicalWidth     = 800
+	LogicalHeight    = 445
+	LoginSceneWidth  = 800
+	LoginSceneHeight = 600
+)
+
+// Game is the platform-independent Ebitengine host. Verified protocol state is
+// surfaced here while original WIL/WIX scenes are still being ported.
+type characterVisualState struct {
+	name string
+	valid bool
+	selected bool
+	freezeState bool
+	unfreezing bool
+	freezing bool
+	aniIndex int
+	effIndex int
+	darkLevel int
+	lastFrame time.Time
+	lastEffect time.Time
+	lastDark time.Time
+}
+
+type Game struct {
+	mu          sync.RWMutex
+	controller  *clientflow.Controller
+	loginAssets *gameassets.LoginSceneAssets
+	sceneText   *sceneTextRenderer
+	textures    map[gameassets.FrameKey]*ebiten.Image
+	darkTextures map[darkTextureKey]*ebiten.Image
+	indexedScene *gameassets.IndexedSurface
+	indexedSceneChecked bool
+
+	pointerCapture loginui.PointerCapture
+	activeTouch    ebiten.TouchID
+	hasActiveTouch bool
+	selectedCharacter string
+	characterVisuals [2]characterVisualState
+	characterVisualsSynced bool
+	characterCreationPending bool
+	characterCreationSlot int
+	characterCreationName string
+	characterCreationJob int
+	characterCreationSex int
+	pendingCharacterDeletion string
+	pendingCharacterSlotsFull bool
+	account            string
+	password           string
+	loginPanel         string
+	registration       clientnet.AccountRegistration
+	registrationPending bool
+	changePasswordForm struct { Account, CurrentPassword, NewPassword, ConfirmPassword string }
+	passwordChangePending bool
+	pendingHostAction  string
+	pressedTouches []ebiten.TouchID
+	releasedTouches []ebiten.TouchID
+}
+
+func NewGame() *Game {
+	return &Game{
+		textures: make(map[gameassets.FrameKey]*ebiten.Image),
+		darkTextures: make(map[darkTextureKey]*ebiten.Image),
+		sceneText: newSceneTextRenderer(),
+		pressedTouches: make([]ebiten.TouchID, 0, 4),
+		releasedTouches: make([]ebiten.TouchID, 0, 4),
+		// Loopback MarfaGo always seeds this dedicated development account.
+		// This keeps client-flow testing independent of account registration.
+		account: "123456",
+		password: "123456",
+		loginPanel: "login",
+	}
+}
+
+// AttachController binds the asynchronous login flow to the Ebitengine update
+// loop. It is safe to call before or after the Android view starts.
+func (g *Game) AttachController(controller *clientflow.Controller) {
+	g.mu.Lock()
+	g.controller = controller
+	g.mu.Unlock()
+}
+
+// AttachLoginSceneAssets stores decoded Delphi UI frames for the scene renderer.
+func (g *Game) AttachLoginSceneAssets(assets *gameassets.LoginSceneAssets) {
+	g.mu.Lock()
+	g.loginAssets = assets
+	g.textures = make(map[gameassets.FrameKey]*ebiten.Image)
+	g.darkTextures = make(map[darkTextureKey]*ebiten.Image)
+	g.indexedScene = nil
+	g.indexedSceneChecked = false
+	g.mu.Unlock()
+}
+
+func (g *Game) Update() error {
+	g.mu.RLock()
+	controller := g.controller
+	assets := g.loginAssets
+	g.mu.RUnlock()
+	if controller == nil {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		return nil
+	}
+	controller.Poll()
+	g.mu.Lock()
+	if g.registrationPending && controller.State() == clientflow.StateConnected {
+		g.registrationPending = false
+		if controller.LastError() == nil {
+			g.account = g.registration.Account
+			g.password = g.registration.Password
+			g.loginPanel = "login"
+		}
+	}
+	if g.passwordChangePending && controller.State() == clientflow.StateConnected {
+		g.passwordChangePending = false
+		if controller.LastError() == nil {
+			g.account = strings.ToLower(strings.TrimSpace(g.changePasswordForm.Account))
+			g.password = g.changePasswordForm.NewPassword
+			g.loginPanel = "login"
+		}
+	}
+	g.mu.Unlock()
+	if controller.State() == clientflow.StateCharacterSelection {
+		g.updateCharacterVisuals(controller.Characters(), time.Now())
+	} else {
+		g.characterVisualsSynced = false
+	}
+	// These scenes share one pointer-capture object. Dispatch exactly one
+	// scene handler per tick: calling the inactive handler afterwards would
+	// cancel the capture just created by the active server/character scene.
+	switch controller.State() {
+	case clientflow.StateConnected, clientflow.StateFailed, clientflow.StateAuthenticating:
+		g.updateLoginTouch(controller, assets)
+	case clientflow.StateServerSelection:
+		g.updateServerSelectionTouch(controller, assets)
+	case clientflow.StateCharacterSelection:
+		if g.pendingCharacterDeletion != "" || g.pendingCharacterSlotsFull {
+			g.updateCharacterSourceDialogTouch(controller, assets)
+		} else if g.characterCreationPending {
+			g.updateCharacterCreationTouch(controller, assets)
+		} else {
+			g.updateCharacterSelectionTouch(controller, assets)
+		}
+	default:
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+	}
+	return nil
+}
+
+// updateServerSelectionTouch consumes Ebitengine's sampled Android touch
+// events. Ebitengine reports positions in the game's logical screen coordinate
+// space after applying the Layout scaling, so no second viewport transform is
+// applied here. Touch releases use the previous tick's final position because
+// TouchPosition returns (0,0) after a touch has disappeared.
+func (g *Game) updateServerSelectionTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil || controller.State() != clientflow.StateServerSelection {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		return
+	}
+	servers := controller.Servers()
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch {
+			break
+		}
+		x, y := ebiten.TouchPosition(id)
+		targets := serverSelectionHitTargets(assets, servers)
+		g.pointerCapture.Begin(targets, image.Pt(x, y))
+		g.activeTouch = id
+		g.hasActiveTouch = true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch {
+			continue
+		}
+		x, y := inpututil.TouchPositionInPreviousTick(id)
+		targets := serverSelectionHitTargets(assets, servers)
+		activated := g.pointerCapture.End(targets, image.Pt(x, y))
+		g.hasActiveTouch = false
+		if activated == loginui.EnglishServerCloseButton.Name {
+			g.setHostAction("finish-activity")
+		}
+		if strings.HasPrefix(activated, "server-") {
+			index, err := strconv.Atoi(strings.TrimPrefix(activated, "server-"))
+			if err == nil && index >= 1 && index <= len(servers) && index <= len(loginui.EnglishServerButtons) {
+				// The displayed row is bound to the corresponding server option
+				// received from the server, never to a locally invented label.
+				_ = controller.SelectServer(servers[index-1].Name)
+			}
+		}
+	}
+}
+
+func serverSelectionHitTargets(assets *gameassets.LoginSceneAssets, servers []clientflow.ServerOption) []loginui.HitTarget {
+	background, ok := assets.Frame(string(loginui.ServerSelectionBackground.Library), loginui.ServerSelectionBackground.Index)
+	if !ok || background.Image == nil {
+		return nil
+	}
+	dialogX := (loginui.ScreenWidth - background.Width) / 2
+	dialogY := (loginui.ScreenHeight - background.Height) / 2
+	targets := make([]loginui.HitTarget, 0, 1+len(loginui.EnglishServerButtons))
+	closeButton := loginui.EnglishServerCloseButton
+	if frame, ok := assets.Frame(string(closeButton.Frame.Library), closeButton.Frame.Index); ok && frame.Image != nil {
+		targets = append(targets, loginui.HitTarget{
+			Name: closeButton.Name, Frame: frame.Image,
+			Origin: image.Pt(dialogX+closeButton.Anchor.X, dialogY+closeButton.Anchor.Y),
+		})
+	}
+	count := len(servers)
+	if count > len(loginui.EnglishServerButtons) {
+		count = len(loginui.EnglishServerButtons)
+	}
+	for i := 0; i < count; i++ {
+		button := loginui.EnglishServerButtons[i]
+		y, visible := loginui.EnglishServerButtonY(i, count)
+		if !visible {
+			continue
+		}
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil {
+			continue
+		}
+		targets = append(targets, loginui.HitTarget{
+			Name: "server-" + strconv.Itoa(i+1), Frame: frame.Image,
+			Origin: image.Pt(dialogX+button.Anchor.X, dialogY+y),
+		})
+	}
+	return targets
+}
+
+func (g *Game) Draw(screen *ebiten.Image) {
+	screen.Fill(color.RGBA{R: 12, G: 10, B: 8, A: 255})
+	g.mu.RLock()
+	controller := g.controller
+	assets := g.loginAssets
+	g.mu.RUnlock()
+
+	state := clientflow.StateConnected
+	if controller != nil {
+		state = controller.State()
+	}
+	if assets != nil {
+		switch state {
+		case clientflow.StateServerSelection:
+			if controller != nil && g.drawServerSelectionScene(screen, assets, controller.Servers()) {
+				return
+			}
+		case clientflow.StateCharacterSelection:
+			if g.drawCharacterSelectionScene(screen, assets) {
+				if g.characterCreationPending { g.drawCharacterCreationDialog(screen, assets) }
+				if g.pendingCharacterDeletion != "" { g.drawCharacterDeleteDialog(screen, assets) }
+				if g.pendingCharacterSlotsFull { g.drawCharacterSlotsFullDialog(screen, assets) }
+				return
+			}
+		case clientflow.StateConnected, clientflow.StateAuthenticating, clientflow.StateFailed, clientflow.StateRegisteringAccount, clientflow.StateChangingPassword:
+			if g.drawLoginScene(screen, assets) {
+				return
+			}
+		}
+		if controller == nil && g.drawLoginScene(screen, assets) {
+			return
+		}
+	}
+	if controller == nil {
+		ebitenutil.DebugPrint(screen, "YBMir2 - original login resources not loaded")
+		return
+	}
+	status := fmt.Sprintf("YBMir2 - %s", state)
+	if err := controller.LastError(); err != nil {
+		status += "\n" + err.Error()
+	}
+	ebitenutil.DebugPrint(screen, status)
+}
+
+// drawLoginScene follows IntroScn.TLoginScene.PlayScene and TDControl.DirectPaint:
+// the 800x600 background is drawn at the scene origin; dialog and child controls
+// use top-left coordinates with dimensions taken from their WIL frames.
+func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) bool {
+	background, ok := assets.Frame(string(loginui.LoginBackground.DefaultFrame.Library), loginui.LoginBackground.DefaultFrame.Index)
+	if !ok || background.Image == nil {
+		return false
+	}
+	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, 0, 0) {
+		return false
+	}
+	g.mu.RLock()
+	panel := g.loginPanel
+	g.mu.RUnlock()
+	if panel == "register" {
+		return g.drawNewAccountDialog(screen, assets)
+	}
+	if panel == "change-password" {
+		return g.drawChangePasswordDialog(screen, assets)
+	}
+	dialog, ok := assets.Frame(string(loginui.MainImages), 60)
+	if !ok || dialog.Image == nil {
+		return false
+	}
+	dialogX := (loginui.ScreenWidth - dialog.Width) / 2
+	dialogY := (loginui.ScreenHeight - dialog.Height) / 2
+	if !g.drawSourceFrame(screen, assets, string(loginui.MainImages), 60, dialogX, dialogY) {
+		return false
+	}
+	for _, button := range loginui.LoginButtons {
+		x := dialogX + button.Anchor.X
+		y := dialogY + button.Anchor.Y
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, x, y) {
+			return false
+		}
+	}
+	g.mu.RLock()
+	account, password := g.account, g.password
+	g.mu.RUnlock()
+	for _, field := range loginui.LoginFields {
+		value := account
+		if field.Name == "password" {
+			value = strings.Repeat(string(field.PasswordMask), len([]rune(password)))
+		}
+		left := loginui.ScreenWidth/2 + field.CenterOffsetX
+		top := loginui.ScreenHeight/2 + field.CenterOffsetY
+		g.drawDelphiEditField(screen, value, left, top, field.Width, field.Height)
+	}
+	return true
+}
+
+
+func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		return
+	}
+	g.mu.RLock()
+	panel := g.loginPanel
+	g.mu.RUnlock()
+	var targets []loginui.HitTarget
+	if panel == "register" {
+		targets = newAccountHitTargets(assets)
+	} else if panel == "change-password" {
+		targets = changePasswordHitTargets(assets)
+	} else {
+		dialog, ok := assets.Frame(string(loginui.MainImages), 60)
+		if !ok || dialog.Image == nil {
+			return
+		}
+		dialogX := (loginui.ScreenWidth - dialog.Width) / 2
+		dialogY := (loginui.ScreenHeight - dialog.Height) / 2
+		targets = make([]loginui.HitTarget, 0, len(loginui.LoginButtons))
+		for _, button := range loginui.LoginButtons {
+			frame, exists := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+			if !exists || frame.Image == nil { continue }
+			targets = append(targets, loginui.HitTarget{
+				Name: button.Name, Frame: frame.Image,
+				Origin: image.Pt(dialogX+button.Anchor.X, dialogY+button.Anchor.Y),
+			})
+		}
+		targets = append(targets, loginFieldHitTargets()...)
+	}
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch { break }
+		x, y := ebiten.TouchPosition(id)
+		g.pointerCapture.Begin(targets, image.Pt(x, y))
+		g.activeTouch, g.hasActiveTouch = id, true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch { continue }
+		x, y := inpututil.TouchPositionInPreviousTick(id)
+		activated := g.pointerCapture.End(targets, image.Pt(x, y))
+		g.hasActiveTouch = false
+		if panel == "change-password" {
+			switch activated {
+			case "confirm":
+				g.mu.RLock()
+				form := g.changePasswordForm
+				g.mu.RUnlock()
+				if err := controller.ChangePassword(form.Account, form.CurrentPassword, form.NewPassword, form.ConfirmPassword); err == nil {
+					g.mu.Lock()
+					g.passwordChangePending = true
+					g.mu.Unlock()
+				}
+			case "cancel":
+				g.mu.Lock()
+				g.loginPanel = "login"
+				g.mu.Unlock()
+			default:
+				if strings.HasPrefix(activated, "change-password-field-") {
+					g.requestChangePasswordEdit(strings.TrimPrefix(activated, "change-password-field-"))
+				}
+			}
+			continue
+		}
+		if panel == "register" {
+			switch activated {
+			case "submit":
+				g.mu.RLock()
+				registration := g.registration
+				g.mu.RUnlock()
+				if err := controller.RegisterAccount(registration); err == nil {
+					g.mu.Lock()
+					g.registrationPending = true
+					g.mu.Unlock()
+				}
+			case "cancel", "close":
+				g.mu.Lock()
+				g.loginPanel = "login"
+				g.mu.Unlock()
+			default:
+				if strings.HasPrefix(activated, "registration-field-") {
+					g.requestRegistrationEdit(strings.TrimPrefix(activated, "registration-field-"))
+				}
+			}
+			continue
+		}
+		switch activated {
+		case "new-account":
+			g.mu.Lock()
+			g.registration = clientnet.AccountRegistration{}
+			g.loginPanel = "register"
+			g.mu.Unlock()
+		case "change-password":
+			g.mu.Lock()
+			g.changePasswordForm = struct { Account, CurrentPassword, NewPassword, ConfirmPassword string }{}
+			g.loginPanel = "change-password"
+			g.mu.Unlock()
+		case "field-account":
+			g.requestLoginEdit("account")
+		case "field-password":
+			g.requestLoginEdit("password")
+		case "submit":
+			g.mu.RLock()
+			account, password := g.account, g.password
+			g.mu.RUnlock()
+			if account != "" && password != "" {
+				_ = controller.Login(account, password)
+			} else if account == "" {
+				g.setHostAction("edit-account")
+			} else {
+				g.setHostAction("edit-password")
+			}
+		case "close":
+			g.setHostAction("finish-activity")
+		}
+	}
+}
+
+// drawDelphiEditField mirrors the native Delphi TEdit controls: black fill,
+// borderless rectangle, white 9pt text, and source-declared geometry.
+func (g *Game) drawDelphiEditField(screen *ebiten.Image, value string, x, y, width, height int) {
+	vector.DrawFilledRect(screen, float32(x), float32(y), float32(width), float32(height), color.Black, false)
+	if value != "" && g.sceneText != nil && g.sceneText.normalFace != nil {
+		g.sceneText.drawAt(screen, value, float64(x+2), float64(y+1), g.sceneText.normalFace, color.White)
+	}
+}
+
+// drawNewAccountDialog renders the original WMainImages[63] panel and
+// source-positioned TEdit controls. No replacement artwork is introduced.
+func (g *Game) drawNewAccountDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) bool {
+	background := loginui.NewAccountDialog.Background
+	frame, ok := assets.Frame(string(background.Library), background.Index)
+	if !ok || frame.Image == nil { return false }
+	originX, originY := loginui.ScreenWidth/2-320, loginui.ScreenHeight/2-237
+	if !g.drawSourceFrame(screen, assets, string(background.Library), background.Index, originX, originY) { return false }
+	for _, button := range loginui.NewAccountDialog.Buttons {
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
+			originX+button.Anchor.X, originY+button.Anchor.Y) { return false }
+	}
+	g.mu.RLock()
+	reg := g.registration
+	g.mu.RUnlock()
+	for _, field := range loginui.NewAccountFields {
+		value := registrationFieldValue(reg, field.Name)
+		if field.PasswordMask != 0 && value != "" { value = strings.Repeat(string(field.PasswordMask), len([]rune(value))) }
+		g.drawDelphiEditField(screen, value, originX+field.X, originY+field.Y, field.Width, field.Height)
+	}
+	return true
+}
+
+func newAccountHitTargets(assets *gameassets.LoginSceneAssets) []loginui.HitTarget {
+	originX, originY := loginui.ScreenWidth/2-320, loginui.ScreenHeight/2-237
+	targets := make([]loginui.HitTarget, 0, len(loginui.NewAccountDialog.Buttons)+len(loginui.NewAccountFields))
+	for _, button := range loginui.NewAccountDialog.Buttons {
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{Name:button.Name, Frame:frame.Image,
+			Origin:image.Pt(originX+button.Anchor.X, originY+button.Anchor.Y)})
+	}
+	for _, field := range loginui.NewAccountFields {
+		targets = append(targets, loginui.HitTarget{
+			Name:"registration-field-"+field.Name,
+			Frame:opaqueRect{rect:image.Rect(0,0,field.Width,field.Height)},
+			Origin:image.Pt(originX+field.X,originY+field.Y),
+		})
+	}
+	return targets
+}
+
+func registrationFieldValue(reg clientnet.AccountRegistration, field string) string {
+	switch field {
+	case "account": return reg.Account
+	case "password": return reg.Password
+	case "confirm-password": return reg.ConfirmPassword
+	case "user-name": return reg.UserName
+	case "ss-no": return reg.SSNo
+	case "birthday": return reg.BirthDay
+	case "quiz-1": return reg.Quiz
+	case "answer-1": return reg.Answer
+	case "quiz-2": return reg.Quiz2
+	case "answer-2": return reg.Answer2
+	case "phone": return reg.Phone
+	case "mobile-phone": return reg.MobilePhone
+	case "email": return reg.Email
+	default: return ""
+	}
+}
+
+// SetRegistrationField accepts only source-declared Delphi edit controls.
+func (g *Game) SetRegistrationField(field, value string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	maxLength := 0
+	for _, item := range loginui.NewAccountFields {
+		if item.Name == field { maxLength = item.MaxLength; break }
+	}
+	if maxLength == 0 { return }
+	runes := []rune(value)
+	if len(runes) > maxLength { value = string(runes[:maxLength]) }
+	switch field {
+	case "account": g.registration.Account = value
+	case "password": g.registration.Password = value
+	case "confirm-password": g.registration.ConfirmPassword = value
+	case "user-name": g.registration.UserName = value
+	case "ss-no": g.registration.SSNo = value
+	case "birthday": g.registration.BirthDay = value
+	case "quiz-1": g.registration.Quiz = value
+	case "answer-1": g.registration.Answer = value
+	case "quiz-2": g.registration.Quiz2 = value
+	case "answer-2": g.registration.Answer2 = value
+	case "phone": g.registration.Phone = value
+	case "mobile-phone": g.registration.MobilePhone = value
+	case "email": g.registration.Email = value
+	}
+}
+
+// drawChangePasswordDialog uses the original WMainImages[50] dialog and
+// source-created TEdit positions from IntroScn.TLoginScene.Create.
+func (g *Game) drawChangePasswordDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) bool {
+	background := loginui.ChangePasswordDialog.Background
+	frame, ok := assets.Frame(string(background.Library), background.Index)
+	if !ok || frame.Image == nil { return false }
+	originX, originY := loginui.ScreenWidth/2-210, loginui.ScreenHeight/2-150
+	if !g.drawSourceFrame(screen, assets, string(background.Library), background.Index, originX, originY) { return false }
+	for _, button := range loginui.ChangePasswordDialog.Buttons {
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
+			originX+button.Anchor.X, originY+button.Anchor.Y) { return false }
+	}
+	g.mu.RLock()
+	form := g.changePasswordForm
+	g.mu.RUnlock()
+	for _, field := range loginui.ChangePasswordFields {
+		value := changePasswordFieldValue(form, field.Name)
+		if field.PasswordMask != 0 && value != "" { value = strings.Repeat(string(field.PasswordMask), len([]rune(value))) }
+		g.drawDelphiEditField(screen, value, originX+field.X, originY+field.Y, field.Width, field.Height)
+	}
+	return true
+}
+
+func changePasswordHitTargets(assets *gameassets.LoginSceneAssets) []loginui.HitTarget {
+	originX, originY := loginui.ScreenWidth/2-210, loginui.ScreenHeight/2-150
+	targets := make([]loginui.HitTarget, 0, len(loginui.ChangePasswordDialog.Buttons)+len(loginui.ChangePasswordFields))
+	for _, button := range loginui.ChangePasswordDialog.Buttons {
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{Name:button.Name, Frame:frame.Image,
+			Origin:image.Pt(originX+button.Anchor.X, originY+button.Anchor.Y)})
+	}
+	for _, field := range loginui.ChangePasswordFields {
+		targets = append(targets, loginui.HitTarget{Name:"change-password-field-"+field.Name,
+			Frame:opaqueRect{rect:image.Rect(0,0,field.Width,field.Height)},
+			Origin:image.Pt(originX+field.X,originY+field.Y)})
+	}
+	return targets
+}
+
+func changePasswordFieldValue(form struct { Account, CurrentPassword, NewPassword, ConfirmPassword string }, field string) string {
+	switch field {
+	case "account": return form.Account
+	case "current-password": return form.CurrentPassword
+	case "new-password": return form.NewPassword
+	case "confirm-password": return form.ConfirmPassword
+	default: return ""
+	}
+}
+
+// SetChangePasswordField accepts only the four Delphi source-declared edits.
+func (g *Game) SetChangePasswordField(field, value string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	maxLength := 0
+	for _, item := range loginui.ChangePasswordFields {
+		if item.Name == field { maxLength = item.MaxLength; break }
+	}
+	if maxLength == 0 { return }
+	runes := []rune(value)
+	if len(runes) > maxLength { value = string(runes[:maxLength]) }
+	switch field {
+	case "account": g.changePasswordForm.Account = value
+	case "current-password": g.changePasswordForm.CurrentPassword = value
+	case "new-password": g.changePasswordForm.NewPassword = value
+	case "confirm-password": g.changePasswordForm.ConfirmPassword = value
+	}
+}
+
+// sourceEditAction carries the exact Delphi TEdit bounds and current value
+// to the Android IME bridge. The host input is invisible; the game continues
+// drawing the original text field and glyphs without adding replacement UI.
+func sourceEditAction(scope, field string, left, top, width, height, maxLength int, password bool, value string) string {
+	mask := "0"
+	if password { mask = "1" }
+	encoded := base64.RawURLEncoding.EncodeToString([]byte(value))
+	if encoded == "" { encoded = "-" }
+	return fmt.Sprintf("edit-field:%s:%s:%d:%d:%d:%d:%d:%s:%s", scope, field, left, top, width, height, maxLength, mask, encoded)
+}
+
+func (g *Game) requestLoginEdit(fieldName string) {
+	for _, field := range loginui.LoginFields {
+		if field.Name != fieldName { continue }
+		g.mu.RLock()
+		value := g.account
+		if field.Name == "password" { value = g.password }
+		g.mu.RUnlock()
+		g.setHostAction(sourceEditAction("login", field.Name,
+			loginui.ScreenWidth/2+field.CenterOffsetX, loginui.ScreenHeight/2+field.CenterOffsetY,
+			field.Width, field.Height, field.MaxLength, field.PasswordMask != 0, value))
+		return
+	}
+}
+
+func (g *Game) requestRegistrationEdit(fieldName string) {
+	originX, originY := loginui.ScreenWidth/2-320, loginui.ScreenHeight/2-237
+	g.mu.RLock()
+	reg := g.registration
+	g.mu.RUnlock()
+	for _, field := range loginui.NewAccountFields {
+		if field.Name != fieldName { continue }
+		g.setHostAction(sourceEditAction("registration", field.Name,
+			originX+field.X, originY+field.Y, field.Width, field.Height,
+			field.MaxLength, field.PasswordMask != 0, registrationFieldValue(reg, field.Name)))
+		return
+	}
+}
+
+func (g *Game) requestChangePasswordEdit(fieldName string) {
+	originX, originY := loginui.ScreenWidth/2-210, loginui.ScreenHeight/2-150
+	g.mu.RLock()
+	form := g.changePasswordForm
+	g.mu.RUnlock()
+	for _, field := range loginui.ChangePasswordFields {
+		if field.Name != fieldName { continue }
+		g.setHostAction(sourceEditAction("change-password", field.Name,
+			originX+field.X, originY+field.Y, field.Width, field.Height,
+			field.MaxLength, field.PasswordMask != 0, changePasswordFieldValue(form, field.Name)))
+		return
+	}
+}
+
+// SetSourceEditField updates only a TEdit declared by the pinned Delphi scene.
+func (g *Game) SetSourceEditField(scope, field, value string) {
+	switch scope {
+	case "login":
+		g.SetLoginField(field, value)
+	case "registration":
+		g.SetRegistrationField(field, value)
+	case "change-password":
+		g.SetChangePasswordField(field, value)
+	case "character-create":
+		if field == "name" { g.SetCharacterName(value) }
+	}
+}
+
+// loginFieldHitTargets maps Delphi TEdit Left/Top directly from the
+// source offsets. These are rectangular text controls (not WIL sprites), so
+// their source-defined width and height form the hit area; offsets are not
+// interpreted as center coordinates.
+func loginFieldHitTargets() []loginui.HitTarget {
+	targets := make([]loginui.HitTarget, 0, len(loginui.LoginFields))
+	for _, field := range loginui.LoginFields {
+		left := loginui.ScreenWidth/2 + field.CenterOffsetX
+		top := loginui.ScreenHeight/2 + field.CenterOffsetY
+		targets = append(targets, loginui.HitTarget{
+			Name: "field-" + field.Name,
+			Frame: opaqueRect{rect: image.Rect(0, 0, field.Width, field.Height)},
+			Origin: image.Pt(left, top),
+		})
+	}
+	return targets
+}
+
+type opaqueRect struct { rect image.Rectangle }
+
+func (r opaqueRect) ColorModel() color.Model { return color.AlphaModel }
+func (r opaqueRect) Bounds() image.Rectangle { return r.rect }
+func (r opaqueRect) At(x, y int) color.Color {
+	if image.Pt(x, y).In(r.rect) { return color.Alpha{A: 255} }
+	return color.Alpha{}
+}
+
+func (g *Game) setHostAction(action string) {
+	g.mu.Lock()
+	g.pendingHostAction = action
+	g.mu.Unlock()
+}
+
+// SetLoginField updates one credential value supplied by the Android IME dialog.
+func (g *Game) SetLoginField(field, value string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	switch field {
+	case "account":
+		if len([]rune(value)) > loginui.LoginFields[0].MaxLength {
+			value = string([]rune(value)[:loginui.LoginFields[0].MaxLength])
+		}
+		g.account = value
+	case "password":
+		if len([]rune(value)) > loginui.LoginFields[1].MaxLength {
+			value = string([]rune(value)[:loginui.LoginFields[1].MaxLength])
+		}
+		g.password = value
+	}
+}
+
+// updateCharacterSelectionTouch mirrors the original two-slot selection flow.
+// Slot taps drive the original freeze/unfreeze animation; Start submits
+// SelectCharacter and Delete opens the irreversible confirmation only after
+// the selected character has completed its unfreezing transition.
+func (g *Game) updateCharacterSelectionTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil || controller.State() != clientflow.StateCharacterSelection {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		return
+	}
+	slots := controller.Characters()
+	selectedStillValid := false
+	for _, slot := range slots {
+		if slot.Valid && slot.Name == g.selectedCharacter {
+			selectedStillValid = true
+			break
+		}
+	}
+	if !selectedStillValid {
+		g.selectedCharacter = ""
+	}
+	if g.selectedCharacter == "" {
+		for _, slot := range slots {
+			if slot.Valid && slot.Selected {
+				g.selectedCharacter = slot.Name
+				break
+			}
+		}
+		if g.selectedCharacter == "" {
+			for _, slot := range slots {
+				if slot.Valid { g.selectedCharacter = slot.Name; break }
+			}
+		}
+	}
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch { break }
+		x, y := ebiten.TouchPosition(id)
+		g.pointerCapture.Begin(characterSelectionHitTargets(assets), image.Pt(x, y))
+		g.activeTouch, g.hasActiveTouch = id, true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch { continue }
+		x, y := inpututil.TouchPositionInPreviousTick(id)
+		activated := g.pointerCapture.End(characterSelectionHitTargets(assets), image.Pt(x, y))
+		g.hasActiveTouch = false
+		switch activated {
+		case "select-left":
+			if slots[0].Valid { g.selectCharacterVisual(0, slots[0].Name, time.Now()) }
+		case "select-right":
+			if slots[1].Valid { g.selectCharacterVisual(1, slots[1].Name, time.Now()) }
+		case "new-character":
+			g.beginCharacterCreation(controller, assets)
+		case "delete-character":
+			g.requestSelectedCharacterDeletion()
+		case "start":
+			name := g.selectedCharacter
+			if name == "" {
+				for _, slot := range slots { if slot.Valid && slot.Selected { name = slot.Name; break } }
+			}
+			if name != "" { _ = controller.SelectCharacter(name) }
+		}
+	}
+}
+
+func (g *Game) updateCharacterVisuals(slots [2]clientflow.CharacterSlot, now time.Time) {
+	for i, slot := range slots {
+		visual := &g.characterVisuals[i]
+		if !slot.Valid { *visual = characterVisualState{}; continue }
+		if !visual.valid || visual.name != slot.Name {
+			*visual = characterVisualState{name: slot.Name, valid: true, freezeState: i == 1, lastFrame: now, lastEffect: now, lastDark: now}
+		}
+	}
+	selectedValid := false
+	for i, visual := range g.characterVisuals {
+		if visual.valid && visual.selected && slots[i].Valid && slots[i].Name == visual.name { selectedValid = true; break }
+	}
+	if !g.characterVisualsSynced || !selectedValid {
+		selected := -1
+		for i, slot := range slots { if slot.Valid && slot.Selected { selected = i; break } }
+		if selected < 0 { for i, slot := range slots { if slot.Valid { selected = i; break } } }
+		for i := range g.characterVisuals { g.characterVisuals[i].selected = i == selected }
+		if selected >= 0 {
+			v := &g.characterVisuals[selected]
+			if v.freezeState { v.unfreezing = true; v.aniIndex = 0; v.effIndex = 0; v.darkLevel = 30; v.lastFrame, v.lastEffect, v.lastDark = now, now, now } else if v.selected { v.darkLevel = 30; v.lastDark = now }
+			g.selectedCharacter = v.name
+		}
+		g.characterVisualsSynced = true
+	}
+	for i := range g.characterVisuals {
+		v := &g.characterVisuals[i]
+		if !v.valid { continue }
+		if v.unfreezing {
+			if now.Sub(v.lastFrame) > 50*time.Millisecond { v.lastFrame = now; v.aniIndex++; if v.aniIndex > 12 { v.unfreezing = false; v.freezeState = false; v.aniIndex = 0 } }
+			if now.Sub(v.lastEffect) > 50*time.Millisecond { v.lastEffect = now; v.effIndex++ }
+		}
+		if !v.selected && !v.freezeState && !v.unfreezing && !v.freezing { v.freezing = true; v.aniIndex = 0; v.lastFrame = now }
+		if v.freezing && now.Sub(v.lastFrame) > 50*time.Millisecond { v.lastFrame = now; v.aniIndex++; if v.aniIndex > 12 { v.freezing = false; v.freezeState = true; v.aniIndex = 0 } }
+		if v.selected && !v.unfreezing && !v.freezing && !v.freezeState {
+			if now.Sub(v.lastFrame) > 300*time.Millisecond { v.lastFrame = now; v.aniIndex = (v.aniIndex + 1) % 16 }
+			if now.Sub(v.lastDark) > 25*time.Millisecond { v.lastDark = now; if v.darkLevel > 0 { v.darkLevel-- } }
+		}
+	}
+}
+
+func (g *Game) selectCharacterVisual(index int, name string, now time.Time) {
+	if index < 0 || index >= len(g.characterVisuals) { return }
+	if g.characterVisuals[index].selected { g.selectedCharacter = name; return }
+	for i := range g.characterVisuals { g.characterVisuals[i].selected = i == index }
+	v := &g.characterVisuals[index]
+	v.name, v.valid = name, true
+	v.unfreezing, v.freezing = true, false
+	v.aniIndex, v.effIndex, v.darkLevel = 0, 0, 30
+	v.lastFrame, v.lastEffect, v.lastDark = now, now, now
+	g.selectedCharacter = name
+}
+func (g *Game) requestSelectedCharacterDeletion() {
+	for _, visual := range g.characterVisuals {
+		if visual.valid && visual.selected && visual.name == g.selectedCharacter &&
+			!visual.freezeState && !visual.unfreezing && !visual.freezing {
+			g.pendingCharacterDeletion = visual.name
+			g.pointerCapture.Cancel()
+			g.hasActiveTouch = false
+			return
+		}
+	}
+}
+
+func (g *Game) drawCharacterDeleteDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
+	message := fmt.Sprintf("\"%s\" 删除角色是不可以恢复的.\\一段时间内，你将不可以使用相同的角色名字.\\你真的想删除角色吗?", g.pendingCharacterDeletion)
+	g.drawSourceMessageDialog(screen, assets, message, loginui.DeleteCharacterDialogButtons[:])
+}
+
+func (g *Game) drawCharacterSlotsFullDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
+	g.drawSourceMessageDialog(screen, assets, "每个账号只能创建两个角色！！！", []loginui.Button{loginui.MessageDialogOKButton})
+}
+
+func (g *Game) drawSourceMessageDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, message string, buttons []loginui.Button) {
+	background, ok := assets.Frame(string(loginui.MessageDialog.DefaultBackground.Library), loginui.MessageDialog.DefaultBackground.Index)
+	if !ok || background.Image == nil { return }
+	x := (loginui.ScreenWidth - background.Width) / 2
+	y := (loginui.ScreenHeight - background.Height) / 2
+	if !g.drawSourceFrame(screen, assets, string(background.Library), background.Index, x, y) { return }
+	for _, button := range buttons {
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, x+button.Anchor.X, y+button.Anchor.Y) { return }
+	}
+	if g.sceneText == nil || g.sceneText.normalFace == nil { return }
+	for i, line := range strings.Split(message, "\\") {
+		g.sceneText.drawOutlinedText(screen, line,
+			float64(x+loginui.MessageDialog.TextAnchor.X),
+			float64(y+loginui.MessageDialog.TextAnchor.Y+i*loginui.MessageDialog.TextLineHeight),
+			g.sceneText.normalFace, color.White, false)
+	}
+}
+
+func sourceMessageDialogHitTargets(assets *gameassets.LoginSceneAssets, buttons []loginui.Button) []loginui.HitTarget {
+	background, ok := assets.Frame(string(loginui.MessageDialog.DefaultBackground.Library), loginui.MessageDialog.DefaultBackground.Index)
+	if !ok || background.Image == nil { return nil }
+	x := (loginui.ScreenWidth - background.Width) / 2
+	y := (loginui.ScreenHeight - background.Height) / 2
+	targets := make([]loginui.HitTarget, 0, len(buttons))
+	for _, button := range buttons {
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{Name: button.Name, Frame: frame.Image, Origin: image.Pt(x+button.Anchor.X, y+button.Anchor.Y)})
+	}
+	return targets
+}
+
+func (g *Game) updateCharacterSourceDialogTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil || (!g.pendingCharacterSlotsFull && g.pendingCharacterDeletion == "") || controller.State() != clientflow.StateCharacterSelection {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		g.pendingCharacterDeletion = ""
+		g.pendingCharacterSlotsFull = false
+		return
+	}
+	buttons := []loginui.Button{loginui.MessageDialogOKButton}
+	if g.pendingCharacterDeletion != "" { buttons = loginui.DeleteCharacterDialogButtons[:] }
+	targets := sourceMessageDialogHitTargets(assets, buttons)
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch { break }
+		x, y := ebiten.TouchPosition(id)
+		g.pointerCapture.Begin(targets, image.Pt(x, y))
+		g.activeTouch, g.hasActiveTouch = id, true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch { continue }
+		x, y := inpututil.TouchPositionInPreviousTick(id)
+		activated := g.pointerCapture.End(targets, image.Pt(x, y))
+		g.hasActiveTouch = false
+		name := g.pendingCharacterDeletion
+		switch activated {
+		case "yes":
+			g.pendingCharacterDeletion = ""
+			if err := controller.DeleteCharacter(name); err != nil {
+				g.setHostAction("character-delete-error:" + err.Error())
+			}
+		case "no", "cancel", "ok":
+			g.pendingCharacterDeletion = ""
+		}
+		if activated != "" { g.pendingCharacterSlotsFull = false }
+	}
+}
+
+func (g *Game) beginCharacterCreation(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || controller.State() != clientflow.StateCharacterSelection { return }
+	slots := controller.Characters()
+	slot := -1
+	for i := range slots {
+		if !slots[i].Valid { slot = i; break }
+	}
+	if slot < 0 {
+		g.pendingCharacterSlotsFull = true
+		return
+	}
+	g.characterCreationPending = true
+	g.characterCreationSlot = slot
+	g.characterCreationName = ""
+	g.characterCreationJob = 0 // IntroScn.MakeNewChar clears TUserCharacterInfo.
+	g.characterCreationSex = 0
+	g.requestCharacterNameEdit(assets)
+}
+
+func (g *Game) characterCreationOrigin(assets *gameassets.LoginSceneAssets) (int, int, bool) {
+	frame, ok := assets.Frame(string(loginui.CharacterCreationDialog.Background.Library), loginui.CharacterCreationDialog.Background.Index)
+	if !ok || frame.Image == nil { return 0, 0, false }
+	x := 420
+	if g.characterCreationSlot == 1 { x = 70 }
+	return x, 15, true
+}
+
+func (g *Game) drawCharacterCreationDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
+	x, y, ok := g.characterCreationOrigin(assets)
+	if !ok { return }
+	dialog := loginui.CharacterCreationDialog
+	if !g.drawSourceFrame(screen, assets, string(dialog.Background.Library), dialog.Background.Index, x, y) { return }
+	for _, button := range dialog.Buttons {
+		_ = g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
+			x+button.Anchor.X, y+button.Anchor.Y)
+	}
+	// DccCloseDirectPaint in the pinned FState.pas paints these WLib frames
+	// over the selected profession and sex controls.
+	selectionOverlays := []struct { selected bool; frame, button int }{
+		{g.characterCreationJob == 0, 55, 0},
+		{g.characterCreationJob == 1, 56, 1},
+		{g.characterCreationJob == 2, 57, 2},
+		{g.characterCreationSex == 0, 58, 3},
+		{g.characterCreationSex == 1, 59, 4},
+	}
+	for _, overlay := range selectionOverlays {
+		if !overlay.selected { continue }
+		button := dialog.Buttons[overlay.button]
+		_ = g.drawSourceFrame(screen, assets, string(loginui.MainImages), overlay.frame,
+			x+button.Anchor.X, y+button.Anchor.Y)
+	}
+	// The original TEdit remains rendered by the game; Android supplies only IME input.
+	g.mu.RLock()
+	name := g.characterCreationName
+	g.mu.RUnlock()
+	g.drawDelphiEditField(screen, name, x+dialog.NameFieldAnchor.X, y+dialog.NameFieldAnchor.Y,
+		dialog.NameFieldWidth, dialog.NameFieldHeight)
+}
+
+func (g *Game) requestCharacterNameEdit(assets *gameassets.LoginSceneAssets) {
+	x, y, ok := g.characterCreationOrigin(assets)
+	if !ok { return }
+	dialog := loginui.CharacterCreationDialog
+	g.mu.RLock()
+	name := g.characterCreationName
+	g.mu.RUnlock()
+	g.setHostAction(sourceEditAction("character-create", "name",
+		x+dialog.NameFieldAnchor.X, y+dialog.NameFieldAnchor.Y,
+		dialog.NameFieldWidth, dialog.NameFieldHeight, dialog.NameFieldMaxLength, false, name))
+}
+
+func (g *Game) updateCharacterCreationTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil || !g.characterCreationPending {
+		g.pointerCapture.Cancel(); g.hasActiveTouch = false; return
+	}
+	x, y, ok := g.characterCreationOrigin(assets)
+	if !ok { return }
+	targets := characterCreationHitTargets(assets, x, y)
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch { break }
+		px, py := ebiten.TouchPosition(id)
+		g.pointerCapture.Begin(targets, image.Pt(px, py))
+		g.activeTouch, g.hasActiveTouch = id, true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch { continue }
+		px, py := inpututil.TouchPositionInPreviousTick(id)
+		activated := g.pointerCapture.End(targets, image.Pt(px, py))
+		g.hasActiveTouch = false
+		switch activated {
+		case "character-name":
+			g.requestCharacterNameEdit(assets)
+		case "job-warrior": g.characterCreationJob = 0
+		case "job-wizard": g.characterCreationJob = 1
+		case "job-taoist": g.characterCreationJob = 2
+		case "sex-male": g.characterCreationSex = 0
+		case "sex-female": g.characterCreationSex = 1
+		case "close":
+			g.characterCreationPending = false
+			g.characterCreationName = ""
+		case "confirm":
+			g.mu.RLock()
+			name := strings.TrimSpace(g.characterCreationName)
+			job, sex := g.characterCreationJob, g.characterCreationSex
+			g.mu.RUnlock()
+			if name == "" { g.requestCharacterNameEdit(assets); break }
+			hair := strconv.Itoa(rand.Intn(5)+1) // IntroScn.SelChrNewOk uses 1 + Random(5).
+			if err := controller.CreateCharacter(name, hair, strconv.Itoa(job), strconv.Itoa(sex)); err == nil {
+				g.characterCreationPending = false
+				g.characterCreationName = ""
+			}
+		}
+	}
+}
+
+func characterCreationHitTargets(assets *gameassets.LoginSceneAssets, x, y int) []loginui.HitTarget {
+	dialog := loginui.CharacterCreationDialog
+	targets := make([]loginui.HitTarget, 0, len(dialog.Buttons)+1)
+	for _, button := range dialog.Buttons {
+		frame, exists := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !exists || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{
+			Name: button.Name, Frame: frame.Image,
+			Origin: image.Pt(x+button.Anchor.X, y+button.Anchor.Y),
+		})
+	}
+	targets = append(targets, loginui.HitTarget{
+		Name: "character-name",
+		Frame: opaqueRect{rect: image.Rect(0, 0, dialog.NameFieldWidth, dialog.NameFieldHeight)},
+		Origin: image.Pt(x+dialog.NameFieldAnchor.X, y+dialog.NameFieldAnchor.Y),
+	})
+	return targets
+}
+
+// SetCharacterName receives the name entered through Android's native IME.
+func (g *Game) SetCharacterName(value string) {
+	g.mu.Lock()
+	g.characterCreationName = strings.TrimSpace(value)
+	g.mu.Unlock()
+}
+
+func characterSelectionHitTargets(assets *gameassets.LoginSceneAssets) []loginui.HitTarget {
+	targets := make([]loginui.HitTarget, 0, len(loginui.CharacterSelectionButtons))
+	for _, button := range loginui.CharacterSelectionButtons {
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{
+			Name: button.Name, Frame: frame.Image,
+			Origin: image.Pt(button.Anchor.X, button.Anchor.Y),
+		})
+	}
+	return targets
+}
+
+// drawServerSelectionScene follows the English/localized branch in
+// FState.Initialize. The dialog is centered from its decoded WIL dimensions;
+// child button anchors are relative to the dialog's top-left.
+func (g *Game) drawServerSelectionScene(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, servers []clientflow.ServerOption) bool {
+	background, ok := assets.Frame(string(loginui.ServerSelectionBackground.Library), loginui.ServerSelectionBackground.Index)
+	if !ok || background.Image == nil {
+		return false
+	}
+	dialogX := (loginui.ScreenWidth - background.Width) / 2
+	dialogY := (loginui.ScreenHeight - background.Height) / 2
+	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, dialogX, dialogY) {
+		return false
+	}
+	closeButton := loginui.EnglishServerCloseButton
+	if !g.drawSourceFrame(screen, assets, string(closeButton.Frame.Library), closeButton.Frame.Index,
+		dialogX+closeButton.Anchor.X, dialogY+closeButton.Anchor.Y) {
+		return false
+	}
+	count := len(servers)
+	if count > len(loginui.EnglishServerButtons) {
+		count = len(loginui.EnglishServerButtons)
+	}
+	for i := 0; i < count; i++ {
+		button := loginui.EnglishServerButtons[i]
+		y, visible := loginui.EnglishServerButtonY(i, count)
+		if !visible {
+			continue
+		}
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
+			dialogX+button.Anchor.X, dialogY+y) {
+			return false
+		}
+		if frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index); ok && frame.Image != nil {
+			g.drawServerButtonText(screen, servers[i].Name, dialogX+button.Anchor.X, dialogY+y, frame.Width, frame.Height)
+		}
+	}
+	return true
+}
+
+// drawCharacterSelectionScene follows TSelectChrScene.PlayScene and the
+// scene-local TDControl anchors extracted from FState.Initialize.
+func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) bool {
+	background, ok := assets.Frame(string(loginui.CharacterSelectionBackground.Library), loginui.CharacterSelectionBackground.Index)
+	if !ok || background.Image == nil {
+		return false
+	}
+	x := (loginui.ScreenWidth - background.Width) / 2
+	y := (loginui.ScreenHeight - background.Height) / 2
+	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, x, y) {
+		return false
+	}
+	if !g.indexedSceneChecked {
+		g.indexedSceneChecked = true
+		if background.Width == LoginSceneWidth && background.Height == LoginSceneHeight &&
+			x == 0 && y == 0 && len(background.Indices) == LoginSceneWidth*LoginSceneHeight {
+			opaque := true
+			for _, index := range background.Indices {
+				if index == 0 { opaque = false; break }
+			}
+			if opaque {
+				g.indexedScene, _ = gameassets.NewIndexedSurface(LoginSceneWidth, LoginSceneHeight, background.Palette)
+			}
+		}
+	}
+	indexedScene := g.indexedScene
+	if indexedScene != nil {
+		copy(indexedScene.Pixels, background.Indices)
+	}
+	g.drawCharacterPreviewSprites(screen, assets, indexedScene)
+	g.drawCharacterSelectionText(screen)
+	for _, button := range loginui.CharacterSelectionButtons {
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, button.Anchor.X, button.Anchor.Y) { return false }
+	}
+	return true
+}
+
+func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, indexedScene *gameassets.IndexedSurface) {
+	g.mu.RLock()
+	controller := g.controller
+	g.mu.RUnlock()
+	if controller == nil { return }
+	slots := controller.Characters()
+	for index, visual := range g.characterVisuals {
+		if !visual.valid { continue }
+		var slot clientflow.CharacterSlot
+		found := false
+		for _, candidate := range slots {
+			if candidate.Valid && candidate.Name == visual.name { slot, found = candidate, true; break }
+		}
+		if !found || slot.Job < 0 || slot.Job > 2 || slot.Sex < 0 || slot.Sex > 1 { continue }
+		bx, by, fx, fy, ex, ey := characterPreviewOrigins(index, slot.Job, slot.Sex)
+		base := 60 + slot.Job*40 + slot.Sex*120
+		frame, x, y := -1, bx, by
+		switch {
+		case visual.unfreezing: frame = base + visual.aniIndex
+		case visual.freezing: frame = base + 12 - visual.aniIndex - 1
+		case !visual.freezeState: frame = 40 + slot.Job*40 + visual.aniIndex + slot.Sex*120; x, y = fx, fy
+		}
+		if frame >= 0 {
+			sourceFrame, sourceFrameOK := assets.Frame(string(loginui.ChrSelImages), frame)
+			darkened := !visual.unfreezing && !visual.freezing && !visual.freezeState && visual.darkLevel > 0
+			if indexedScene != nil {
+				if darkened || !sourceFrameOK || !indexedScene.DrawFrame(sourceFrame, x, y) {
+					indexedScene = nil
+				}
+			}
+			if darkened {
+				darkLevel := 30 - visual.darkLevel
+				if darkLevel > 0 {
+					if !g.drawDarkSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y, darkLevel) {
+						_ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y)
+					}
+				} else {
+					_ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y)
+				}
+			} else {
+				_ = g.drawSourceFrame(screen, assets, string(loginui.ChrSelImages), frame, x, y)
+			}
+		}
+		if visual.unfreezing && visual.effIndex < 14 {
+			effectFrame, effectOK := assets.Frame(string(loginui.ChrSelImages), 4+visual.effIndex)
+			if indexedScene != nil && effectOK && drawIndexedAntiBlendOverlay(screen, indexedScene, effectFrame, ex, ey) {
+				continue
+			}
+			_ = g.drawAntiBlendSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey)
+		}
+	}
+}
+
+func characterPreviewOrigins(slot, job, sex int) (bx, by, fx, fy, ex, ey int) {
+	switch job {
+	case 0: if sex == 0 { bx, by, fx, fy = 71, 52, 71, 52 } else { bx, by, fx, fy = 65, 55, 65, 55 }
+	case 1: if sex == 0 { bx, by, fx, fy = 77, 46, 77, 46 } else { bx, by, fx, fy = 171, 97, 141, 83 }
+	case 2: if sex == 0 { bx, by, fx, fy = 85, 63, 85, 63 } else { bx, by, fx, fy = 164, 103, 141, 83 }
+	}
+	ex, ey = 90, 58
+	if slot == 1 { bx, by, fx, fy, ex, ey = bx+340, by+2, fx+340, fy+2, 430, 60 }
+	return
+}
+
+func (g *Game) sourceTexture(assets *gameassets.LoginSceneAssets, library string, index int) (*ebiten.Image, bool) {
+	if assets == nil {
+		return nil, false
+	}
+	frame, ok := assets.Frame(library, index)
+	if !ok || frame.Image == nil {
+		return nil, false
+	}
+	key := gameassets.FrameKey{Library: library, Index: index}
+	g.mu.Lock()
+	if g.textures == nil {
+		g.textures = make(map[gameassets.FrameKey]*ebiten.Image)
+	}
+	texture := g.textures[key]
+	if texture == nil {
+		texture = ebiten.NewImageFromImage(frame.Image)
+		g.textures[key] = texture
+	}
+	g.mu.Unlock()
+	return texture, true
+}
+
+func (g *Game) drawSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, library string, index, x, y int) bool {
+	texture, ok := g.sourceTexture(assets, library, index)
+	if !ok {
+		return false
+	}
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(float64(x), float64(y))
+	screen.DrawImage(texture, op)
+	return true
+}
+
+
+type darkTextureKey struct {
+	frame gameassets.FrameKey
+	level int
+}
+
+func (g *Game) drawDarkSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, library string, index, x, y, level int) bool {
+	frame, ok := assets.Frame(library, index)
+	if !ok || frame.Image == nil { return false }
+	key := darkTextureKey{frame: gameassets.FrameKey{Library: library, Index: index}, level: level}
+	g.mu.Lock()
+	if g.darkTextures == nil { g.darkTextures = make(map[darkTextureKey]*ebiten.Image) }
+	texture := g.darkTextures[key]
+	if texture == nil {
+		dark, valid := gameassets.DarkenFrame(frame, level)
+		if !valid { g.mu.Unlock(); return false }
+		texture = ebiten.NewImageFromImage(dark)
+		g.darkTextures[key] = texture
+	}
+	g.mu.Unlock()
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(float64(x), float64(y))
+	screen.DrawImage(texture, op)
+	return true
+}
+
+func (g *Game) drawAntiBlendSourceFrame(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, library string, index, x, y int) bool {
+	texture, ok := g.sourceTexture(assets, library, index)
+	if !ok {
+		return false
+	}
+	op := &ebiten.DrawImageOptions{Blend: delphiAntiBlend}
+	op.GeoM.Translate(float64(x), float64(y))
+	screen.DrawImage(texture, op)
+	return true
+}
+
+func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
+	g.mu.RLock()
+	controller := g.controller
+	g.mu.RUnlock()
+	if controller == nil || controller.State() != clientflow.StateInGame {
+		return LoginSceneWidth, LoginSceneHeight
+	}
+	return LogicalWidth, LogicalHeight
+}
+
+
+// ConsumeHostAction returns and clears a one-shot request for the Android host.
+// It is used for source-defined controls whose original action closes the form.
+func (g *Game) ConsumeHostAction() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	action := g.pendingHostAction
+	g.pendingHostAction = ""
+	return action
+}

@@ -1,0 +1,651 @@
+// Package clientflow coordinates the Delphi-compatible login and character
+// selection exchange over the embedded MarfaGo single-connection runtime.
+package clientflow
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/we309608566/ybmir2/internal/clientnet"
+	wire "github.com/guozi9999/marfago/clientprotocol"
+)
+
+// The values are taken from the pinned Delphi client source:
+// Grobal2.pas CLIENT_VERSION_NUMBER and Share.pas RUNLOGINCODE.
+const (
+	DelphiClientVersion = 120040918
+	DelphiRunLoginCode  = 9
+)
+
+// State describes the user-visible connection/login stage.
+type State uint8
+
+const (
+	StateDisconnected State = iota
+	StateConnected
+	StateAuthenticating
+	StateServerSelection
+	StateCharacterLoading
+	StateCharacterSelection
+	StateEnteringGame
+	StateInGame
+	StateFailed
+	// StateAwaitingRunGate means CM_SELCHR was sent and SM_STARTPLAY
+	// has not yet supplied the run-gate handoff.
+	StateAwaitingRunGate
+	StateRegisteringAccount
+	StateChangingPassword
+)
+
+func (s State) String() string {
+	switch s {
+	case StateDisconnected:
+		return "disconnected"
+	case StateConnected:
+		return "connected"
+	case StateAuthenticating:
+		return "authenticating"
+	case StateServerSelection:
+		return "server-selection"
+	case StateCharacterLoading:
+		return "character-loading"
+	case StateCharacterSelection:
+		return "character-selection"
+	case StateEnteringGame:
+		return "entering-game"
+	case StateInGame:
+		return "in-game"
+	case StateFailed:
+		return "failed"
+	case StateAwaitingRunGate:
+		return "awaiting-run-gate"
+	case StateRegisteringAccount:
+		return "registering-account"
+	case StateChangingPassword:
+		return "changing-password"
+	default:
+		return "unknown"
+	}
+}
+
+// Transport is implemented by clientnet.Client. Keeping the interface here
+// allows the state machine to be tested without real sockets.
+type Transport interface {
+	SendLogin(account, password string) error
+	SendCreateAccount(registration clientnet.AccountRegistration) error
+	SendChangePassword(account, currentPassword, newPassword string) error
+	SendSelectServer(serverName string) error
+	SendQueryCharacters(account string, certification int32) error
+	SendCreateCharacter(account, name, hair, job, sex string) error
+	SendDeleteCharacter(character string) error
+	SendSelectCharacter(account, character string) error
+	SendRunLogin(account, character string, certification int32, clientVersion, runLoginCode int) error
+	Events() <-chan clientnet.Event
+	Errors() <-chan error
+	Done() <-chan struct{}
+}
+
+// Controller consumes network events and issues the next protocol command.
+// It performs no blocking socket I/O; all sends are queued by clientnet.
+type pendingAction uint8
+
+const (
+	pendingNone pendingAction = iota
+	pendingServerSelection
+	pendingCharacterQuery
+	pendingCharacterCreate
+	pendingCharacterDelete
+	pendingCharacterSelection
+	pendingRunLogin
+)
+
+type Controller struct {
+	mu sync.Mutex
+	transport Transport
+	events    <-chan clientnet.Event
+	errors    <-chan error
+	done      <-chan struct{}
+
+	state         State
+	account       string
+	certification int32
+	server        string
+	character     string
+	servers       []ServerOption
+	characters    [2]CharacterSlot
+	runGate       GateHandoff
+	lastError     error
+	pending       pendingAction
+	eventsClosed  bool
+}
+
+func NewController(transport Transport) (*Controller, error) {
+	if transport == nil {
+		return nil, errors.New("clientflow: transport is required")
+	}
+	return &Controller{
+		transport: transport,
+		events:    transport.Events(),
+		errors:    transport.Errors(),
+		done:      transport.Done(),
+		state:     StateConnected,
+	}, nil
+}
+
+func (c *Controller) State() State { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
+func (c *Controller) Account() string { c.mu.Lock(); defer c.mu.Unlock(); return c.account }
+func (c *Controller) Servers() []ServerOption { c.mu.Lock(); defer c.mu.Unlock(); return append([]ServerOption(nil), c.servers...) }
+func (c *Controller) SelectedServer() string { c.mu.Lock(); defer c.mu.Unlock(); return c.server }
+func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unlock(); return c.characters }
+func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
+func (c *Controller) LastError() error { c.mu.Lock(); defer c.mu.Unlock(); return c.lastError }
+
+// Login starts account authentication. Credentials are retained only for the
+// subsequent Delphi CM_QUERYCHR and **runlogin messages in this session.
+func (c *Controller) Login(account, password string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateConnected && c.state != StateFailed {
+		return fmt.Errorf("clientflow: login is not valid in state %s", c.state)
+	}
+	account = strings.ToLower(strings.TrimSpace(account))
+	if account == "" || password == "" {
+		return errors.New("clientflow: account and password are required")
+	}
+	if err := c.transport.SendLogin(account, password); err != nil {
+		return c.fail(err)
+	}
+	c.account = account
+	c.certification = 0
+	c.pending = pendingNone
+	c.server, c.character = "", ""
+	c.servers = nil
+	c.characters = [2]CharacterSlot{}
+	c.runGate = GateHandoff{}
+	c.lastError = nil
+	c.state = StateAuthenticating
+	return nil
+}
+
+func (c *Controller) SelectServer(name string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateServerSelection {
+		return fmt.Errorf("clientflow: server selection is not valid in state %s", c.state)
+	}
+	name = strings.TrimSpace(name)
+	found := false
+	for _, option := range c.servers {
+		if option.Name == name {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("clientflow: server %q is not in the received server list", name)
+	}
+	// A new server selection invalidates every character/game-entry value
+	// received from the previously selected server before the next response.
+	c.certification = 0
+	c.character = ""
+	c.characters = [2]CharacterSlot{}
+	c.runGate = GateHandoff{}
+	if err := c.transport.SendSelectServer(name); err != nil {
+		return c.fail(err)
+	}
+	c.server = name
+	c.pending = pendingServerSelection
+	c.state = StateCharacterLoading
+	c.lastError = nil
+	return nil
+}
+
+// RegisterAccount follows Delphi TLoginScene.CheckUserEntrys/NewAccountOk.
+// Registration is a separate path: it never gates the built-in 123456 test login.
+// ChangePassword follows Delphi TLoginScene.ChgpwOk and CM_CHANGEPASSWORD.
+func (c *Controller) ChangePassword(account, currentPassword, newPassword, confirmation string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateConnected {
+		return fmt.Errorf("clientflow: password change is not valid in state %s", c.state)
+	}
+	account = strings.ToLower(strings.TrimSpace(account))
+	if account == "" || currentPassword == "" || newPassword == "" {
+		return errors.New("clientflow: account and password fields are required")
+	}
+	if newPassword != confirmation {
+		return errors.New("clientflow: new password confirmation does not match")
+	}
+	if len(newPassword) < 3 {
+		return errors.New("clientflow: new password must contain at least 3 characters")
+	}
+	if err := c.transport.SendChangePassword(account, currentPassword, newPassword); err != nil {
+		return c.fail(err)
+	}
+	c.state = StateChangingPassword
+	c.lastError = nil
+	return nil
+}
+
+func (c *Controller) RegisterAccount(reg clientnet.AccountRegistration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateConnected {
+		return fmt.Errorf("clientflow: account registration is not valid in state %s", c.state)
+	}
+	if len(strings.TrimSpace(reg.Account)) < 3 {
+		return errors.New("clientflow: account name must contain at least 3 characters")
+	}
+	if len(reg.Password) < 3 {
+		return errors.New("clientflow: password must contain at least 3 characters")
+	}
+	if reg.Password != reg.ConfirmPassword {
+		return errors.New("clientflow: password confirmation does not match")
+	}
+	if strings.TrimSpace(reg.Quiz) == "" || strings.TrimSpace(reg.Answer) == "" ||
+		strings.TrimSpace(reg.Quiz2) == "" || strings.TrimSpace(reg.Answer2) == "" ||
+		strings.TrimSpace(reg.UserName) == "" || strings.TrimSpace(reg.SSNo) == "" {
+		return errors.New("clientflow: Delphi registration requires name, identity number and both security questions/answers")
+	}
+	if !validDelphiSSNo(reg.SSNo) {
+		return errors.New("clientflow: identity number must match Delphi's 6-7 digit format")
+	}
+	if !validDelphiBirthday(reg.BirthDay) {
+		return errors.New("clientflow: birthday must be year/month/day within Delphi's allowed range")
+	}
+	reg.Account = strings.ToLower(strings.TrimSpace(reg.Account))
+	reg.UserName = strings.TrimSpace(reg.UserName)
+	reg.Quiz = strings.TrimSpace(reg.Quiz)
+	reg.Answer = strings.TrimSpace(reg.Answer)
+	reg.Quiz2 = strings.TrimSpace(reg.Quiz2)
+	reg.Answer2 = strings.TrimSpace(reg.Answer2)
+	if err := c.transport.SendCreateAccount(reg); err != nil {
+		return c.fail(err)
+	}
+	c.state = StateRegisteringAccount
+	c.lastError = nil
+	return nil
+}
+
+func validDelphiSSNo(value string) bool {
+	parts := strings.Split(strings.TrimSpace(value), "-")
+	if len(parts) != 2 || len(parts[0]) != 6 || len(parts[1]) != 7 {
+		return false
+	}
+	month, errMonth := strconv.Atoi(parts[0][2:4])
+	day, errDay := strconv.Atoi(parts[0][4:6])
+	sex, errSex := strconv.Atoi(parts[1][:1])
+	return errMonth == nil && errDay == nil && errSex == nil &&
+		month >= 1 && month <= 12 && day >= 1 && day <= 31 && sex >= 1 && sex <= 2
+}
+
+func validDelphiBirthday(value string) bool {
+	parts := strings.Split(strings.TrimSpace(value), "/")
+	if len(parts) != 3 {
+		return false
+	}
+	year, errYear := strconv.Atoi(parts[0])
+	month, errMonth := strconv.Atoi(parts[1])
+	day, errDay := strconv.Atoi(parts[2])
+	return errYear == nil && errMonth == nil && errDay == nil &&
+		year > 1890 && year <= 2101 && month >= 1 && month <= 12 && day >= 1 && day <= 31
+}
+
+func (c *Controller) CreateCharacter(name, hair, job, sex string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateCharacterSelection {
+		return fmt.Errorf("clientflow: character creation is not valid in state %s", c.state)
+	}
+	if strings.TrimSpace(name) == "" {
+		return errors.New("clientflow: character name is required")
+	}
+	// The pinned Delphi client has exactly two character slots. Do not send
+	// CM_NEWCHR when both server-reported slots are occupied.
+	hasFreeSlot := false
+	for _, slot := range c.characters {
+		if !slot.Valid {
+			hasFreeSlot = true
+			break
+		}
+	}
+	if !hasFreeSlot {
+		return errors.New("clientflow: account already has the maximum of two characters")
+	}
+	// Values mirror IntroScn.pas: hair is 1..5, job is 0..2, sex is 0..1.
+	if !oneOf(hair, "1", "2", "3", "4", "5") {
+		return fmt.Errorf("clientflow: invalid hair value %q", hair)
+	}
+	if !oneOf(job, "0", "1", "2") {
+		return fmt.Errorf("clientflow: invalid job value %q", job)
+	}
+	if !oneOf(sex, "0", "1") {
+		return fmt.Errorf("clientflow: invalid sex value %q", sex)
+	}
+	if err := c.transport.SendCreateCharacter(c.account, strings.TrimSpace(name), hair, job, sex); err != nil {
+		return c.fail(err)
+	}
+	c.pending = pendingCharacterCreate
+	c.state = StateCharacterLoading
+	c.lastError = nil
+	return nil
+}
+
+func oneOf(value string, allowed ...string) bool {
+	for _, candidate := range allowed {
+		if value == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Controller) DeleteCharacter(name string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateCharacterSelection {
+		return fmt.Errorf("clientflow: character deletion is not valid in state %s", c.state)
+	}
+	if !c.hasCharacter(name) {
+		return fmt.Errorf("clientflow: character %q is not in the received character list", name)
+	}
+	if err := c.transport.SendDeleteCharacter(name); err != nil {
+		return c.fail(err)
+	}
+	c.pending = pendingCharacterDelete
+	c.state = StateCharacterLoading
+	c.lastError = nil
+	return nil
+}
+
+func (c *Controller) SelectCharacter(name string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateCharacterSelection {
+		return fmt.Errorf("clientflow: character selection is not valid in state %s", c.state)
+	}
+	if !c.hasCharacter(name) {
+		return fmt.Errorf("clientflow: character %q is not in the received character list", name)
+	}
+	if err := c.transport.SendSelectCharacter(c.account, name); err != nil {
+		return c.fail(err)
+	}
+	c.character = name
+	c.pending = pendingCharacterSelection
+	c.state = StateAwaitingRunGate
+	c.lastError = nil
+	return nil
+}
+
+func (c *Controller) hasCharacter(name string) bool {
+	for _, slot := range c.characters {
+		if slot.Valid && slot.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// HandleEvent advances the state machine for one decoded server message.
+func (c *Controller) HandleEvent(event clientnet.Event) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	msg := event.Message
+	switch msg.Ident {
+	case wire.SMPassOKSelectServer:
+		if c.state != StateAuthenticating {
+			return nil // Ignore a delayed login response from an earlier attempt.
+		}
+		servers, err := ParseServerList(msg, event.Body)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.servers = servers
+		c.pending = pendingNone
+		c.state = StateServerSelection
+		c.lastError = nil
+
+	case wire.SMChgPasswdSuccess:
+		if c.state != StateChangingPassword {
+			return nil // Ignore a delayed response from a completed password-change attempt.
+		}
+		c.state = StateConnected
+		c.lastError = nil
+
+	case wire.SMChgPasswdFail:
+		if c.state != StateChangingPassword {
+			return nil
+		}
+		c.state = StateConnected
+		return c.setError(fmt.Errorf("clientflow: password change rejected (code %d)", msg.Recog))
+
+	case wire.SMNewIDSuccess:
+		if c.state != StateRegisteringAccount {
+			return nil // Ignore a delayed response from a completed registration attempt.
+		}
+		c.state = StateConnected
+		c.lastError = nil
+
+	case wire.SMNewIDFail:
+		if c.state != StateRegisteringAccount {
+			return nil
+		}
+		c.state = StateConnected
+		return c.setError(fmt.Errorf("clientflow: account registration rejected (code %d)", msg.Recog))
+
+	case wire.SMPasswdFail, wire.SMIDNotFound:
+		if c.state != StateAuthenticating {
+			return nil
+		}
+		return c.fail(fmt.Errorf("clientflow: login rejected (message %d, code %d)", msg.Ident, msg.Recog))
+
+	case wire.SMSelectServerOK:
+		if c.state != StateCharacterLoading || c.pending != pendingServerSelection {
+			return nil // Ignore an unsolicited or stale server-selection response.
+		}
+		// Do not let a delayed/retried server response inherit character state.
+		c.character = ""
+		c.characters = [2]CharacterSlot{}
+		c.runGate = GateHandoff{}
+		handoff, err := ParseSelectServerHandoff(msg, event.Body)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.certification = int32(handoff.Certification)
+		// The embedded MarfaGo runtime intentionally keeps one TCP session
+		// alive across login, server selection and character selection.
+		// Its CM_QUERYCHR handler accepts the same account/cert tuple without
+		// requiring a Delphi-style socket reconnect.
+		if err := c.transport.SendQueryCharacters(c.account, c.certification); err != nil {
+			return c.fail(err)
+		}
+		c.pending = pendingCharacterQuery
+		c.state = StateCharacterLoading
+		c.lastError = nil
+
+	case wire.SMQueryChr:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterQuery {
+			return nil
+		}
+		characters, err := ParseCharacterList(msg, event.Body)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.characters = characters
+		c.pending = pendingNone
+		c.state = StateCharacterSelection
+		c.lastError = nil
+
+	case wire.SMQueryChrFail:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterQuery {
+			return nil
+		}
+		c.pending = pendingNone
+		c.certification = 0
+		c.character = ""
+		c.characters = [2]CharacterSlot{}
+		c.runGate = GateHandoff{}
+		c.state = StateServerSelection
+		return c.setError(fmt.Errorf("clientflow: server rejected character-list request (code %d)", msg.Recog))
+
+	case wire.SMNewChrSuccess:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterCreate {
+			return nil
+		}
+		if err := c.transport.SendQueryCharacters(c.account, c.certification); err != nil {
+			return c.fail(err)
+		}
+		c.pending = pendingCharacterQuery
+		c.state = StateCharacterLoading
+		c.lastError = nil
+
+	case wire.SMDelChrSuccess:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterDelete {
+			return nil
+		}
+		if err := c.transport.SendQueryCharacters(c.account, c.certification); err != nil {
+			return c.fail(err)
+		}
+		c.pending = pendingCharacterQuery
+		c.state = StateCharacterLoading
+		c.lastError = nil
+
+	case wire.SMNewChrFail:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterCreate {
+			return nil
+		}
+		c.pending = pendingNone
+		c.state = StateCharacterSelection
+		return c.setError(fmt.Errorf("clientflow: character operation failed (message %d, code %d)", msg.Ident, msg.Recog))
+
+	case wire.SMDelChrFail:
+		if c.state != StateCharacterLoading || c.pending != pendingCharacterDelete {
+			return nil
+		}
+		c.pending = pendingNone
+		c.state = StateCharacterSelection
+		return c.setError(fmt.Errorf("clientflow: character operation failed (message %d, code %d)", msg.Ident, msg.Recog))
+
+	case wire.SMStartPlay:
+		if c.state != StateAwaitingRunGate || c.pending != pendingCharacterSelection {
+			return nil
+		}
+		handoff, err := ParseRunGateHandoff(msg, event.Body)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.runGate = handoff
+		// MarfaGo's Android runtime returns its configured listener address
+		// here and expects **runlogin on the existing connection. Do not dial
+		// a second socket: the server's handoff handler supports both models.
+		if err := c.transport.SendRunLogin(c.account, c.character, c.certification, DelphiClientVersion, DelphiRunLoginCode); err != nil {
+			return c.fail(err)
+		}
+		c.pending = pendingRunLogin
+		c.state = StateEnteringGame
+		c.lastError = nil
+
+	case wire.SMStartFail:
+		if (c.state != StateAwaitingRunGate || c.pending != pendingCharacterSelection) &&
+			(c.state != StateEnteringGame || c.pending != pendingRunLogin) {
+			return nil // Ignore an obsolete game-entry failure after the attempt has ended.
+		}
+		// Delphi ClMain.pas handles SM_STARTFAIL with ClientGetSelectServer(),
+		// returning to the server-selection dialog rather than the character list.
+		// Drop the failed character/handoff so a later attempt cannot reuse it.
+		c.character = ""
+		c.runGate = GateHandoff{}
+		c.pending = pendingNone
+		c.state = StateServerSelection
+		return c.setError(fmt.Errorf("clientflow: server rejected game entry (code %d)", msg.Recog))
+
+	case wire.SMNewMap:
+		if c.state == StateEnteringGame && c.pending == pendingRunLogin {
+			c.pending = pendingNone
+			c.state = StateInGame
+		} else if c.state == StateInGame {
+			c.state = StateInGame
+			c.lastError = nil
+		}
+	}
+	return nil
+}
+
+// Poll drains currently available events without waiting. Call it from the
+// game update loop; socket reads and writes remain on clientnet goroutines.
+func (c *Controller) Poll() int {
+	processed := 0
+	for processed < 128 {
+		if c.eventsClosed {
+			break
+		}
+		select {
+		case event, ok := <-c.events:
+			if !ok {
+				c.mu.Lock()
+				c.eventsClosed = true
+				c.markDisconnected(ErrTransportClosed)
+				c.mu.Unlock()
+				return c.pollError(processed)
+			}
+			_ = c.HandleEvent(event)
+			processed++
+		default:
+			processed = c.pollError(processed)
+			return processed
+		}
+	}
+	return c.pollError(processed)
+}
+
+func (c *Controller) pollError(processed int) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	select {
+	case err := <-c.errors:
+		if err != nil {
+			c.markDisconnected(err)
+		}
+	default:
+		select {
+		case <-c.done:
+			c.markDisconnected(ErrTransportClosed)
+		default:
+		}
+	}
+	return processed
+}
+
+// ErrTransportClosed marks an orderly transport shutdown without a socket error.
+var ErrTransportClosed = errors.New("clientflow: transport closed")
+
+// markDisconnected invalidates all state that belongs to the dead TCP session.
+// It is called with c.mu held by Poll/pollError.
+func (c *Controller) markDisconnected(cause error) {
+	c.pending = pendingNone
+	c.certification = 0
+	c.server = ""
+	c.character = ""
+	c.servers = nil
+	c.characters = [2]CharacterSlot{}
+	c.runGate = GateHandoff{}
+	c.state = StateDisconnected
+	if cause != nil {
+		c.lastError = fmt.Errorf("clientflow: network: %w", cause)
+	}
+}
+
+func (c *Controller) fail(err error) error {
+	c.pending = pendingNone
+	c.state = StateFailed
+	c.lastError = err
+	return err
+}
+
+func (c *Controller) setError(err error) error {
+	c.lastError = err
+	return err
+}

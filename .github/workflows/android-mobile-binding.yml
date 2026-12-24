@@ -1,0 +1,209 @@
+name: Android Ebitengine binding
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - port/marfa-go-android-dual-runtime
+    paths:
+      - "cmd/mobile/**"
+      - "internal/client/**"
+      - "internal/clientflow/**"
+      - "internal/gameassets/**"
+      - "internal/loginui/**"
+      - "internal/clientnet/**"
+      - "internal/viewport/**"
+      - "internal/marfago/**"
+      - "internal/resources/**"
+      - "internal/sessionstate/**"
+      - "third_party/marfago/**"
+      - "platform/android/**"
+      - "go.mod"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle.properties"
+      - "app/**"
+      - "go.sum"
+      - ".github/workflows/android-mobile-binding.yml"
+
+permissions:
+  contents: write
+
+# Keep one Android NDK/AAR build active per branch. Native AAR builds are
+# expensive and can take a long time; do not cancel the active build for a
+# follow-up source commit. GitHub keeps only the newest pending run per group.
+concurrency:
+  # Do not let a stale runner for an earlier commit block a newer APK build.
+  # Each run is isolated; job timeout remains the hard upper bound.
+  group: ybmir2-android-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  android-aar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # Allow two Go package builds concurrently; runner diagnostics show ample memory.
+      GOFLAGS: -p=2
+      GOMAXPROCS: 2
+    steps:
+      - name: Check out ybmir2
+        uses: actions/checkout@v4
+
+      - name: Check out pinned Delphi server configuration source
+        uses: actions/checkout@v4
+        with:
+          repository: cjlaaa/Mir2-GeeM2
+          ref: 26b2881ae2e8aca0aac0ab58acbfca9c39dbfc9c
+          path: build/server-config-source
+
+      - name: Check out pinned server config converter
+        uses: actions/checkout@v4
+        with:
+          repository: pyq0109/mirgo
+          ref: 8443cfb14520d1a66b22393644a290c6ef7a3a7e
+          path: build/server-config-converter
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: true
+
+      - name: Convert pinned server configuration into APK assets
+        working-directory: build/server-config-converter
+        run: |
+          mkdir -p ../../app/src/main/assets
+          go run ./cmd/serverconfig -input ../server-config-source -output ../../app/src/main/assets/serverconfig -v
+          test -s ../../app/src/main/assets/serverconfig/server.jsonc
+          test -d ../../app/src/main/assets/serverconfig/maps
+          echo "Bundled MarfaGo config files:"
+          find ../../app/src/main/assets/serverconfig -type f | wc -l
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+
+      - name: Install ebitenmobile
+        run: go install github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@v2.10.7
+
+      - name: Register gomobile tool dependency
+        run: go get -tool github.com/ebitengine/gomobile/cmd/gobind
+
+      - name: Download module dependencies and write checksums
+        run: |
+          go mod download github.com/hajimehoshi/ebiten/v2
+          go mod download github.com/ebitengine/gomobile
+          go mod download
+          test -s go.sum
+
+      - name: Diagnose Android binding environment
+        run: |
+          set -eux
+          go version
+          go env GOOS GOARCH CGO_ENABLED GOFLAGS GOMAXPROCS
+          java -version
+          test -d "$ANDROID_HOME/ndk/27.2.12479018"
+          du -sh "$ANDROID_HOME/ndk/27.2.12479018"
+          df -h .
+          free -h
+
+      - name: Generate Android AAR
+        run: |
+          set -euxo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          mkdir -p build
+          echo "Go package selection for Android mobile view:"
+          GOOS=android CGO_ENABLED=1 go list -f 'GoFiles={{.GoFiles}} CgoFiles={{.CgoFiles}} Imports={{.Imports}}' github.com/hajimehoshi/ebiten/v2/mobile/ebitenmobileview
+          echo "Exported declarations visible to go doc:"
+          GOOS=android CGO_ENABLED=1 go doc github.com/hajimehoshi/ebiten/v2/mobile/ebitenmobileview
+          echo "Starting gomobile bind with 60-minute hard limit; GOFLAGS=$GOFLAGS GOMAXPROCS=$GOMAXPROCS"
+          timeout --signal=TERM --kill-after=2m 60m ebitenmobile bind -x -v -target android -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
+          test -s build/ybmir2.aar
+
+      - name: Upload Android binding
+        uses: actions/upload-artifact@v4
+        with:
+          name: ybmir2-android-aar
+          path: build/ybmir2.aar
+          if-no-files-found: error
+
+      - name: Verify generated Android view and native ABIs
+        run: |
+          unzip -l build/ybmir2.aar > build/aar-contents.txt
+          unzip -p build/ybmir2.aar classes.jar > build/classes.jar
+          jar tf build/classes.jar > build/classes-contents.txt
+          grep -Fx 'com/ybmir2/mobile/EbitenView.class' build/classes-contents.txt
+          javap -classpath build/classes.jar com.ybmir2.mobile.Mobile > build/mobile-api.txt
+          javap -classpath build/classes.jar com.ybmir2.mobile.EbitenView > build/ebiten-view-api.txt
+          grep -F 'startLocalServer' build/mobile-api.txt
+          grep -F 'connectLocalClient' build/mobile-api.txt
+          grep -F 'clientSnapshot' build/mobile-api.txt
+          grep -F 'startGame' build/mobile-api.txt
+          grep -F 'loadLoginSceneResources' build/mobile-api.txt
+          grep -F 'inspectGameResources' build/mobile-api.txt
+          grep -F 'deleteCharacter' build/mobile-api.txt
+          grep -F 'stopLocalServer' build/mobile-api.txt
+          grep -F 'EbitenView(android.content.Context)' build/ebiten-view-api.txt
+          grep -F 'suspendGame()' build/ebiten-view-api.txt
+          grep -F 'resumeGame()' build/ebiten-view-api.txt
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            grep -F "jni/$abi/libgojni.so" build/aar-contents.txt
+          done
+
+      - name: Prepare Android app dependency
+        run: |
+          mkdir -p app/libs
+          cp build/ybmir2.aar app/libs/ybmir2.aar
+          test -s app/libs/ybmir2.aar
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build installable Android APK
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify Android APK
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.ybmir2'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+
+      - name: Upload installable Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ybmir2-android-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish direct APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          TAG="ybmir2-native-android-${GITHUB_SHA:0:7}"
+          NOTES="$(printf '%s\\n' "Source commit: $GITHUB_SHA" "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "Package: com.ybmir2" "Debug-signed installable Android device-test APK.")"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
+              --title "YBMir2 Native Android ${GITHUB_SHA:0:7}" \
+              --notes "$NOTES" --prerelease
+          fi
+          gh release view "$TAG" --json assets --jq '.assets[] | select(.name == "app-debug.apk") | .name' | grep -Fx 'app-debug.apk'
