@@ -192,7 +192,7 @@ func (r *HumanActorRenderer) DrawHumanActorIndexed(surface *gameassets.IndexedSu
 	hasWeapon := actor.Weapon != nil && actor.ShowWeapon && !actor.HideWeapon
 	if hasWeapon && actor.WeaponOrder == 0 && !draw(actor.Weapon, false) { return false }
 	if !draw(actor.Body, false) || !draw(actor.Hair, false) { return false }
-	if hasWeapon && actor.WeaponOrder == 1 && !draw(actor.Weapon) { return false }
+	if hasWeapon && actor.WeaponOrder == 1 && !draw(actor.Weapon, false) { return false }
 	if !draw(actor.HitEffect, true) { return false }
 	return true
 }
