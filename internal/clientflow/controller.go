@@ -224,6 +224,7 @@ func (c *Controller) SelectServer(name string) error {
 	c.characters = [2]CharacterSlot{}
 	c.runGate = GateHandoff{}
 	c.worldEntry = WorldEntry{}
+	c.playerEntry = PlayerEntry{}
 	if err := c.transport.SendSelectServer(name); err != nil {
 		return c.fail(err)
 	}
@@ -589,6 +590,8 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		// Drop the failed character/handoff so a later attempt cannot reuse it.
 		c.character = ""
 		c.runGate = GateHandoff{}
+		c.worldEntry = WorldEntry{}
+		c.playerEntry = PlayerEntry{}
 		c.pending = pendingNone
 		c.state = StateServerSelection
 		return c.setError(fmt.Errorf("clientflow: server rejected game entry (code %d)", msg.Recog))
@@ -620,6 +623,9 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 			// Delphi ClMain.pas passes SM_NEWMAP Param/Tag/Series as map X/Y/darkness
 			// and decodes its body as the map filename before PlayScene.SendMsg.
 			c.worldEntry = WorldEntry{MapName: strings.TrimSpace(event.Body), X: int(msg.Param), Y: int(msg.Tag), Darkness: int(msg.Series)}
+			if c.playerEntry.RecogID != 0 {
+				c.playerEntry.X, c.playerEntry.Y = int(msg.Param), int(msg.Tag)
+			}
 			c.pending = pendingNone
 			c.state = StateInGame
 			c.lastError = nil
