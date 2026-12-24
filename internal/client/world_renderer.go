@@ -10,6 +10,17 @@ import (
 	"github.com/we309608566/ybmir2/internal/gameassets"
 )
 
+// delphiFrontAntiBlend reproduces cliUtil.DrawBlendEx blendmode=1:
+// source + destination * (1 - source), with transparent source pixels skipped.
+var delphiFrontAntiBlend = ebiten.Blend{
+	BlendFactorSourceRGB:        ebiten.BlendFactorOne,
+	BlendFactorDestinationRGB:   ebiten.BlendFactorOneMinusSourceColor,
+	BlendOperationRGB:           ebiten.BlendOperationAdd,
+	BlendFactorSourceAlpha:      ebiten.BlendFactorOne,
+	BlendFactorDestinationAlpha: ebiten.BlendFactorZero,
+	BlendOperationAlpha:         ebiten.BlendOperationAdd,
+}
+
 type WorldMapView struct {
 	ClientLeft, ClientTop, ClientRight, ClientBottom int
 	ShiftX, ShiftY int
@@ -186,7 +197,7 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 // DrawFrontLayers follows the two Delphi front-object passes: 48x32 objects
 // first, then larger objects in map-row order with the actor callback inserted
 // on its row. Animation follows PlayScn's 50ms m_nAniCount formula;
-// alpha-special GetObjsEx/DrawBlend handling remains pending.
+// DrawBlend blendmode=1 is implemented; GetObjsEx hotspot placement and 8-bit palette quantization remain pending.
 func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow, animationCount int, drawActor func(), drawActorIndexed func() bool) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
 	if !sameWorldMapViewport(prepared.View,view) { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
@@ -232,6 +243,7 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 		}
 		var options ebiten.DrawImageOptions
 		options.GeoM.Translate(float64(px),float64(py))
+		if cell.blend { options.Blend = &delphiFrontAntiBlend }
 		dst.DrawImage(texture,&options)
 		if r.indexedScene != nil {
 			indexedFrame := prepared.indexedFrames[key]
