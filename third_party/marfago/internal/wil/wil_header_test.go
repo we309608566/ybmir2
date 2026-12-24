@@ -21,6 +21,11 @@ func TestLoadRejectsUnverifiedWILIHeaderExplicitly(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "unsupported WIL variant \"WILI\"") {
 		t.Fatalf("Load error = %v; want explicit unsupported WILI diagnostic", err)
 	}
+	for _, detail := range []string{"size=8", "prefix64=57494c4900000000", "companionWIX=missing"} {
+		if !strings.Contains(err.Error(), detail) {
+			t.Fatalf("Load error = %v; want diagnostic detail %q", err, detail)
+		}
+	}
 }
 
 func TestLoadDoesNotClassifyLegacyILIBAsWILI(t *testing.T) {
