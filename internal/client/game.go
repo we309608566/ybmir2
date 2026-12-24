@@ -813,7 +813,8 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 	g.remoteHumanActorEntries = entries
 	hasSupportedNPC := false
 	for _, entry := range entries {
-		if entry.RecogID != 0 && entry.RecogID != playerID {
+		if entry.RecogID != 0 && entry.RecogID != playerID &&
+			(entry.ActionIdent == 0 || entry.ActionIdent == wire.SMTurn || entry.ActionIdent == wire.SMAlive) {
 			if _, ok := DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0); ok {
 				hasSupportedNPC = true
 				break
