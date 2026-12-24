@@ -615,6 +615,15 @@ func TestControllerTracksSelfActorUpdates(t *testing.T) {
 	if got = controller.PlayerEntry(); got.ActionIdent != wire.SMTurn || got.X != 32 || got.Y != 43 || got.Direction != 7 || got.Light != 2 {
 		t.Fatalf("SM_MOVEFAIL should resolve to source SM_TURN state: %+v", got)
 	}
+	for _, ident := range []uint16{wire.SMThrow, wire.SMSitdown, wire.SMRun, wire.SMHorseRun} {
+		moveEvent.Message.Ident = ident
+		if err := controller.HandleEvent(moveEvent); err != nil {
+			t.Fatalf("actor action %d returned error: %v", ident, err)
+		}
+		if got = controller.PlayerEntry(); got.ActionIdent != ident {
+			t.Fatalf("actor action %d was not retained: %+v", ident, got)
+		}
+	}
 
 	before := got
 	moveEvent.Message.Recog = 88
