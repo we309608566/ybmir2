@@ -368,8 +368,8 @@ func TestDelphiDecodeActorAppearance(t *testing.T) {
 	if got != want {
 		t.Fatalf("DelphiDecodeActorAppearance() = %+v, want %+v", got, want)
 	}
-	monster := DelphiDecodeActorAppearance(0x1234000c, 0x00000905)
-	if monster.Race != 12 || monster.Sex != 0 || monster.Appearance != 0x1234 {
+	monster := DelphiDecodeActorAppearance(0x1334000d, 0x00000905)
+	if monster.Race != 13 || monster.Sex != 0 || monster.Appearance != 0x1334 {
 		t.Fatalf("monster appearance = %+v", monster)
 	}
 }
