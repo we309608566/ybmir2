@@ -822,6 +822,7 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 	}
 	if !hasSupportedNPC {
 		clear(g.remoteNpcActors)
+		g.npcActorError = ""
 		g.mu.Unlock()
 		return
 	}
