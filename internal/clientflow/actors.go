@@ -11,9 +11,11 @@ import (
 
 // applyDelphiActorAppearance mirrors Grobal2.pas feature helpers and
 // TPlayScene.NewActor. Feature is packed as race|weapon|hair|dress bytes;
-// FeatureEx carries horse|effect in its low word and appearance in its high.
+// FeatureEx carries horse|effect in its low word; APPRfeature comes from Feature's high word.
 func applyDelphiActorAppearance(actor *ActorEntry) {
-	if actor == nil { return }
+	if actor == nil {
+		return
+	}
 	feature := actor.Feature
 	featureEx := actor.FeatureEx
 	actor.Race = uint8(feature)
@@ -224,25 +226,33 @@ func (r *ActorRegistry) BlockedAt(x, y int, running bool, policy RunThroughPolic
 	}
 	return false
 }
-
-
- // CompleteChangeFace must be called only after the source actor reaches
- // TActor.IsIdle. It mirrors PlayScn's deferred SM_CHANGEFACE replacement.
+ 
+// CompleteChangeFace must be called only after the source actor reaches
+// TActor.IsIdle. It mirrors PlayScn's deferred SM_CHANGEFACE replacement.
 func (r *ActorRegistry) CompleteChangeFace(recogID int32) bool {
-	if r == nil || recogID == 0 { return false }
+	if r == nil || recogID == 0 {
+		return false
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
 	actor, ok := r.actors[recogID]
-	if !ok || actor.WaitForRecogID == 0 { return false }
+	if !ok || actor.WaitForRecogID == 0 {
+		return false
+	}
 	targetID := actor.WaitForRecogID
 	if _, exists := r.actors[targetID]; !exists {
 		replacement := ActorEntry{
 			RecogID: targetID,
-			X: actor.X, Y: actor.Y,
-			Direction: actor.Direction, Light: actor.Light,
-			Feature: actor.WaitForFeature, Status: actor.WaitForStatus,
+			X:       actor.X,
+			Y:       actor.Y,
+			Direction: actor.Direction,
+			Light:     actor.Light,
+			Feature:   actor.WaitForFeature,
+			Status:    actor.WaitForStatus,
 			ActionIdent: wire.SMTurn,
-			Visible: true, HoldPlace: true,
+			Visible:    true,
+			HoldPlace:  true,
 		}
 		applyDelphiActorAppearance(&replacement)
 		r.actors[targetID] = replacement
