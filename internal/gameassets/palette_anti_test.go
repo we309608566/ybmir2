@@ -34,6 +34,31 @@ func TestAntiBlendIndexedFrameMatchesDelphiFourByteCopyAndTransparentKey(t *test
 	}
 }
 
+func TestAntiBlendIndexedFrameAppliesWidthLimitAfterClipping(t *testing.T) {
+	var palette [256]color.RGBA
+	palette[1] = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	source := &SceneFrame{Width: 901, Height: 1, Palette: palette, Indices: make([]byte, 901)}
+	for i := range source.Indices {
+		source.Indices[i] = 1
+	}
+	destination := make([]byte, 900)
+	if !AntiBlendIndexedFrame(destination, 900, 1, source, -1, 0) {
+		t.Fatal("valid clipped frame was rejected")
+	}
+	if destination[899] != 1 {
+		t.Fatalf("last clipped destination pixel = %d, want 1", destination[899])
+	}
+	unclipped := make([]byte, 901)
+	if !AntiBlendIndexedFrame(unclipped, 901, 1, source, 0, 0) {
+		t.Fatal("oversized source should be safely skipped, not rejected")
+	}
+	for i, pixel := range unclipped {
+		if pixel != 0 {
+			t.Fatalf("oversized source unexpectedly wrote pixel %d", i)
+		}
+	}
+}
+
 func TestAntiBlendIndexedFrameRejectsInvalidBuffers(t *testing.T) {
 	source := &SceneFrame{Width: 1, Height: 1, Indices: []byte{1}}
 	if AntiBlendIndexedFrame(nil, 1, 1, source, 0, 0) {
