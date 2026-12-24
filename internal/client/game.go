@@ -58,6 +58,13 @@ type Game struct {
 	darkTextures map[darkTextureKey]*ebiten.Image
 	indexedScene *gameassets.IndexedSurface
 	indexedSceneChecked bool
+	worldMapRenderer *WorldMapRenderer
+	worldResourceRoot string
+	worldMap *PreparedWorldMap
+	worldEntry clientflow.WorldEntry
+	worldLoadingKey string
+	worldLoadedKey string
+	worldMapError string
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -89,6 +96,7 @@ func NewGame() *Game {
 		textures: make(map[gameassets.FrameKey]*ebiten.Image),
 		darkTextures: make(map[darkTextureKey]*ebiten.Image),
 		sceneText: newSceneTextRenderer(),
+		worldMapRenderer: NewWorldMapRenderer(),
 		pressedTouches: make([]ebiten.TouchID, 0, 4),
 		releasedTouches: make([]ebiten.TouchID, 0, 4),
 		// Loopback MarfaGo always seeds this dedicated development account.
@@ -106,6 +114,9 @@ func (g *Game) AttachController(controller *clientflow.Controller) {
 	g.controller = controller
 	g.mu.Unlock()
 }
+
+// AttachWorldMapResourceRoot sets the selected resource root for asynchronous map loading.
+func (g *Game) AttachWorldMapResourceRoot(root string) { g.mu.Lock(); g.worldResourceRoot=root; g.mu.Unlock() }
 
 // AttachLoginSceneAssets stores decoded Delphi UI frames for the scene renderer.
 func (g *Game) AttachLoginSceneAssets(assets *gameassets.LoginSceneAssets) {
@@ -168,11 +179,46 @@ func (g *Game) Update() error {
 		} else {
 			g.updateCharacterSelectionTouch(controller, assets)
 		}
+	case clientflow.StateInGame:
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
 	default:
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
 	}
+	if controller.State() == clientflow.StateInGame { g.updateWorldMap(controller) }
 	return nil
+}
+
+func (g *Game) updateWorldMap(controller *clientflow.Controller) {
+	entry:=controller.WorldEntry()
+	if entry.MapName=="" { return }
+	key:=fmt.Sprintf("%s/%d/%d",entry.MapName,entry.X,entry.Y)
+	g.mu.Lock()
+	if g.worldResourceRoot=="" || g.worldLoadingKey==key || g.worldLoadedKey==key { g.mu.Unlock(); return }
+	root:=g.worldResourceRoot
+	g.worldLoadingKey=key
+	g.worldLoadedKey=""
+	g.worldMap=nil
+	g.worldEntry=entry
+	g.worldMapError=""
+	g.mu.Unlock()
+	go func() {
+		world,err:=gameassets.LoadWorldMap(root,entry.MapName)
+		var prepared *PreparedWorldMap
+		if err==nil { prepared,err=PrepareWorldMap(world,WorldMapViewForPlayer(entry.X,entry.Y,0,0)) }
+		if err!=nil && world!=nil { world.Close() }
+		g.mu.Lock()
+		if g.worldLoadingKey==key {
+			g.worldLoadingKey=""
+			g.worldLoadedKey=key
+			if err!=nil { g.worldMapError=err.Error() } else { g.worldMap=prepared; g.worldMapError="" }
+			g.mu.Unlock()
+			return
+		}
+		g.mu.Unlock()
+		if world!=nil { world.Close() }
+	}()
 }
 
 // updateServerSelectionTouch consumes Ebitengine's sampled Android touch
@@ -290,6 +336,19 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		if controller == nil && g.drawLoginScene(screen, assets) {
 			return
 		}
+	}
+	if state == clientflow.StateInGame {
+		g.mu.RLock()
+		prepared,entry,loadErr:=g.worldMap,g.worldEntry,g.worldMapError
+		g.mu.RUnlock()
+		if prepared!=nil {
+			view:=WorldMapViewForPlayer(entry.X,entry.Y,0,0)
+			if err:=g.worldMapRenderer.DrawBaseLayers(screen,prepared,view); err!=nil { ebitenutil.DebugPrint(screen,"YBMir2 - "+err.Error()) }
+			return
+		}
+		g.worldMapRenderer.Close()
+		if loadErr!="" { ebitenutil.DebugPrint(screen,"YBMir2 - map load failed\n"+loadErr) } else { ebitenutil.DebugPrint(screen,"YBMir2 - loading map "+entry.MapName) }
+		return
 	}
 	if controller == nil {
 		ebitenutil.DebugPrint(screen, "YBMir2 - original login resources not loaded")

@@ -22,6 +22,7 @@ var (
 	flowMu    sync.Mutex
 	assetsMu  sync.RWMutex
 	loginAssets *gameassets.LoginSceneAssets
+	gameResourceRoot string
 	localServer *marfago.LocalServer
 	localClient *clientnet.Client
 	localGame *client.Game
@@ -74,10 +75,10 @@ func StartGame() {
 		game := client.NewGame()
 		assetsMu.RLock()
 		assets := loginAssets
+		resourceRoot := gameResourceRoot
 		assetsMu.RUnlock()
-		if assets != nil {
-			game.AttachLoginSceneAssets(assets)
-		}
+		if assets != nil { game.AttachLoginSceneAssets(assets) }
+		if resourceRoot!="" { game.AttachWorldMapResourceRoot(resourceRoot) }
 		flowMu.Lock()
 		localGame = game
 		flowMu.Unlock()
@@ -296,12 +297,14 @@ func LoadLoginSceneResources(resourceRoot string) string {
 	}
 	assetsMu.Lock()
 	loginAssets = assets
+	gameResourceRoot = resourceRoot
 	assetsMu.Unlock()
 	flowMu.Lock()
 	game := localGame
 	flowMu.Unlock()
 	if game != nil {
 		game.AttachLoginSceneAssets(assets)
+		game.AttachWorldMapResourceRoot(resourceRoot)
 	}
 	data, err := json.Marshal(assets)
 	if err != nil {
