@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/we309608566/ybmir2/internal/clientnet"
 	wire "github.com/guozi9999/marfago/clientprotocol"
@@ -698,7 +699,7 @@ func TestControllerMoveRequiresInGameState(t *testing.T) {
 }
 
 
-func TestControllerMoveWaitsForAuthoritativeActionAcknowledgement(t *testing.T) {
+func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 	transport := newFakeTransport()
 	controller, err := NewController(transport)
 	if err != nil { t.Fatal(err) }
@@ -710,41 +711,42 @@ func TestControllerMoveWaitsForAuthoritativeActionAcknowledgement(t *testing.T) 
 	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMNewMap, 0, 321, 654, 0), Body: "M2"}); err != nil { t.Fatal(err) }
-
-	body := make([]byte, 16)
-	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMLogon, 77, 321, 654, 2), Body: string(body)}); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMLogon, 77, 321, 654, 2), Body: string(make([]byte, 16))}); err != nil { t.Fatal(err) }
 
 	if err := controller.Move(2, false); err != nil { t.Fatal(err) }
 	if err := controller.Move(2, false); !errors.Is(err, ErrMovementPending) {
 		t.Fatalf("second move error = %v, want ErrMovementPending", err)
 	}
 	if len(transport.moves) != 1 {
-		t.Fatalf("queued moves before server acknowledgement = %d, want 1", len(transport.moves))
+		t.Fatalf("queued moves before acknowledgement = %d, want 1", len(transport.moves))
 	}
 
-	// An action for another actor must not release this player's movement gate.
-	unrelated := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMWalk, 88, 500, 500, 2), Body: ""}
-	if err := controller.HandleEvent(unrelated); err != nil { t.Fatal(err) }
+	// Actor movement updates the displayed tile but does not release Delphi's
+	// ActionLock; only the separate +GOOD/+FAIL short frame does that.
+	actorUpdate := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMWalk, 77, 322, 654, 2)}
+	if err := controller.HandleEvent(actorUpdate); err != nil { t.Fatal(err) }
 	if err := controller.Move(2, false); !errors.Is(err, ErrMovementPending) {
-		t.Fatalf("move after unrelated actor event = %v, want ErrMovementPending", err)
+		t.Fatalf("move after actor update = %v, want ErrMovementPending", err)
 	}
-
-	ack := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMWalk, 77, 322, 654, 2), Body: ""}
-	if err := controller.HandleEvent(ack); err != nil { t.Fatal(err) }
 	if got := controller.PlayerEntry(); got.X != 322 || got.Y != 654 {
 		t.Fatalf("authoritative player position = (%d,%d), want (322,654)", got.X, got.Y)
 	}
-	if err := controller.Move(2, false); err != nil { t.Fatalf("move after server acknowledgement: %v", err) }
+
+	// +GOOD releases the action lock.
+	if err := controller.HandleEvent(clientnet.Event{Control: "+GOOD/"}); err != nil { t.Fatal(err) }
+	if err := controller.Move(2, false); err != nil { t.Fatalf("move after +GOOD: %v", err) }
 	if len(transport.moves) != 2 {
-		t.Fatalf("queued moves after acknowledgement = %d, want 2", len(transport.moves))
+		t.Fatalf("queued moves after +GOOD = %d, want 2", len(transport.moves))
 	}
 
-	// SM_MOVEFAIL is converted to a turn update by Delphi and also releases
-	// the action gate, without optimistically advancing the tile.
-	failed := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMMoveFail, 77, 322, 654, 2), Body: ""}
-	if err := controller.HandleEvent(failed); err != nil { t.Fatal(err) }
-	if err := controller.Move(2, false); err != nil { t.Fatalf("move after SM_MOVEFAIL: %v", err) }
+	// +FAIL releases the in-flight lock but applies Delphi's one-second retry lock.
+	if err := controller.HandleEvent(clientnet.Event{Control: "+FAIL/"}); err != nil { t.Fatal(err) }
+	if err := controller.Move(2, false); !errors.Is(err, ErrMovementFailLocked) {
+		t.Fatalf("move immediately after +FAIL = %v, want ErrMovementFailLocked", err)
+	}
+	controller.movementFailUntil = time.Now().Add(-time.Millisecond)
+	if err := controller.Move(2, false); err != nil { t.Fatalf("move after failure lock expiry: %v", err) }
 	if len(transport.moves) != 3 {
-		t.Fatalf("queued moves after failed-action acknowledgement = %d, want 3", len(transport.moves))
+		t.Fatalf("queued moves after failure lock expiry = %d, want 3", len(transport.moves))
 	}
 }
