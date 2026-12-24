@@ -447,6 +447,8 @@ func (c *Controller) Login(account, password string) error {
 	c.characters = [2]CharacterSlot{}
 	c.runGate = GateHandoff{}
 	c.worldEntry = WorldEntry{}
+	c.loginNoticeText = ""
+	c.loginNoticePending = false
 	c.playerEntry = PlayerEntry{}
 	c.playerAbility = PlayerAbility{}
 	c.actionSpeed = ActionSpeed{}
