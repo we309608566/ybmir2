@@ -40,6 +40,18 @@ func TestLoadWorldMapUsesFixedCategories(t *testing.T) {
 	defer world.Close()
 	if world.Name != "Test" || world.Data.Width != 1 || world.Data.Height != 1 { t.Fatalf("unexpected map metadata: %+v", world) }
 	if !world.CanMove(0, 0) { t.Fatal("empty map cell should be walkable") }
+	world.Close()
+
+	// SM_NEWMAP may carry either the map stem or the complete filename.
+	for _, name := range []string{"Test.map", "Test.MAP"} {
+		loaded, err := LoadWorldMap(root, name)
+		if err != nil { t.Fatalf("LoadWorldMap(%q): %v", name, err) }
+		if loaded.Name != "Test" { t.Fatalf("LoadWorldMap(%q) name = %q, want Test", name, loaded.Name) }
+		loaded.Close()
+	}
+	world, err = LoadWorldMap(root, "Test")
+	if err != nil { t.Fatal(err) }
+	defer world.Close()
 	if world.CanMove(-1, 0) { t.Fatal("out-of-range cell must not be walkable") }
 }
 
