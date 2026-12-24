@@ -257,7 +257,10 @@ class MainActivity : Activity() {
                 setSingleLine(true)
                 setText(initial)
             }
-            val params = FrameLayout.LayoutParams(1, 1).apply {
+            val params = FrameLayout.LayoutParams(
+                maxOf(1, (width * scale).roundToInt()),
+                maxOf(1, (height * scale).roundToInt())
+            ).apply {
                 leftMargin = x
                 topMargin = y
             }
@@ -287,126 +290,6 @@ class MainActivity : Activity() {
                 imm.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
             }
         }
-    }
-
-    private fun showCredentialDialog(field: String) {
-        if (isFinishing) return
-        val isPassword = field == "password"
-        val input = EditText(this).apply {
-            inputType = if (isPassword) {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            } else {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            }
-            filters = arrayOf(InputFilter.LengthFilter(if (isPassword) 10 else 14))
-            setSingleLine(true)
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(if (isPassword) "输入密码" else "输入账号")
-            .setView(input)
-            .setNegativeButton("取消", null)
-            .setPositiveButton("确定", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val value = input.text?.toString().orEmpty()
-                if (value.isNotEmpty()) {
-                    Mobile.setLoginField(field, value)
-                    dialog.dismiss()
-                } else {
-                    input.error = "不能为空"
-                }
-            }
-        }
-        dialog.window?.setSoftInputMode(
-            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-        )
-        dialog.show()
-        input.requestFocus()
-    }
-
-    private fun showRegistrationFieldDialog(field: String) {
-        if (isFinishing) return
-        val spec = when (field) {
-            "account" -> Triple("注册账号", 10, false)
-            "password" -> Triple("注册密码", 10, true)
-            "confirm-password" -> Triple("确认密码", 10, true)
-            "user-name" -> Triple("姓名", 20, false)
-            "ss-no" -> Triple("身份证号", 18, false)
-            "birthday" -> Triple("生日（年/月/日）", 10, false)
-            "quiz-1" -> Triple("密保问题一", 20, false)
-            "answer-1" -> Triple("密保答案一", 12, false)
-            "quiz-2" -> Triple("密保问题二", 20, false)
-            "answer-2" -> Triple("密保答案二", 12, false)
-            "phone" -> Triple("电话号码", 14, false)
-            "mobile-phone" -> Triple("移动电话号码", 13, false)
-            "email" -> Triple("电子邮箱", 40, false)
-            else -> return
-        }
-        val input = EditText(this).apply {
-            inputType = if (spec.third) {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            } else {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            }
-            filters = arrayOf(InputFilter.LengthFilter(spec.second))
-            setSingleLine(true)
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(spec.first)
-            .setView(input)
-            .setNegativeButton("取消", null)
-            .setPositiveButton("确定", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val value = input.text?.toString().orEmpty()
-                Mobile.setRegistrationField(field, value)
-                dialog.dismiss()
-            }
-        }
-        dialog.window?.setSoftInputMode(
-            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-        )
-        dialog.show()
-        input.requestFocus()
-    }
-
-    private fun showChangePasswordFieldDialog(field: String) {
-        if (isFinishing) return
-        val spec = when (field) {
-            "account" -> Triple("修改密码 - 账号", 10, false)
-            "current-password" -> Triple("当前密码", 10, true)
-            "new-password" -> Triple("新密码", 10, true)
-            "confirm-password" -> Triple("确认新密码", 10, true)
-            else -> return
-        }
-        val input = EditText(this).apply {
-            inputType = if (spec.third) {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            } else {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            }
-            filters = arrayOf(InputFilter.LengthFilter(spec.second))
-            setSingleLine(true)
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(spec.first)
-            .setView(input)
-            .setNegativeButton("取消", null)
-            .setPositiveButton("确定", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                Mobile.setChangePasswordField(field, input.text?.toString().orEmpty())
-                dialog.dismiss()
-            }
-        }
-        dialog.window?.setSoftInputMode(
-            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-        )
-        dialog.show()
-        input.requestFocus()
     }
 
     private fun showCharacterSlotsFullDialog() {
