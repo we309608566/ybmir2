@@ -657,7 +657,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			// Delphi scrolls the map surface by the local actor's movement
 			// shift while cancelling that shift in the actor's own draw origin.
 			view := WorldMapViewForPlayer(entry.X, entry.Y, shiftX, shiftY)
-			if err := g.worldMapRenderer.DrawBaseLayers(screen, prepared, view); err != nil {
+			var mainPalette *gameassets.SceneFrame
+			if assets != nil {
+				mainPalette, _ = assets.Frame("Prguse", 50)
+			}
+			if err := g.worldMapRenderer.DrawBaseLayers(screen, prepared, view, mainPalette); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
 			}
