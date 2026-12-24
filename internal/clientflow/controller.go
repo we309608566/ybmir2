@@ -128,6 +128,7 @@ type PlayerEntry struct {
 	Tag2 int32
 	AllowGroup bool
 	ActionIdent uint16
+	ActionRevision uint64
 	RushRight bool
 	DigFragment bool
 }
@@ -135,7 +136,11 @@ type PlayerEntry struct {
 // Delphi state bit checked by TfrmMain.CanNextAction before player actions.
 const DelphiStateMovementLocked uint32 = 0x04000000
 
-var ErrMovementStateLocked = errors.New("clientflow: Delphi player state blocks movement")
+var (
+	ErrMovementStateLocked = errors.New("clientflow: Delphi player state blocks movement")
+	ErrMovementAnimationBusy = errors.New("clientflow: player action animation is not idle")
+	ErrMovementDizzyLocked = errors.New("clientflow: Delphi dizzy delay has not elapsed")
+)
 
 type Controller struct {
 	mu sync.Mutex
@@ -160,6 +165,8 @@ type Controller struct {
 	movementPending bool
 	movementPendingSince time.Time
 	movementFailUntil time.Time
+	movementAnimationIdle bool
+	movementDizzyUntil time.Time
 	eventsClosed  bool
 }
 
@@ -173,6 +180,7 @@ func NewController(transport Transport) (*Controller, error) {
 		errors:    transport.Errors(),
 		done:      transport.Done(),
 		state:     StateConnected,
+		movementAnimationIdle: true,
 	}, nil
 }
 
@@ -184,6 +192,21 @@ func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unl
 func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
 func (c *Controller) WorldEntry() WorldEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.worldEntry }
 func (c *Controller) PlayerEntry() PlayerEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.playerEntry }
+
+// SetMovementAnimationState mirrors the non-network portion of Delphi
+// CanNextAction. The renderer reports whether the current one-shot actor
+// action has reached its final frame; dizzyDelay is supplied only when that
+// action completes (e.g. SM_RUSH / SM_BACKSTEP).
+func (c *Controller) SetMovementAnimationState(idle bool, dizzyDelay time.Duration) {
+	if c == nil { return }
+	c.mu.Lock()
+	c.movementAnimationIdle = idle
+	if dizzyDelay > 0 {
+		until := time.Now().Add(dizzyDelay)
+		if until.After(c.movementDizzyUntil) { c.movementDizzyUntil = until }
+	}
+	c.mu.Unlock()
+}
 
 // ActorEntries returns the current server-observed non-player actor snapshot.
 func (c *Controller) ActorEntries() []ActorEntry {
@@ -216,6 +239,12 @@ func (c *Controller) Move(direction uint16, running bool) error {
 	// ServerAcceptNextAction or the client movement command is considered.
 	if uint32(c.playerEntry.Status)&DelphiStateMovementLocked != 0 {
 		return ErrMovementStateLocked
+	}
+	if !c.movementAnimationIdle {
+		return ErrMovementAnimationBusy
+	}
+	if time.Now().Before(c.movementDizzyUntil) {
+		return ErrMovementDizzyLocked
 	}
 	if c.movementPending {
 		if time.Since(c.movementPendingSince) > 10*time.Second {
@@ -277,6 +306,8 @@ func (c *Controller) Login(account, password string) error {
 	c.movementPending = false
 	c.movementPendingSince = time.Time{}
 	c.movementFailUntil = time.Time{}
+	c.movementAnimationIdle = true
+	c.movementDizzyUntil = time.Time{}
 	c.lastError = nil
 	c.state = StateAuthenticating
 	return nil
