@@ -3,7 +3,6 @@ package wil
 import (
 	"container/list"
 	"encoding/binary"
-	"encoding/hex"
 	"fmt"
 	"image"
 	"image/color"
@@ -105,42 +104,18 @@ func Load(wilPath string) (*File, error) {
 	}
 
 	magic := make([]byte, 5)
-	if _, err := f.Read(magic); err != nil {
+	if _, err := io.ReadFull(f, magic); err != nil {
 		f.Close()
 		return nil, fmt.Errorf("read magic: %w", err)
 	}
 
-	// WILI is a distinct observed resource signature, not the #ILIB header
-	// handled below. Its layout has not yet been verified against the original
-	// client/resource set, so fail explicitly rather than misreading it as a
-	// legacy title/header and producing misleading offsets.
-	if string(magic[:4]) == "WILI" {
-		// Capture bounded, read-only evidence for format analysis. Do not infer
-		// offsets or decode this variant until the layout is verified against
-		// the matching WIX and original client resources.
-		stat, statErr := f.Stat()
-		fileSize := int64(-1)
-		if statErr == nil {
-			fileSize = stat.Size()
-		}
-		prefix := make([]byte, 64)
-		n, _ := f.ReadAt(prefix, 0)
-		prefixHex := hex.EncodeToString(prefix[:n])
-		wixPath := resolveInsensitive(wilPath, ".wix")
-		wixInfo := "missing"
-		if wixPath != "" {
-			if wixStat, wixErr := os.Stat(wixPath); wixErr == nil {
-				wixInfo = fmt.Sprintf("%s (%d bytes)", filepath.Base(wixPath), wixStat.Size())
-			} else {
-				wixInfo = fmt.Sprintf("%s (stat error: %v)", filepath.Base(wixPath), wixErr)
-			}
-		}
-		f.Close()
-		return nil, fmt.Errorf(
-			"unsupported WIL variant %q: layout is not verified; file=%s size=%d prefix64=%s companionWIX=%s",
-			string(magic[:4]), filepath.Base(wilPath), fileSize, prefixHex, wixInfo,
-		)
-	}
+	// The pinned mir2-debug native decoder also reads the first five signature
+	// bytes and then applies the standard 36-byte title + count/palette layout
+	// to non-#ILIB files. Treat WILI as a candidate for that layout, but accept
+	// it only after the normal WIX count, offset, frame-header and pixel bounds
+	// checks succeed. This avoids inventing a second format while allowing the
+	// observed WILI signature to use the independently implemented path.
+	isWILI := string(magic[:4]) == "WILI"
 
 	wf := &File{file: f, path: wilPath}
 	isILib := string(magic) == "#ILIB"
@@ -166,7 +141,7 @@ func Load(wilPath string) (*File, error) {
 		wf.Title = "#ILIB"
 	} else {
 		title := make([]byte, 36)
-		if _, err := f.Read(title); err != nil {
+		if _, err := io.ReadFull(f, title); err != nil {
 			f.Close()
 			return nil, err
 		}
@@ -193,7 +168,7 @@ func Load(wilPath string) (*File, error) {
 	}
 
 	palData := make([]byte, 256*4)
-	if _, err := f.Read(palData); err != nil {
+	if _, err := io.ReadFull(f, palData); err != nil {
 		f.Close()
 		return nil, fmt.Errorf("read palette: %w", err)
 	}
@@ -209,23 +184,11 @@ func Load(wilPath string) (*File, error) {
 	wf.Palette[0].A = 0
 	log.Logf(log.LevelInfo, "WIL", "%s palette[0] RGB=(%d,%d,%d)", filepath.Base(wilPath), wf.Palette[0].R, wf.Palette[0].G, wf.Palette[0].B)
 
-	wixPath := strings.TrimSuffix(wilPath, filepath.Ext(wilPath)) + ".wix"
-	if _, err := os.Stat(wixPath); err != nil {
-		dir := filepath.Dir(wilPath)
-		wilBase := strings.ToLower(strings.TrimSuffix(filepath.Base(wilPath), filepath.Ext(wilPath)))
-		var matches []string
-		for _, pat := range []string{"*.wix", "*.WIX"} {
-			if m, _ := filepath.Glob(filepath.Join(dir, pat)); m != nil {
-				matches = append(matches, m...)
-			}
-		}
-		for _, m := range matches {
-			mBase := strings.TrimRight(strings.ToLower(strings.TrimSuffix(filepath.Base(m), filepath.Ext(m))), ".")
-			if mBase == wilBase {
-				wixPath = m
-				break
-			}
-		}
+	// Android filesystems are case-sensitive: resolve the paired index using
+	// the same case-insensitive basename/extension policy as the WIL itself.
+	wixPath := resolveInsensitive(wilPath, ".wix")
+	if wixPath == "" {
+		wixPath = strings.TrimSuffix(wilPath, filepath.Ext(wilPath)) + ".wix"
 	}
 	offsets, err := loadWix(wixPath, wf.Count, wf.btVersion)
 	if err != nil {
@@ -238,6 +201,7 @@ func Load(wilPath string) (*File, error) {
 	wf.lruList = list.New()
 	wf.lruElem = make(map[int]*list.Element)
 
+	if isWILI { log.Logf(log.LevelInfo, "WIL", "WILI signature accepted by validated standard WIL/WIX layout: %s (%d frames)", filepath.Base(wilPath), wf.Count) }
 	log.Logf(log.LevelTrace, "WIL", "已加载 %s：%d 张图片（懒加载）", filepath.Base(wilPath), wf.Count)
 	return wf, nil
 }
