@@ -663,13 +663,23 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			}
 			var actorDrawError error
 			var drawActor func()
+			var drawActorIndexed func() bool
+			actorOrigin := func() (int, int) {
+				return DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
+			}
 			if actor != nil && actorRenderer != nil && controller != nil {
 				drawActor = func() {
-					actorX, actorY := DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
+					actorX, actorY := actorOrigin()
 					actorDrawError = actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY)
 				}
+				drawActorIndexed = func() bool {
+					surface := g.worldMapRenderer.IndexedSurface()
+					if surface == nil { return true }
+					actorX, actorY := actorOrigin()
+					return actorRenderer.DrawHumanActorIndexed(surface, actor, actorX, actorY, shiftX, shiftY)
+				}
 			}
-			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorTileY, animationCount, drawActor); err != nil {
+			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorTileY, animationCount, drawActor, drawActorIndexed); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
 			}
@@ -677,6 +687,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			// again in the final self/focus overlay pass.
 			if drawActor != nil {
 				drawActor()
+				if drawActorIndexed != nil && !drawActorIndexed() {
+					g.worldMapRenderer.InvalidateIndexedSurface()
+				}
 			}
 			if actorDrawError != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+actorDrawError.Error())
