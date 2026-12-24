@@ -179,3 +179,48 @@ func inspectReferencedFrames(file *wil.File, library string) []FrameStatus {
 	}
 	return frames
 }
+
+// WorldActorInventory reports the source-declared map and local-player
+// libraries independently from the login scene inventory. It reports file
+// pairing and decoder acceptance only; it does not claim that every map frame
+// or appearance-specific dynamic library is valid.
+type WorldActorInventory struct {
+	Root string `json:"root"`
+	DataDir string `json:"dataDir,omitempty"`
+	GraphicsHumanDir string `json:"graphicsHumanDir,omitempty"`
+	GraphicsWeaponDir string `json:"graphicsWeaponDir,omitempty"`
+	Libraries []LibraryStatus `json:"libraries"`
+}
+
+func InspectWorldActor(root string) WorldActorInventory {
+	out := WorldActorInventory{Root: root, Libraries: make([]LibraryStatus, 0, 7)}
+	dataDir := findDataDir(root)
+	if dataDir == "" {
+		for _, name := range []string{"Tiles", "SmTiles", "Hum", "Hair", "Weapon", "Magic"} {
+			out.Libraries = append(out.Libraries, LibraryStatus{Name: name, Status: "missing-data-directory"})
+		}
+		return out
+	}
+	out.DataDir = dataDir
+	for _, name := range []string{"Tiles", "SmTiles", "Hum", "Hair", "Weapon", "Magic"} {
+		out.Libraries = append(out.Libraries, inspectLibrary(dataDir, name))
+	}
+	graphicsDir, err := findHumanDirectory(root, "Graphics")
+	if err == nil {
+		if dir, dirErr := findHumanDirectory(graphicsDir, "Human"); dirErr == nil {
+			out.GraphicsHumanDir = dir
+		}
+		if dir, dirErr := findHumanDirectory(graphicsDir, "Weapon"); dirErr == nil {
+			out.GraphicsWeaponDir = dir
+		}
+	}
+	return out
+}
+
+func InspectWorldActorJSON(root string) string {
+	data, err := json.Marshal(InspectWorldActor(root))
+	if err != nil {
+		return fmt.Sprintf("{\\"error\\":%q}", err.Error())
+	}
+	return string(data)
+}
