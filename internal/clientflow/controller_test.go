@@ -712,6 +712,10 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMNewMap, 0, 321, 654, 0), Body: "M2"}); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMLogon, 77, 321, 654, 2), Body: string(make([]byte, 16))}); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Control: "=DIG"}); err != nil { t.Fatal(err) }
+	if !controller.PlayerEntry().DigFragment {
+		t.Fatal("=DIG control did not set the local player's dig-fragment flag")
+	}
 
 	if err := controller.Move(2, false); err != nil { t.Fatal(err) }
 	if err := controller.Move(2, false); !errors.Is(err, ErrMovementPending) {
