@@ -9,6 +9,27 @@ import (
 	wire "github.com/guozi9999/marfago/clientprotocol"
 )
 
+// applyDelphiActorAppearance mirrors Grobal2.pas feature helpers and
+// TPlayScene.NewActor. Feature is packed as race|weapon|hair|dress bytes;
+// FeatureEx carries horse|effect in its low word and appearance in its high.
+func applyDelphiActorAppearance(actor *ActorEntry) {
+	if actor == nil { return }
+	feature := actor.Feature
+	featureEx := actor.FeatureEx
+	actor.Race = uint8(feature)
+	actor.Weapon = uint8(feature >> 8)
+	actor.Hair = uint8(feature >> 16)
+	actor.Dress = uint8(feature >> 24)
+	if actor.Race == 0 {
+		actor.Sex = actor.Dress % 2
+	} else {
+		actor.Sex = 0
+	}
+	actor.Appearance = uint16(featureEx >> 16)
+	actor.Horse = uint8(featureEx)
+	actor.Effect = uint8(featureEx >> 8)
+}
+
 // ActorEntry is the collision-relevant subset of a visible Delphi TActor.
 // NewActor initializes Visible and HoldPlace to true; Actor.pas does not
 // mutate HoldPlace in this source revision. Hide/disappear removes the entry.
@@ -22,6 +43,13 @@ type ActorEntry struct {
 	Status uint32
 	HitSpeed int8
 	Race uint8
+	Sex uint8
+	Dress uint8
+	Hair uint8
+	Weapon uint8
+	Appearance uint16
+	Horse uint8
+	Effect uint8
 	ActionIdent uint16
 	Visible bool
 	HoldPlace bool
@@ -71,7 +99,7 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 		}
 		actor.Feature = uint32(msg.Param) | uint32(msg.Tag)<<16
 		actor.FeatureEx = uint32(msg.Series)
-		actor.Race = uint8(actor.Feature)
+		applyDelphiActorAppearance(&actor)
 		r.actors[msg.Recog] = actor
 		return
 	case wire.SMCharStatusChanged:
@@ -115,7 +143,10 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	actor.Direction = uint8(msg.Series & 0xff)
 	actor.Light = uint8(msg.Series >> 8)
 	actor.Feature, actor.Status = feature, status
-	actor.Race = uint8(feature)
+	// NewActor initializes m_nFeature/m_btRace and derives human sex from
+	// dress parity. m_nFeatureEx remains zero until SM_FEATURECHANGED.
+	actor.FeatureEx = 0
+	applyDelphiActorAppearance(&actor)
 	actor.ActionIdent = msg.Ident
 	actor.Visible = true
 	actor.HoldPlace = true

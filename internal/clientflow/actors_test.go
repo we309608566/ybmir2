@@ -168,3 +168,34 @@ func TestActorRegistryFeatureChangedPreservesCharacterState(t *testing.T) {
 		t.Fatalf("character state changed from %#x to %#x during feature update", before.Status, got.Status)
 	}
 }
+
+func TestActorRegistryDecodesDelphiHumanAppearance(t *testing.T) {
+	var registry ActorRegistry
+	// MakeHumanFeature(0, 3, 7, 2) packs race, weapon, hair and dress
+	// into the four bytes in the order defined by Grobal2.pas.
+	feature := uint32(0x03020700)
+	registry.Apply(clientnet.Event{
+		Message: wire.MakeDefaultMsg(wire.SMTurn, 456, 10, 20, 0),
+		Body: string([]byte{
+			byte(feature), byte(feature >> 8), byte(feature >> 16), byte(feature >> 24),
+			0x34, 0x12, 0, 0,
+		}),
+	})
+	entries := registry.Entries()
+	if len(entries) != 1 { t.Fatalf("actor count = %d, want 1", len(entries)) }
+	got := entries[0]
+	if got.Race != 0 || got.Dress != 3 || got.Sex != 1 || got.Hair != 2 || got.Weapon != 7 {
+		t.Fatalf("decoded human appearance = race:%d dress:%d sex:%d hair:%d weapon:%d", got.Race, got.Dress, got.Sex, got.Hair, got.Weapon)
+	}
+	if got.FeatureEx != 0 || got.Horse != 0 || got.Effect != 0 {
+		t.Fatalf("new actor feature extension = %#x horse:%d effect:%d; NewActor defaults FeatureEx to zero", got.FeatureEx, got.Horse, got.Effect)
+	}
+
+	registry.Apply(clientnet.Event{
+		Message: wire.MakeDefaultMsg(wire.SMFeatureChanged, 456, 0x0700, 0x0302, 0x0905),
+	})
+	got = registry.Entries()[0]
+	if got.Horse != 5 || got.Effect != 9 || got.Status != 0x1234 {
+		t.Fatalf("feature extension update = horse:%d effect:%d status:%#x", got.Horse, got.Effect, got.Status)
+	}
+}

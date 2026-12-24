@@ -358,3 +358,18 @@ func TestDelphiHumanActionIsIdleUsesActionFrameCompletion(t *testing.T) {
 		})
 	}
 }
+
+func TestDelphiDecodeActorAppearance(t *testing.T) {
+	got := DelphiDecodeActorAppearance(0x03020700, 0x00000905)
+	want := DelphiActorAppearance{
+		Race: 0, Weapon: 7, Hair: 2, Dress: 3, Sex: 1,
+		Appearance: 0, Horse: 5, Effect: 9,
+	}
+	if got != want {
+		t.Fatalf("DelphiDecodeActorAppearance() = %+v, want %+v", got, want)
+	}
+	monster := DelphiDecodeActorAppearance(0x0012340c, 0x12340000)
+	if monster.Race != 12 || monster.Sex != 0 || monster.Appearance != 0x1234 {
+		t.Fatalf("monster appearance = %+v", monster)
+	}
+}
