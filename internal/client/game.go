@@ -2546,7 +2546,10 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 	if controller == nil { return }
 	slots := controller.Characters()
 	for index, visual := range g.characterVisuals {
-		if !visual.valid { continue }
+		// Delphi's character-selection scene presents the active character
+		// only. The inactive slot remains an empty frame; its internal
+		// freeze-state animation must not render a second character preview.
+		if !visual.valid || !visual.selected { continue }
 		var slot clientflow.CharacterSlot
 		found := false
 		for _, candidate := range slots {
