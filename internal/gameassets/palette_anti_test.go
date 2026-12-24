@@ -51,3 +51,13 @@ func equalBytes(a, b []byte) bool {
 	}
 	return true
 }
+
+func TestAntiBlendPaletteIndexUsesDelphiColor256AntiNearestPalette(t *testing.T) {
+	var palette [256]color.RGBA
+	palette[1] = color.RGBA{R: 128, A: 255}
+	palette[2] = color.RGBA{G: 128, A: 255}
+	palette[3] = color.RGBA{R: 128, G: 128, A: 255}
+	if got := AntiBlendPaletteIndex(1, 2, palette); got != 3 {
+		t.Fatalf("Color256Anti(1,2) = %d, want nearest palette index 3", got)
+	}
+}
