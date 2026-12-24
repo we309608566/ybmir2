@@ -2,6 +2,7 @@
 package client
 
 import (
+	"encoding/base64"
 	"fmt"
 	"image"
 	"image/color"
@@ -409,7 +410,7 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 				g.mu.Unlock()
 			default:
 				if strings.HasPrefix(activated, "change-password-field-") {
-					g.setHostAction("edit-change-password:" + strings.TrimPrefix(activated, "change-password-field-"))
+					g.requestChangePasswordEdit(strings.TrimPrefix(activated, "change-password-field-"))
 				}
 			}
 			continue
@@ -431,7 +432,7 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 				g.mu.Unlock()
 			default:
 				if strings.HasPrefix(activated, "registration-field-") {
-					g.setHostAction("edit-registration:" + strings.TrimPrefix(activated, "registration-field-"))
+					g.requestRegistrationEdit(strings.TrimPrefix(activated, "registration-field-"))
 				}
 			}
 			continue
@@ -448,9 +449,9 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 			g.loginPanel = "change-password"
 			g.mu.Unlock()
 		case "field-account":
-			g.setHostAction("edit-account")
+			g.requestLoginEdit("account")
 		case "field-password":
-			g.setHostAction("edit-password")
+			g.requestLoginEdit("password")
 		case "submit":
 			g.mu.RLock()
 			account, password := g.account, g.password
@@ -632,6 +633,58 @@ func (g *Game) SetChangePasswordField(field, value string) {
 	case "current-password": g.changePasswordForm.CurrentPassword = value
 	case "new-password": g.changePasswordForm.NewPassword = value
 	case "confirm-password": g.changePasswordForm.ConfirmPassword = value
+	}
+}
+
+// sourceEditAction carries the exact Delphi TEdit bounds and current value
+// to the Android IME bridge. The host input is invisible; the game continues
+// drawing the original text field and glyphs without adding replacement UI.
+func sourceEditAction(scope, field string, left, top, width, height, maxLength int, password bool, value string) string {
+	mask := "0"
+	if password { mask = "1" }
+	encoded := base64.RawURLEncoding.EncodeToString([]byte(value))
+	return fmt.Sprintf("edit-field:%s:%s:%d:%d:%d:%d:%d:%s:%s", scope, field, left, top, width, height, maxLength, mask, encoded)
+}
+
+func (g *Game) requestLoginEdit(fieldName string) {
+	for _, field := range loginui.LoginFields {
+		if field.Name != fieldName { continue }
+		g.mu.RLock()
+		value := g.account
+		if field.Name == "password" { value = g.password }
+		g.mu.RUnlock()
+		g.setHostAction(sourceEditAction("login", field.Name,
+			loginui.ScreenWidth/2+field.CenterOffsetX, loginui.ScreenHeight/2+field.CenterOffsetY,
+			field.Width, field.Height, field.MaxLength, field.PasswordMask != 0, value))
+		return
+	}
+}
+
+func (g *Game) requestRegistrationEdit(fieldName string) {
+	originX, originY := loginui.ScreenWidth/2-320, loginui.ScreenHeight/2-237
+	g.mu.RLock()
+	reg := g.registration
+	g.mu.RUnlock()
+	for _, field := range loginui.NewAccountFields {
+		if field.Name != fieldName { continue }
+		g.setHostAction(sourceEditAction("registration", field.Name,
+			originX+field.X, originY+field.Y, field.Width, field.Height,
+			field.MaxLength, field.PasswordMask != 0, registrationFieldValue(reg, field.Name)))
+		return
+	}
+}
+
+func (g *Game) requestChangePasswordEdit(fieldName string) {
+	originX, originY := loginui.ScreenWidth/2-210, loginui.ScreenHeight/2-150
+	g.mu.RLock()
+	form := g.changePasswordForm
+	g.mu.RUnlock()
+	for _, field := range loginui.ChangePasswordFields {
+		if field.Name != fieldName { continue }
+		g.setHostAction(sourceEditAction("change-password", field.Name,
+			originX+field.X, originY+field.Y, field.Width, field.Height,
+			field.MaxLength, field.PasswordMask != 0, changePasswordFieldValue(form, field.Name)))
+		return
 	}
 }
 
