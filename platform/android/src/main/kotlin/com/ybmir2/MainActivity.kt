@@ -6,12 +6,22 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.Environment
 import android.text.InputFilter
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.view.ViewGroup
+import kotlin.math.min
+import kotlin.math.roundToInt
 import android.app.AlertDialog
 import android.provider.Settings
 import android.view.Gravity
@@ -34,6 +44,8 @@ class MainActivity : Activity() {
     private val configRoot by lazy { File(filesDir, "serverconfig") }
     private lateinit var status: TextView
     private var gameView: EbitenView? = null
+    private var gameRoot: FrameLayout? = null
+    private var activeSourceEdit: EditText? = null
     private val hostActionHandler = Handler(Looper.getMainLooper())
     private val hostActionPoll = object : Runnable {
         override fun run() {
@@ -41,12 +53,7 @@ class MainActivity : Activity() {
                 val action = Mobile.consumeHostAction()
                 when {
                     action == "finish-activity" -> finish()
-                    action == "edit-account" -> showCredentialDialog("account")
-                    action == "edit-password" -> showCredentialDialog("password")
-                    action.startsWith("edit-registration:") ->
-                        showRegistrationFieldDialog(action.removePrefix("edit-registration:"))
-                    action.startsWith("edit-change-password:") ->
-                        showChangePasswordFieldDialog(action.removePrefix("edit-change-password:"))
+                    action.startsWith("edit-field:") -> showSourceEditField(action)
                     action == "edit-character-name" -> showCharacterNameDialog()
                     action == "character-slots-full" -> showCharacterSlotsFullDialog()
                     action.startsWith("confirm-character-delete:") ->
@@ -182,8 +189,15 @@ class MainActivity : Activity() {
                         val view = EbitenView(this).apply {
                             keepScreenOn = true
                         }
+                        val root = FrameLayout(this).apply {
+                            addView(view, FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            ))
+                        }
                         gameView = view
-                        setContentView(view)
+                        gameRoot = root
+                        setContentView(root)
                         // Startup can finish after Activity.onResume; explicitly foreground this view.
                         view.resumeGame()
                         startHostActionPolling()
@@ -194,6 +208,85 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    // The native EditText is a transparent 1x1 IME bridge placed at the
+    // exact Delphi TEdit origin. All visible field art and text remain drawn
+    // by the original WIL scene; no Android dialog or replacement control is shown.
+    private fun showSourceEditField(action: String) {
+        if (isFinishing) return
+        val parts = action.split(":")
+        if (parts.size != 10) return
+        val scope = parts[1]
+        val field = parts[2]
+        val left = parts[3].toIntOrNull() ?: return
+        val top = parts[4].toIntOrNull() ?: return
+        val width = parts[5].toIntOrNull() ?: return
+        val height = parts[6].toIntOrNull() ?: return
+        val maxLength = parts[7].toIntOrNull() ?: return
+        val password = parts[8] == "1"
+        val initial = try {
+            String(android.util.Base64.decode(parts[9], android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP))
+        } catch (_: IllegalArgumentException) { "" }
+        val root = gameRoot ?: return
+        root.post {
+            if (isFinishing || root.width <= 0 || root.height <= 0) return@post
+            activeSourceEdit?.let { root.removeView(it) }
+            val scale = min(root.width / 800f, root.height / 600f)
+            if (scale <= 0f) return@post
+            val offsetX = (root.width - 800f * scale) / 2f
+            val offsetY = (root.height - 600f * scale) / 2f
+            val x = (offsetX + left * scale).roundToInt()
+            val y = (offsetY + top * scale).roundToInt()
+            val edit = EditText(this).apply {
+                alpha = 0.01f
+                setTextColor(Color.TRANSPARENT)
+                setBackgroundColor(Color.TRANSPARENT)
+                setTextSize(1f)
+                includeFontPadding = false
+                isCursorVisible = false
+                isFocusable = true
+                isFocusableInTouchMode = true
+                inputType = if (password) {
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                } else {
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                }
+                imeOptions = EditorInfo.IME_ACTION_DONE
+                filters = arrayOf(InputFilter.LengthFilter(maxLength))
+                setSingleLine(true)
+                setText(initial)
+            }
+            val params = FrameLayout.LayoutParams(1, 1).apply {
+                leftMargin = x
+                topMargin = y
+            }
+            root.addView(edit, params)
+            activeSourceEdit = edit
+            edit.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    Mobile.setSourceEditField(scope, field, s?.toString().orEmpty())
+                }
+                override fun afterTextChanged(s: Editable?) {}
+            })
+            edit.setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    Mobile.setSourceEditField(scope, field, edit.text?.toString().orEmpty())
+                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    imm.hideSoftInputFromWindow(edit.windowToken, 0)
+                    root.removeView(edit)
+                    activeSourceEdit = null
+                    true
+                } else false
+            }
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+            edit.requestFocus()
+            edit.post {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
     }
 
     private fun showCredentialDialog(field: String) {
