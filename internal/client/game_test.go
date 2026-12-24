@@ -1,6 +1,7 @@
 package client
 
 import (
+	"math"
 	"image"
 	"image/color"
 	"testing"
@@ -409,5 +410,54 @@ func TestCharacterSlotsFullOpensSourceMessageDialogInsteadOfHostDialog(t *testin
 	}
 	if got := game.ConsumeHostAction(); got != "" {
 		t.Fatalf("full character slots notice emitted host action %q", got)
+	}
+}
+
+func TestConfigureJoystickRequiresMeasuredFiniteGeometry(t *testing.T) {
+	game := NewGame()
+	if game.ConfigureJoystick(0, 0, 0) {
+		t.Fatal("zero radius must be rejected")
+	}
+	if game.ConfigureJoystick(0, 0, -1) {
+		t.Fatal("negative radius must be rejected")
+	}
+	if game.ConfigureJoystick(math.Inf(1), 0, 50) {
+		t.Fatal("infinite center must be rejected")
+	}
+	if !game.ConfigureJoystick(124, 336, 72) {
+		t.Fatal("valid caller-supplied geometry should be accepted")
+	}
+	if got := game.joystickRegion; !got.Enabled || got.CenterX != 124 || got.CenterY != 336 || got.Radius != 72 {
+		t.Fatalf("configured joystick region = %+v", got)
+	}
+}
+
+func TestJoystickRunModeDefaultsToWalkAndCanBeToggled(t *testing.T) {
+	game := NewGame()
+	if game.joystickRunning {
+		t.Fatal("joystick must default to walk")
+	}
+	game.SetJoystickRunning(true)
+	if !game.joystickRunning {
+		t.Fatal("run mode toggle was not applied")
+	}
+	game.SetJoystickRunning(false)
+	if game.joystickRunning {
+		t.Fatal("walk mode toggle was not applied")
+	}
+}
+
+func TestDisableJoystickClearsGeometryAndTouchCapture(t *testing.T) {
+	game := NewGame()
+	if !game.ConfigureJoystick(100, 200, 60) {
+		t.Fatal("valid joystick geometry should be accepted")
+	}
+	if !game.joystickInput.Begin(3, 100, 200, 60) {
+		t.Fatal("test joystick capture should begin")
+	}
+	game.hasJoystickTouch = true
+	game.DisableJoystick()
+	if game.joystickRegion.Enabled || game.joystickInput.Captured() || game.hasJoystickTouch {
+		t.Fatal("disabling joystick must clear geometry and capture")
 	}
 }

@@ -92,6 +92,11 @@ type Game struct {
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
 	hasActiveTouch bool
+	joystickInput JoystickInput
+	joystickRegion JoystickRegion
+	joystickRunning bool
+	activeJoystickTouch ebiten.TouchID
+	hasJoystickTouch bool
 	selectedCharacter string
 	characterVisuals [2]characterVisualState
 	characterVisualsSynced bool
@@ -136,6 +141,55 @@ func NewGame() *Game {
 func (g *Game) AttachController(controller *clientflow.Controller) {
 	g.mu.Lock()
 	g.controller = controller
+	g.mu.Unlock()
+}
+
+// JoystickRegion describes measured joystick geometry in Ebitengine logical
+// screen coordinates. No default position or radius is assumed.
+type JoystickRegion struct {
+	CenterX float64
+	CenterY float64
+	Radius float64
+	Enabled bool
+}
+
+// ConfigureJoystick enables the in-game touch stick using geometry extracted
+// from the selected Delphi mobile UI assets. It deliberately has no defaults.
+func (g *Game) ConfigureJoystick(centerX, centerY, radius float64) bool {
+	if g == nil {
+		return false
+	}
+	var probe JoystickInput
+	if !probe.Begin(-1, centerX, centerY, radius) {
+		return false
+	}
+	probe.Cancel()
+	g.mu.Lock()
+	g.joystickRegion = JoystickRegion{CenterX:centerX, CenterY:centerY, Radius:radius, Enabled:true}
+	g.mu.Unlock()
+	return true
+}
+
+// DisableJoystick clears geometry and any active touch capture.
+func (g *Game) DisableJoystick() {
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	g.joystickRegion = JoystickRegion{}
+	g.joystickInput.Cancel()
+	g.hasJoystickTouch = false
+	g.mu.Unlock()
+}
+
+// SetJoystickRunning selects walk or run for subsequent joystick requests.
+// The default is walk until the source-backed mobile toggle is activated.
+func (g *Game) SetJoystickRunning(running bool) {
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	g.joystickRunning = running
 	g.mu.Unlock()
 }
 
@@ -200,6 +254,7 @@ func (g *Game) Update() error {
 	if controller == nil {
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
+		g.cancelGameJoystick()
 		return nil
 	}
 	controller.Poll()
@@ -229,6 +284,9 @@ func (g *Game) Update() error {
 	// These scenes share one pointer-capture object. Dispatch exactly one
 	// scene handler per tick: calling the inactive handler afterwards would
 	// cancel the capture just created by the active server/character scene.
+	if controller.State() != clientflow.StateInGame {
+		g.cancelGameJoystick()
+	}
 	switch controller.State() {
 	case clientflow.StateConnected, clientflow.StateFailed, clientflow.StateAuthenticating:
 		g.updateLoginTouch(controller, assets)
@@ -245,9 +303,11 @@ func (g *Game) Update() error {
 	case clientflow.StateInGame:
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
+		g.updateGameJoystick(controller)
 	default:
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
+		g.cancelGameJoystick()
 	}
 	if controller.State() == clientflow.StateInGame {
 		now:=time.Now()
