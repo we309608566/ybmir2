@@ -661,6 +661,12 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			if assets != nil {
 				mainPalette, _ = assets.Frame("Prguse", 50)
 			}
+			if mainPalette != nil {
+				// PlayScn clears m_ObjSurface with palette index 0 before
+				// composing the map. Match that destination color on screen.
+				zero := mainPalette.Palette[0]
+				screen.Fill(color.RGBA{R: zero.R, G: zero.G, B: zero.B, A: 255})
+			}
 			if err := g.worldMapRenderer.DrawBaseLayers(screen, prepared, view, mainPalette); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
