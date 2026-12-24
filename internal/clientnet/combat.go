@@ -29,3 +29,13 @@ func (c *Client) SendHit(ident uint16, x, y int, direction uint16) error {
 	msg := wire.MakeDefaultMsg(ident, int32(packedXY), 0, direction, 0)
 	return c.SendEncoded(msg, "")
 }
+
+
+// SendSkillSpell mirrors Delphi TfrmMain.SendSpellMsg for a self-directed
+// skill activation: MakeLong(direction, 0), target=0, dir=skillID.
+func (c *Client) SendSkillSpell(skillID uint16, direction uint16) error {
+	if skillID == 0 { return fmt.Errorf("clientnet: invalid skill id 0") }
+	if direction > 7 { return fmt.Errorf("clientnet: invalid spell direction %d", direction) }
+	msg := wire.MakeDefaultMsg(wire.CMSpell, int32(direction), 0, skillID, 0)
+	return c.SendEncoded(msg, "")
+}
