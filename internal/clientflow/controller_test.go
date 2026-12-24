@@ -748,6 +748,15 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 		t.Fatal("=DIG control did not set the local player's dig-fragment flag")
 	}
 
+	if err := controller.HandleEvent(clientnet.Event{Control: "+LNG"}); err != nil { t.Fatal(err) }
+	if !controller.PlayerEntry().ThrustingEnabled {
+		t.Fatal("+LNG did not enable the learned thrusting skill")
+	}
+	if err := controller.HandleEvent(clientnet.Event{Control: "+ULNG"}); err != nil { t.Fatal(err) }
+	if controller.PlayerEntry().ThrustingEnabled {
+		t.Fatal("+ULNG did not disable the thrusting skill")
+	}
+
 	if err := controller.Move(2, false); err != nil { t.Fatal(err) }
 	if err := controller.Move(2, false); !errors.Is(err, ErrMovementPending) {
 		t.Fatalf("second move error = %v, want ErrMovementPending", err)
