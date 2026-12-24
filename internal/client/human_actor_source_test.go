@@ -70,3 +70,41 @@ func TestDelphiHairAssetFrame(t *testing.T) {
 		t.Fatalf("clamped hair frame = (%+v,%v)", clamped, ok)
 	}
 }
+
+
+func TestDelphiHumanDrawOrder(t *testing.T) {
+	behind := DelphiHumanDrawOrder(0, true, true, true, false)
+	wantBehind := []DelphiHumanDrawPart{DelphiHumanWeaponBehind, DelphiHumanBody, DelphiHumanHair}
+	if !equalHumanParts(behind, wantBehind) {
+		t.Fatalf("behind weapon order = %v, want %v", behind, wantBehind)
+	}
+	front := DelphiHumanDrawOrder(1, true, true, true, false)
+	wantFront := []DelphiHumanDrawPart{DelphiHumanBody, DelphiHumanHair, DelphiHumanWeaponFront}
+	if !equalHumanParts(front, wantFront) {
+		t.Fatalf("front weapon order = %v, want %v", front, wantFront)
+	}
+	hidden := DelphiHumanDrawOrder(1, true, true, true, true)
+	wantHidden := []DelphiHumanDrawPart{DelphiHumanBody, DelphiHumanHair}
+	if !equalHumanParts(hidden, wantHidden) {
+		t.Fatalf("hidden weapon order = %v, want %v", hidden, wantHidden)
+	}
+}
+
+func TestDelphiHumanPartOriginUsesIndependentAnchorAndShift(t *testing.T) {
+	x, y := DelphiHumanPartOrigin(300, 180, -14, -28, 3, -2)
+	if x != 289 || y != 150 {
+		t.Fatalf("part origin = (%d,%d), want (289,150)", x, y)
+	}
+}
+
+func equalHumanParts(a, b []DelphiHumanDrawPart) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
