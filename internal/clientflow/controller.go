@@ -341,6 +341,8 @@ func (c *Controller) SelectServer(name string) error {
 	c.actors.Reset()
 	c.movementPending = false
 	c.movementFailUntil = time.Time{}
+	c.movementAnimationIdle = true
+	c.movementDizzyUntil = time.Time{}
 	if err := c.transport.SendSelectServer(name); err != nil {
 		return c.fail(err)
 	}
@@ -819,6 +821,8 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 			// and decodes its body as the map filename before PlayScene.SendMsg.
 			c.movementPending = false
 			c.movementPendingSince = time.Time{}
+			c.movementAnimationIdle = true
+			c.movementDizzyUntil = time.Time{}
 			c.actors.Reset()
 			c.worldEntry = WorldEntry{MapName: strings.TrimSpace(event.Body), X: int(msg.Param), Y: int(msg.Tag), Darkness: int(msg.Series)}
 			if c.playerEntry.RecogID != 0 {
