@@ -14,9 +14,9 @@ func newHumanActorTestAssets(t *testing.T) *gameassets.HumanActorAssets {
 	root := t.TempDir()
 	for _, dir := range []string{
 		filepath.Join(root, "data"),
-		filepath.Join(root, "data", "Graphics"),
-		filepath.Join(root, "data", "Graphics", "Human"),
-		filepath.Join(root, "data", "Graphics", "Weapon"),
+		filepath.Join(root, "Graphics"),
+		filepath.Join(root, "Graphics", "Human"),
+		filepath.Join(root, "Graphics", "Weapon"),
 	} {
 		if err := os.Mkdir(dir, 0o755); err != nil {
 			t.Fatal(err)
