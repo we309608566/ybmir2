@@ -22,7 +22,7 @@ func WorldMapViewForPlayer(rx, ry, shiftX, shiftY int) WorldMapView {
 
 type worldTextureKey struct { library string; index int }
 type worldCellKey struct { x, y int }
-type preparedFrontCell struct { texture worldTextureKey; width, height int; hotX, hotY int; animationFrames, animationTick, doorOffset int }
+type preparedFrontCell struct { texture worldTextureKey; width, height int; hotX, hotY int; blend bool; animationFrames, animationTick, doorOffset int }
 
 // PreparedWorldMap contains CPU-decoded frames for the current viewport.
 // PrepareWorldMap must run off the Ebitengine game loop; DrawBaseLayers performs no file IO or WIL decoding.
@@ -98,7 +98,7 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 		}
 		if baseFrame==nil { continue }
 		key:=worldTextureKey{library:library,index:baseIndex+doorOffset}
-		prepared.frontCells[worldCellKey{x:x,y:y}]=preparedFrontCell{texture:key,width:baseFrame.Width,height:baseFrame.Height,hotX:int(baseFrame.HotX),hotY:int(baseFrame.HotY),animationFrames:animationFrames,animationTick:animationTick,doorOffset:doorOffset}
+		prepared.frontCells[worldCellKey{x:x,y:y}]=preparedFrontCell{texture:key,width:baseFrame.Width,height:baseFrame.Height,hotX:int(baseFrame.HotX),hotY:int(baseFrame.HotY),blend:info.FrontAniFrame&0x80!=0,animationFrames:animationFrames,animationTick:animationTick,doorOffset:doorOffset}
 	} }
 	return prepared,nil
 }
@@ -185,7 +185,7 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 			texture=ebiten.NewImageFromImage(pixels)
 			r.textures[key]=texture
 		}
-		px,py:=worldFrontObjectOrigin(x,y,cell.height,cell.hotX,cell.hotY,tileSized,view)
+		px,py:=worldFrontObjectOrigin(x,y,cell.height,cell.hotX,cell.hotY,tileSized,cell.blend,view)
 		var options ebiten.DrawImageOptions
 		options.GeoM.Translate(float64(px),float64(py))
 		dst.DrawImage(texture,&options)
@@ -214,11 +214,10 @@ func DelphiHumanActorScreenOrigin(actorX, actorY int, view WorldMapView) (int, i
 
 // worldFrontObjectOrigin mirrors PlayScn's second front pass:
 // n=defx-UNITX*2, m=defy-UNITY, then mmm=m+UNITY-imageHeight.
-func worldFrontObjectOrigin(cellX, cellY, imageHeight, hotX, hotY int, tileSized bool, view WorldMapView) (int, int) {
+func worldFrontObjectOrigin(cellX, cellY, imageHeight, hotX, hotY int, tileSized, blend bool, view WorldMapView) (int, int) {
 	x, y := worldTileOrigin(cellX, cellY, gameassets.WorldLayerBack, view)
-	if tileSized { return x, y + 32 - imageHeight }
-	// Delphi GetObjsEx returns WIL hotspot offsets (ax,ay), then uses
-	// n+ax-2 and m+ay-68 for tall objects.
+	if tileSized || !blend { return x, y + 32 - imageHeight }
+	// Delphi uses GetObjsEx hotspots only for alpha-special front objects.
 	return x + hotX - 2, y + hotY - 68
 }
 
