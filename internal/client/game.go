@@ -643,6 +643,7 @@ func sourceEditAction(scope, field string, left, top, width, height, maxLength i
 	mask := "0"
 	if password { mask = "1" }
 	encoded := base64.RawURLEncoding.EncodeToString([]byte(value))
+	if encoded == "" { encoded = "-" }
 	return fmt.Sprintf("edit-field:%s:%s:%d:%d:%d:%d:%d:%s:%s", scope, field, left, top, width, height, maxLength, mask, encoded)
 }
 
