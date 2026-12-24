@@ -82,6 +82,7 @@ type Game struct {
 	humanActionElapsedSeconds float64
 	preparedHumanActionIdent uint16
 	preparedHumanActionFrame int
+	preparedHumanActionFrameCount int
 	preparedHumanPlayerX int
 	preparedHumanPlayerY int
 	preparedHumanDirection uint8
@@ -162,6 +163,7 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.preparedHumanActor = nil
 		g.preparedHumanActionIdent = 0
 		g.preparedHumanActionFrame = 0
+		g.preparedHumanActionFrameCount = 0
 		g.preparedHumanPlayerX = 0
 		g.preparedHumanPlayerY = 0
 		g.preparedHumanDirection = 0
@@ -408,6 +410,7 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 					g.preparedHumanActor = prepared
 					g.preparedHumanActionIdent = actionIdent
 					g.preparedHumanActionFrame = currentFrame
+					g.preparedHumanActionFrameCount = action.Frame
 					g.preparedHumanPlayerX = player.X
 					g.preparedHumanPlayerY = player.Y
 					g.preparedHumanDirection = player.Direction
@@ -630,6 +633,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			g.mu.RLock()
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
+			actionFrameCount := g.preparedHumanActionFrameCount
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
 			g.mu.RUnlock()
 			if actor != nil && actorRenderer != nil && controller != nil {
