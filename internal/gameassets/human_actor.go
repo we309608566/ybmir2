@@ -2,6 +2,7 @@ package gameassets
 
 import (
 	"fmt"
+	"image/color"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -27,6 +28,7 @@ type HumanActorFrame struct {
 	Image *wil.Image
 	HotX  int16
 	HotY  int16
+	Palette [256]color.RGBA
 }
 
 // HumanActorAssets owns dynamically selected appearance WILs and the common
@@ -187,7 +189,7 @@ func (a *HumanActorAssets) Frame(kind HumanActorLibraryKind, dynamic bool, libra
 	if img == nil || img.RGBA == nil || img.Width <= 0 || img.Height <= 0 {
 		return nil, fmt.Errorf("human assets: %s frame %d failed to decode", filepath.Base(file.Path()), frameIndex)
 	}
-	return &HumanActorFrame{Image: img, HotX: img.HotX, HotY: img.HotY}, nil
+	return &HumanActorFrame{Image: img, HotX: img.HotX, HotY: img.HotY, Palette: file.Palette}, nil
 }
 
 // Close releases every dynamically opened and common WIL plus decoded caches.
