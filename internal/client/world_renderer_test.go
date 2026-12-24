@@ -85,3 +85,24 @@ func TestWorldFrontObjectOriginMatchesDelphiDrawChrMap(t *testing.T) {
 		t.Fatalf("tall front origin = (%d,%d), want (313,179)", x, y)
 	}
 }
+
+func TestWorldViewportShiftDoesNotRequireFrameReload(t *testing.T) {
+	prepared := WorldMapViewForPlayer(100, 200, 0, 0)
+	moving := WorldMapViewForPlayer(100, 200, 17, -9)
+	if !sameWorldMapViewport(prepared, moving) {
+		t.Fatal("pixel movement shift should reuse the same prepared map cells")
+	}
+	if sameWorldMapViewport(prepared, WorldMapViewForPlayer(101, 200, 0, 0)) {
+		t.Fatal("a changed player tile must request a new prepared map viewport")
+	}
+}
+
+func TestDelphiHumanActorOriginIncludesMapScrollOffset(t *testing.T) {
+	base := WorldMapViewForPlayer(100, 200, 0, 0)
+	shifted := WorldMapViewForPlayer(100, 200, 17, -9)
+	baseX, baseY := DelphiHumanActorScreenOrigin(100, 200, base)
+	shiftX, shiftY := DelphiHumanActorScreenOrigin(100, 200, shifted)
+	if shiftX != baseX-17 || shiftY != baseY+9 {
+		t.Fatalf("shifted actor origin = (%d,%d), base=(%d,%d)", shiftX, shiftY, baseX, baseY)
+	}
+}
