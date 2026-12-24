@@ -328,3 +328,19 @@ func TestActorRegistryTracksRushAlternationForRemoteActors(t *testing.T) {
 		t.Fatalf("second rush state = %+v, want left toggle and revision 3", after)
 	}
 }
+
+func TestActorRegistryAppendEntriesReusesCallerCapacity(t *testing.T) {
+	var registry ActorRegistry
+	registry.Apply(actorEvent(wire.SMTurn, 3, 10, 10, 0))
+	registry.Apply(actorEvent(wire.SMTurn, 1, 11, 10, 0))
+	dst := make([]ActorEntry, 0, 4)
+	before := &dst[:1][0]
+	got := registry.AppendEntries(dst)
+	after := &got[:1][0]
+	if before != after {
+		t.Fatal("AppendEntries allocated a new backing array despite sufficient caller capacity")
+	}
+	if len(got) != 2 || got[0].RecogID != 3 || got[1].RecogID != 1 {
+		t.Fatalf("appended actor entries = %+v, want stable insertion order [3,1]", got)
+	}
+}
