@@ -20,6 +20,8 @@ func WorldMapViewForPlayer(rx, ry, shiftX, shiftY int) WorldMapView {
 }
 
 type worldTextureKey struct { library string; index int }
+type worldCellKey struct { x, y int }
+type preparedFrontCell struct { texture worldTextureKey; width, height int }
 
 // PreparedWorldMap contains CPU-decoded frames for the current viewport.
 // PrepareWorldMap must run off the Ebitengine game loop; DrawBaseLayers performs no file IO or WIL decoding.
