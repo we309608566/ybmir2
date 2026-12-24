@@ -65,6 +65,8 @@ type Game struct {
 	worldLoadingKey string
 	worldLoadedKey string
 	worldMapError string
+	worldAnimationCount int
+	worldAnimationLast time.Time
 	humanActorResourceRoot string
 	humanActorAssets *gameassets.HumanActorAssets
 	humanActorRenderer *HumanActorRenderer
@@ -247,8 +249,22 @@ func (g *Game) Update() error {
 		g.hasActiveTouch = false
 	}
 	if controller.State() == clientflow.StateInGame {
+		now:=time.Now()
+		g.mu.Lock()
+		if g.worldAnimationLast.IsZero() {
+			g.worldAnimationLast=now
+		} else if now.Sub(g.worldAnimationLast)>=50*time.Millisecond {
+			g.worldAnimationCount++
+			if g.worldAnimationCount>100000 { g.worldAnimationCount=0 }
+			g.worldAnimationLast=now
+		}
+		g.mu.Unlock()
 		g.updateWorldMap(controller)
 		g.updateHumanActor(controller)
+	} else {
+		g.mu.Lock()
+		g.worldAnimationLast=time.Time{}
+		g.mu.Unlock()
 	}
 	return nil
 }
@@ -662,7 +678,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 					actorDrawError = actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY)
 				}
 			}
-			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorTileY, drawActor); err != nil {
+			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorPlayerY, g.worldAnimationCount, drawActor); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
 			}
