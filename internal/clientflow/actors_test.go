@@ -144,3 +144,27 @@ func TestActorRegistryAppliesCharacterStatusChanged(t *testing.T) {
 		t.Fatalf("character status update changed race = %d, want unchanged 0", got.Race)
 	}
 }
+
+func TestActorRegistryFeatureChangedPreservesCharacterState(t *testing.T) {
+	var registry ActorRegistry
+	registry.Apply(actorEvent(wire.SMTurn, 123, 10, 20, 0))
+	before := registry.Entries()[0]
+	if before.Status != 0x1234 {
+		t.Fatalf("initial actor status = %#x, want %#x", before.Status, uint32(0x1234))
+	}
+	registry.Apply(clientnet.Event{
+		Message: wire.MakeDefaultMsg(wire.SMFeatureChanged, 123, 0x1234, 0x5678, 0xabcd),
+	})
+	entries := registry.Entries()
+	if len(entries) != 1 { t.Fatalf("actor count = %d, want 1", len(entries)) }
+	got := entries[0]
+	if got.Feature != 0x56781234 {
+		t.Fatalf("feature = %#x, want %#x", got.Feature, uint32(0x56781234))
+	}
+	if got.FeatureEx != 0xabcd {
+		t.Fatalf("feature extension = %#x, want %#x", got.FeatureEx, uint32(0xabcd))
+	}
+	if got.Status != before.Status {
+		t.Fatalf("character state changed from %#x to %#x during feature update", before.Status, got.Status)
+	}
+}
