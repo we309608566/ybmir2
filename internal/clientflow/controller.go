@@ -86,6 +86,7 @@ type Transport interface {
 	SendSelectCharacter(account, character string) error
 	SendRunLogin(account, character string, certification int32, clientVersion, runLoginCode int) error
 	SendMove(ident uint16, x, y int, direction uint16) error
+	SendHit(ident uint16, x, y int, direction uint16) error
 	Events() <-chan clientnet.Event
 	Errors() <-chan error
 	Done() <-chan struct{}
@@ -280,6 +281,45 @@ func (c *Controller) Move(direction uint16, running bool) error {
 		return err
 	}
 	if err := c.transport.SendMove(ident, x, y, direction); err != nil {
+		return err
+	}
+	c.movementPending = true
+	c.movementPendingSince = time.Now()
+	return nil
+}
+
+// Attack queues a Delphi melee action from the current server-confirmed
+// player tile. The same action lock used by movement serializes hit commands;
+// the server decides target range, skill eligibility and attack speed.
+func (c *Controller) Attack(ident uint16) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateInGame {
+		return fmt.Errorf("clientflow: attack is not valid in state %s", c.state)
+	}
+	if c.playerEntry.RecogID == 0 {
+		return errors.New("clientflow: player actor is not initialized")
+	}
+	if uint32(c.playerEntry.Status)&DelphiStateMovementLocked != 0 {
+		return ErrMovementStateLocked
+	}
+	if !c.movementAnimationIdle {
+		return ErrMovementAnimationBusy
+	}
+	if time.Now().Before(c.movementDizzyUntil) {
+		return ErrMovementDizzyLocked
+	}
+	if c.movementPending {
+		if time.Since(c.movementPendingSince) > 10*time.Second {
+			c.movementPending = false
+			c.movementPendingSince = time.Time{}
+		}
+		return ErrMovementPending
+	}
+	if time.Now().Before(c.movementFailUntil) {
+		return ErrMovementFailLocked
+	}
+	if err := c.transport.SendHit(ident, c.playerEntry.X, c.playerEntry.Y, uint16(c.playerEntry.Direction)); err != nil {
 		return err
 	}
 	c.movementPending = true
