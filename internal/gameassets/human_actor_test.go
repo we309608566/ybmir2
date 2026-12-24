@@ -3,6 +3,7 @@ package gameassets
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +68,34 @@ func TestHumanActorAssetsRejectsNegativeIndices(t *testing.T) {
 	}
 	if _, err := assets.Frame(HumanActorBodyLibrary, true, 51, -1, nil); err == nil {
 		t.Fatal("negative frame index must be rejected")
+	}
+}
+
+func TestLoadCommonHumanLibrariesUsesDelphiFilenames(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{
+		filepath.Join(root, "data"),
+		filepath.Join(root, "data", "Graphics"),
+		filepath.Join(root, "data", "Graphics", "Human"),
+		filepath.Join(root, "data", "Graphics", "Weapon"),
+	} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assets, err := NewHumanActorAssets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer assets.Close()
+	if err := assets.LoadCommonLibraries(); err == nil {
+		t.Fatal("missing common Hum.wil must be reported")
+	} else if !strings.Contains(err.Error(), "Hum.wil") {
+		t.Fatalf("missing common library error = %v, want Hum.wil", err)
+	}
+	if assets.CommonLibrary(HumanActorBodyLibrary) != nil ||
+		assets.CommonLibrary(HumanActorHairLibrary) != nil ||
+		assets.CommonLibrary(HumanActorWeaponLibrary) != nil {
+		t.Fatal("failed common-library load must not publish a partial library set")
 	}
 }
