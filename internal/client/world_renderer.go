@@ -5,6 +5,7 @@ import (
 	"image"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/guozi9999/marfago/wil"
 	"github.com/we309608566/ybmir2/internal/gameassets"
 )
 
@@ -21,7 +22,7 @@ func WorldMapViewForPlayer(rx, ry, shiftX, shiftY int) WorldMapView {
 
 type worldTextureKey struct { library string; index int }
 type worldCellKey struct { x, y int }
-type preparedFrontCell struct { texture worldTextureKey; width, height int }
+type preparedFrontCell struct { texture worldTextureKey; width, height int; animationFrames, animationTick, doorOffset int }
 
 // PreparedWorldMap contains CPU-decoded frames for the current viewport.
 // PrepareWorldMap must run off the Ebitengine game loop; DrawBaseLayers performs no file IO or WIL decoding.
@@ -75,16 +76,29 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 	for y:=frontTop; y<=frontBottom; y++ { for x:=frontLeft; x<=frontRight; x++ {
 		info := data.InfoAt(x,y)
 		if info.FrontImage < 0 { continue }
-		index := info.FrontImage
+		baseIndex := info.FrontImage
+		animationFrames := int(info.FrontAniFrame & 0x7F)
+		animationTick := int(info.FrontAniTick)
+		doorOffset := 0
 		if info.FrontDoorIndex&0x7F > 0 && info.FrontDoorOffset&0x80 != 0 {
-			index += int(info.FrontDoorOffset & 0x7F)
+			doorOffset = int(info.FrontDoorOffset & 0x7F)
 		}
-		key := worldTextureKey{library: fmt.Sprintf("Objects%d", int(info.FrontArea)+1), index:index}
-		frame, _, err := world.FrameForCell(x,y,gameassets.WorldLayerFront)
-		if err != nil { return nil, fmt.Errorf("world renderer: front cell (%d,%d): %w",x,y,err) }
-		if frame == nil || frame.RGBA == nil { continue }
-		if _, exists := prepared.frames[key]; !exists { prepared.frames[key] = frame.RGBA }
-		prepared.frontCells[worldCellKey{x:x,y:y}] = preparedFrontCell{texture:key,width:frame.Width,height:frame.Height}
+		library := fmt.Sprintf("Objects%d", int(info.FrontArea)+1)
+		frameCount := animationFrames
+		if frameCount < 1 { frameCount = 1 }
+		var baseFrame *wil.Image
+		for animationStep:=0; animationStep<frameCount; animationStep++ {
+			index := baseIndex + animationStep + doorOffset
+			frame, err := world.FrameForFrontImage(x,y,index)
+			if err != nil { return nil, fmt.Errorf("world renderer: front cell (%d,%d) frame %d: %w",x,y,index,err) }
+			if frame==nil||frame.RGBA==nil { continue }
+			key:=worldTextureKey{library:library,index:index}
+			if _,exists:=prepared.frames[key];!exists { prepared.frames[key]=frame.RGBA }
+			if animationStep==0 { baseFrame=frame }
+		}
+		if baseFrame==nil { continue }
+		key:=worldTextureKey{library:library,index:baseIndex+doorOffset}
+		prepared.frontCells[worldCellKey{x:x,y:y}]=preparedFrontCell{texture:key,width:baseFrame.Width,height:baseFrame.Height,animationFrames:animationFrames,animationTick:animationTick,doorOffset:doorOffset}
 	} }
 	return prepared,nil
 }
@@ -145,7 +159,7 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 // DrawFrontLayers follows the two Delphi front-object passes: 48x32 objects
 // first, then larger objects in map-row order with the actor callback inserted
 // on its row. Animated frame phase and the alpha-special GetObjsEx path are not yet ported; the base frame and opened-door offset are used.
-func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow int, drawActor func()) error {
+func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow, animationCount int, drawActor func()) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
 	if !sameWorldMapViewport(prepared.View,view) { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
 	if r.world!=prepared.World { r.Close(); r.world=prepared.World }
@@ -157,12 +171,18 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 		if !ok { return nil }
 		isTile:=cell.width==48 && cell.height==32
 		if isTile!=tileSized { return nil }
-		texture:=r.textures[cell.texture]
+		index:=cell.texture.index
+		if cell.animationFrames>0 {
+			cycle:=cell.animationFrames*(1+cell.animationTick)
+			if cycle>0 { index+= (animationCount%cycle)/(1+cell.animationTick) }
+		}
+		key:=worldTextureKey{library:cell.texture.library,index:index}
+		texture:=r.textures[key]
 		if texture==nil {
-			pixels:=prepared.frames[cell.texture]
-			if pixels==nil { return fmt.Errorf("world renderer: prepared front frame %s[%d] is missing",cell.texture.library,cell.texture.index) }
+			pixels:=prepared.frames[key]
+			if pixels==nil { return fmt.Errorf("world renderer: prepared front frame %s[%d] is missing",key.library,key.index) }
 			texture=ebiten.NewImageFromImage(pixels)
-			r.textures[cell.texture]=texture
+			r.textures[key]=texture
 		}
 		px,py:=worldFrontObjectOrigin(x,y,cell.width,cell.height,view)
 		var options ebiten.DrawImageOptions
