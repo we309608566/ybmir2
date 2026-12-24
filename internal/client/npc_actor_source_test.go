@@ -24,6 +24,13 @@ func TestDelphiNpcActorStandFrame(t *testing.T) {
 		{32, 1950, 30},
 		{33, 2040, 0},
 		{34, 2100, 0},
+		{35, 2160, 0},
+		{36, 2220, 0},
+		{37, 2280, 0},
+		{38, 2340, 0},
+		{39, 2400, 0},
+		{40, 2460, 0},
+		{41, 2520, 0},
 	}
 	for _, tc := range cases {
 		for direction := 0; direction < 3; direction++ {
@@ -133,6 +140,41 @@ func TestDelphiNpcActorAppearance33And34UseStandForHit(t *testing.T) {
 		}
 		if frame, _, _, ok := DelphiNpcActorActionFrame(50, tc.appearance, wire.SMStruck, 0, 0); ok {
 			t.Errorf("appearance=%d unexpectedly supports SM_STRUCK frame %d", tc.appearance, frame)
+		}
+	}
+}
+
+func TestDelphiNpcActorMA46StandUsesTwentyFrames(t *testing.T) {
+	for _, tc := range []struct {
+		appearance uint16
+		offset int
+	}{{38, 2340}, {39, 2400}} {
+		for direction := 0; direction < 3; direction++ {
+			for frame := 0; frame < 20; frame++ {
+				got, count, interval, ok := DelphiNpcActorActionFrame(50, tc.appearance, wire.SMTurn, direction, frame)
+				want := tc.offset + direction*20 + frame
+				if !ok || got != want || count != 20 || interval != 100 {
+					t.Errorf("appearance=%d direction=%d frame=%d got=(%d,%d,%d,%v), want=(%d,20,100,true)",
+						tc.appearance, direction, frame, got, count, interval, ok, want)
+				}
+			}
+		}
+	}
+}
+
+func TestDelphiNpcActorMA41ActionsAreStandOnly(t *testing.T) {
+	for _, appearance := range []uint16{35, 36, 37, 40, 41} {
+		for _, action := range []uint16{wire.SMHit, wire.SMStruck, wire.SMWalk, wire.SMDeath, wire.SMNowDeath} {
+			if frame, _, _, ok := DelphiNpcActorActionFrame(50, appearance, action, 0, 0); ok {
+				t.Errorf("appearance=%d action=%d unexpectedly returned frame %d", appearance, action, frame)
+			}
+		}
+	}
+	for _, appearance := range []uint16{38, 39} {
+		for _, action := range []uint16{wire.SMHit, wire.SMStruck, wire.SMWalk, wire.SMDeath, wire.SMNowDeath} {
+			if frame, _, _, ok := DelphiNpcActorActionFrame(50, appearance, action, 0, 0); ok {
+				t.Errorf("appearance=%d action=%d unexpectedly returned frame %d", appearance, action, frame)
+			}
 		}
 	}
 }
