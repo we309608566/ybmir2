@@ -13,9 +13,6 @@ func PrepareNpcActorFromAssets(assets *gameassets.NpcActorAssets, frameIndex int
 	if assets == nil {
 		return nil, fmt.Errorf("npc actor: asset manager is nil")
 	}
-	if err := assets.Load(); err != nil {
-		return nil, err
-	}
 	body, err := assets.Frame(frameIndex)
 	if err != nil {
 		return nil, err
