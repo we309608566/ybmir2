@@ -11,9 +11,9 @@ func TestNewHumanActorAssetsResolvesOriginalDynamicDirectories(t *testing.T) {
 	root := t.TempDir()
 	for _, dir := range []string{
 		filepath.Join(root, "Data"),
-		filepath.Join(root, "Data", "Graphics"),
-		filepath.Join(root, "Data", "Graphics", "Human"),
-		filepath.Join(root, "Data", "Graphics", "Weapon"),
+		filepath.Join(root, "Graphics"),
+		filepath.Join(root, "Graphics", "Human"),
+		filepath.Join(root, "Graphics", "Weapon"),
 	} {
 		if err := os.Mkdir(dir, 0o755); err != nil {
 			t.Fatal(err)
@@ -50,9 +50,9 @@ func TestHumanActorAssetsRejectsNegativeIndices(t *testing.T) {
 	root := t.TempDir()
 	for _, dir := range []string{
 		filepath.Join(root, "data"),
-		filepath.Join(root, "data", "Graphics"),
-		filepath.Join(root, "data", "Graphics", "Human"),
-		filepath.Join(root, "data", "Graphics", "Weapon"),
+		filepath.Join(root, "Graphics"),
+		filepath.Join(root, "Graphics", "Human"),
+		filepath.Join(root, "Graphics", "Weapon"),
 	} {
 		if err := os.Mkdir(dir, 0o755); err != nil {
 			t.Fatal(err)
