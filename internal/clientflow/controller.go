@@ -149,6 +149,7 @@ type Controller struct {
 	playerEntry   PlayerEntry
 	lastError     error
 	pending       pendingAction
+	movementPending bool
 	eventsClosed  bool
 }
 
@@ -193,7 +194,14 @@ func (c *Controller) Move(direction uint16, running bool) error {
 	if err != nil {
 		return err
 	}
-	return c.transport.SendMove(ident, x, y, direction)
+	if c.movementPending {
+		return ErrMovementPending
+	}
+	if err := c.transport.SendMove(ident, x, y, direction); err != nil {
+		return err
+	}
+	c.movementPending = true
+	return nil
 }
 
 func (c *Controller) LastError() error { c.mu.Lock(); defer c.mu.Unlock(); return c.lastError }
@@ -674,6 +682,9 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		if c.state != StateInGame || c.playerEntry.RecogID == 0 || msg.Recog != c.playerEntry.RecogID {
 			return nil
 		}
+		// Delphi's ServerAcceptNextAction gates the next client movement until
+		// the authoritative actor action arrives. A failed move is an ack too.
+		c.movementPending = false
 		c.playerEntry.X, c.playerEntry.Y = int(msg.Param), int(msg.Tag)
 		c.playerEntry.Direction = uint8(msg.Series & 0xff)
 		c.playerEntry.Light = uint8(msg.Series >> 8)
@@ -752,6 +763,10 @@ func (c *Controller) pollError(processed int) int {
 	return processed
 }
 
+// ErrMovementPending means the previous movement command has not yet been
+// acknowledged by the authoritative actor action stream.
+var ErrMovementPending = errors.New("clientflow: movement awaits server action confirmation")
+
 // ErrTransportClosed marks an orderly transport shutdown without a socket error.
 var ErrTransportClosed = errors.New("clientflow: transport closed")
 
@@ -759,6 +774,7 @@ var ErrTransportClosed = errors.New("clientflow: transport closed")
 // It is called with c.mu held by Poll/pollError.
 func (c *Controller) markDisconnected(cause error) {
 	c.pending = pendingNone
+	c.movementPending = false
 	c.certification = 0
 	c.server = ""
 	c.character = ""
