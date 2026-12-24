@@ -66,8 +66,8 @@ func DelphiWeaponAssetFrame(weapon, sex, frame int) DelphiHumanAssetFrame {
 }
 
 // DelphiHairAssetFrame mirrors TActor.FeatureChanged / THumActor.LoadSurface.
-// hairCount is the frame count of the common hair WIL library. Hair feature
-// 0 and 1 resolve to no hair after the source's *2 conversion.
+// hairImageCount is the frame count of the common hair WIL library. Feature
+// 0 resolves to no hair; feature 1 becomes hair set 2 after the source's *2 conversion.
 func DelphiHairAssetFrame(hair, sex, frame, hairImageCount int) (DelphiHumanAssetFrame, bool) {
 	hairCount := hairImageCount / DelphiHumanFrameCount / 2
 	if hairCount <= 0 {
