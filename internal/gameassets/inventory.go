@@ -187,8 +187,11 @@ func inspectReferencedFrames(file *wil.File, library string) []FrameStatus {
 type WorldActorInventory struct {
 	Root string `json:"root"`
 	DataDir string `json:"dataDir,omitempty"`
+	GraphicsDir string `json:"graphicsDir,omitempty"`
 	GraphicsHumanDir string `json:"graphicsHumanDir,omitempty"`
+	GraphicsHumanStatus string `json:"graphicsHumanStatus"`
 	GraphicsWeaponDir string `json:"graphicsWeaponDir,omitempty"`
+	GraphicsWeaponStatus string `json:"graphicsWeaponStatus"`
 	DynamicHumanLibraries []LibraryStatus `json:"dynamicHumanLibraries"`
 	DynamicWeaponLibraries []LibraryStatus `json:"dynamicWeaponLibraries"`
 	MapDir string `json:"mapDir,omitempty"`
@@ -204,26 +207,31 @@ func InspectWorldActor(root string) WorldActorInventory {
 		for _, name := range []string{"Tiles", "SmTiles", "Hum", "Hair", "Weapon", "Magic"} {
 			out.Libraries = append(out.Libraries, LibraryStatus{Name: name, Status: "missing-data-directory"})
 		}
-		return out
-	}
-	out.DataDir = dataDir
-	for _, name := range []string{"Tiles", "SmTiles", "Hum", "Hair", "Weapon", "Magic"} {
-		out.Libraries = append(out.Libraries, inspectLibrary(dataDir, name))
-	}
-	for _, base := range listWILBases(dataDir, "Objects") {
-		out.Objects = append(out.Objects, inspectLibrary(dataDir, base))
-	}
-	graphicsDir, err := findHumanDirectory(root, "Graphics")
-	if err == nil {
-		if dir, dirErr := findHumanDirectory(graphicsDir, "Human"); dirErr == nil {
-			out.GraphicsHumanDir = dir
-			out.DynamicHumanLibraries = inspectWILLibraries(dir, listWILBases(dir, ""))
+	} else {
+		out.DataDir = dataDir
+		for _, name := range []string{"Tiles", "SmTiles", "Hum", "Hair", "Weapon", "Magic"} {
+			out.Libraries = append(out.Libraries, inspectLibrary(dataDir, name))
 		}
-		if dir, dirErr := findHumanDirectory(graphicsDir, "Weapon"); dirErr == nil {
-			out.GraphicsWeaponDir = dir
-			out.DynamicWeaponLibraries = inspectWILLibraries(dir, listWILBases(dir, ""))
+		for _, base := range listWILBases(dataDir, "Objects") {
+			out.Objects = append(out.Objects, inspectLibrary(dataDir, base))
 		}
 	}
+	graphicsDir, graphicsErr := findHumanDirectory(root, "Graphics")
+	if graphicsErr != nil {
+		out.GraphicsHumanStatus = "graphics-directory-error: " + graphicsErr.Error()
+		out.GraphicsWeaponStatus = "graphics-directory-error: " + graphicsErr.Error()
+	} else {
+		if directoryExists(graphicsDir) {
+			out.GraphicsDir = graphicsDir
+			out.GraphicsHumanDir, out.GraphicsHumanStatus, out.DynamicHumanLibraries = inspectDynamicDirectory(graphicsDir, "Human")
+			out.GraphicsWeaponDir, out.GraphicsWeaponStatus, out.DynamicWeaponLibraries = inspectDynamicDirectory(graphicsDir, "Weapon")
+		} else {
+			out.GraphicsHumanStatus = "missing-graphics-directory"
+			out.GraphicsWeaponStatus = "missing-graphics-directory"
+		}
+	}
+	// Map inventory is independent of Data/ and Graphics availability. A
+	// missing category must never suppress diagnostics for another category.
 	if mapDir, mapErr := findWorldCategory(root, "map"); mapErr == nil {
 		out.MapDir = mapDir
 		out.MapFiles = listFilesWithExtension(mapDir, ".map")
@@ -239,6 +247,25 @@ func InspectWorldActorJSON(root string) string {
 	return string(data)
 }
 
+
+// directoryExists accepts only a real directory and never follows symlinks.
+func directoryExists(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0
+}
+
+// inspectDynamicDirectory distinguishes an absent optional directory from a
+// directory that exists but contains no paired WIL/WIX libraries.
+func inspectDynamicDirectory(parent, name string) (string, string, []LibraryStatus) {
+	path, err := findHumanDirectory(parent, name)
+	if err != nil {
+		return "", "directory-error: " + err.Error(), []LibraryStatus{}
+	}
+	if !directoryExists(path) {
+		return "", "missing-directory", []LibraryStatus{}
+	}
+	return path, "present", inspectWILLibraries(path, listWILBases(path, ""))
+}
 
 // listWILBases inventories regular WIL files directly inside a source-defined
 // category directory. It never searches arbitrary descendants or other asset
