@@ -587,7 +587,7 @@ func (c *Controller) Poll() int {
 			if !ok {
 				c.mu.Lock()
 				c.eventsClosed = true
-				c.markDisconnected(io.EOF)
+				c.markDisconnected(ErrTransportClosed)
 				c.mu.Unlock()
 				return c.pollError(processed)
 			}
