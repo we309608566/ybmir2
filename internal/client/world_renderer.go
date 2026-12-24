@@ -210,9 +210,9 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 	return nil
 }
 
-// Origin derives from Delphi m_MapSurface offsets/crop: X=-66, ground Y=-96, middle Y=-64.
-// DelphiHumanActorScreenOrigin mirrors PlayScn.DrawChr for SWH800 with
-// zero actor movement shift: defx=-UNITX*2+AAX+14=-66 and defy=-UNITY*2=-64.
+// DelphiHumanActorScreenOrigin mirrors PlayScn.DrawChr for SWH800:
+// defx=-66-view.ShiftX and defy=-64-view.ShiftY. DrawHumanActor adds the
+// actor's own shift back, while map layers use the negative viewport shift.
 func DelphiHumanActorScreenOrigin(actorX, actorY int, view WorldMapView) (int, int) {
 	return (actorX-view.ClientLeft)*48 - 66 - view.ShiftX, (actorY-view.ClientTop-1)*32 - 64 - view.ShiftY
 }
