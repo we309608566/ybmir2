@@ -22,7 +22,6 @@ import android.widget.FrameLayout
 import android.view.ViewGroup
 import kotlin.math.min
 import kotlin.math.roundToInt
-import android.app.AlertDialog
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -54,7 +53,6 @@ class MainActivity : Activity() {
                 when {
                     action == "finish-activity" -> finish()
                     action.startsWith("edit-field:") -> showSourceEditField(action)
-                    action == "character-slots-full" -> showCharacterSlotsFullDialog()
                     action.startsWith("character-delete-error:") ->
                         Toast.makeText(this, action.removePrefix("character-delete-error:"), Toast.LENGTH_LONG).show()
                 }
@@ -289,14 +287,6 @@ class MainActivity : Activity() {
                 imm.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
             }
         }
-    }
-
-    private fun showCharacterSlotsFullDialog() {
-        if (isFinishing) return
-        AlertDialog.Builder(this)
-            .setMessage("最多只能创建两个角色")
-            .setPositiveButton("确定", null)
-            .show()
     }
 
     private fun startHostActionPolling() {

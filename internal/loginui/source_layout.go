@@ -272,6 +272,8 @@ var MessageDialog = struct {
 
 // DMessageDlg places buttons in Cancel, No, Yes order for [mbYes, mbNo, mbCancel].
 // XBase is 324, each subsequent button moves left by 110 pixels.
+var MessageDialogOKButton = Button{Name: "ok", Frame: FrameRef{Library: MainImages, Index: 361}, Anchor: Anchor{Space: DialogLocal, X: 324, Y: 126}}
+
 var DeleteCharacterDialogButtons = [...]Button{
 	{Name: "cancel", Frame: FrameRef{Library: MainImages, Index: 365}, Anchor: Anchor{Space: DialogLocal, X: 324, Y: 126}},
 	{Name: "no", Frame: FrameRef{Library: MainImages, Index: 367}, Anchor: Anchor{Space: DialogLocal, X: 214, Y: 126}},

@@ -71,6 +71,7 @@ type Game struct {
 	characterCreationJob int
 	characterCreationSex int
 	pendingCharacterDeletion string
+	pendingCharacterSlotsFull bool
 	account            string
 	password           string
 	loginPanel         string
@@ -160,8 +161,8 @@ func (g *Game) Update() error {
 	case clientflow.StateServerSelection:
 		g.updateServerSelectionTouch(controller, assets)
 	case clientflow.StateCharacterSelection:
-		if g.pendingCharacterDeletion != "" {
-			g.updateCharacterDeleteTouch(controller, assets)
+		if g.pendingCharacterDeletion != "" || g.pendingCharacterSlotsFull {
+			g.updateCharacterSourceDialogTouch(controller, assets)
 		} else if g.characterCreationPending {
 			g.updateCharacterCreationTouch(controller, assets)
 		} else {
@@ -278,6 +279,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			if g.drawCharacterSelectionScene(screen, assets) {
 				if g.characterCreationPending { g.drawCharacterCreationDialog(screen, assets) }
 				if g.pendingCharacterDeletion != "" { g.drawCharacterDeleteDialog(screen, assets) }
+				if g.pendingCharacterSlotsFull { g.drawCharacterSlotsFullDialog(screen, assets) }
 				return
 			}
 		case clientflow.StateConnected, clientflow.StateAuthenticating, clientflow.StateFailed, clientflow.StateRegisteringAccount, clientflow.StateChangingPassword:
@@ -888,21 +890,25 @@ func (g *Game) requestSelectedCharacterDeletion() {
 }
 
 func (g *Game) drawCharacterDeleteDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
+	message := fmt.Sprintf("\"%s\" 删除角色是不可以恢复的.\\一段时间内，你将不可以使用相同的角色名字.\\你真的想删除角色吗?", g.pendingCharacterDeletion)
+	g.drawSourceMessageDialog(screen, assets, message, loginui.DeleteCharacterDialogButtons[:])
+}
+
+func (g *Game) drawCharacterSlotsFullDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
+	g.drawSourceMessageDialog(screen, assets, "每个账号只能创建两个角色！！！", []loginui.Button{loginui.MessageDialogOKButton})
+}
+
+func (g *Game) drawSourceMessageDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets, message string, buttons []loginui.Button) {
 	background, ok := assets.Frame(string(loginui.MessageDialog.DefaultBackground.Library), loginui.MessageDialog.DefaultBackground.Index)
 	if !ok || background.Image == nil { return }
 	x := (loginui.ScreenWidth - background.Width) / 2
 	y := (loginui.ScreenHeight - background.Height) / 2
 	if !g.drawSourceFrame(screen, assets, string(background.Library), background.Index, x, y) { return }
-	for _, button := range loginui.DeleteCharacterDialogButtons {
+	for _, button := range buttons {
 		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, x+button.Anchor.X, y+button.Anchor.Y) { return }
 	}
 	if g.sceneText == nil || g.sceneText.normalFace == nil { return }
-	lines := [...]string{
-		fmt.Sprintf(`"%s" 删除角色是不可以恢复的.`, g.pendingCharacterDeletion),
-		"一段时间内，你将不可以使用相同的角色名字.",
-		"你真的想删除角色吗?",
-	}
-	for i, line := range lines {
+	for i, line := range strings.Split(message, "\\") {
 		g.sceneText.drawOutlinedText(screen, line,
 			float64(x+loginui.MessageDialog.TextAnchor.X),
 			float64(y+loginui.MessageDialog.TextAnchor.Y+i*loginui.MessageDialog.TextLineHeight),
@@ -910,13 +916,13 @@ func (g *Game) drawCharacterDeleteDialog(screen *ebiten.Image, assets *gameasset
 	}
 }
 
-func characterDeleteDialogHitTargets(assets *gameassets.LoginSceneAssets) []loginui.HitTarget {
+func sourceMessageDialogHitTargets(assets *gameassets.LoginSceneAssets, buttons []loginui.Button) []loginui.HitTarget {
 	background, ok := assets.Frame(string(loginui.MessageDialog.DefaultBackground.Library), loginui.MessageDialog.DefaultBackground.Index)
 	if !ok || background.Image == nil { return nil }
 	x := (loginui.ScreenWidth - background.Width) / 2
 	y := (loginui.ScreenHeight - background.Height) / 2
-	targets := make([]loginui.HitTarget, 0, len(loginui.DeleteCharacterDialogButtons))
-	for _, button := range loginui.DeleteCharacterDialogButtons {
+	targets := make([]loginui.HitTarget, 0, len(buttons))
+	for _, button := range buttons {
 		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
 		if !ok || frame.Image == nil { continue }
 		targets = append(targets, loginui.HitTarget{Name: button.Name, Frame: frame.Image, Origin: image.Pt(x+button.Anchor.X, y+button.Anchor.Y)})
@@ -924,14 +930,17 @@ func characterDeleteDialogHitTargets(assets *gameassets.LoginSceneAssets) []logi
 	return targets
 }
 
-func (g *Game) updateCharacterDeleteTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
-	if controller == nil || assets == nil || g.pendingCharacterDeletion == "" || controller.State() != clientflow.StateCharacterSelection {
+func (g *Game) updateCharacterSourceDialogTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil || (!g.pendingCharacterSlotsFull && g.pendingCharacterDeletion == "") || controller.State() != clientflow.StateCharacterSelection {
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
 		g.pendingCharacterDeletion = ""
+		g.pendingCharacterSlotsFull = false
 		return
 	}
-	targets := characterDeleteDialogHitTargets(assets)
+	buttons := []loginui.Button{loginui.MessageDialogOKButton}
+	if g.pendingCharacterDeletion != "" { buttons = loginui.DeleteCharacterDialogButtons[:] }
+	targets := sourceMessageDialogHitTargets(assets, buttons)
 	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
 	for _, id := range g.pressedTouches {
 		if g.hasActiveTouch { break }
@@ -952,9 +961,10 @@ func (g *Game) updateCharacterDeleteTouch(controller *clientflow.Controller, ass
 			if err := controller.DeleteCharacter(name); err != nil {
 				g.setHostAction("character-delete-error:" + err.Error())
 			}
-		case "no", "cancel":
+		case "no", "cancel", "ok":
 			g.pendingCharacterDeletion = ""
 		}
+		if activated != "" { g.pendingCharacterSlotsFull = false }
 	}
 }
 
@@ -966,7 +976,7 @@ func (g *Game) beginCharacterCreation(controller *clientflow.Controller, assets 
 		if !slots[i].Valid { slot = i; break }
 	}
 	if slot < 0 {
-		g.setHostAction("character-slots-full")
+		g.pendingCharacterSlotsFull = true
 		return
 	}
 	g.characterCreationPending = true

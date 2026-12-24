@@ -237,3 +237,11 @@ func TestDeleteConfirmationDialogMatchesPinnedDelphiFramesAndAnchors(t *testing.
 		}
 	}
 }
+
+
+func TestSingleOKMessageDialogUsesDelphiOKFrameAndAnchor(t *testing.T) {
+	want := Button{Name: "ok", Frame: FrameRef{Library: MainImages, Index: 361}, Anchor: Anchor{Space: DialogLocal, X: 324, Y: 126}}
+	if MessageDialogOKButton != want {
+		t.Fatalf("OK message dialog button = %+v, want %+v", MessageDialogOKButton, want)
+	}
+}

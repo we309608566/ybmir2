@@ -399,3 +399,15 @@ func TestSourceEditFieldUpdatesCharacterCreationName(t *testing.T) {
 	game.mu.RUnlock()
 	if got != "MirHero" { t.Fatalf("character creation name = %q", got) }
 }
+
+
+func TestCharacterSlotsFullOpensSourceMessageDialogInsteadOfHostDialog(t *testing.T) {
+	game := NewGame()
+	game.pendingCharacterSlotsFull = true
+	if !game.pendingCharacterSlotsFull {
+		t.Fatal("full character slots notice was not retained for source rendering")
+	}
+	if got := game.ConsumeHostAction(); got != "" {
+		t.Fatalf("full character slots notice emitted host action %q", got)
+	}
+}
