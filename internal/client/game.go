@@ -133,6 +133,17 @@ func (g *Game) AttachController(controller *clientflow.Controller) {
 // AttachWorldMapResourceRoot sets the selected resource root for asynchronous map loading.
 func (g *Game) AttachWorldMapResourceRoot(root string) {
 	g.mu.Lock()
+	var oldWorld *gameassets.WorldMapAssets
+	if g.worldResourceRoot != root {
+		if g.worldMap != nil {
+			oldWorld = g.worldMap.World
+		}
+		g.worldMap = nil
+		g.worldEntry = clientflow.WorldEntry{}
+		g.worldLoadingKey = ""
+		g.worldLoadedKey = ""
+		g.worldMapError = ""
+	}
 	g.worldResourceRoot = root
 	var oldHumanAssets *gameassets.HumanActorAssets
 	if g.humanActorResourceRoot != root {
@@ -148,6 +159,9 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.humanActorError = ""
 	}
 	g.mu.Unlock()
+	if oldWorld != nil {
+		oldWorld.Close()
+	}
 	if oldHumanAssets != nil {
 		oldHumanAssets.Close()
 	}
