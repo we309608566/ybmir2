@@ -152,7 +152,14 @@ func ConnectLocalClient() string {
 		return "embedded server is not started"
 	}
 	if existing != nil {
-		return ""
+		select {
+		case <-existing.Done():
+			// A dead Client remains in the global slot until explicitly replaced.
+			// Drop its controller too; a fresh TCP session needs a fresh state machine.
+			StopLocalClient()
+		default:
+			return ""
+		}
 	}
 	address := s.Address()
 	if address == "" {
