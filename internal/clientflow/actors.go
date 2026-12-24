@@ -38,6 +38,9 @@ func applyDelphiActorAppearance(actor *ActorEntry) {
 type ActorEntry struct {
 	RecogID int32
 	X, Y int
+	PreviousX, PreviousY int
+	HasMovementOrigin bool
+	ActionRevision uint64
 	Direction uint8
 	Light uint8
 	Feature uint32
@@ -163,9 +166,24 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 
 	feature := binary.LittleEndian.Uint32([]byte(event.Body)[0:4])
 	status := binary.LittleEndian.Uint32([]byte(event.Body)[4:8])
-	actor := r.actors[msg.Recog]
+	actor, existed := r.actors[msg.Recog]
+	targetX, targetY := int(msg.Param), int(msg.Tag)
+	actor.PreviousX, actor.PreviousY = actor.X, actor.Y
+	actor.HasMovementOrigin = existed && actor.X != targetX || existed && actor.Y != targetY
+	if !existed {
+		actor.PreviousX, actor.PreviousY = targetX, targetY
+		actor.HasMovementOrigin = false
+	}
+	switch msg.Ident {
+	case wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep:
+		// Preserve the last server-confirmed tile as the animation origin.
+	default:
+		actor.PreviousX, actor.PreviousY = targetX, targetY
+		actor.HasMovementOrigin = false
+	}
+	actor.ActionRevision++
 	actor.RecogID = msg.Recog
-	actor.X, actor.Y = int(msg.Param), int(msg.Tag)
+	actor.X, actor.Y = targetX, targetY
 	actor.Direction = uint8(msg.Series & 0xff)
 	actor.Light = uint8(msg.Series >> 8)
 	actor.Feature, actor.Status = feature, status
