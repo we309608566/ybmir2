@@ -149,6 +149,7 @@ type Controller struct {
 	runGate       GateHandoff
 	worldEntry    WorldEntry
 	playerEntry   PlayerEntry
+	actors        ActorRegistry
 	lastError     error
 	pending       pendingAction
 	movementPending bool
@@ -178,6 +179,21 @@ func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unl
 func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
 func (c *Controller) WorldEntry() WorldEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.worldEntry }
 func (c *Controller) PlayerEntry() PlayerEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.playerEntry }
+
+// ActorEntries returns the current server-observed non-player actor snapshot.
+func (c *Controller) ActorEntries() []ActorEntry {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.actors.Entries()
+}
+
+// ActorBlockedAt applies Delphi walk or run actor occupancy rules to a tile.
+// The run-through flags must come from verified client/server configuration.
+func (c *Controller) ActorBlockedAt(x, y int, running bool, policy RunThroughPolicy) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.actors.BlockedAt(x, y, running, policy)
+}
 
 // Move queues a source-compatible walk or run command from the latest
 // server-confirmed player tile. Position is not advanced optimistically:
@@ -247,6 +263,7 @@ func (c *Controller) Login(account, password string) error {
 	c.runGate = GateHandoff{}
 	c.worldEntry = WorldEntry{}
 	c.playerEntry = PlayerEntry{}
+	c.actors.Reset()
 	c.movementPending = false
 	c.movementPendingSince = time.Time{}
 	c.movementFailUntil = time.Time{}
@@ -280,6 +297,7 @@ func (c *Controller) SelectServer(name string) error {
 	c.runGate = GateHandoff{}
 	c.worldEntry = WorldEntry{}
 	c.playerEntry = PlayerEntry{}
+	c.actors.Reset()
 	c.movementPending = false
 	c.movementFailUntil = time.Time{}
 	if err := c.transport.SendSelectServer(name); err != nil {
@@ -507,6 +525,9 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		return nil
 	}
 	msg := event.Message
+	if c.state == StateInGame && msg.Recog != 0 && msg.Recog != c.playerEntry.RecogID {
+		c.actors.Apply(event)
+	}
 	switch msg.Ident {
 	case wire.SMPassOKSelectServer:
 		if c.state != StateAuthenticating {
@@ -755,6 +776,7 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 			// and decodes its body as the map filename before PlayScene.SendMsg.
 			c.movementPending = false
 			c.movementPendingSince = time.Time{}
+			c.actors.Reset()
 			c.worldEntry = WorldEntry{MapName: strings.TrimSpace(event.Body), X: int(msg.Param), Y: int(msg.Tag), Darkness: int(msg.Series)}
 			if c.playerEntry.RecogID != 0 {
 				c.playerEntry.X, c.playerEntry.Y = int(msg.Param), int(msg.Tag)
@@ -828,6 +850,7 @@ func (c *Controller) markDisconnected(cause error) {
 	c.pending = pendingNone
 	c.movementPending = false
 	c.movementFailUntil = time.Time{}
+	c.actors.Reset()
 	c.certification = 0
 	c.server = ""
 	c.character = ""
