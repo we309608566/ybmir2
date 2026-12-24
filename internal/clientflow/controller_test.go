@@ -169,6 +169,9 @@ func TestControllerStartFailReturnsToServerSelection(t *testing.T) {
 	if controller.State() != StateServerSelection {
 		t.Fatalf("state = %s, want server-selection after SM_STARTFAIL", controller.State())
 	}
+	if handoff := controller.RunGate(); handoff.Address != "" || handoff.Port != 0 {
+		t.Fatalf("RunGate = %+v, want cleared after SM_STARTFAIL", handoff)
+	}
 	if controller.LastError() == nil || !strings.Contains(controller.LastError().Error(), "game entry") {
 		t.Fatalf("LastError = %v, want game-entry failure", controller.LastError())
 	}
