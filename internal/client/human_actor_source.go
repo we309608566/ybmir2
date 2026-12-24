@@ -42,9 +42,9 @@ func DelphiHumanActionForMessage(ident uint16) (DelphiActionFrames, int, bool) {
 		return DelphiHumanActionStruck, 70, true
 	case 32, 34: // SM_DEATH/SM_NOWDEATH -> HA.ActDie
 		return DelphiHumanActionDie, 120, true
+	case 6: // SM_RUSH uses a per-actor alternating left/right descriptor.
+		return DelphiHumanActionRushLeft, 120, true
 	default:
-		// SM_RUSH alternates ActRushLeft/ActRushRight using m_nRushDir.
-		// It remains unsupported until that per-actor toggle is represented.
 		return DelphiActionFrames{}, 0, false
 	}
 }
@@ -53,6 +53,8 @@ var (
 	DelphiHumanActionStand = DelphiActionFrames{Start: 0, Frame: 4, Skip: 4}
 	DelphiHumanActionWalk = DelphiActionFrames{Start: 64, Frame: 6, Skip: 2}
 	DelphiHumanActionRun = DelphiActionFrames{Start: 128, Frame: 6, Skip: 2}
+	DelphiHumanActionRushLeft = DelphiActionFrames{Start: 128, Frame: 3, Skip: 5}
+	DelphiHumanActionRushRight = DelphiActionFrames{Start: 131, Frame: 3, Skip: 5}
 	DelphiHumanActionHit = DelphiActionFrames{Start: 200, Frame: 6, Skip: 2}
 	DelphiHumanActionHeavyHit = DelphiActionFrames{Start: 264, Frame: 6, Skip: 2}
 	DelphiHumanActionBigHit = DelphiActionFrames{Start: 328, Frame: 8, Skip: 0}
@@ -67,11 +69,20 @@ var (
 // actions hold their final frame until another message.
 func DelphiHumanActionLoops(ident uint16) bool {
 	switch ident {
-	case 10, 11, 13, 5010, 7, 9: // TURN, WALK, RUN, HORSERUN, RUSHKUNG, BACKSTEP
+	case 10, 11, 13, 5010, 7, 9, 6: // TURN, WALK, RUN, HORSERUN, RUSHKUNG, BACKSTEP, RUSH
 		return true
 	default:
 		return false
 	}
+}
+
+// DelphiHumanRushAction selects the alternating rush descriptor used by
+// THumActor.SetMotion when m_nCurrentAction is SM_RUSH.
+func DelphiHumanRushAction(right bool) DelphiActionFrames {
+	if right {
+		return DelphiHumanActionRushRight
+	}
+	return DelphiHumanActionRushLeft
 }
 
 // DelphiHumanActionFrameForState resolves the selected server action into the
