@@ -330,3 +330,31 @@ func TestDelphiHumanRushActionAlternatesPerActorState(t *testing.T) {
 		t.Fatalf("right rush frame = %d, ok=%v; want 133", rightFrame, ok)
 	}
 }
+
+func TestDelphiHumanActionIsIdleUsesActionFrameCompletion(t *testing.T) {
+	tests := []struct {
+		name string
+		ident uint16
+		frame int
+		wantIdle bool
+		wantSupported bool
+	}{
+		{name:"standing loop", ident:10, frame:0, wantIdle:true, wantSupported:true},
+		{name:"initial alive resolves to standing", ident:0, frame:0, wantIdle:true, wantSupported:true},
+		{name:"walk active", ident:11, frame:4, wantIdle:false, wantSupported:true},
+		{name:"walk final frame", ident:11, frame:5, wantIdle:true, wantSupported:true},
+		{name:"run active", ident:13, frame:4, wantIdle:false, wantSupported:true},
+		{name:"run final frame", ident:13, frame:5, wantIdle:true, wantSupported:true},
+		{name:"rush active", ident:6, frame:1, wantIdle:false, wantSupported:true},
+		{name:"rush final frame", ident:6, frame:2, wantIdle:true, wantSupported:true},
+		{name:"unsupported action", ident:999, frame:99, wantIdle:false, wantSupported:false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			idle, supported := DelphiHumanActionIsIdle(tt.ident, false, tt.frame)
+			if idle != tt.wantIdle || supported != tt.wantSupported {
+				t.Fatalf("DelphiHumanActionIsIdle(%d,%d) = (%v,%v), want (%v,%v)", tt.ident, tt.frame, idle, supported, tt.wantIdle, tt.wantSupported)
+			}
+		})
+	}
+}
