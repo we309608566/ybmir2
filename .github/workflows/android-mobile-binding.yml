@@ -129,7 +129,7 @@ jobs:
           echo "Exported declarations visible to go doc:"
           GOOS=android CGO_ENABLED=1 go doc github.com/hajimehoshi/ebiten/v2/mobile/ebitenmobileview
           echo "Starting gomobile bind with 60-minute hard limit; GOFLAGS=$GOFLAGS GOMAXPROCS=$GOMAXPROCS"
-          timeout --signal=TERM --kill-after=2m 60m ebitenmobile bind -x -v -target android -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
+          timeout --signal=TERM --kill-after=2m 60m ebitenmobile bind -x -v -target android/arm,android/arm64 -javapkg com.ybmir2 -o build/ybmir2.aar ./cmd/mobile
           test -s build/ybmir2.aar
 
       - name: Upload Android binding
@@ -159,7 +159,7 @@ jobs:
           grep -F 'EbitenView(android.content.Context)' build/ebiten-view-api.txt
           grep -F 'suspendGame()' build/ebiten-view-api.txt
           grep -F 'resumeGame()' build/ebiten-view-api.txt
-          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+          for abi in armeabi-v7a arm64-v8a; do
             grep -F "jni/$abi/libgojni.so" build/aar-contents.txt
           done
 
