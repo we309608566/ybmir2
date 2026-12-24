@@ -15,7 +15,7 @@ func TestIndexedSurfaceDrawAndAntiBlendFrame(t *testing.T) {
 	background := &SceneFrame{Width: 4, Height: 2, Palette: palette, Indices: []byte{2, 2, 2, 2, 2, 2, 2, 2}}
 	if !surface.DrawFrame(background, 0, 0) { t.Fatal("background draw failed") }
 	effect := &SceneFrame{Width: 4, Height: 2, Palette: palette, Indices: []byte{1, 0, 0, 1, 0, 1, 1, 0}}
-	if !surface.DrawAntiBlendFrame(effect, 1, 0) { t.Fatal("effect blend failed") }
+	if !surface.DrawAntiBlendFrame(effect, 0, 0) { t.Fatal("effect blend failed") }
 
 	if want := []byte{1, 2, 2, 1, 2, 1, 1, 2}; !equalBytes(surface.Pixels, want) {
 		t.Fatalf("unexpected indexed composition: %v, want %v", surface.Pixels, want)
