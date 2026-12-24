@@ -29,3 +29,23 @@ func (c *Client) SendMove(ident uint16, x, y int, dir uint16) error {
 	msg := wire.MakeDefaultMsg(ident, int32(packedXY), 0, dir, 0)
 	return c.SendEncoded(msg, "")
 }
+
+
+// NextPosition applies the source-verified Delphi tile displacement for a
+// direction. steps=1 is GetNextPosXY (walk), steps=2 is GetNextRunXY (run),
+// and steps=3 is GetNextHorseRunXY (horse run), from ClFunc.pas.
+func NextPosition(x, y int, dir uint16, steps int) (int, int, error) {
+	if dir > 7 {
+		return 0, 0, fmt.Errorf("clientnet: invalid movement direction %d", dir)
+	}
+	if steps < 1 || steps > 3 {
+		return 0, 0, fmt.Errorf("clientnet: unsupported movement step %d", steps)
+	}
+	dx := [8]int{0, 1, 1, 1, 0, -1, -1, -1}
+	dy := [8]int{-1, -1, 0, 1, 1, 1, 0, -1}
+	nx, ny := x+dx[dir]*steps, y+dy[dir]*steps
+	if nx < 0 || nx > 0xffff || ny < 0 || ny > 0xffff {
+		return 0, 0, fmt.Errorf("clientnet: next tile outside Delphi word range: (%d,%d)", nx, ny)
+	}
+	return nx, ny, nil
+}
