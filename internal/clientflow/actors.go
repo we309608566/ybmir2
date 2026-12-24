@@ -25,7 +25,7 @@ func applyDelphiActorAppearance(actor *ActorEntry) {
 	} else {
 		actor.Sex = 0
 	}
-	actor.Appearance = uint16(featureEx >> 16)
+	actor.Appearance = uint16(feature >> 16)
 	actor.Horse = uint8(featureEx)
 	actor.Effect = uint8(featureEx >> 8)
 }
