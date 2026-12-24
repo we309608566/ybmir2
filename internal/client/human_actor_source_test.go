@@ -374,3 +374,18 @@ func TestDelphiDecodeActorAppearance(t *testing.T) {
 		t.Fatalf("monster appearance = %+v", monster)
 	}
 }
+
+func TestDelphiHumanDefaultStandFrame(t *testing.T) {
+	for direction := 0; direction < 8; direction++ {
+		for frame := 0; frame < DelphiHumanActionStand.Frame; frame++ {
+			got, ok := DelphiHumanDefaultStandFrame(direction, frame)
+			want := DelphiHumanActionStand.Start + direction*(DelphiHumanActionStand.Frame+DelphiHumanActionStand.Skip) + frame
+			if !ok || got != want {
+				t.Fatalf("default stand dir=%d frame=%d = (%d,%v), want (%d,true)", direction, frame, got, ok, want)
+			}
+		}
+	}
+	if _, ok := DelphiHumanDefaultStandFrame(8, 0); ok {
+		t.Fatal("invalid direction must be rejected")
+	}
+}
