@@ -1,0 +1,68 @@
+package client
+
+import "testing"
+
+func TestDelphiHumanActionFrame(t *testing.T) {
+	stand := DelphiActionFrames{Start: 10, Frame: 8, Skip: 2}
+	cases := []struct {
+		name string
+		direction, current int
+		war, dead bool
+		want int
+	}{
+		{"stand-frame", 3, 4, false, false, 44},
+		{"stand-invalid-frame-resets", 3, 8, false, false, 40},
+		{"war-mode", 3, 4, true, false, 36},
+		{"death-last-frame", 3, 4, false, true, 43},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := DelphiHumanActionFrame(stand, tc.direction, tc.current, tc.war, tc.dead)
+			if !ok || got != tc.want {
+				t.Fatalf("DelphiHumanActionFrame() = (%d,%v), want (%d,true)", got, ok, tc.want)
+			}
+		})
+	}
+	if _, ok := DelphiHumanActionFrame(stand, 8, 0, false, false); ok {
+		t.Fatal("direction 8 must be rejected")
+	}
+}
+
+func TestDelphiBodyAssetFrame(t *testing.T) {
+	base := DelphiBodyAssetFrame(4, 0, 23)
+	if base.DynamicLibrary || base.FrameIndex != 2423 {
+		t.Fatalf("base body frame = %+v", base)
+	}
+	dynamic := DelphiBodyAssetFrame(102, 0, 23)
+	if !dynamic.DynamicLibrary || dynamic.LibraryIndex != 51 || dynamic.FrameIndex != 23 {
+		t.Fatalf("dynamic body frame = %+v", dynamic)
+	}
+}
+
+func TestDelphiWeaponAssetFrame(t *testing.T) {
+	base := DelphiWeaponAssetFrame(8, 0, 17)
+	if base.DynamicLibrary || base.FrameIndex != 4817 {
+		t.Fatalf("base weapon frame = %+v", base)
+	}
+	dynamic := DelphiWeaponAssetFrame(202, 0, 17)
+	if !dynamic.DynamicLibrary || dynamic.LibraryIndex != 101 || dynamic.FrameIndex != 17 {
+		t.Fatalf("dynamic weapon frame = %+v", dynamic)
+	}
+}
+
+func TestDelphiHairAssetFrame(t *testing.T) {
+	// 3600 images = three hair sets per sex; hair feature 2 maps to
+	// the second two-sex set, so sex 1 starts at 600*(4+1).
+	got, ok := DelphiHairAssetFrame(2, 1, 19, 3600)
+	if !ok || got.DynamicLibrary || got.FrameIndex != 3019 {
+		t.Fatalf("hair frame = (%+v,%v)", got, ok)
+	}
+	if _, ok := DelphiHairAssetFrame(1, 0, 0, 3600); ok {
+		t.Fatal("hair feature 1 must resolve to no hair")
+	}
+	// Out-of-range hair features clamp to the final available set.
+	clamped, ok := DelphiHairAssetFrame(99, 0, 7, 3600)
+	if !ok || clamped.FrameIndex != 3007 {
+		t.Fatalf("clamped hair frame = (%+v,%v)", clamped, ok)
+	}
+}
