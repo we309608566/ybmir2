@@ -169,7 +169,7 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	actor, existed := r.actors[msg.Recog]
 	targetX, targetY := int(msg.Param), int(msg.Tag)
 	actor.PreviousX, actor.PreviousY = actor.X, actor.Y
-	actor.HasMovementOrigin = existed && actor.X != targetX || existed && actor.Y != targetY
+	actor.HasMovementOrigin = existed && (actor.X != targetX || actor.Y != targetY)
 	if !existed {
 		actor.PreviousX, actor.PreviousY = targetX, targetY
 		actor.HasMovementOrigin = false
