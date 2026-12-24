@@ -243,7 +243,6 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 		}
 		var options ebiten.DrawImageOptions
 		options.GeoM.Translate(float64(px),float64(py))
-		if cell.blend { options.Blend = &delphiFrontAntiBlend }
 		dst.DrawImage(texture,&options)
 		if r.indexedScene != nil {
 			indexedFrame := prepared.indexedFrames[key]
