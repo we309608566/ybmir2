@@ -752,8 +752,11 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 
 	// Delphi's ServerAcceptNextAction has a ten-second missing-response watchdog.
 	controller.movementPendingSince = time.Now().Add(-11 * time.Second)
+	if err := controller.Move(2, false); !errors.Is(err, ErrMovementPending) {
+		t.Fatalf("first move check after ten-second watchdog = %v, want one final blocked tick", err)
+	}
 	if err := controller.Move(2, false); err != nil {
-		t.Fatalf("move after ten-second action watchdog: %v", err)
+		t.Fatalf("move on tick after watchdog release: %v", err)
 	}
 	if len(transport.moves) != 4 {
 		t.Fatalf("queued moves after watchdog expiry = %d, want 4", len(transport.moves))
