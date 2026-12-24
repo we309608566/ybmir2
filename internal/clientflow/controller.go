@@ -641,8 +641,8 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.playerEntry.Dress = uint8(uint32(feature) >> 24)
 		c.playerEntry.Status = int32(msg.Series)
 
-	case wire.SMTurn, wire.SMMoveFail, wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep,
-		wire.SMRush, wire.SMRushKung, wire.SMHit, wire.SMHeavyHit, wire.SMBigHit,
+	case wire.SMTurn, wire.SMMoveFail, wire.SMWalk, wire.SMSitdown, wire.SMRun, wire.SMHorseRun, wire.SMBackStep,
+		wire.SMThrow, wire.SMRush, wire.SMRushKung, wire.SMHit, wire.SMHeavyHit, wire.SMBigHit,
 		wire.SMSpell, wire.SMPowerHit, wire.SMLongHit, wire.SMWideHit, wire.SMFireHit,
 		wire.SMCrsHit, wire.SMTwinHit, wire.SMStruck, wire.SMDeath, wire.SMNowDeath,
 		wire.SMSkeleton, wire.SMAlive, wire.SMDigUp:
