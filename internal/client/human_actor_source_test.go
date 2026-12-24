@@ -175,11 +175,14 @@ func TestDelphiHumanActionForMessage(t *testing.T) {
 		ident uint16
 		start, frames, skip, interval int
 	}{
-		{10, 0, 4, 4, 200},
-		{11, 64, 6, 2, 90},
-		{14, 200, 6, 2, 85},
-		{31, 472, 3, 5, 70},
-		{32, 536, 4, 4, 120},
+		{10, 0, 4, 4, 200}, {11, 64, 6, 2, 90}, {9, 64, 6, 2, 90},
+		{13, 128, 6, 2, 120}, {5010, 128, 6, 2, 120}, {7, 128, 6, 2, 120},
+		{5, 200, 6, 2, 85}, {8, 200, 6, 2, 85}, {14, 200, 6, 2, 85},
+		{18, 200, 6, 2, 85}, {19, 200, 6, 2, 85}, {24, 200, 6, 2, 85},
+		{25, 200, 6, 2, 85}, {26, 200, 6, 2, 85},
+		{15, 264, 6, 2, 90}, {16, 328, 8, 0, 70}, {17, 392, 6, 2, 60},
+		{12, 456, 2, 0, 300}, {31, 472, 3, 5, 70},
+		{32, 536, 4, 4, 120}, {34, 536, 4, 4, 120},
 	}
 	for _, tc := range cases {
 		action, interval, ok := DelphiHumanActionForMessage(tc.ident)
@@ -187,7 +190,7 @@ func TestDelphiHumanActionForMessage(t *testing.T) {
 			t.Errorf("action ident=%d = (%+v,%d,%v), want start=%d frames=%d skip=%d interval=%d", tc.ident, action, interval, ok, tc.start, tc.frames, tc.skip, tc.interval)
 		}
 	}
-	for _, ident := range []uint16{13, 15, 16, 17, 5010, 999} {
+	for _, ident := range []uint16{6, 20, 27, 33, 5011, 999} {
 		if _, _, ok := DelphiHumanActionForMessage(ident); ok {
 			t.Errorf("unsupported action %d must not be guessed", ident)
 		}
@@ -212,7 +215,9 @@ func TestDelphiHumanActionFrameForState(t *testing.T) {
 			t.Errorf("state ident=%d dir=%d frame=%d = (%d,%v), want (%d,true)", tc.ident, tc.direction, tc.current, got, ok, tc.want)
 		}
 	}
-	if DelphiHumanActionLoops(10) != true || DelphiHumanActionLoops(11) != true || DelphiHumanActionLoops(14) || DelphiHumanActionLoops(31) {
+	if DelphiHumanActionLoops(10) != true || DelphiHumanActionLoops(11) != true ||
+		DelphiHumanActionLoops(13) != true || DelphiHumanActionLoops(5010) != true ||
+		DelphiHumanActionLoops(14) || DelphiHumanActionLoops(31) {
 		t.Fatal("loop policy must repeat standing/walk and hold one-shot actions")
 	}
 }
