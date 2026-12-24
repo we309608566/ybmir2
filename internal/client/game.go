@@ -1195,6 +1195,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			}
 			var actorDrawError error
 			actorDraws := g.worldActorDraws[:0]
+			if cap(actorDraws) < len(remoteActors)+len(remoteNPCs)+1 {
+				actorDraws = make([]WorldActorDraw, 0, len(remoteActors)+len(remoteNPCs)+1)
+			}
 			actorOrigin := func() (int, int) {
 				return DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
 			}
