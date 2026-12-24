@@ -189,8 +189,8 @@ type WorldActorInventory struct {
 	DataDir string `json:"dataDir,omitempty"`
 	GraphicsHumanDir string `json:"graphicsHumanDir,omitempty"`
 	GraphicsWeaponDir string `json:"graphicsWeaponDir,omitempty"`
-	DynamicHumanLibraries []string `json:"dynamicHumanLibraries"`
-	DynamicWeaponLibraries []string `json:"dynamicWeaponLibraries"`
+	DynamicHumanLibraries []LibraryStatus `json:"dynamicHumanLibraries"`
+	DynamicWeaponLibraries []LibraryStatus `json:"dynamicWeaponLibraries"`
 	MapDir string `json:"mapDir,omitempty"`
 	MapFiles []string `json:"mapFiles"`
 	Objects []LibraryStatus `json:"objects"`
@@ -198,7 +198,7 @@ type WorldActorInventory struct {
 }
 
 func InspectWorldActor(root string) WorldActorInventory {
-	out := WorldActorInventory{Root: root, Libraries: make([]LibraryStatus, 0, 7), MapFiles: make([]string, 0), Objects: make([]LibraryStatus, 0), DynamicHumanLibraries: make([]string, 0), DynamicWeaponLibraries: make([]string, 0)}
+	out := WorldActorInventory{Root: root, Libraries: make([]LibraryStatus, 0, 7), MapFiles: make([]string, 0), Objects: make([]LibraryStatus, 0), DynamicHumanLibraries: make([]LibraryStatus, 0), DynamicWeaponLibraries: make([]LibraryStatus, 0)}
 	dataDir := findDataDir(root)
 	if dataDir == "" {
 		for _, name := range []string{"Tiles", "SmTiles", "Hum", "Hair", "Weapon", "Magic"} {
@@ -217,11 +217,11 @@ func InspectWorldActor(root string) WorldActorInventory {
 	if err == nil {
 		if dir, dirErr := findHumanDirectory(graphicsDir, "Human"); dirErr == nil {
 			out.GraphicsHumanDir = dir
-			out.DynamicHumanLibraries = listWILBases(dir, "")
+			out.DynamicHumanLibraries = inspectWILLibraries(dir, listWILBases(dir, ""))
 		}
 		if dir, dirErr := findHumanDirectory(graphicsDir, "Weapon"); dirErr == nil {
 			out.GraphicsWeaponDir = dir
-			out.DynamicWeaponLibraries = listWILBases(dir, "")
+			out.DynamicWeaponLibraries = inspectWILLibraries(dir, listWILBases(dir, ""))
 		}
 	}
 	if mapDir, mapErr := findWorldCategory(root, "map"); mapErr == nil {
@@ -268,5 +268,11 @@ func listFilesWithExtension(dir, extension string) []string {
 		if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() { continue }
 		out = append(out, entry.Name())
 	}
+	return out
+}
+
+func inspectWILLibraries(dir string, bases []string) []LibraryStatus {
+	out := make([]LibraryStatus, 0, len(bases))
+	for _, base := range bases { out = append(out, inspectLibrary(dir, base)) }
 	return out
 }
