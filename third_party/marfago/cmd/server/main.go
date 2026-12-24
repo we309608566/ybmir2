@@ -1140,6 +1140,10 @@ func handleAuthenticatedMessage(server *netserver.TCPServer, session *netserver.
 		if err != nil {
 			log.Logf(log.LevelError, "Server", "[CMSelChr] character %q not found, account %d: %v",
 				charName, session.AccountID, err)
+			// Delphi character-selection failure is reported with SM_STARTFAIL.
+			// Returning silently leaves the client stuck in StateAwaitingRunGate.
+			failResp := protocol.MakeDefaultMsg(protocol.SMStartFail, 0, 0, 0, 0)
+			server.Send(session.ID, failResp, "")
 			return
 		}
 		log.Logf(log.LevelInfo, "Server", "[CMSelChr] character %q validated", charName)
