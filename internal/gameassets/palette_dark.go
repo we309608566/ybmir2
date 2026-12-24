@@ -15,7 +15,10 @@ var darkPaletteCache sync.Map // map[[256]color.RGBA]*darkPaletteLookup
 // The input level is the Delphi table row (1..30); palette matching uses
 // Manhattan RGB distance and keeps the first palette entry on ties.
 func DarkenFrame(frame *SceneFrame, level int) (*image.RGBA, bool) {
+	maxInt := int(^uint(0) >> 1)
 	if frame == nil || frame.Image == nil || level < 1 || level > 30 ||
+		frame.Width <= 0 || frame.Height <= 0 ||
+		frame.Width > maxInt/frame.Height ||
 		len(frame.Indices) != frame.Width*frame.Height {
 		return nil, false
 	}
