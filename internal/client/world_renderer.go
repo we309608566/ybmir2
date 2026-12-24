@@ -197,7 +197,8 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 // DrawFrontLayers follows the two Delphi front-object passes: 48x32 objects
 // first, then larger objects in map-row order with the actor callback inserted
 // on its row. Animation follows PlayScn's 50ms m_nAniCount formula;
-// DrawBlend blendmode=1 is implemented; GetObjsEx hotspot placement and 8-bit palette quantization remain pending.
+// DrawBlend blendmode=1 uses the indexed scene mirror when all visible layers share
+// one palette; unmatched palettes fall back to the continuous RGB blend equation.
 func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow, animationCount int, drawActor func(), drawActorIndexed func() bool) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
 	if !sameWorldMapViewport(prepared.View,view) { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
