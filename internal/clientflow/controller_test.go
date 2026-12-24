@@ -25,6 +25,7 @@ type fakeTransport struct {
 	calls  []string
 	moves  []movementCall
 	hits   []movementCall
+	skillSpells []movementCall
 }
 
 func newFakeTransport() *fakeTransport {
@@ -44,6 +45,10 @@ func (f *fakeTransport) SendMove(ident uint16, x, y int, direction uint16) error
 }
 func (f *fakeTransport) SendHit(ident uint16, x, y int, direction uint16) error {
 	f.hits = append(f.hits, movementCall{ident: ident, x: x, y: y, direction: direction})
+	return nil
+}
+func (f *fakeTransport) SendSkillSpell(skillID uint16, direction uint16) error {
+	f.skillSpells = append(f.skillSpells, movementCall{ident: skillID, direction: direction})
 	return nil
 }
 func (f *fakeTransport) SendRunLogin(a, n string, cert int32, version, code int) error {
@@ -283,6 +288,22 @@ func TestControllerAttackSendsSourceVerifiedCurrentTileAndDirection(t *testing.T
 	if err := controller.HandleEvent(clientnet.Event{Control: "+GOOD/123"}); err != nil { t.Fatal(err) }
 	if err := controller.Attack(wire.CMHit); err != nil { t.Fatalf("attack after server acknowledgement: %v", err) }
 	if len(transport.hits) != 2 { t.Fatalf("hit calls after acknowledgement = %d, want 2", len(transport.hits)) }
+}
+
+func TestToggleThrustingSkillUsesDelphiSkillIDAndServerAcknowledgement(t *testing.T) {
+	controller, transport := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMNewMap, 0, 321, 654, 2), Body: "M2"}); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMLogon, 77, 321, 654, 5), Body: string(make([]byte, 16))}); err != nil { t.Fatal(err) }
+	if err := controller.ToggleThrustingSkill(); err != nil { t.Fatal(err) }
+	if len(transport.skillSpells) != 1 || transport.skillSpells[0] != (movementCall{ident: 12, direction: 5}) { t.Fatalf("skill spell calls = %+v", transport.skillSpells) }
+	if controller.PlayerEntry().ThrustingEnabled { t.Fatal("toggle must wait for server acknowledgement") }
+	if err := controller.HandleEvent(clientnet.Event{Control: "+LNG"}); err != nil { t.Fatal(err) }
+	if !controller.PlayerEntry().ThrustingEnabled { t.Fatal("+LNG did not enable thrusting") }
+	if err := controller.ToggleThrustingSkill(); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Control: "+ULNG"}); err != nil { t.Fatal(err) }
+	if controller.PlayerEntry().ThrustingEnabled { t.Fatal("+ULNG did not disable thrusting") }
 }
 
 func controllerAtCharacterSelection(t *testing.T, body string) (*Controller, *fakeTransport) {
