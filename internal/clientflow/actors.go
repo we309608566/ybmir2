@@ -160,7 +160,10 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	createsOrUpdates := false
 	switch msg.Ident {
 	case wire.SMTurn, wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep,
-		wire.SMRush, wire.SMRushKung, wire.SMDeath, wire.SMSkeleton, wire.SMDigUp, wire.SMAlive:
+		wire.SMRush, wire.SMRushKung, wire.SMThrow, wire.SMFireHit, wire.SMHit,
+		wire.SMHeavyHit, wire.SMBigHit, wire.SMSpell, wire.SMSitdown, wire.SMPowerHit, wire.SMLongHit,
+		wire.SMWideHit, wire.SMCrsHit, wire.SMTwinHit, wire.SMStruck,
+		wire.SMDeath, wire.SMSkeleton, wire.SMDigUp, wire.SMAlive:
 		createsOrUpdates = true
 	default:
 		return

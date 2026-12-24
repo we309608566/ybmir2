@@ -347,3 +347,35 @@ func TestActorRegistryAppendEntriesReusesCallerCapacity(t *testing.T) {
 		t.Fatalf("appended actor entries = %+v, want stable insertion order [3,1]", got)
 	}
 }
+
+func TestActorRegistryTracksHitAndStruckActions(t *testing.T) {
+	var registry ActorRegistry
+	registry.Apply(actorEvent(wire.SMTurn, 91, 12, 13, 0))
+	registry.Apply(actorEvent(wire.SMHit, 91, 12, 13, 0))
+	got := registry.Entries()[0]
+	if got.ActionIdent != wire.SMHit || got.ActionRevision != 2 {
+		t.Fatalf("hit action state = %+v, want SM_HIT revision 2", got)
+	}
+	registry.Apply(actorEvent(wire.SMStruck, 91, 12, 13, 0))
+	got = registry.Entries()[0]
+	if got.ActionIdent != wire.SMStruck || got.ActionRevision != 3 {
+		t.Fatalf("struck action state = %+v, want SM_STRUCK revision 3", got)
+	}
+}
+
+func TestActorRegistryTracksSourceMappedCombatActions(t *testing.T) {
+	var registry ActorRegistry
+	registry.Apply(actorEvent(wire.SMTurn, 92, 12, 13, 0))
+	actions := []uint16{
+		wire.SMThrow, wire.SMFireHit, wire.SMHit, wire.SMHeavyHit, wire.SMBigHit,
+		wire.SMSpell, wire.SMSitdown, wire.SMPowerHit, wire.SMLongHit,
+		wire.SMWideHit, wire.SMCrsHit, wire.SMTwinHit, wire.SMStruck,
+	}
+	for i, action := range actions {
+		registry.Apply(actorEvent(action, 92, 12, 13, 0))
+		got := registry.Entries()[0]
+		if got.ActionIdent != action || got.ActionRevision != uint64(i+2) {
+			t.Fatalf("action %d state = %+v, want ident %d revision %d", i, got, action, i+2)
+		}
+	}
+}

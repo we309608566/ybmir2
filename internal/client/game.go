@@ -16,6 +16,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	wire "github.com/guozi9999/marfago/clientprotocol"
 	"github.com/we309608566/ybmir2/internal/clientflow"
 	"github.com/we309608566/ybmir2/internal/clientnet"
 	"github.com/we309608566/ybmir2/internal/gameassets"
@@ -47,6 +48,23 @@ type characterVisualState struct {
 	lastFrame time.Time
 	lastEffect time.Time
 	lastDark time.Time
+}
+
+type remoteNpcActorVisual struct {
+	entry clientflow.ActorEntry
+	prepared *PreparedHumanActor
+	desiredKey string
+	loadedKey string
+	loadingKey string
+	failedKey string
+	actionRevision uint64
+	actionFrame int
+	actionComplete bool
+	actionElapsedSeconds float64
+	actionLastUpdate time.Time
+	defaultFrame int
+	elapsedSeconds float64
+	lastUpdate time.Time
 }
 
 type remoteHumanActorVisual struct {
@@ -110,6 +128,15 @@ type Game struct {
 	preparedHumanPlayerX int
 	preparedHumanPlayerY int
 	preparedHumanDirection uint8
+	npcActorAssets *gameassets.NpcActorAssets
+	npcActorResourceRoot string
+	npcActorLoadingKey string
+	npcActorInitAttemptedRoot string
+	npcActorError string
+	remoteNpcActors map[int32]*remoteNpcActorVisual
+	remoteNpcPresent map[int32]struct{}
+	remoteNpcPrepareJobs []remoteNpcPrepareJob
+	remoteNpcActorSnapshot []remoteNpcActorVisual
 	remoteHumanActors map[int32]*remoteHumanActorVisual
 	remoteHumanActorEntries []clientflow.ActorEntry
 	remoteHumanPresent map[int32]struct{}
@@ -259,12 +286,28 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.remoteHumanPrepareJobs = nil
 		g.remoteHumanActorSnapshot = nil
 	}
+	var oldNpcAssets *gameassets.NpcActorAssets
+	if g.npcActorResourceRoot != root {
+		g.npcActorResourceRoot = root
+		g.npcActorLoadingKey = ""
+		g.npcActorInitAttemptedRoot = ""
+		oldNpcAssets = g.npcActorAssets
+		g.npcActorAssets = nil
+		g.npcActorError = ""
+		g.remoteNpcActors = nil
+		g.remoteNpcPresent = nil
+		g.remoteNpcPrepareJobs = nil
+		g.remoteNpcActorSnapshot = nil
+	}
 	g.mu.Unlock()
 	if oldWorld != nil {
 		oldWorld.Close()
 	}
 	if oldHumanAssets != nil {
 		oldHumanAssets.Close()
+	}
+	if oldNpcAssets != nil {
+		oldNpcAssets.Close()
 	}
 }
 
@@ -349,6 +392,7 @@ func (g *Game) Update() error {
 		g.updateWorldMap(controller)
 		g.updateHumanActor(controller)
 		g.updateRemoteHumanActors(controller)
+		g.updateRemoteNpcActors(controller)
 		g.updateMovementAnimationGate(controller)
 		g.updateGameJoystick(controller)
 	} else {
@@ -643,14 +687,13 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 		}
 		state.entry = entry
 		actionIdent := entry.ActionIdent
-		if actionIdent == 0 {
-			actionIdent = 10
+		if actionIdent == 0 || actionIdent == wire.SMAlive {
+			actionIdent = wire.SMTurn
 		}
 		action, intervalMS, supported := DelphiHumanActionForActorState(actionIdent, entry.RushRight)
 		if !supported {
-			actionIdent = 10
-			action = DelphiHumanActionStand
-			intervalMS = 200
+			state.desiredKey = ""
+			continue
 		}
 		if state.actionRevision != entry.ActionRevision || state.actionIdent != actionIdent {
 			state.actionRevision = entry.ActionRevision
@@ -742,6 +785,197 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 						state.prepared = prepared
 						state.loadedKey = job.key
 						state.failedKey = ""
+					}
+				}
+			}
+			g.mu.Unlock()
+		}()
+	}
+}
+
+
+type remoteNpcPrepareJob struct {
+	recogID int32
+	state *remoteNpcActorVisual
+	key string
+	assets *gameassets.NpcActorAssets
+	frame int
+}
+
+func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
+	if controller == nil {
+		return
+	}
+	playerID := controller.PlayerEntry().RecogID
+	now := time.Now()
+	g.mu.Lock()
+	entries := controller.ActorEntriesInto(g.remoteHumanActorEntries[:0])
+	g.remoteHumanActorEntries = entries
+	hasSupportedNPC := false
+	for _, entry := range entries {
+		if entry.RecogID != 0 && entry.RecogID != playerID &&
+			(entry.ActionIdent == 0 || entry.ActionIdent == wire.SMTurn || entry.ActionIdent == wire.SMAlive) {
+			if _, ok := DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0); ok {
+				hasSupportedNPC = true
+				break
+			}
+		}
+	}
+	if !hasSupportedNPC {
+		clear(g.remoteNpcActors)
+		g.npcActorError = ""
+		g.mu.Unlock()
+		return
+	}
+	root := g.npcActorResourceRoot
+	if root == "" {
+		g.mu.Unlock()
+		return
+	}
+	if g.npcActorAssets == nil {
+		if g.npcActorLoadingKey != "" || (g.npcActorInitAttemptedRoot == root && g.npcActorError != "") {
+			g.mu.Unlock()
+			return
+		}
+		g.npcActorLoadingKey = root
+		g.mu.Unlock()
+		go func() {
+			assets, err := gameassets.NewNpcActorAssets(root)
+			if err == nil {
+				err = assets.Load()
+			}
+			if err != nil && assets != nil {
+				assets.Close()
+			}
+			g.mu.Lock()
+			if g.npcActorResourceRoot == root && g.npcActorLoadingKey == root {
+				g.npcActorLoadingKey = ""
+				g.npcActorInitAttemptedRoot = root
+				if err != nil {
+					g.npcActorError = err.Error()
+				} else {
+					g.npcActorAssets = assets
+					g.npcActorError = ""
+				}
+				g.mu.Unlock()
+				return
+			}
+			g.mu.Unlock()
+			if assets != nil {
+				assets.Close()
+			}
+		}()
+		return
+	}
+	if g.remoteNpcActors == nil {
+		g.remoteNpcActors = make(map[int32]*remoteNpcActorVisual)
+	}
+	if g.remoteNpcPresent == nil {
+		g.remoteNpcPresent = make(map[int32]struct{}, len(entries))
+	}
+	present := g.remoteNpcPresent
+	clear(present)
+	g.remoteNpcPrepareJobs = g.remoteNpcPrepareJobs[:0]
+	for _, entry := range entries {
+		if entry.RecogID == 0 || entry.RecogID == playerID {
+			continue
+		}
+		if entry.ActionIdent != 0 && entry.ActionIdent != wire.SMTurn && entry.ActionIdent != wire.SMAlive {
+			continue
+		}
+		frame, supported := DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0)
+		if !supported {
+			continue
+		}
+		present[entry.RecogID] = struct{}{}
+		state := g.remoteNpcActors[entry.RecogID]
+		if state == nil {
+			state = &remoteNpcActorVisual{}
+			g.remoteNpcActors[entry.RecogID] = state
+		}
+		state.entry = entry
+		if state.actionRevision != entry.ActionRevision {
+			state.actionRevision = entry.ActionRevision
+			state.actionFrame = 0
+			state.actionComplete = false
+			state.actionElapsedSeconds = 0
+			state.actionLastUpdate = now
+			state.defaultFrame = 0
+			state.elapsedSeconds = 0
+			state.lastUpdate = time.Time{}
+		} else if state.actionLastUpdate.IsZero() {
+			state.actionLastUpdate = now
+		} else {
+			state.actionElapsedSeconds += now.Sub(state.actionLastUpdate).Seconds()
+			state.actionLastUpdate = now
+			steps := int(state.actionElapsedSeconds / 0.2)
+			if steps > 0 {
+				if !state.actionComplete {
+					nextFrame := state.actionFrame + steps
+					if nextFrame > 3 {
+						state.actionFrame = 3
+						state.actionComplete = true
+					} else {
+						state.actionFrame = nextFrame
+					}
+				}
+				state.actionElapsedSeconds -= float64(steps) * 0.2
+			}
+		}
+		frameIndex := state.actionFrame
+		if state.actionComplete {
+			if state.lastUpdate.IsZero() {
+				state.lastUpdate = now
+			} else {
+				state.elapsedSeconds += now.Sub(state.lastUpdate).Seconds()
+				state.lastUpdate = now
+				steps := int(state.elapsedSeconds / 0.5)
+				if steps > 0 {
+					state.defaultFrame = (state.defaultFrame + steps) % 4
+					state.elapsedSeconds -= float64(steps) * 0.5
+				}
+			}
+			frameIndex = state.defaultFrame
+		}
+		frame, supported = DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), frameIndex)
+		if !supported {
+			continue
+		}
+		key := fmt.Sprintf("%d/%d/%d/%d", entry.RecogID, entry.Appearance, entry.ActionRevision, frame)
+		state.desiredKey = key
+		if state.loadedKey == key || state.failedKey == key || state.loadingKey == key {
+			continue
+		}
+		state.loadingKey = key
+		g.remoteNpcPrepareJobs = append(g.remoteNpcPrepareJobs, remoteNpcPrepareJob{
+			recogID: entry.RecogID, state: state, key: key, assets: g.npcActorAssets, frame: frame,
+		})
+	}
+	for recogID := range g.remoteNpcActors {
+		if _, ok := present[recogID]; !ok {
+			delete(g.remoteNpcActors, recogID)
+		}
+	}
+	jobs := g.remoteNpcPrepareJobs
+	g.mu.Unlock()
+
+	for _, job := range jobs {
+		job := job
+		go func() {
+			prepared, err := PrepareNpcActorFromAssets(job.assets, job.frame)
+			g.mu.Lock()
+			state := g.remoteNpcActors[job.recogID]
+			if state == job.state && state.loadingKey == job.key {
+				state.loadingKey = ""
+				if state.desiredKey == job.key {
+					if err != nil {
+						state.failedKey = job.key
+						g.npcActorError = err.Error()
+					} else {
+						state.prepared = prepared
+						state.loadedKey = job.key
+						state.failedKey = ""
+						g.npcActorError = ""
 					}
 				}
 			}
@@ -959,6 +1193,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		if prepared!=nil {
 			g.mu.RLock()
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
+			npcErr := g.npcActorError
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
 			animationCount := g.worldAnimationCount
@@ -969,6 +1204,13 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				}
 			}
 			remoteActors := g.remoteHumanActorSnapshot
+			g.remoteNpcActorSnapshot = g.remoteNpcActorSnapshot[:0]
+			for _, remote := range g.remoteNpcActors {
+				if remote != nil && remote.prepared != nil && remote.loadedKey == remote.desiredKey {
+					g.remoteNpcActorSnapshot = append(g.remoteNpcActorSnapshot, *remote)
+				}
+			}
+			remoteNPCs := g.remoteNpcActorSnapshot
 			g.mu.RUnlock()
 			actorTileX, actorTileY := actorPlayerX, actorPlayerY
 			shiftX, shiftY := 0, 0
@@ -1003,6 +1245,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			}
 			var actorDrawError error
 			actorDraws := g.worldActorDraws[:0]
+			if cap(actorDraws) < len(remoteActors)+len(remoteNPCs)+1 {
+				actorDraws = make([]WorldActorDraw, 0, len(remoteActors)+len(remoteNPCs)+1)
+			}
 			actorOrigin := func() (int, int) {
 				return DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
 			}
@@ -1062,6 +1307,27 @@ func (g *Game) Draw(screen *ebiten.Image) {
 					Draw: drawRemote, DrawIndexed: drawRemoteIndexed,
 				})
 			}
+			for _, remoteNPC := range remoteNPCs {
+				entry := remoteNPC.entry
+				preparedNPC := remoteNPC.prepared
+				npcX, npcY := DelphiHumanActorScreenOrigin(entry.X, entry.Y, view)
+				drawNPC := func() {
+					if err := actorRenderer.DrawHumanActor(screen, preparedNPC, npcX, npcY, 0, 0); err != nil {
+						actorDrawError = err
+					}
+				}
+				drawNPCIndexed := func() bool {
+					surface := g.worldMapRenderer.IndexedSurface()
+					if surface == nil {
+						return true
+					}
+					return actorRenderer.DrawHumanActorIndexed(surface, preparedNPC, npcX, npcY, 0, 0)
+				}
+				actorDraws = append(actorDraws, WorldActorDraw{
+					Row: entry.Y, Order: entry.Sequence,
+					Draw: drawNPC, DrawIndexed: drawNPCIndexed,
+				})
+			}
 			SortWorldActorDraws(actorDraws)
 			g.worldActorDraws = actorDraws
 			if err := g.worldMapRenderer.DrawFrontLayersWithActors(screen, prepared, view, actorDraws, animationCount); err != nil {
@@ -1072,6 +1338,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+actorDrawError.Error())
 			} else if actorErr != "" {
 				ebitenutil.DebugPrint(screen, "YBMir2 - human actor load failed: "+actorErr)
+			} else if npcErr != "" {
+				ebitenutil.DebugPrint(screen, "YBMir2 - NPC actor load failed: "+npcErr)
 			}
 			return
 		}
