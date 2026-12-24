@@ -481,10 +481,13 @@ func (g *Game) updateWorldMap(controller *clientflow.Controller) {
 			}
 			g.worldLoadingKey = ""
 			g.worldLoadedKey = key
-			g.worldEntry = entry
 			if err != nil {
+				if g.worldMap == nil {
+					g.worldEntry = entry
+				}
 				g.worldMapError = err.Error()
 			} else {
+				g.worldEntry = entry
 				g.worldMap = prepared
 				g.worldMapError = ""
 			}
