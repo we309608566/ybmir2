@@ -34,6 +34,18 @@ func TestAntiBlendIndexedFrameClipsAndPreservesTransparentPixels(t *testing.T) {
 	}
 }
 
+func TestAntiBlendIndexedFrameHandlesExtremeCoordinates(t *testing.T) {
+	source := &SceneFrame{Width: 1, Height: 1, Indices: []byte{1}}
+	destination := make([]byte, 4)
+	minimum := -int(^uint(0)>>1) - 1
+	maximum := int(^uint(0) >> 1)
+	for _, position := range []int{minimum, maximum} {
+		if !AntiBlendIndexedFrame(destination, 2, 2, source, position, 0) {
+			t.Fatalf("rejected fully clipped extreme x=%d", position)
+		}
+	}
+}
+
 func TestAntiBlendIndexedFrameRejectsInvalidBuffers(t *testing.T) {
 	source := &SceneFrame{Width: 1, Height: 1, Indices: []byte{1}}
 	if AntiBlendIndexedFrame(nil, 1, 1, source, 0, 0) {
