@@ -246,3 +246,39 @@ func TestDelphiHumanRushAlternatesDescriptors(t *testing.T) {
 		t.Fatal("SM_RUSH must loop while active")
 	}
 }
+
+func TestDelphiHumanMovementStepAndShift(t *testing.T) {
+	steps := []struct {
+		ident uint16
+		step int
+		reverse bool
+	}{
+		{11, 1, false}, {7, 1, false}, {9, 1, true}, {13, 2, false}, {5010, 3, false},
+	}
+	for _, tc := range steps {
+		step, reverse, ok := DelphiHumanMovementStep(tc.ident)
+		if !ok || step != tc.step || reverse != tc.reverse {
+			t.Errorf("movement ident=%d = (%d,%v,%v), want (%d,%v,true)", tc.ident, step, reverse, ok, tc.step, tc.reverse)
+		}
+	}
+	if _, _, ok := DelphiHumanMovementStep(6); ok {
+		t.Fatal("SM_RUSH requires the source's alternating left/right state and must remain unsupported")
+	}
+
+	start, ok := DelphiHumanMovementShift(20, 30, 2, 1, 0, 6)
+	if !ok || start.TileX != 19 || start.TileY != 30 || start.ShiftX != 0 || start.ShiftY != 0 {
+		t.Fatalf("right-walk initial offset = %+v, ok=%v", start, ok)
+	}
+	middle, ok := DelphiHumanMovementShift(20, 30, 2, 1, 1, 6)
+	if !ok || middle.TileX != 19 || middle.ShiftX != 16 || middle.ShiftY != 0 {
+		t.Fatalf("right-walk second-frame offset = %+v, ok=%v", middle, ok)
+	}
+	end, ok := DelphiHumanMovementShift(20, 30, 2, 1, 5, 6)
+	if !ok || end.TileX != 20 || end.TileY != 30 || end.ShiftX != 0 || end.ShiftY != 0 {
+		t.Fatalf("right-walk terminal offset = %+v, ok=%v", end, ok)
+	}
+	runStart, ok := DelphiHumanMovementShift(20, 30, 2, 2, 0, 6)
+	if !ok || runStart.TileX != 18 {
+		t.Fatalf("run initial tile = %+v, ok=%v", runStart, ok)
+	}
+}
