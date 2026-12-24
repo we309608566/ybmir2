@@ -256,7 +256,6 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.remoteHumanPresent = nil
 		g.remoteHumanPrepareJobs = nil
 		g.remoteHumanActorSnapshot = nil
-		g.worldActorDraws = nil
 	}
 	g.mu.Unlock()
 	if oldWorld != nil {
