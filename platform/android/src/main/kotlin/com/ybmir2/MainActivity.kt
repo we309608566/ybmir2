@@ -45,6 +45,8 @@ class MainActivity : Activity() {
                     action == "edit-password" -> showCredentialDialog("password")
                     action.startsWith("edit-registration:") ->
                         showRegistrationFieldDialog(action.removePrefix("edit-registration:"))
+                    action.startsWith("edit-change-password:") ->
+                        showChangePasswordFieldDialog(action.removePrefix("edit-change-password:"))
                     action == "edit-character-name" -> showCharacterNameDialog()
                     action == "character-slots-full" -> showCharacterSlotsFullDialog()
                     action.startsWith("confirm-character-delete:") ->
@@ -267,6 +269,43 @@ class MainActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val value = input.text?.toString().orEmpty()
                 Mobile.setRegistrationField(field, value)
+                dialog.dismiss()
+            }
+        }
+        dialog.window?.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        )
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun showChangePasswordFieldDialog(field: String) {
+        if (isFinishing) return
+        val spec = when (field) {
+            "account" -> Triple("修改密码 - 账号", 10, false)
+            "current-password" -> Triple("当前密码", 10, true)
+            "new-password" -> Triple("新密码", 10, true)
+            "confirm-password" -> Triple("确认新密码", 10, true)
+            else -> return
+        }
+        val input = EditText(this).apply {
+            inputType = if (spec.third) {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            } else {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+            filters = arrayOf(InputFilter.LengthFilter(spec.second))
+            setSingleLine(true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(spec.first)
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                Mobile.setChangePasswordField(field, input.text?.toString().orEmpty())
                 dialog.dismiss()
             }
         }
