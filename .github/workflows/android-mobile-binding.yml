@@ -191,8 +191,12 @@ jobs:
           if-no-files-found: error
 
       - name: Publish direct APK release
+        id: publish-release
+        continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Prefer a repository PAT when the default Actions integration token
+          # is restricted from creating Releases by repository policy.
+          GH_TOKEN: ${{ secrets.YBMIR2_RELEASE_TOKEN || github.token }}
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           TAG="ybmir2-native-android-${GITHUB_SHA:0:7}"
@@ -205,3 +209,8 @@ jobs:
               --notes "$NOTES" --prerelease
           fi
           gh release view "$TAG" --json assets --jq '.assets[] | select(.name == "app-debug.apk") | .name' | grep -Fx 'app-debug.apk'
+
+      - name: Report APK artifact fallback when Release publication is denied
+        if: steps.publish-release.outcome == 'failure'
+        run: |
+          echo "::warning::APK build and Actions artifact upload succeeded, but direct Release publication was denied. Add repository Actions secret YBMIR2_RELEASE_TOKEN with Contents read/write permission to publish the APK as a direct Release asset."
