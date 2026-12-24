@@ -33,8 +33,10 @@ type HumanActorFrame struct {
 // Common base libraries remain owned by the caller and are never closed here.
 type HumanActorAssets struct {
 	mu sync.Mutex
+	dataDir string
 	dirs map[HumanActorLibraryKind]string
 	files map[string]*wil.File
+	common map[HumanActorLibraryKind]*wil.File
 }
 
 // NewHumanActorAssets resolves the original Graphics/Human and
@@ -58,12 +60,65 @@ func NewHumanActorAssets(resourceRoot string) (*HumanActorAssets, error) {
 		return nil, err
 	}
 	return &HumanActorAssets{
+		dataDir: dataDir,
 		dirs: map[HumanActorLibraryKind]string{
 			HumanActorBodyLibrary: humanDir,
 			HumanActorWeaponLibrary: weaponDir,
 		},
 		files: make(map[string]*wil.File),
+		common: make(map[HumanActorLibraryKind]*wil.File),
 	}, nil
+}
+
+// LoadCommonLibraries opens the three fixed libraries named by Delphi
+// Share.pas: Data/Hum.wil, Data/Hair.wil, and Data/Weapon.wil.
+// Call from a resource-loading goroutine, not from Update or Draw.
+func (a *HumanActorAssets) LoadCommonLibraries() error {
+	if a == nil {
+		return fmt.Errorf("human assets: manager is nil")
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if len(a.common) == 3 {
+		return nil
+	}
+	files := map[HumanActorLibraryKind]string{
+		HumanActorBodyLibrary: "Hum.wil",
+		HumanActorHairLibrary: "Hair.wil",
+		HumanActorWeaponLibrary: "Weapon.wil",
+	}
+	loaded := make(map[HumanActorLibraryKind]*wil.File, len(files))
+	for kind, name := range files {
+		if a.common[kind] != nil {
+			loaded[kind] = a.common[kind]
+			continue
+		}
+		file, err := wil.Load(filepath.Join(a.dataDir, name))
+		if err != nil {
+			for loadedKind, opened := range loaded {
+				if a.common[loadedKind] == nil {
+					opened.Close()
+				}
+			}
+			return fmt.Errorf("human assets: load common %s: %w", name, err)
+		}
+		loaded[kind] = file
+	}
+	for kind, file := range loaded {
+		a.common[kind] = file
+	}
+	return nil
+}
+
+// CommonLibrary returns a manager-owned common WIL. The pointer is valid until
+// Close; callers must not close it independently.
+func (a *HumanActorAssets) CommonLibrary(kind HumanActorLibraryKind) *wil.File {
+	if a == nil {
+		return nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.common[kind]
 }
 
 // Frame returns one decoded frame. dynamic=false uses the caller-owned common
@@ -124,6 +179,10 @@ func (a *HumanActorAssets) Close() {
 	for key, file := range a.files {
 		file.Close()
 		delete(a.files, key)
+	}
+	for kind, file := range a.common {
+		file.Close()
+		delete(a.common, kind)
 	}
 }
 
