@@ -115,6 +115,11 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 			frame, palette, err := world.FrameForFrontImageWithPalette(x,y,index)
 			if err != nil { return nil, fmt.Errorf("world renderer: front cell (%d,%d) frame %d: %w",x,y,index,err) }
 			if frame==nil||frame.RGBA==nil { continue }
+			// Build the expensive Delphi nearest-palette table on this asset-preparation
+			// worker. The first Draw must not stall while constructing 256x256x256 entries.
+			if animationStep == 0 && info.FrontAniFrame&0x80 != 0 && (frame.Width != 48 || frame.Height != 32) {
+				gameassets.WarmAntiBlendPalette(palette)
+			}
 			key:=worldTextureKey{library:library,index:index}
 			if _,exists:=prepared.frames[key];!exists { prepared.frames[key]=frame.RGBA }
 			if len(frame.Indices) == frame.Width*frame.Height {
