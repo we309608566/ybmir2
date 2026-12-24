@@ -813,3 +813,28 @@ func TestControllerMoveHonorsDelphiPlayerStateMovementLock(t *testing.T) {
 		t.Fatalf("movement count after state lock cleared = %d, want 1", len(transport.moves))
 	}
 }
+
+func TestControllerMoveHonorsAnimationIdleGateAndDizzyDelay(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	controller.state = StateInGame
+	controller.playerEntry = PlayerEntry{RecogID: 7, X: 100, Y: 200}
+	controller.SetMovementAnimationState(false, 0)
+	if err := controller.Move(0, false); !errors.Is(err, ErrMovementAnimationBusy) {
+		t.Fatalf("movement error while animation active = %v, want animation busy", err)
+	}
+	if len(transport.moves) != 0 { t.Fatalf("movement sent during active animation: %+v", transport.moves) }
+
+	controller.SetMovementAnimationState(true, 40*time.Millisecond)
+	if err := controller.Move(0, false); !errors.Is(err, ErrMovementDizzyLocked) {
+		t.Fatalf("movement error during dizzy delay = %v, want dizzy lock", err)
+	}
+	if len(transport.moves) != 0 { t.Fatalf("movement sent during dizzy delay: %+v", transport.moves) }
+
+	time.Sleep(50 * time.Millisecond)
+	if err := controller.Move(0, false); err != nil {
+		t.Fatalf("movement after animation and dizzy gates clear = %v", err)
+	}
+	if len(transport.moves) != 1 { t.Fatalf("movement count = %d, want 1", len(transport.moves)) }
+}
