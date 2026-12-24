@@ -31,7 +31,7 @@ func TestRestoreHandoffFromDelphiCharacterQuery(t *testing.T) {
 	}
 }
 
-func TestRestoreHandoffRejectsWrongRemoteIP(t *testing.T) {
+func TestRestoreHandoffAllowsRemoteIPChangeLikeDelphiAdmission(t *testing.T) {
 	clientConn, serverConn := net.Pipe()
 	defer clientConn.Close()
 	defer serverConn.Close()
@@ -44,7 +44,10 @@ func TestRestoreHandoffRejectsWrongRemoteIP(t *testing.T) {
 		RemoteIP: "192.0.2.10",
 	})
 	session := &netserver.Session{Conn: serverConn, State: netserver.StateConnected}
-	if restoreHandoffFromQuery(session, "hero/98765", store) {
-		t.Fatal("handoff from a different remote IP was accepted")
+	if !restoreHandoffFromQuery(session, "hero/98765", store) {
+		t.Fatal("Delphi admission matches account and session ID; remote IP changes must not reject it")
+	}
+	if session.AccountID != 42 || session.Certification != 98765 {
+		t.Fatalf("handoff identity not restored: %+v", session)
 	}
 }
