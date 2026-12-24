@@ -22,17 +22,29 @@ func DelphiHumanWeaponVisible(weaponFeature int, hideWeapon bool) bool {
 // in CalcActorFrame. Unsupported action IDs are deliberately not guessed.
 func DelphiHumanActionForMessage(ident uint16) (DelphiActionFrames, int, bool) {
 	switch ident {
-	case 10: // SM_TURN -> ActStand
+	case 10: // SM_TURN -> HA.ActStand
 		return DelphiHumanActionStand, 200, true
-	case 11, 6, 7, 9: // SM_WALK/RUSH/RUSHKUNG/BACKSTEP -> ActWalk
+	case 11, 9: // SM_WALK/SM_BACKSTEP -> HA.ActWalk
 		return DelphiHumanActionWalk, 90, true
-	case 14: // SM_HIT -> human HA.ActHit (CalcActorFrame's ActAttack slot)
+	case 13, 5010, 7: // SM_RUN/SM_HORSERUN/SM_RUSHKUNG -> HA.ActRun
+		return DelphiHumanActionRun, 120, true
+	case 5, 8, 14, 18, 19, 24, 25, 26: // THROW and hit variants -> HA.ActHit
 		return DelphiHumanActionHit, 85, true
-	case 31: // SM_STRUCK -> ActStruck
+	case 15: // SM_HEAVYHIT -> HA.ActHeavyHit
+		return DelphiHumanActionHeavyHit, 90, true
+	case 16: // SM_BIGHIT -> HA.ActBigHit
+		return DelphiHumanActionBigHit, 70, true
+	case 17: // SM_SPELL -> HA.ActSpell
+		return DelphiHumanActionSpell, 60, true
+	case 12: // SM_SITDOWN -> HA.ActSitdown
+		return DelphiHumanActionSitdown, 300, true
+	case 31: // SM_STRUCK -> HA.ActStruck
 		return DelphiHumanActionStruck, 70, true
-	case 32, 34: // SM_DEATH/SM_NOWDEATH -> ActDie
+	case 32, 34: // SM_DEATH/SM_NOWDEATH -> HA.ActDie
 		return DelphiHumanActionDie, 120, true
 	default:
+		// SM_RUSH alternates ActRushLeft/ActRushRight using m_nRushDir.
+		// It remains unsupported until that per-actor toggle is represented.
 		return DelphiActionFrames{}, 0, false
 	}
 }
@@ -40,7 +52,12 @@ func DelphiHumanActionForMessage(ident uint16) (DelphiActionFrames, int, bool) {
 var (
 	DelphiHumanActionStand = DelphiActionFrames{Start: 0, Frame: 4, Skip: 4}
 	DelphiHumanActionWalk = DelphiActionFrames{Start: 64, Frame: 6, Skip: 2}
+	DelphiHumanActionRun = DelphiActionFrames{Start: 128, Frame: 6, Skip: 2}
 	DelphiHumanActionHit = DelphiActionFrames{Start: 200, Frame: 6, Skip: 2}
+	DelphiHumanActionHeavyHit = DelphiActionFrames{Start: 264, Frame: 6, Skip: 2}
+	DelphiHumanActionBigHit = DelphiActionFrames{Start: 328, Frame: 8, Skip: 0}
+	DelphiHumanActionSpell = DelphiActionFrames{Start: 392, Frame: 6, Skip: 2}
+	DelphiHumanActionSitdown = DelphiActionFrames{Start: 456, Frame: 2, Skip: 0}
 	DelphiHumanActionStruck = DelphiActionFrames{Start: 472, Frame: 3, Skip: 5}
 	DelphiHumanActionDie = DelphiActionFrames{Start: 536, Frame: 4, Skip: 4}
 )
@@ -50,7 +67,7 @@ var (
 // hit, struck, and death actions hold their final frame until another message.
 func DelphiHumanActionLoops(ident uint16) bool {
 	switch ident {
-	case 10, 11, 6, 7, 9: // TURN, WALK, RUSH, RUSHKUNG, BACKSTEP
+	case 10, 11, 13, 5010, 7, 9: // TURN, WALK, RUN, HORSERUN, RUSHKUNG, BACKSTEP
 		return true
 	default:
 		return false
@@ -69,7 +86,7 @@ func DelphiHumanActionFrameForState(ident uint16, direction, currentFrame int) (
 		action, intervalMS = DelphiHumanActionStand, 200
 		ident = 10
 	}
-	dead := ident == 32 // SM_DEATH sets the actor to its terminal frame
+	dead := ident == 32 || ident == 34 // SM_DEATH and SM_NOWDEATH use ActDie
 	frame, valid := DelphiHumanActionFrame(action, direction, currentFrame, false, dead)
 	return frame, intervalMS, valid
 }
