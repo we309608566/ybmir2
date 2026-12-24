@@ -27,6 +27,7 @@ const (
 	CMTurn = upstream.CMTurn
 	CMWalk = upstream.CMWalk
 	CMRun  = upstream.CMRun
+	CMSpell = upstream.CMSpell
 	CMHit = upstream.CMHit
 	CMHeavyHit = upstream.CMHeavyHit
 	CMBigHit = upstream.CMBigHit
