@@ -335,3 +335,20 @@ func DelphiHumanDrawOrder(weaponOrder int, hasWeapon, hasBody, hasHair, hideWeap
 func DelphiHumanPartOrigin(actorX, actorY, hotX, hotY, shiftX, shiftY int) (int, int) {
 	return actorX + hotX + shiftX, actorY + hotY + shiftY
 }
+
+// DelphiHumanActionIsIdle mirrors TActor.IsIdle for the action-frame portion
+// represented by this client. A one-shot action is idle only on its final
+// frame; SM_TURN is the repeating standing action and remains idle.
+func DelphiHumanActionIsIdle(ident uint16, rushToggle bool, currentFrame int) (idle, supported bool) {
+	if ident == 0 {
+		ident = 10 // SM_ALIVE / initial state resolves to SM_TURN
+	}
+	action, _, ok := DelphiHumanActionForActorState(ident, rushToggle)
+	if !ok {
+		return false, false
+	}
+	if ident == 10 {
+		return true, true
+	}
+	return currentFrame >= action.Frame-1, true
+}
