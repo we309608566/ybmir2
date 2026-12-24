@@ -126,6 +126,36 @@ func TestControllerCapturesDelphiLogonPlayerDescriptor(t *testing.T) {
 	if got:=controller.PlayerEntry(); got!=want { t.Fatalf("player entry = %+v, want %+v",got,want) }
 }
 
+func TestControllerCapturesServerActionSpeed(t *testing.T) {
+	transport := newFakeTransport()
+	controller, _ := NewController(transport)
+	msg := wire.MakeDefaultMsg(wire.SMPlayerActionSpeed, 125, 110, 640, 720)
+	if err := controller.HandleEvent(clientnet.Event{Message: msg}); err != nil {
+		t.Fatal(err)
+	}
+	want := ActionSpeed{
+		MovePercent: 125, AttackPercent: 110,
+		WizardSpellIntervalMS: 640, TaoistSpellIntervalMS: 720,
+	}
+	if got := controller.ActionSpeed(); got != want {
+		t.Fatalf("action speed = %+v, want %+v", got, want)
+	}
+}
+
+func TestControllerIgnoresInvalidServerActionSpeed(t *testing.T) {
+	transport := newFakeTransport()
+	controller, _ := NewController(transport)
+	controller.actionSpeed = ActionSpeed{MovePercent: 100, AttackPercent: 100, WizardSpellIntervalMS: 600, TaoistSpellIntervalMS: 600}
+	msg := wire.MakeDefaultMsg(wire.SMPlayerActionSpeed, 0, 500, 0, 0)
+	if err := controller.HandleEvent(clientnet.Event{Message: msg}); err != nil {
+		t.Fatal(err)
+	}
+	want := ActionSpeed{MovePercent: 100, AttackPercent: 100, WizardSpellIntervalMS: 600, TaoistSpellIntervalMS: 600}
+	if got := controller.ActionSpeed(); got != want {
+		t.Fatalf("invalid action speed overwrote current values: %+v", got)
+	}
+}
+
 func TestControllerRejectsShortLogonDescriptor(t *testing.T) {
 	transport:=newFakeTransport()
 	controller,_:=NewController(transport)
