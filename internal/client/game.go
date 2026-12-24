@@ -16,6 +16,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/we309608566/ybmir2/internal/clientflow"
+	"github.com/we309608566/ybmir2/internal/clientnet"
 	"github.com/we309608566/ybmir2/internal/gameassets"
 	"github.com/we309608566/ybmir2/internal/loginui"
 )
@@ -70,6 +71,9 @@ type Game struct {
 	characterCreationSex int
 	account            string
 	password           string
+	loginPanel         string
+	registration       clientnet.AccountRegistration
+	registrationPending bool
 	pendingHostAction  string
 	pressedTouches []ebiten.TouchID
 	releasedTouches []ebiten.TouchID
@@ -86,6 +90,7 @@ func NewGame() *Game {
 		// This keeps client-flow testing independent of account registration.
 		account: "123456",
 		password: "123456",
+		loginPanel: "login",
 	}
 }
 
@@ -119,6 +124,14 @@ func (g *Game) Update() error {
 		return nil
 	}
 	controller.Poll()
+	g.mu.Lock()
+	if g.registrationPending && controller.State() == clientflow.StateConnected {
+		g.registrationPending = false
+		if controller.LastError() == nil {
+			g.loginPanel = "login"
+		}
+	}
+	g.mu.Unlock()
 	if controller.State() == clientflow.StateCharacterSelection {
 		g.updateCharacterVisuals(controller.Characters(), time.Now())
 	} else {
@@ -250,7 +263,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				if g.characterCreationPending { g.drawCharacterCreationDialog(screen, assets) }
 				return
 			}
-		case clientflow.StateConnected, clientflow.StateAuthenticating, clientflow.StateFailed:
+		case clientflow.StateConnected, clientflow.StateAuthenticating, clientflow.StateFailed, clientflow.StateRegisteringAccount:
 			if g.drawLoginScene(screen, assets) {
 				return
 			}
@@ -287,6 +300,12 @@ func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginScen
 	}
 	dialogX := (loginui.ScreenWidth - dialog.Width) / 2
 	dialogY := (loginui.ScreenHeight - dialog.Height) / 2
+	g.mu.RLock()
+	panel := g.loginPanel
+	g.mu.RUnlock()
+	if panel == "register" {
+		return g.drawNewAccountDialog(screen, assets)
+	}
 	if !g.drawSourceFrame(screen, assets, string(loginui.MainImages), 60, dialogX, dialogY) {
 		return false
 	}
@@ -307,22 +326,30 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 		g.hasActiveTouch = false
 		return
 	}
-	dialog, ok := assets.Frame(string(loginui.MainImages), 60)
-	if !ok || dialog.Image == nil {
-		return
+	g.mu.RLock()
+	panel := g.loginPanel
+	g.mu.RUnlock()
+	var targets []loginui.HitTarget
+	if panel == "register" {
+		targets = newAccountHitTargets(assets)
+	} else {
+		dialog, ok := assets.Frame(string(loginui.MainImages), 60)
+		if !ok || dialog.Image == nil {
+			return
+		}
+		dialogX := (loginui.ScreenWidth - dialog.Width) / 2
+		dialogY := (loginui.ScreenHeight - dialog.Height) / 2
+		targets = make([]loginui.HitTarget, 0, len(loginui.LoginButtons))
+		for _, button := range loginui.LoginButtons {
+			frame, exists := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+			if !exists || frame.Image == nil { continue }
+			targets = append(targets, loginui.HitTarget{
+				Name: button.Name, Frame: frame.Image,
+				Origin: image.Pt(dialogX+button.Anchor.X, dialogY+button.Anchor.Y),
+			})
+		}
+		targets = append(targets, loginFieldHitTargets()...)
 	}
-	dialogX := (loginui.ScreenWidth - dialog.Width) / 2
-	dialogY := (loginui.ScreenHeight - dialog.Height) / 2
-	targets := make([]loginui.HitTarget, 0, len(loginui.LoginButtons))
-	for _, button := range loginui.LoginButtons {
-		frame, exists := assets.Frame(string(button.Frame.Library), button.Frame.Index)
-		if !exists || frame.Image == nil { continue }
-		targets = append(targets, loginui.HitTarget{
-			Name: button.Name, Frame: frame.Image,
-			Origin: image.Pt(dialogX+button.Anchor.X, dialogY+button.Anchor.Y),
-		})
-	}
-	targets = append(targets, loginFieldHitTargets()...)
 	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
 	for _, id := range g.pressedTouches {
 		if g.hasActiveTouch { break }
@@ -336,7 +363,34 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 		x, y := inpututil.TouchPositionInPreviousTick(id)
 		activated := g.pointerCapture.End(targets, image.Pt(x, y))
 		g.hasActiveTouch = false
+		if panel == "register" {
+			switch activated {
+			case "submit":
+				g.mu.RLock()
+				registration := g.registration
+				g.mu.RUnlock()
+				if err := controller.RegisterAccount(registration); err == nil {
+					g.mu.Lock()
+					g.registrationPending = true
+					g.mu.Unlock()
+				}
+			case "cancel", "close":
+				g.mu.Lock()
+				g.loginPanel = "login"
+				g.mu.Unlock()
+			default:
+				if strings.HasPrefix(activated, "registration-field-") {
+					g.setHostAction("edit-registration:" + strings.TrimPrefix(activated, "registration-field-"))
+				}
+			}
+			continue
+		}
 		switch activated {
+		case "new-account":
+			g.mu.Lock()
+			g.registration = clientnet.AccountRegistration{}
+			g.loginPanel = "register"
+			g.mu.Unlock()
 		case "field-account":
 			g.setHostAction("edit-account")
 		case "field-password":
@@ -355,6 +409,98 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 		case "close":
 			g.setHostAction("finish-activity")
 		}
+	}
+}
+
+// drawNewAccountDialog renders the original WMainImages[63] panel and
+// source-positioned TEdit controls. No replacement artwork is introduced.
+func (g *Game) drawNewAccountDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) bool {
+	background := loginui.NewAccountDialog.Background
+	frame, ok := assets.Frame(string(background.Library), background.Index)
+	if !ok || frame.Image == nil { return false }
+	originX, originY := loginui.ScreenWidth/2-320, loginui.ScreenHeight/2-237
+	if !g.drawSourceFrame(screen, assets, string(background.Library), background.Index, originX, originY) { return false }
+	for _, button := range loginui.NewAccountDialog.Buttons {
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
+			originX+button.Anchor.X, originY+button.Anchor.Y) { return false }
+	}
+	g.mu.RLock()
+	reg := g.registration
+	g.mu.RUnlock()
+	for _, field := range loginui.NewAccountFields {
+		value := registrationFieldValue(reg, field.Name)
+		if field.PasswordMask != 0 && value != "" { value = strings.Repeat(string(field.PasswordMask), len([]rune(value))) }
+		if g.sceneText != nil && g.sceneText.normalFace != nil && value != "" {
+			g.sceneText.drawAt(screen, value, float64(originX+field.X+2), float64(originY+field.Y+1),
+				g.sceneText.normalFace, color.White)
+		}
+	}
+	return true
+}
+
+func newAccountHitTargets(assets *gameassets.LoginSceneAssets) []loginui.HitTarget {
+	originX, originY := loginui.ScreenWidth/2-320, loginui.ScreenHeight/2-237
+	targets := make([]loginui.HitTarget, 0, len(loginui.NewAccountDialog.Buttons)+len(loginui.NewAccountFields))
+	for _, button := range loginui.NewAccountDialog.Buttons {
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{Name:button.Name, Frame:frame.Image,
+			Origin:image.Pt(originX+button.Anchor.X, originY+button.Anchor.Y)})
+	}
+	for _, field := range loginui.NewAccountFields {
+		targets = append(targets, loginui.HitTarget{
+			Name:"registration-field-"+field.Name,
+			Frame:opaqueRect{rect:image.Rect(0,0,field.Width,field.Height)},
+			Origin:image.Pt(originX+field.X,originY+field.Y),
+		})
+	}
+	return targets
+}
+
+func registrationFieldValue(reg clientnet.AccountRegistration, field string) string {
+	switch field {
+	case "account": return reg.Account
+	case "password": return reg.Password
+	case "confirm-password": return reg.ConfirmPassword
+	case "user-name": return reg.UserName
+	case "ss-no": return reg.SSNo
+	case "birthday": return reg.BirthDay
+	case "quiz-1": return reg.Quiz
+	case "answer-1": return reg.Answer
+	case "quiz-2": return reg.Quiz2
+	case "answer-2": return reg.Answer2
+	case "phone": return reg.Phone
+	case "mobile-phone": return reg.MobilePhone
+	case "email": return reg.Email
+	default: return ""
+	}
+}
+
+// SetRegistrationField accepts only source-declared Delphi edit controls.
+func (g *Game) SetRegistrationField(field, value string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	maxLength := 0
+	for _, item := range loginui.NewAccountFields {
+		if item.Name == field { maxLength = item.MaxLength; break }
+	}
+	if maxLength == 0 { return }
+	runes := []rune(value)
+	if len(runes) > maxLength { value = string(runes[:maxLength]) }
+	switch field {
+	case "account": g.registration.Account = value
+	case "password": g.registration.Password = value
+	case "confirm-password": g.registration.ConfirmPassword = value
+	case "user-name": g.registration.UserName = value
+	case "ss-no": g.registration.SSNo = value
+	case "birthday": g.registration.BirthDay = value
+	case "quiz-1": g.registration.Quiz = value
+	case "answer-1": g.registration.Answer = value
+	case "quiz-2": g.registration.Quiz2 = value
+	case "answer-2": g.registration.Answer2 = value
+	case "phone": g.registration.Phone = value
+	case "mobile-phone": g.registration.MobilePhone = value
+	case "email": g.registration.Email = value
 	}
 }
 
