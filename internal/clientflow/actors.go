@@ -214,24 +214,30 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	r.actors[msg.Recog] = actor
 }
 
-// Entries returns a stable snapshot for rendering and collision queries.
-func (r *ActorRegistry) Entries() []ActorEntry {
+// AppendEntries appends a stable actor snapshot into caller-owned storage.
+// The caller may reuse dst between ticks to avoid repeated allocations.
+func (r *ActorRegistry) AppendEntries(dst []ActorEntry) []ActorEntry {
+	dst = dst[:0]
 	if r == nil {
-		return nil
+		return dst
 	}
 	r.mu.RLock()
-	defer r.mu.RUnlock()
-	entries := make([]ActorEntry, 0, len(r.actors))
 	for _, actor := range r.actors {
-		entries = append(entries, actor)
+		dst = append(dst, actor)
 	}
-	sort.Slice(entries, func(i, j int) bool {
-		if entries[i].Sequence == entries[j].Sequence {
-			return entries[i].RecogID < entries[j].RecogID
+	r.mu.RUnlock()
+	sort.Slice(dst, func(i, j int) bool {
+		if dst[i].Sequence == dst[j].Sequence {
+			return dst[i].RecogID < dst[j].RecogID
 		}
-		return entries[i].Sequence < entries[j].Sequence
+		return dst[i].Sequence < dst[j].Sequence
 	})
-	return entries
+	return dst
+}
+
+// Entries returns a stable snapshot for callers that do not own reusable storage.
+func (r *ActorRegistry) Entries() []ActorEntry {
+	return r.AppendEntries(nil)
 }
 
 // BlockedAt mirrors Delphi PlayScene.CrashMan (walk) and CrashManEx (run).
