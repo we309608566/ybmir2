@@ -425,6 +425,19 @@ func (d *Database) EnsureAccount(username, passwordHash string) (bool, error) {
 	return rows == 1, nil
 }
 
+// EnsureTestAccount creates or resets the reserved loopback-only test account.
+// It deliberately updates only password_hash; existing account profile and
+// character records remain untouched. Callers must restrict this to local
+// development runtimes and never expose it on a public server.
+func (d *Database) EnsureTestAccount(username, passwordHash string) error {
+	_, err := d.db.Exec(
+		`INSERT INTO accounts (username, password_hash) VALUES (?, ?)
+		 ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash`,
+		username, passwordHash,
+	)
+	return err
+}
+
 // GetAccountByUsername 按用户名返回一个账号。
 func (d *Database) GetAccountByUsername(username string) (id int64, passwordHash string, err error) {
 	err = d.db.QueryRow(
