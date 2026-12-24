@@ -96,18 +96,15 @@ func runServer(ctx context.Context, opts Options, ready chan<- startupResult) er
 	}
 	defer db.Close()
 	log.Logf(log.LevelInfo, "Server", "database opened")
-	// The embedded Android runtime is loopback-only. Seed a dedicated local
-	// test account so registration availability never blocks client-flow tests.
-	// INSERT OR IGNORE preserves an existing account/password unchanged.
+	// The embedded Android runtime is loopback-only. Keep the reserved test
+	// account credentials deterministic across app/database restarts. This
+	// updates only the password hash and leaves profile/character data intact.
 	if opts.LoopbackOnly {
-		created, seedErr := db.EnsureAccount("123456", simpleHash("123456"))
-		if seedErr != nil {
+		if seedErr := db.EnsureTestAccount("123456", simpleHash("123456")); seedErr != nil {
 			log.Logf(log.LevelError, "Server", "failed to seed local test account: %v", seedErr)
 			return reportStartupError(seedErr)
 		}
-		if created {
-			log.Logf(log.LevelInfo, "Server", "created loopback test account 123456")
-		}
+		log.Logf(log.LevelInfo, "Server", "ensured loopback test account 123456")
 	}
 
 	mapMgr := NewMapManager(mapDir)
