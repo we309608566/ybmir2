@@ -136,17 +136,21 @@ func TestControllerParsesDelphiAbilityAndSignedHitSpeed(t *testing.T) {
 	binary.LittleEndian.PutUint32(body[10:14], 13)
 	binary.LittleEndian.PutUint32(body[14:18], 14)
 	binary.LittleEndian.PutUint32(body[18:22], 15)
+	binary.LittleEndian.PutUint16(body[22:24], 101) // HP
+	binary.LittleEndian.PutUint16(body[24:26], 202) // MP
+	binary.LittleEndian.PutUint16(body[26:28], 303) // MaxHP
+	binary.LittleEndian.PutUint16(body[28:30], 404) // MaxMP
 	binary.LittleEndian.PutUint16(body[38:40], 140)
 	binary.LittleEndian.PutUint16(body[40:42], 100)
 	binary.LittleEndian.PutUint16(body[42:44], 55)
 	binary.LittleEndian.PutUint16(body[44:46], 50)
 	binary.LittleEndian.PutUint16(body[46:48], 31)
 	binary.LittleEndian.PutUint16(body[48:50], 30)
-	binary.LittleEndian.PutUint16(body[60:62], uint16(int16(-3)))
+	binary.LittleEndian.PutUint16(body[60:62], uint16(65533))
 	binary.LittleEndian.PutUint16(body[62:64], 7)
 	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMAbility, 35, 0, 0, 0), Body: string(body)}); err != nil { t.Fatal(err) }
 	got := controller.PlayerAbility()
-	if got.Level != 35 || got.AC != 11 || got.SC != 15 || got.Weight != 140 || got.MaxWeight != 100 ||
+	if got.Level != 35 || got.AC != 11 || got.SC != 15 || got.HP != 101 || got.MP != 202 || got.MaxHP != 303 || got.MaxMP != 404 || got.Weight != 140 || got.MaxWeight != 100 ||
 		got.WearWeight != 55 || got.MaxWearWeight != 50 || got.HandWeight != 31 || got.MaxHandWeight != 30 ||
 		got.HitSpeed != -3 || got.AntiMagic != 7 {
 		t.Fatalf("parsed ability = %+v", got)
