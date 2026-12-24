@@ -92,6 +92,7 @@ const (
 	SMFeatureChanged = upstream.SMFeatureChanged
 	SMCharStatusChanged = upstream.SMCharStatusChanged
 	SMChangeFace = upstream.SMChangeFace
+	SMPlayerActionSpeed = upstream.SMPlayerActionSpeed
 )
 
 func MakeDefaultMsg(ident uint16, recog int32, param, tag, series uint16) DefaultMessage {
