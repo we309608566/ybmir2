@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"image"
+	"sort"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -208,34 +209,92 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 // on its row. Animation follows PlayScn's 50ms m_nAniCount formula;
 // DrawBlend blendmode=1 uses the indexed scene mirror when all visible layers share
 // one palette; unmatched palettes fall back to the continuous RGB blend equation.
+// WorldActorDraw is one actor's callback at its Delphi map-row pass.
+// Row is the actor's world Y (m_nRy); Order preserves m_ActorList order
+// within a row. FocusOverlay is used for the local player/focus redraw pass.
+type WorldActorDraw struct {
+	Row int
+	Order uint64
+	Draw func()
+	DrawIndexed func() bool
+	FocusOverlay bool
+}
+
+// SortWorldActorDraws orders actors by world row, retaining source actor-list
+// order for actors sharing a row. Call when the actor snapshot changes, not
+// once per rendered frame.
+func SortWorldActorDraws(actors []WorldActorDraw) {
+	sort.SliceStable(actors, func(i, j int) bool {
+		if actors[i].Row == actors[j].Row {
+			return actors[i].Order < actors[j].Order
+		}
+		return actors[i].Row < actors[j].Row
+	})
+}
+
+// DrawFrontLayers preserves the original single-player callback API.
 func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow, animationCount int, drawActor func(), drawActorIndexed func() bool) error {
-	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
-	if !sameWorldMapViewport(prepared.View,view) { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
-	if r.world!=prepared.World { r.Close(); r.world=prepared.World }
-	if r.textures==nil { r.textures=make(map[worldTextureKey]*ebiten.Image) }
-	data:=prepared.World.Data
-	left,right,top,bottom:=frontObjectScanBounds(view,data.Width,data.Height)
-	drawCell:=func(x,y int, tileSized bool) error {
-		cell,ok:=prepared.frontCells[worldCellKey{x:x,y:y}]
-		if !ok { return nil }
-		index:=cell.texture.index
-		if cell.animationFrames>0 {
-			cycle:=cell.animationFrames*(1+cell.animationTick)
-			if cycle>0 { index+= frontAnimationOffset(animationCount,cell.animationFrames,cell.animationTick) }
+	var actors []WorldActorDraw
+	if drawActor != nil {
+		actors = []WorldActorDraw{{
+			Row: actorRow, Draw: drawActor, DrawIndexed: drawActorIndexed,
+			FocusOverlay: true,
+		}}
+	}
+	return r.DrawFrontLayersWithActors(dst, prepared, view, actors, animationCount)
+}
+
+// DrawFrontLayersWithActors follows PlayScn.DrawChrMap: draw all tile-sized
+// front objects first, then scan tall front objects row-by-row and draw each
+// actor after the front objects at that row. Actors must be sorted by
+// SortWorldActorDraws. The local player may be redrawn in the final focus pass.
+func (r *WorldMapRenderer) DrawFrontLayersWithActors(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actors []WorldActorDraw, animationCount int) error {
+	if dst == nil || prepared == nil || prepared.World == nil || prepared.World.Data == nil {
+		return fmt.Errorf("world renderer: destination or prepared map is nil")
+	}
+	if !sameWorldMapViewport(prepared.View, view) {
+		return fmt.Errorf("world renderer: viewport changed; prepare visible frames again")
+	}
+	if r.world != prepared.World {
+		r.Close()
+		r.world = prepared.World
+	}
+	if r.textures == nil {
+		r.textures = make(map[worldTextureKey]*ebiten.Image)
+	}
+	data := prepared.World.Data
+	left, right, top, bottom := frontObjectScanBounds(view, data.Width, data.Height)
+	drawCell := func(x, y int, tileSized bool) error {
+		cell, ok := prepared.frontCells[worldCellKey{x: x, y: y}]
+		if !ok {
+			return nil
 		}
-		key:=worldTextureKey{library:cell.texture.library,index:index}
-		meta,metaOK:=prepared.frontMeta[key]
-		if !metaOK { return fmt.Errorf("world renderer: front frame metadata %s[%d] is missing",key.library,key.index) }
-		isTile:=meta.width==48 && meta.height==32
-		if isTile!=tileSized { return nil }
-		texture:=r.textures[key]
-		if texture==nil {
-			pixels:=prepared.frames[key]
-			if pixels==nil { return fmt.Errorf("world renderer: prepared front frame %s[%d] is missing",key.library,key.index) }
-			texture=ebiten.NewImageFromImage(pixels)
-			r.textures[key]=texture
+		index := cell.texture.index
+		if cell.animationFrames > 0 {
+			cycle := cell.animationFrames * (1 + cell.animationTick)
+			if cycle > 0 {
+				index += frontAnimationOffset(animationCount, cell.animationFrames, cell.animationTick)
+			}
 		}
-		px,py:=worldFrontObjectOrigin(x,y,meta.height,meta.hotX,meta.hotY,tileSized,cell.blend,view)
+		key := worldTextureKey{library: cell.texture.library, index: index}
+		meta, metaOK := prepared.frontMeta[key]
+		if !metaOK {
+			return fmt.Errorf("world renderer: front frame metadata %s[%d] is missing", key.library, key.index)
+		}
+		isTile := meta.width == 48 && meta.height == 32
+		if isTile != tileSized {
+			return nil
+		}
+		texture := r.textures[key]
+		if texture == nil {
+			pixels := prepared.frames[key]
+			if pixels == nil {
+				return fmt.Errorf("world renderer: prepared front frame %s[%d] is missing", key.library, key.index)
+			}
+			texture = ebiten.NewImageFromImage(pixels)
+			r.textures[key] = texture
+		}
+		px, py := worldFrontObjectOrigin(x, y, meta.height, meta.hotX, meta.hotY, tileSized, cell.blend, view)
 		if cell.blend && !tileSized {
 			indexedFrame := prepared.indexedFrames[key]
 			if r.indexedScene != nil && indexedFrame != nil &&
@@ -247,13 +306,13 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 			// as a fallback, but do not claim nearest-palette equivalence.
 			r.indexedScene = nil
 			options := ebiten.DrawImageOptions{Blend: delphiAntiBlend}
-			options.GeoM.Translate(float64(px),float64(py))
-			dst.DrawImage(texture,&options)
+			options.GeoM.Translate(float64(px), float64(py))
+			dst.DrawImage(texture, &options)
 			return nil
 		}
 		var options ebiten.DrawImageOptions
-		options.GeoM.Translate(float64(px),float64(py))
-		dst.DrawImage(texture,&options)
+		options.GeoM.Translate(float64(px), float64(py))
+		dst.DrawImage(texture, &options)
 		if r.indexedScene != nil {
 			indexedFrame := prepared.indexedFrames[key]
 			if indexedFrame == nil || !r.indexedScene.DrawFrame(indexedFrame, px, py) {
@@ -263,22 +322,49 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 		return nil
 	}
 	// Delphi's first front pass only draws exactly one-cell-sized objects.
-	for y:=top;y<=bottom;y++ { for x:=left;x<=right;x++ {
-		if err:=drawCell(x,y,true);err!=nil{return err}
-	} }
-	drawActorPass := func() {
-		if drawActor != nil { drawActor() }
-		if r.indexedScene != nil && drawActorIndexed != nil && !drawActorIndexed() {
+	for y := top; y <= bottom; y++ {
+		for x := left; x <= right; x++ {
+			if err := drawCell(x, y, true); err != nil {
+				return err
+			}
+		}
+	}
+	drawActor := func(actor WorldActorDraw) {
+		if actor.Draw != nil {
+			actor.Draw()
+		}
+		if r.indexedScene != nil && actor.DrawIndexed != nil && !actor.DrawIndexed() {
 			r.indexedScene = nil
 		}
 	}
-	actorDrawn:=false
-	if actorRow<top && drawActor!=nil { drawActorPass(); actorDrawn=true }
-	for y:=top;y<=bottom;y++ {
-		for x:=left;x<=right;x++ { if err:=drawCell(x,y,false);err!=nil{return err} }
-		if y==actorRow && drawActor!=nil { drawActorPass(); actorDrawn=true }
+	actorIndex := 0
+	for actorIndex < len(actors) && actors[actorIndex].Row < top {
+		drawActor(actors[actorIndex])
+		actorIndex++
 	}
-	if !actorDrawn && drawActor!=nil { drawActorPass() }
+	for y := top; y <= bottom; y++ {
+		for x := left; x <= right; x++ {
+			if err := drawCell(x, y, false); err != nil {
+				return err
+			}
+		}
+		for actorIndex < len(actors) && actors[actorIndex].Row == y {
+			drawActor(actors[actorIndex])
+			actorIndex++
+		}
+	}
+	// Actors below the viewport's front-object scan are still drawn after
+	// the scanned map layers, matching the existing player fallback.
+	for actorIndex < len(actors) {
+		drawActor(actors[actorIndex])
+		actorIndex++
+	}
+	// Delphi's focus overlay redraws the local player and selected actors.
+	for _, actor := range actors {
+		if actor.FocusOverlay {
+			drawActor(actor)
+		}
+	}
 	return nil
 }
 
