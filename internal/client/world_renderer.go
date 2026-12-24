@@ -147,7 +147,7 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 // on its row. Animated frame phase and the alpha-special GetObjsEx path are not yet ported; the base frame and opened-door offset are used.
 func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow int, drawActor func()) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
-	if prepared.View!=view { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
+	if !sameWorldMapViewport(prepared.View,view) { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
 	if r.world!=prepared.World { r.Close(); r.world=prepared.World }
 	if r.textures==nil { r.textures=make(map[worldTextureKey]*ebiten.Image) }
 	data:=prepared.World.Data
