@@ -24,6 +24,22 @@ func TestJoystickInputCapturesOneTouchAndMapsDirection(t *testing.T) {
 	}
 }
 
+func TestJoystickInputDirectionChangesDuringCapturedGesture(t *testing.T) {
+	var stick JoystickInput
+	if !stick.Begin(2, 200, 200, 100) {
+		t.Fatal("valid touch should begin")
+	}
+	if direction, active := stick.Update(2, 280, 120); !active || direction != 1 {
+		t.Fatalf("up-right update = (%d,%v), want (1,true)", direction, active)
+	}
+	if direction, active := stick.Update(2, 300, 200); !active || direction != 2 {
+		t.Fatalf("right update = (%d,%v), want (2,true)", direction, active)
+	}
+	if !stick.Captured() {
+		t.Fatal("direction change must retain captured touch")
+	}
+}
+
 func TestJoystickInputDeadZoneDoesNotEndCapture(t *testing.T) {
 	var stick JoystickInput
 	if !stick.Begin(1, 100, 100, 100) {
