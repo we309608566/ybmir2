@@ -365,3 +365,30 @@ func TestRegistrationAndPasswordEditActionsUseDialogLocalSourceCoordinates(t *te
 		t.Fatalf("password-change IME action = %q, want %q", got, want)
 	}
 }
+
+func TestCharacterCreationNameUsesOriginalDialogTEditCoordinates(t *testing.T) {
+	assets := sceneAssetsWithFrames([]loginui.FrameRef{loginui.CharacterCreationDialog.Background})
+	game := NewGame()
+	game.characterCreationSlot = 0
+	game.SetCharacterName("Hero")
+	game.requestCharacterNameEdit(assets)
+	want := sourceEditAction("character-create", "name", 491, 122, 137, 16, 14, false, "Hero")
+	if got := game.ConsumeHostAction(); got != want {
+		t.Fatalf("first character name IME action = %q, want %q", got, want)
+	}
+	game.characterCreationSlot = 1
+	game.requestCharacterNameEdit(assets)
+	want = sourceEditAction("character-create", "name", 141, 122, 137, 16, 14, false, "Hero")
+	if got := game.ConsumeHostAction(); got != want {
+		t.Fatalf("second character name IME action = %q, want %q", got, want)
+	}
+}
+
+func TestSourceEditFieldUpdatesCharacterCreationName(t *testing.T) {
+	game := NewGame()
+	game.SetSourceEditField("character-create", "name", "MirHero")
+	game.mu.RLock()
+	got := game.characterCreationName
+	game.mu.RUnlock()
+	if got != "MirHero" { t.Fatalf("character creation name = %q", got) }
+}
