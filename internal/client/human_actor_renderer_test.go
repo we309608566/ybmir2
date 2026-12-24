@@ -84,16 +84,16 @@ func TestDrawHumanActorIndexedUsesDelphiLayerOrder(t *testing.T) {
 	if !renderer.DrawHumanActorIndexed(surface, actor, 2, 2, 0, 0) {
 		t.Fatal("indexed actor draw failed")
 	}
-	if got := surface.Pixels[2*surface.Width+2]; got != 5 {
-		t.Fatalf("hit-effect final pixel = %d, want effect index 5 above hair", got)
+	if got, want := surface.Pixels[2*surface.Width+2], gameassets.AntiBlendPaletteIndex(5, 4, palette); got != want {
+		t.Fatalf("hit-effect blended pixel = %d, want Color256Anti result %d above hair", got, want)
 	}
 	clear(surface.Pixels)
 	actor.WeaponOrder = 1
 	if !renderer.DrawHumanActorIndexed(surface, actor, 2, 2, 0, 0) {
 		t.Fatal("indexed actor draw with front weapon failed")
 	}
-	if got := surface.Pixels[2*surface.Width+2]; got != 5 {
-		t.Fatalf("hit-effect final pixel with front weapon = %d, want effect index 5 above weapon", got)
+	if got, want := surface.Pixels[2*surface.Width+2], gameassets.AntiBlendPaletteIndex(5, 2, palette); got != want {
+		t.Fatalf("hit-effect blended pixel with front weapon = %d, want Color256Anti result %d above weapon", got, want)
 	}
 }
 
