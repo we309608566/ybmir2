@@ -27,13 +27,14 @@ type PreparedWorldMap struct {
 	World *gameassets.WorldMapAssets
 	View WorldMapView
 	frames map[worldTextureKey]*image.RGBA
+	frontCells map[worldCellKey]preparedFrontCell
 }
 
 // PrepareWorldMap pre-decodes only visible ground and middle frames. Call it from a worker goroutine.
 func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*PreparedWorldMap, error) {
 	if world == nil || world.Data == nil { return nil, fmt.Errorf("world renderer: map is nil") }
 	if view.ClientRight < view.ClientLeft || view.ClientBottom < view.ClientTop { return nil, fmt.Errorf("world renderer: invalid client rectangle") }
-	prepared := &PreparedWorldMap{World: world, View: view, frames: make(map[worldTextureKey]*image.RGBA)}
+	prepared := &PreparedWorldMap{World: world, View: view, frames: make(map[worldTextureKey]*image.RGBA), frontCells: make(map[worldCellKey]preparedFrontCell)}
 	data := world.Data
 	left, right := worldMax(0, view.ClientLeft-2), worldMin(data.Width-1, view.ClientRight+1)
 	top, bottom := worldMax(0, view.ClientTop-1), worldMin(data.Height-1, view.ClientBottom+1)
@@ -63,6 +64,25 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 	} }
 	for y:=top; y<=bottom; y++ { for x:=left; x<=right; x++ {
 		if err:=load(x,y,gameassets.WorldLayerMiddle); err!=nil { return nil,err }
+	} }
+
+	// Delphi DrawChrMap scans front objects from ClientTop-1 through
+	// ClientBottom+LONGHEIGHT_IMAGE (35 rows), and two cells beyond X.
+	frontLeft, frontRight := worldMax(0, view.ClientLeft-2), worldMin(data.Width-1, view.ClientRight+2)
+	frontTop, frontBottom := worldMax(0, view.ClientTop-1), worldMin(data.Height-1, view.ClientBottom+35)
+	for y:=frontTop; y<=frontBottom; y++ { for x:=frontLeft; x<=frontRight; x++ {
+		info := data.InfoAt(x,y)
+		if info.FrontImage < 0 { continue }
+		index := info.FrontImage
+		if info.FrontDoorIndex&0x7F > 0 && info.FrontDoorOffset&0x80 != 0 {
+			index += int(info.FrontDoorOffset & 0x7F)
+		}
+		key := worldTextureKey{library: fmt.Sprintf("Objects%d", int(info.FrontArea)+1), index:index}
+		frame, _, err := world.FrameForCell(x,y,gameassets.WorldLayerFront)
+		if err != nil { return nil, fmt.Errorf("world renderer: front cell (%d,%d): %w",x,y,err) }
+		if frame == nil || frame.RGBA == nil { continue }
+		if _, exists := prepared.frames[key]; !exists { prepared.frames[key] = frame.RGBA }
+		prepared.frontCells[worldCellKey{x:x,y:y}] = preparedFrontCell{texture:key,width:frame.Width,height:frame.Height}
 	} }
 	return prepared,nil
 }
@@ -117,6 +137,49 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 	var options ebiten.DrawImageOptions
 	options.GeoM.Translate(float64(px),float64(py))
 	dst.DrawImage(texture,&options)
+	return nil
+}
+
+// DrawFrontLayers follows the two Delphi front-object passes: 48x32 objects
+// first, then larger objects in map-row order with the actor callback inserted
+// on its row. The source's alpha-special GetObjsEx path is not yet ported.
+func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow int, drawActor func()) error {
+	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
+	if prepared.View!=view { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
+	if r.world!=prepared.World { r.Close(); r.world=prepared.World }
+	if r.textures==nil { r.textures=make(map[worldTextureKey]*ebiten.Image) }
+	data:=prepared.World.Data
+	left,right:=worldMax(0,view.ClientLeft-2),worldMin(data.Width-1,view.ClientRight+2)
+	top,bottom:=worldMax(0,view.ClientTop-1),worldMin(data.Height-1,view.ClientBottom+35)
+	drawCell:=func(x,y int, tileSized bool) error {
+		cell,ok:=prepared.frontCells[worldCellKey{x:x,y:y}]
+		if !ok { return nil }
+		isTile:=cell.width==48 && cell.height==32
+		if isTile!=tileSized { return nil }
+		texture:=r.textures[cell.texture]
+		if texture==nil {
+			pixels:=prepared.frames[cell.texture]
+			if pixels==nil { return fmt.Errorf("world renderer: prepared front frame %s[%d] is missing",cell.texture.library,cell.texture.index) }
+			texture=ebiten.NewImageFromImage(pixels)
+			r.textures[cell.texture]=texture
+		}
+		px,baseY:=worldTileOrigin(x,y,gameassets.WorldLayerMiddle,view)
+		var options ebiten.DrawImageOptions
+		options.GeoM.Translate(float64(px),float64(baseY+32-cell.height))
+		dst.DrawImage(texture,&options)
+		return nil
+	}
+	// Delphi's first front pass only draws exactly one-cell-sized objects.
+	for y:=top;y<=bottom;y++ { for x:=left;x<=right;x++ {
+		if err:=drawCell(x,y,true);err!=nil{return err}
+	} }
+	actorDrawn:=false
+	if actorRow<top && drawActor!=nil { drawActor(); actorDrawn=true }
+	for y:=top;y<=bottom;y++ {
+		for x:=left;x<=right;x++ { if err:=drawCell(x,y,false);err!=nil{return err} }
+		if y==actorRow && drawActor!=nil { drawActor(); actorDrawn=true }
+	}
+	if !actorDrawn && drawActor!=nil { drawActor() }
 	return nil
 }
 
