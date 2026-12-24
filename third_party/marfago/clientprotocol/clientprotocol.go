@@ -21,6 +21,8 @@ const (
 	CMIDPassword   = upstream.CMIDPassword
 	CMAddNewUser   = upstream.CMAddNewUser
 	CMChangePassword = upstream.CMChangePassword
+	// CMLoginNoticeOK is verified against Delphi Grobal2.pas (1018).
+	CMLoginNoticeOK uint16 = 1018
 	CMUpdateUser   = upstream.CMUpdateUser
 
 	// Movement identifiers verified against the pinned Delphi Grobal2.pas.
