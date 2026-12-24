@@ -2,6 +2,7 @@ package client
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/we309608566/ybmir2/internal/clientflow"
 )
@@ -71,7 +72,17 @@ func (g *Game) RequestMovement(direction uint16, running bool) error {
 	if prepared == nil || prepared.World == nil || prepared.World.Data == nil {
 		return ErrMovementWorldUnavailable
 	}
+	// A map transition is server-authoritative. Until the matching terrain has
+	// finished loading, never validate movement against the previous map.
+	if !worldMatchesMapEntry(prepared.World.Name, controller.WorldEntry()) {
+		return ErrMovementWorldUnavailable
+	}
 	// Until the original g_boCanRun* settings are loaded from verified
 	// server configuration, keep all three run-through exceptions disabled.
 	return DispatchMovement(controller, prepared.World, direction, running, clientflow.RunThroughPolicy{})
+}
+
+// worldMatchesMapEntry prevents stale terrain from validating movement after SM_NEWMAP.
+func worldMatchesMapEntry(loadedMap string, entry clientflow.WorldEntry) bool {
+	return loadedMap != "" && entry.MapName != "" && strings.EqualFold(loadedMap, entry.MapName)
 }
