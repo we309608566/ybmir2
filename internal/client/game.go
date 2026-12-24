@@ -50,6 +50,23 @@ type characterVisualState struct {
 	lastDark time.Time
 }
 
+type remoteMonsterActorVisual struct {
+	entry clientflow.ActorEntry
+	prepared *PreparedHumanActor
+	desiredKey string
+	loadedKey string
+	loadingKey string
+	failedKey string
+	actionRevision uint64
+	actionFrame int
+	actionComplete bool
+	actionElapsedSeconds float64
+	actionLastUpdate time.Time
+	defaultFrame int
+	elapsedSeconds float64
+	lastUpdate time.Time
+}
+
 type remoteNpcActorVisual struct {
 	entry clientflow.ActorEntry
 	prepared *PreparedHumanActor
@@ -128,6 +145,15 @@ type Game struct {
 	preparedHumanPlayerX int
 	preparedHumanPlayerY int
 	preparedHumanDirection uint8
+	monsterActorAssets *gameassets.MonsterActorAssets
+	monsterActorResourceRoot string
+	monsterActorLoadingKey string
+	monsterActorInitAttemptedRoot string
+	monsterActorError string
+	remoteMonsterActors map[int32]*remoteMonsterActorVisual
+	remoteMonsterPresent map[int32]struct{}
+	remoteMonsterPrepareJobs []remoteMonsterPrepareJob
+	remoteMonsterActorSnapshot []remoteMonsterActorVisual
 	npcActorAssets *gameassets.NpcActorAssets
 	npcActorResourceRoot string
 	npcActorLoadingKey string
