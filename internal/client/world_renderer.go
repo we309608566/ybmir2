@@ -113,8 +113,7 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 			if animationStep == 0 && info.FrontAniFrame&0x80 != 0 && (frame.Width != 48 || frame.Height != 32) {
 				gameassets.WarmAntiBlendPalette(palette)
 			}
-			key:=worldTextureKey{library:library,index:index}
-			if _,exists:=prepared.frames[key];!exists { prepared.frames[key]=frame.RGBA }
+			prepared.frames[key] = frame.RGBA
 			if len(frame.Indices) == frame.Width*frame.Height {
 				prepared.indexedFrames[key] = &gameassets.SceneFrame{
 					Width: frame.Width, Height: frame.Height, HotX: frame.HotX, HotY: frame.HotY,
