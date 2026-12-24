@@ -39,15 +39,16 @@ type HumanActorAssets struct {
 	common map[HumanActorLibraryKind]*wil.File
 }
 
-// NewHumanActorAssets resolves the original Graphics/Human and
-// Graphics/Weapon directories under the selected Data resource directory.
+// NewHumanActorAssets resolves the original root-relative Graphics/Human and
+// Graphics/Weapon directories. Delphi ClMain.pas defines these as .\\Graphics\\Human\\
+// and .\\Graphics\\Weapon\\, while common WIL files live under Data/.
 // It does not guess names for the common WHumImg/WWeapon/WHair libraries.
 func NewHumanActorAssets(resourceRoot string) (*HumanActorAssets, error) {
 	dataDir, err := findWorldCategory(resourceRoot, "data")
 	if err != nil {
 		return nil, fmt.Errorf("human assets: %w", err)
 	}
-	graphicsDir, err := findHumanDirectory(dataDir, "Graphics")
+	graphicsDir, err := findHumanDirectory(resourceRoot, "Graphics")
 	if err != nil {
 		return nil, err
 	}
