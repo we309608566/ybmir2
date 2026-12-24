@@ -29,12 +29,11 @@ on:
 permissions:
   contents: write
 
-# Keep one Android NDK/AAR build active per branch. Native AAR builds are
-# expensive and can take a long time; do not cancel the active build for a
-# follow-up source commit. GitHub keeps only the newest pending run per group.
+# Keep only the newest Android build active per branch. If an older
+# runner stalls, a newer verified source commit must be able to proceed.
 concurrency:
   group: ybmir2-android-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   android-aar:
