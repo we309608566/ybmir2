@@ -765,6 +765,11 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 	if controller.PlayerEntry().ThrustingEnabled {
 		t.Fatal("+ULNG did not disable the thrusting skill")
 	}
+	if err := controller.Attack(uint16(wire.CMHit)); err != nil { t.Fatal(err) }
+	if len(transport.hits) != 2 || transport.hits[1].ident != uint16(wire.CMHit) {
+		t.Fatalf("ordinary attack after +ULNG = %+v, want CM_HIT", transport.hits)
+	}
+	if err := controller.HandleEvent(clientnet.Event{Control: "+GOOD/"}); err != nil { t.Fatal(err) }
 
 	if err := controller.Move(2, false); err != nil { t.Fatal(err) }
 	if err := controller.Move(2, false); !errors.Is(err, ErrMovementPending) {
