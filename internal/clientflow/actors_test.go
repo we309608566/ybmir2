@@ -261,3 +261,22 @@ func TestActorRegistryPreservesDelphiActorCreationOrder(t *testing.T) {
 		t.Fatalf("second actor unexpectedly changed: %+v", entries[1])
 	}
 }
+
+func TestActorRegistryTracksRushAlternationForRemoteActors(t *testing.T) {
+	var registry ActorRegistry
+	registry.Apply(actorEvent(wire.SMTurn, 77, 20, 21, 0))
+	before := registry.Entries()[0]
+	if before.RushRight || before.ActionRevision != 1 {
+		t.Fatalf("initial actor rush state = %+v", before)
+	}
+	registry.Apply(actorEvent(wire.SMRush, 77, 22, 21, 0))
+	after := registry.Entries()[0]
+	if !after.RushRight || after.ActionIdent != wire.SMRush || after.ActionRevision != 2 {
+		t.Fatalf("first rush state = %+v, want right toggle and revision 2", after)
+	}
+	registry.Apply(actorEvent(wire.SMRush, 77, 23, 21, 0))
+	after = registry.Entries()[0]
+	if after.RushRight || after.ActionRevision != 3 {
+		t.Fatalf("second rush state = %+v, want left toggle and revision 3", after)
+	}
+}
