@@ -141,8 +141,6 @@ func DelphiHumanMovementStep(ident uint16) (step int, reverse bool, ok bool) {
 		return 2, false, true
 	case 5010:
 		return 3, false, true
-	case 6:
-		return 1, false, true
 	default:
 		return 0, false, false
 	}
