@@ -68,6 +68,11 @@ func TestActorRegistryUpdatesMovementDeathAndRemoval(t *testing.T) {
 	var registry ActorRegistry
 	registry.Apply(actorEvent(wire.SMTurn, 22, 5, 5, 12))
 	registry.Apply(actorEvent(wire.SMWalk, 22, 6, 5, 12))
+	movement := registry.Entries()[0]
+	if movement.PreviousX != 5 || movement.PreviousY != 5 || movement.X != 6 || movement.Y != 5 ||
+		!movement.HasMovementOrigin || movement.ActionRevision != 2 {
+		t.Fatalf("walk transition state = %+v; want origin (5,5), target (6,5), revision 2", movement)
+	}
 	if !registry.BlockedAt(6, 5, false, RunThroughPolicy{}) || registry.BlockedAt(5, 5, false, RunThroughPolicy{}) {
 		t.Fatal("walk action must update actor's authoritative tile")
 	}
