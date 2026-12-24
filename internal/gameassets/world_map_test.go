@@ -68,7 +68,7 @@ func TestFrontImageIndexAppliesOnlyOpenedDoorOffset(t *testing.T) {
 		info clientmap.CellInfo
 		want int
 	}{
-		{"ordinary object", clientmap.clientmap.CellInfo{FrontImage: 12, FrontDoorIndex: 0, FrontDoorOffset: 7}, 12},
+		{"ordinary object", clientmap.CellInfo{FrontImage: 12, FrontDoorIndex: 0, FrontDoorOffset: 7}, 12},
 		{"closed door", clientmap.CellInfo{FrontImage: 12, FrontDoorIndex: 0x81, FrontDoorOffset: 7}, 12},
 		{"opened door", clientmap.CellInfo{FrontImage: 12, FrontDoorIndex: 0x81, FrontDoorOffset: 0x85}, 17},
 		{"empty front", clientmap.CellInfo{FrontImage: -1, FrontDoorIndex: 0x81, FrontDoorOffset: 0x85}, -1},
