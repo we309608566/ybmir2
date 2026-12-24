@@ -259,6 +259,32 @@ func TestControllerRejectsMalformedRunGateHandoffWithoutRunLogin(t *testing.T) {
 }
 
 
+func TestControllerAttackSendsSourceVerifiedCurrentTileAndDirection(t *testing.T) {
+	controller, transport := controllerAtCharacterSelection(t, "Warrior/0/1/20/0/")
+	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMNewMap, 0, 321, 654, 2), Body: "M2"}); err != nil { t.Fatal(err) }
+	body := make([]byte, 16)
+	binary.LittleEndian.PutUint32(body[0:4], 0x12345678)
+	binary.LittleEndian.PutUint32(body[4:8], 0x01020304)
+	binary.LittleEndian.PutUint32(body[8:12], 0x00000101)
+	binary.LittleEndian.PutUint32(body[12:16], 0x11223344)
+	logon := wire.MakeDefaultMsg(wire.SMLogon, 77, 321, 654, uint16(5 | (9 << 8)))
+	if err := controller.HandleEvent(clientnet.Event{Message: logon, Body: string(body)}); err != nil { t.Fatal(err) }
+
+	if err := controller.Attack(wire.CMLongHit); err != nil { t.Fatal(err) }
+	if len(transport.hits) != 1 { t.Fatalf("hit calls = %#v, want one", transport.hits) }
+	if got := transport.hits[0]; got != (movementCall{ident: wire.CMLongHit, x: 321, y: 654, direction: 5}) {
+		t.Fatalf("hit = %+v, want current tile (321,654), direction 5", got)
+	}
+	if err := controller.Attack(wire.CMHit); !errors.Is(err, ErrMovementPending) {
+		t.Fatalf("second attack error = %v, want action-pending", err)
+	}
+	if err := controller.HandleEvent(clientnet.Event{Control: "+GOOD/123"}); err != nil { t.Fatal(err) }
+	if err := controller.Attack(wire.CMHit); err != nil { t.Fatalf("attack after server acknowledgement: %v", err) }
+	if len(transport.hits) != 2 { t.Fatalf("hit calls after acknowledgement = %d, want 2", len(transport.hits)) }
+}
+
 func controllerAtCharacterSelection(t *testing.T, body string) (*Controller, *fakeTransport) {
 	t.Helper()
 	transport := newFakeTransport()
