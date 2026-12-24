@@ -558,11 +558,15 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 				c.movementPendingSince = time.Time{}
 				c.movementFailUntil = time.Time{}
 			case "FAIL":
-				// Delphi ActionFailed clears the pending action and blocks
-				// another action for 1000ms (IsUnLockAction).
+				// Delphi ActionFailed clears the pending action and local
+				// actor animation, then blocks another action for 1000ms.
 				c.movementPending = false
 				c.movementPendingSince = time.Time{}
 				c.movementFailUntil = time.Now().Add(time.Second)
+				if c.playerEntry.RecogID != 0 {
+					c.playerEntry.ActionIdent = wire.SMTurn
+					c.playerEntry.ActionRevision++
+				}
 			}
 		}
 		return nil
