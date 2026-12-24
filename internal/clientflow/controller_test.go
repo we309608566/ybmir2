@@ -22,6 +22,7 @@ func newFakeTransport() *fakeTransport {
 }
 func (f *fakeTransport) SendLogin(a, p string) error { f.calls = append(f.calls, "login:"+a); return nil }
 func (f *fakeTransport) SendCreateAccount(reg clientnet.AccountRegistration) error { f.calls = append(f.calls, "register:"+reg.Account); return nil }
+func (f *fakeTransport) SendChangePassword(a, old, next string) error { f.calls = append(f.calls, "changepw:"+a+":"+old+":"+next); return nil }
 func (f *fakeTransport) SendSelectServer(s string) error { f.calls = append(f.calls, "server:"+s); return nil }
 func (f *fakeTransport) SendQueryCharacters(a string, cert int32) error { f.calls = append(f.calls, "query:"+a); return nil }
 func (f *fakeTransport) SendCreateCharacter(a, n, h, j, s string) error { f.calls = append(f.calls, "create:"+n); return nil }
@@ -281,6 +282,41 @@ func TestControllerRejectsInvalidDelphiRegistrationBeforeSending(t *testing.T) {
 			if err := controller.RegisterAccount(reg); err == nil { t.Fatal("expected validation error") }
 			if len(transport.calls) != 0 { t.Fatalf("invalid registration sent: %#v", transport.calls) }
 			if controller.State() != StateConnected { t.Fatalf("state = %s", controller.State()) }
+		})
+	}
+}
+
+func TestControllerPasswordChangeWaitsForServerAndReturnsToLogin(t *testing.T) {
+	transport := newFakeTransport()
+	controller, _ := NewController(transport)
+	if err := controller.ChangePassword("Hero", "oldpass", "newpass", "newpass"); err != nil { t.Fatal(err) }
+	if controller.State() != StateChangingPassword { t.Fatalf("state = %s", controller.State()) }
+	if got := transport.calls[0]; got != "changepw:hero:oldpass:newpass" { t.Fatalf("call = %q", got) }
+	if err := controller.HandleEvent(event(wire.SMChgPasswdSuccess, 0, "")); err != nil { t.Fatal(err) }
+	if controller.State() != StateConnected { t.Fatalf("state = %s, want connected", controller.State()) }
+}
+
+func TestControllerPasswordChangeFailureDoesNotDisconnect(t *testing.T) {
+	transport := newFakeTransport()
+	controller, _ := NewController(transport)
+	if err := controller.ChangePassword("hero", "oldpass", "newpass", "newpass"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMChgPasswdFail, -1, "")); err == nil { t.Fatal("expected rejection") }
+	if controller.State() != StateConnected { t.Fatalf("state = %s, want connected", controller.State()) }
+}
+
+func TestControllerPasswordChangeValidatesBeforeSending(t *testing.T) {
+	cases := []struct{name, account, old, next, confirm string}{
+		{"missing account", "", "old", "new", "new"},
+		{"missing current", "hero", "", "new", "new"},
+		{"mismatch", "hero", "old", "new", "other"},
+		{"short new password", "hero", "old", "ab", "ab"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := newFakeTransport()
+			controller, _ := NewController(transport)
+			if err := controller.ChangePassword(tc.account, tc.old, tc.next, tc.confirm); err == nil { t.Fatal("expected validation error") }
+			if len(transport.calls) != 0 { t.Fatalf("invalid password change sent: %#v", transport.calls) }
 		})
 	}
 }
