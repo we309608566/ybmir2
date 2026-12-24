@@ -19,7 +19,7 @@ func TestJoystickInputCapturesOneTouchAndMapsDirection(t *testing.T) {
 	if direction, active := stick.Update(8, 200, 240); active || direction != 0 {
 		t.Fatalf("other touch update = (%d,%v), want (0,false)", direction, active)
 	}
-	if direction, active := stick.Update(7, 120, 160); !active || direction != 4 {
+	if direction, active := stick.Update(7, 120, 320); !active || direction != 4 {
 		t.Fatalf("down update = (%d,%v), want (4,true)", direction, active)
 	}
 }
