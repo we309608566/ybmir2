@@ -1,6 +1,7 @@
 package client
 
 import (
+	"container/list"
 	"fmt"
 	"image"
 
@@ -37,12 +38,20 @@ type PreparedHumanActor struct {
 	HideWeapon bool
 }
 
+const humanActorTextureCacheLimit = 128
+
+type humanActorTextureEntry struct {
+	key *image.RGBA
+	texture *ebiten.Image
+}
+
 type HumanActorRenderer struct {
-	textures map[*image.RGBA]*ebiten.Image
+	textures map[*image.RGBA]*list.Element
+	lru *list.List
 }
 
 func NewHumanActorRenderer() *HumanActorRenderer {
-	return &HumanActorRenderer{textures: make(map[*image.RGBA]*ebiten.Image)}
+	return &HumanActorRenderer{textures: make(map[*image.RGBA]*list.Element), lru: list.New()}
 }
 
 // PrepareHumanActor resolves and decodes one appearance frame. It performs WIL
@@ -105,17 +114,31 @@ func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHu
 		return fmt.Errorf("human actor renderer: unsupported WORDER value %d", actor.WeaponOrder)
 	}
 	if r.textures == nil {
-		r.textures = make(map[*image.RGBA]*ebiten.Image)
+		r.textures = make(map[*image.RGBA]*list.Element)
+	}
+	if r.lru == nil {
+		r.lru = list.New()
 	}
 	draw := func(frame *gameassets.HumanActorFrame) error {
 		if frame == nil || frame.Image == nil || frame.Image.RGBA == nil {
 			return nil
 		}
 		pixels := frame.Image.RGBA
-		texture := r.textures[pixels]
-		if texture == nil {
+		var texture *ebiten.Image
+		if element := r.textures[pixels]; element != nil {
+			r.lru.MoveToFront(element)
+			texture = element.Value.(*humanActorTextureEntry).texture
+		} else {
 			texture = ebiten.NewImageFromImage(pixels)
-			r.textures[pixels] = texture
+			element := r.lru.PushFront(&humanActorTextureEntry{key: pixels, texture: texture})
+			r.textures[pixels] = element
+			if r.lru.Len() > humanActorTextureCacheLimit {
+				oldest := r.lru.Back()
+				entry := oldest.Value.(*humanActorTextureEntry)
+				entry.texture.Dispose()
+				delete(r.textures, entry.key)
+				r.lru.Remove(oldest)
+			}
 		}
 		px, py := DelphiHumanPartOrigin(x, y, int(frame.HotX), int(frame.HotY), shiftX, shiftY)
 		var options ebiten.DrawImageOptions
@@ -139,8 +162,12 @@ func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHu
 // and the common resource loader.
 func (r *HumanActorRenderer) Close() {
 	if r == nil { return }
-	for key, texture := range r.textures {
-		texture.Dispose()
+	for key, element := range r.textures {
+		entry := element.Value.(*humanActorTextureEntry)
+		entry.texture.Dispose()
 		delete(r.textures, key)
+	}
+	if r.lru != nil {
+		r.lru.Init()
 	}
 }
