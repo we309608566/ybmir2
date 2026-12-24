@@ -227,6 +227,7 @@ func Parse(path string) (*MapData, error) {
 	width := int(hdr.Width)
 	height := int(hdr.Height)
 	totalCells := width * height
+	remaining := len(data) - headerSize
 
 	// Delphi TMapInfo is a packed 12-byte record (MapUnit.pas).
 	// LoadMapArr computes each column offset with SizeOf(TMapInfo)*Header.wHeight
