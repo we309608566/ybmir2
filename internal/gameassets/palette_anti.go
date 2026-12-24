@@ -14,17 +14,17 @@ var antiPaletteCache sync.Map // map[[256]color.RGBA]*antiPaletteLookup
 
 // AntiBlendPaletteIndex reproduces Color256Anti lookup for one indexed pixel.
 // Source index zero is transparent in DrawBlendEx and leaves destination intact.
-// WarmAntiBlendPalette builds Delphi's 256x256 nearest-palette blend table.
-// Call it during asynchronous asset preparation, not from the render path.
-func WarmAntiBlendPalette(palette [256]color.RGBA) {
-	_ = lookupAntiPalette(palette)
-}
-
 func AntiBlendPaletteIndex(source, destination byte, palette [256]color.RGBA) byte {
 	if source == 0 {
 		return destination
 	}
 	return lookupAntiPalette(palette)[source][destination]
+}
+
+// WarmAntiBlendPalette builds Delphi's 256x256 nearest-palette blend table.
+// Call it during asynchronous asset preparation, not from the render path.
+func WarmAntiBlendPalette(palette [256]color.RGBA) {
+	_ = lookupAntiPalette(palette)
 }
 
 // AntiBlendIndexedFrame applies Delphi DrawBlendEx mode 1 to an indexed source
@@ -33,15 +33,18 @@ func AntiBlendPaletteIndex(source, destination byte, palette [256]color.RGBA) by
 // This CPU-side primitive lets the renderer maintain an indexed scene mirror;
 // it does not read pixels back from an Ebitengine GPU image.
 func AntiBlendIndexedFrame(destination []byte, destinationWidth, destinationHeight int, source *SceneFrame, x, y int) bool {
+	maxInt := int(^uint(0) >> 1)
 	if source == nil || destinationWidth <= 0 || destinationHeight <= 0 ||
+		destinationWidth > maxInt/destinationHeight ||
 		source.Width <= 0 || source.Height <= 0 ||
+		source.Width > maxInt/source.Height ||
 		len(destination) != destinationWidth*destinationHeight ||
 		len(source.Indices) != source.Width*source.Height {
 		return false
 	}
 
-	left, top := maxInt(0, -x), maxInt(0, -y)
-	right, bottom := minInt(source.Width, destinationWidth-x), minInt(source.Height, destinationHeight-y)
+	left, top := maxIntValue(0, -x), maxIntValue(0, -y)
+	right, bottom := minIntValue(source.Width, destinationWidth-x), minIntValue(source.Height, destinationHeight-y)
 	if left >= right || top >= bottom {
 		return true
 	}
@@ -99,12 +102,12 @@ func antiBlendChannel(source, destination uint8) int {
 	return clampPaletteChannel(int(math.RoundToEven(value)))
 }
 
-func maxInt(a, b int) int {
+func maxIntValue(a, b int) int {
 	if a > b { return a }
 	return b
 }
 
-func minInt(a, b int) int {
+func minIntValue(a, b int) int {
 	if a < b { return a }
 	return b
 }
