@@ -39,6 +39,7 @@ type HumanActorAssets struct {
 	dirs map[HumanActorLibraryKind]string
 	files map[string]*wil.File
 	common map[HumanActorLibraryKind]*wil.File
+	hitEffects *wil.File
 }
 
 // NewHumanActorAssets resolves the original root-relative Graphics/Human and
@@ -115,6 +116,35 @@ func (a *HumanActorAssets) LoadCommonLibraries() error {
 		a.common[kind] = file
 	}
 	return nil
+}
+
+// HitEffectFrame lazily opens the Delphi hit-effect library Data/Magic.wil
+// and decodes one zero-based frame. It is called only from actor preparation
+// workers, never from Update or Draw.
+func (a *HumanActorAssets) HitEffectFrame(frameIndex int) (*HumanActorFrame, error) {
+	if a == nil {
+		return nil, fmt.Errorf("human assets: manager is nil")
+	}
+	if frameIndex < 0 {
+		return nil, fmt.Errorf("human assets: negative hit-effect frame %d", frameIndex)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.hitEffects == nil {
+		file, err := wil.Load(filepath.Join(a.dataDir, "Magic.wil"))
+		if err != nil {
+			return nil, fmt.Errorf("human assets: load hit effects Magic.wil: %w", err)
+		}
+		a.hitEffects = file
+	}
+	if frameIndex >= a.hitEffects.Count {
+		return nil, fmt.Errorf("human assets: hit-effect frame %d outside Magic.wil image count %d", frameIndex, a.hitEffects.Count)
+	}
+	img := a.hitEffects.GetImage(frameIndex)
+	if img == nil || img.RGBA == nil || img.Width <= 0 || img.Height <= 0 {
+		return nil, fmt.Errorf("human assets: Magic.wil hit-effect frame %d failed to decode", frameIndex)
+	}
+	return &HumanActorFrame{Image: img, HotX: img.HotX, HotY: img.HotY, Palette: a.hitEffects.Palette}, nil
 }
 
 // CommonLibrary returns a manager-owned common WIL. The pointer is valid until
@@ -206,6 +236,10 @@ func (a *HumanActorAssets) Close() {
 	for kind, file := range a.common {
 		file.Close()
 		delete(a.common, kind)
+	}
+	if a.hitEffects != nil {
+		a.hitEffects.Close()
+		a.hitEffects = nil
 	}
 }
 
