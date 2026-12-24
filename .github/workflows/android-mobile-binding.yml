@@ -41,7 +41,10 @@ jobs:
     env:
       # Limit concurrent Go package compilation during the four-ABI gomobile build.
       # This avoids excessive memory pressure on the hosted runner.
-      GOFLAGS: -p=2
+      # The gomobile log shows compiler subprocesses using -c=4; cap both
+      # package parallelism and compiler/runtime parallelism on hosted runners.
+      GOFLAGS: -p=1
+      GOMAXPROCS: 2
     steps:
       - name: Check out ybmir2
         uses: actions/checkout@v4
