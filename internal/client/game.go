@@ -54,6 +54,8 @@ type Game struct {
 	sceneText   *sceneTextRenderer
 	textures    map[gameassets.FrameKey]*ebiten.Image
 	darkTextures map[darkTextureKey]*ebiten.Image
+	indexedScene *gameassets.IndexedSurface
+	indexedSceneChecked bool
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -97,6 +99,8 @@ func (g *Game) AttachLoginSceneAssets(assets *gameassets.LoginSceneAssets) {
 	g.loginAssets = assets
 	g.textures = make(map[gameassets.FrameKey]*ebiten.Image)
 	g.darkTextures = make(map[darkTextureKey]*ebiten.Image)
+	g.indexedScene = nil
+	g.indexedSceneChecked = false
 	g.mu.Unlock()
 }
 
@@ -713,16 +717,22 @@ func (g *Game) drawCharacterSelectionScene(screen *ebiten.Image, assets *gameass
 	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, x, y) {
 		return false
 	}
-	var indexedScene *gameassets.IndexedSurface
-	if background.Width == LoginSceneWidth && background.Height == LoginSceneHeight && x == 0 && y == 0 {
-		opaque := true
-		for _, index := range background.Indices {
-			if index == 0 { opaque = false; break }
+	if !g.indexedSceneChecked {
+		g.indexedSceneChecked = true
+		if background.Width == LoginSceneWidth && background.Height == LoginSceneHeight &&
+			x == 0 && y == 0 && len(background.Indices) == LoginSceneWidth*LoginSceneHeight {
+			opaque := true
+			for _, index := range background.Indices {
+				if index == 0 { opaque = false; break }
+			}
+			if opaque {
+				g.indexedScene, _ = gameassets.NewIndexedSurface(LoginSceneWidth, LoginSceneHeight, background.Palette)
+			}
 		}
-		if opaque {
-			indexedScene, _ = gameassets.NewIndexedSurface(LoginSceneWidth, LoginSceneHeight, background.Palette)
-			if indexedScene != nil && !indexedScene.DrawFrame(background, 0, 0) { indexedScene = nil }
-		}
+	}
+	indexedScene := g.indexedScene
+	if indexedScene != nil {
+		copy(indexedScene.Pixels, background.Indices)
 	}
 	g.drawCharacterPreviewSprites(screen, assets, indexedScene)
 	g.drawCharacterSelectionText(screen)
