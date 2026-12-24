@@ -410,28 +410,28 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 
 	case wire.SMChgPasswdSuccess:
 		if c.state != StateChangingPassword {
-			return c.setError(fmt.Errorf("clientflow: unexpected password-change success in state %s", c.state))
+			return nil // Ignore a delayed response from a completed password-change attempt.
 		}
 		c.state = StateConnected
 		c.lastError = nil
 
 	case wire.SMChgPasswdFail:
 		if c.state != StateChangingPassword {
-			return c.setError(fmt.Errorf("clientflow: unexpected password-change failure in state %s", c.state))
+			return nil
 		}
 		c.state = StateConnected
 		return c.setError(fmt.Errorf("clientflow: password change rejected (code %d)", msg.Recog))
 
 	case wire.SMNewIDSuccess:
 		if c.state != StateRegisteringAccount {
-			return c.setError(fmt.Errorf("clientflow: unexpected account-registration success in state %s", c.state))
+			return nil // Ignore a delayed response from a completed registration attempt.
 		}
 		c.state = StateConnected
 		c.lastError = nil
 
 	case wire.SMNewIDFail:
 		if c.state != StateRegisteringAccount {
-			return c.setError(fmt.Errorf("clientflow: unexpected account-registration failure in state %s", c.state))
+			return nil
 		}
 		c.state = StateConnected
 		return c.setError(fmt.Errorf("clientflow: account registration rejected (code %d)", msg.Recog))
@@ -551,7 +551,7 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 	case wire.SMStartFail:
 		if (c.state != StateAwaitingRunGate || c.pending != pendingCharacterSelection) &&
 			(c.state != StateEnteringGame || c.pending != pendingRunLogin) {
-			return c.setError(fmt.Errorf("clientflow: unexpected game-entry failure in state %s", c.state))
+			return nil // Ignore an obsolete game-entry failure after the attempt has ended.
 		}
 		// Delphi ClMain.pas handles SM_STARTFAIL with ClientGetSelectServer(),
 		// returning to the server-selection dialog rather than the character list.
