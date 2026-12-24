@@ -638,27 +638,36 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
 			g.mu.RUnlock()
+			actorTileX, actorTileY := actorPlayerX, actorPlayerY
+			shiftX, shiftY := 0, 0
+			if step, reverse, moving := DelphiHumanMovementStep(actionIdent); moving {
+				direction := int(actorDirection)
+				if reverse {
+					direction = (direction + 4) & 7
+				}
+				if maxFrames, valid := DelphiHumanMovementFrameCount(actionIdent); valid {
+					if offset, ok := DelphiHumanMovementShift(actorPlayerX, actorPlayerY, direction, step, actionFrame, maxFrames); ok {
+						actorTileX, actorTileY = offset.TileX, offset.TileY
+						shiftX, shiftY = offset.ShiftX, offset.ShiftY
+					}
+				}
+			}
+			var actorDrawError error
+			var drawActor func()
 			if actor != nil && actorRenderer != nil && controller != nil {
-				actorTileX, actorTileY := actorPlayerX, actorPlayerY
-				shiftX, shiftY := 0, 0
-				if step, reverse, moving := DelphiHumanMovementStep(actionIdent); moving {
-					direction := int(actorDirection)
-					if reverse {
-						direction = (direction + 4) & 7
-					}
-					if maxFrames, valid := DelphiHumanMovementFrameCount(actionIdent); valid {
-						if offset, ok := DelphiHumanMovementShift(actorPlayerX, actorPlayerY, direction, step, actionFrame, maxFrames); ok {
-							actorTileX, actorTileY = offset.TileX, offset.TileY
-							shiftX, shiftY = offset.ShiftX, offset.ShiftY
-						}
-					}
+				drawActor = func() {
+					actorX, actorY := DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
+					actorDrawError = actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY)
 				}
-				actorX, actorY := DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
-				if err := actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY); err != nil {
-					ebitenutil.DebugPrint(screen,"YBMir2 - "+err.Error())
-				}
+			}
+			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorTileY, drawActor); err != nil {
+				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
+				return
+			}
+			if actorDrawError != nil {
+				ebitenutil.DebugPrint(screen, "YBMir2 - "+actorDrawError.Error())
 			} else if actorErr != "" {
-				ebitenutil.DebugPrint(screen,"YBMir2 - human actor load failed: "+actorErr)
+				ebitenutil.DebugPrint(screen, "YBMir2 - human actor load failed: "+actorErr)
 			}
 			return
 		}
