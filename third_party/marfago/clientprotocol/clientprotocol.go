@@ -47,6 +47,34 @@ const (
 	SMQueryChrFail         = upstream.SMQueryChrFail
 	SMOutOfConnection      = upstream.SMOutOfConnection
 	SMNeedUpdateAccount    = upstream.SMNeedUpdateAccount
+
+	SMThrow        = upstream.SMThrow
+	SMRush         = upstream.SMRush
+	SMRushKung     = upstream.SMRushKung
+	SMFireHit      = upstream.SMFireHit
+	SMBackStep     = upstream.SMBackStep
+	SMTurn         = upstream.SMTurn
+	SMWalk         = upstream.SMWalk
+	SMSitdown      = upstream.SMSitdown
+	SMRun          = upstream.SMRun
+	SMHit          = upstream.SMHit
+	SMHeavyHit     = upstream.SMHeavyHit
+	SMBigHit       = upstream.SMBigHit
+	SMSpell        = upstream.SMSpell
+	SMPowerHit     = upstream.SMPowerHit
+	SMLongHit      = upstream.SMLongHit
+	SMDigUp        = upstream.SMDigUp
+	SMWideHit      = upstream.SMWideHit
+	SMCrsHit       = upstream.SMCrsHit
+	SMTwinHit      = upstream.SMTwinHit
+	SMAlive        = upstream.SMAlive
+	SMMoveFail     = upstream.SMMoveFail
+	SMStruck       = upstream.SMStruck
+	SMDeath        = upstream.SMDeath
+	SMSkeleton     = upstream.SMSkeleton
+	SMNowDeath     = upstream.SMNowDeath
+	SMHorseRun     = upstream.SMHorseRun
+	SMFeatureChanged = upstream.SMFeatureChanged
 )
 
 func MakeDefaultMsg(ident uint16, recog int32, param, tag, series uint16) DefaultMessage {
