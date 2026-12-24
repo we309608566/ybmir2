@@ -43,8 +43,8 @@ func AntiBlendIndexedFrame(destination []byte, destinationWidth, destinationHeig
 		return false
 	}
 
-	// Port cliUtil.DrawBlendEx's SWH800 clipping and MMX copy width.
-	// It truncates writable rows to a multiple of four bytes (rep movsd).
+	// cliUtil.DrawBlendEx uses the SWH800 destination surface dimensions
+	// and copies complete 4-byte words with rep movsd.
 	if x >= destinationWidth || y >= destinationHeight ||
 		x <= -source.Width || y <= -source.Height || source.Width > 900 {
 		return true
