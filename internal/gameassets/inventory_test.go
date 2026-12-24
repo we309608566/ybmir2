@@ -104,3 +104,31 @@ func TestInspectWorldActorInventoriesMapObjectsAndDynamicLibraries(t *testing.T)
 	if len(got.DynamicWeaponLibraries) != 1 || got.DynamicWeaponLibraries[0].Name != "7" { t.Fatalf("dynamic weapon libraries=%v", got.DynamicWeaponLibraries) }
 	if len(got.MapFiles) != 1 || got.MapFiles[0] != "B001.MAP" { t.Fatalf("map files=%v", got.MapFiles) }
 }
+
+
+func TestInspectWorldActorKeepsMapInventoryWhenDataMissing(t *testing.T) {
+	root := t.TempDir()
+	mapDir := filepath.Join(root, "Map")
+	if err := os.Mkdir(mapDir, 0o755); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(mapDir, "B001.map"), []byte("map"), 0o600); err != nil { t.Fatal(err) }
+	got := InspectWorldActor(root)
+	if got.DataDir != "" { t.Fatalf("unexpected DataDir %q", got.DataDir) }
+	if len(got.Libraries) != 6 { t.Fatalf("common library diagnostics=%d, want 6", len(got.Libraries)) }
+	if got.MapDir != mapDir || len(got.MapFiles) != 1 || got.MapFiles[0] != "B001.map" {
+		t.Fatalf("map diagnostics suppressed by missing Data/: %+v", got)
+	}
+}
+
+func TestInspectWorldActorDoesNotReportAbsentDynamicDirectoriesAsPresent(t *testing.T) {
+	root := t.TempDir()
+	graphics := filepath.Join(root, "Graphics")
+	if err := os.Mkdir(graphics, 0o755); err != nil { t.Fatal(err) }
+	got := InspectWorldActor(root)
+	if got.GraphicsDir != graphics { t.Fatalf("GraphicsDir=%q want %q", got.GraphicsDir, graphics) }
+	if got.GraphicsHumanDir != "" || got.GraphicsHumanStatus != "missing-directory" {
+		t.Fatalf("Human directory falsely reported present: path=%q status=%q", got.GraphicsHumanDir, got.GraphicsHumanStatus)
+	}
+	if got.GraphicsWeaponDir != "" || got.GraphicsWeaponStatus != "missing-directory" {
+		t.Fatalf("Weapon directory falsely reported present: path=%q status=%q", got.GraphicsWeaponDir, got.GraphicsWeaponStatus)
+	}
+}
