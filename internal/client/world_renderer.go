@@ -101,6 +101,10 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 		var baseFrame *wil.Image
 		for animationStep:=0; animationStep<frameCount; animationStep++ {
 			index := baseIndex + animationStep + doorOffset
+			key := worldTextureKey{library:library,index:index}
+			if _, exists := prepared.frames[key]; exists {
+				continue
+			}
 			frame, palette, err := world.FrameForFrontImageWithPalette(x,y,index)
 			if err != nil { return nil, fmt.Errorf("world renderer: front cell (%d,%d) frame %d: %w",x,y,index,err) }
 			if frame==nil||frame.RGBA==nil { continue }
