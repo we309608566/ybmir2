@@ -2,10 +2,10 @@ package client
 
 import "github.com/hajimehoshi/ebiten/v2"
 
-// DrawBlendEx blendmode 1 uses Color256Anti. Before its final nearest-palette
-// lookup, the source RGB equation is src + (255-src)*dst/255. This Ebitengine
-// blend reproduces that continuous-RGB equation and preserves palette index 0
-// transparency; the original nearest-palette quantization is still pending.
+// DrawBlendEx blendmode 1 uses Color256Anti. The exact nearest-palette lookup
+// is applied through the indexed world-scene mirror when palettes match. This
+// Ebitengine blend is the continuous-RGB fallback when an indexed mirror cannot
+// represent a layer; it preserves palette index 0 transparency.
 var delphiAntiBlend = ebiten.Blend{
 	BlendFactorSourceRGB:        ebiten.BlendFactorOne,
 	BlendFactorSourceAlpha:      ebiten.BlendFactorOne,
