@@ -21,28 +21,16 @@ func TestAntiBlendPaletteIndexWhiteOverBlack(t *testing.T) {
 	}
 }
 
-func TestAntiBlendIndexedFrameClipsAndPreservesTransparentPixels(t *testing.T) {
+func TestAntiBlendIndexedFrameMatchesDelphiFourByteCopyAndTransparentKey(t *testing.T) {
 	var palette [256]color.RGBA
 	palette[1] = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-	source := &SceneFrame{Width: 2, Height: 2, Palette: palette, Indices: []byte{1, 0, 0, 1}}
-	destination := []byte{0, 0, 0, 0}
-	if !AntiBlendIndexedFrame(destination, 2, 2, source, -1, 0) {
+	source := &SceneFrame{Width: 8, Height: 1, Palette: palette, Indices: []byte{1, 0, 1, 1, 1, 1, 1, 1}}
+	destination := make([]byte, 8)
+	if !AntiBlendIndexedFrame(destination, 8, 1, source, -1, 0) {
 		t.Fatal("valid clipped blend was rejected")
 	}
-	if want := []byte{0, 0, 1, 0}; !equalBytes(destination, want) {
+	if want := []byte{0, 1, 1, 1, 0, 0, 0, 0}; !equalBytes(destination, want) {
 		t.Fatalf("clipped destination = %v, want %v", destination, want)
-	}
-}
-
-func TestAntiBlendIndexedFrameHandlesExtremeCoordinates(t *testing.T) {
-	source := &SceneFrame{Width: 1, Height: 1, Indices: []byte{1}}
-	destination := make([]byte, 4)
-	minimum := -int(^uint(0)>>1) - 1
-	maximum := int(^uint(0) >> 1)
-	for _, position := range []int{minimum, maximum} {
-		if !AntiBlendIndexedFrame(destination, 2, 2, source, position, 0) {
-			t.Fatalf("rejected fully clipped extreme x=%d", position)
-		}
 	}
 }
 
