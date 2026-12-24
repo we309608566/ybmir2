@@ -75,9 +75,10 @@ type Game struct {
 	humanActorFailedKey string
 	humanActorError string
 	humanActorInitAttemptedRoot string
-	humanStandFrame int
-	humanStandLastUpdate time.Time
-	humanStandElapsedSeconds float64
+	humanActionIdent uint16
+	humanActionFrame int
+	humanActionLastUpdate time.Time
+	humanActionElapsedSeconds float64
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -240,6 +241,10 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		g.humanActorDesiredKey = ""
 		g.humanActorLoadedKey = ""
 		g.humanActorFailedKey = ""
+		g.humanActionIdent = 0
+		g.humanActionFrame = 0
+		g.humanActionElapsedSeconds = 0
+		g.humanActionLastUpdate = time.Time{}
 		g.mu.Unlock()
 		return
 	}
@@ -289,23 +294,47 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		}()
 		return
 	}
-	if g.humanStandLastUpdate.IsZero() {
-		g.humanStandLastUpdate = now
+	actionIdent := player.ActionIdent
+	if actionIdent == 0 {
+		actionIdent = 10 // initial state / SM_ALIVE resolves to SM_TURN
+	}
+	action, intervalMS, supported := DelphiHumanActionForMessage(actionIdent)
+	if !supported {
+		actionIdent = 10
+		action, intervalMS = DelphiHumanActionStand, 200
+	}
+	if g.humanActionIdent != actionIdent {
+		g.humanActionIdent = actionIdent
+		g.humanActionFrame = 0
+		g.humanActionElapsedSeconds = 0
+		g.humanActionLastUpdate = now
+	} else if g.humanActionLastUpdate.IsZero() {
+		g.humanActionLastUpdate = now
 	} else {
-		dtSeconds := now.Sub(g.humanStandLastUpdate).Seconds()
-		g.humanStandLastUpdate = now
+		dtSeconds := now.Sub(g.humanActionLastUpdate).Seconds()
+		g.humanActionLastUpdate = now
 		if dtSeconds > 0 {
-			g.humanStandElapsedSeconds += dtSeconds
-			steps := int(g.humanStandElapsedSeconds / 0.2)
-			g.humanStandFrame = (g.humanStandFrame + steps) % DelphiHumanStandAction.Frame
-			g.humanStandElapsedSeconds -= float64(steps) * 0.2
+			g.humanActionElapsedSeconds += dtSeconds
+			intervalSeconds := float64(intervalMS) / 1000
+			steps := int(g.humanActionElapsedSeconds / intervalSeconds)
+			if steps > 0 {
+				if DelphiHumanActionLoops(actionIdent) {
+					g.humanActionFrame = (g.humanActionFrame + steps) % action.Frame
+				} else {
+					g.humanActionFrame += steps
+					if g.humanActionFrame >= action.Frame {
+						g.humanActionFrame = action.Frame - 1
+					}
+				}
+				g.humanActionElapsedSeconds -= float64(steps) * intervalSeconds
+			}
 		}
 	}
-	currentFrame := g.humanStandFrame
+	currentFrame := g.humanActionFrame
 	assets := g.humanActorAssets
 	g.mu.Unlock()
 
-	frame, ok := DelphiHumanStandFrame(int(player.Direction), currentFrame)
+	frame, _, ok := DelphiHumanActionFrameForState(actionIdent, int(player.Direction), currentFrame)
 	if !ok {
 		return
 	}
@@ -313,7 +342,7 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		Dress: int(player.Dress), Sex: int(player.Sex), Hair: int(player.Hair),
 		Weapon: int(player.Weapon), Frame: frame,
 	}
-	key := fmt.Sprintf("%d/%d/%d/%d/%d/%d", player.RecogID, appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame)
+	key := fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d", player.RecogID, actionIdent, appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame)
 	g.mu.Lock()
 	g.humanActorDesiredKey = key
 	if g.humanActorLoadedKey == key || g.humanActorFailedKey == key || g.humanActorLoadingKey != "" {
