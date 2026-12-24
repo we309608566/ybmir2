@@ -129,6 +129,7 @@ type PlayerEntry struct {
 	AllowGroup bool
 	ActionIdent uint16
 	RushRight bool
+	DigFragment bool
 }
 
 type Controller struct {
@@ -482,6 +483,12 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if event.Control != "" {
+		if event.Control == "=DIG" {
+			if c.state == StateInGame && c.playerEntry.RecogID != 0 {
+				c.playerEntry.DigFragment = true
+			}
+			return nil
+		}
 		if strings.HasPrefix(event.Control, "+") {
 			code := strings.SplitN(strings.TrimPrefix(event.Control, "+"), "/", 2)[0]
 			switch code {
@@ -731,7 +738,11 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 			c.playerEntry.RushRight = !c.playerEntry.RushRight
 		}
 		if msg.Ident == wire.SMMoveFail {
-			// ClMain.pas converts SM_MOVEFAIL into an SM_TURN actor update.
+			// Delphi calls ActionFailed on SM_MOVEFAIL as well as +FAIL:
+			// release the pending action and apply its one-second fail lock.
+			c.movementPending = false
+			c.movementPendingSince = time.Time{}
+			c.movementFailUntil = time.Now().Add(time.Second)
 			c.playerEntry.ActionIdent = wire.SMTurn
 		}
 		if msg.Ident == wire.SMAlive {
