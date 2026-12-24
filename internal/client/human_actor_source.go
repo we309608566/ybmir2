@@ -352,3 +352,33 @@ func DelphiHumanActionIsIdle(ident uint16, rushToggle bool, currentFrame int) (i
 	}
 	return currentFrame >= action.Frame-1, true
 }
+
+// DelphiActorAppearance is the appearance tuple extracted from the packed
+// feature integers by Grobal2.pas and TPlayScene.NewActor.
+type DelphiActorAppearance struct {
+	Race uint8
+	Weapon uint8
+	Hair uint8
+	Dress uint8
+	Sex uint8
+	Appearance uint16
+	Horse uint8
+	Effect uint8
+}
+
+// DelphiDecodeActorAppearance mirrors RACEfeature, WEAPONfeature,
+// HAIRfeature, DRESSfeature, APPRfeature, Horsefeature and Effectfeature
+// in Grobal2.pas at the pinned Delphi source revision.
+func DelphiDecodeActorAppearance(feature, featureEx uint32) DelphiActorAppearance {
+	dress := uint8(feature >> 24)
+	return DelphiActorAppearance{
+		Race: uint8(feature),
+		Weapon: uint8(feature >> 8),
+		Hair: uint8(feature >> 16),
+		Dress: dress,
+		Sex: dress % 2,
+		Appearance: uint16(feature >> 16),
+		Horse: uint8(featureEx),
+		Effect: uint8(featureEx >> 8),
+	}
+}
