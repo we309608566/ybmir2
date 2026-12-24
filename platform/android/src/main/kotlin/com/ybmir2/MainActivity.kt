@@ -120,7 +120,7 @@ class MainActivity : Activity() {
     }
 
     private fun checkResourceDirectories() {
-        val required = listOf("Data" to "data", "Map" to "map", "Wav" to "wav")
+        val required = listOf("Data" to "data", "Map" to "map", "Wav" to "wav", "server" to "Server")
         val missing = required.filter { (upper, lower) ->
             !File(resourceRoot, upper).isDirectory && !File(resourceRoot, lower).isDirectory
         }.map { it.first }
@@ -128,7 +128,7 @@ class MainActivity : Activity() {
             val detail = if (!resourceRoot.isDirectory) {
                 "找不到 ${resourceRoot.absolutePath}"
             } else {
-                "缺少客户端资源目录（支持大小写）：${missing.joinToString(", ")}"
+                "缺少资源目录（支持大小写）：${missing.joinToString(", ")}"
             }
             showStatus("原版资源检查未通过\n$detail")
             return
