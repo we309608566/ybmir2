@@ -256,13 +256,21 @@ func (r *WorldMapRenderer) Close() {
 	r.world=nil
 }
 
-// advanceWorldAnimationClock advances every elapsed Delphi 50ms animation tick,
-// retaining the fractional remainder when Update runs at a slower or uneven rate.
+// advanceWorldAnimationClock mirrors PlayScn's one-step timer: when at least
+// 50ms elapsed, increment once and reset the baseline to the current tick.
+// Delphi does not catch up multiple animation frames after a delayed update.
 func advanceWorldAnimationClock(count int, last, now time.Time) (int, time.Time) {
-	if last.IsZero() || now.Before(last) { return count, now }
-	steps:=int(now.Sub(last)/(50*time.Millisecond))
-	if steps<=0 { return count,last }
-	return (count+steps)%100001, last.Add(time.Duration(steps)*50*time.Millisecond)
+	if last.IsZero() || now.Before(last) {
+		return count, now
+	}
+	if now.Sub(last) < 50*time.Millisecond {
+		return count, last
+	}
+	count++
+	if count > 100000 {
+		count = 0
+	}
+	return count, now
 }
 
 // frontAnimationOffset ports PlayScn.DrawChrMap's 50ms animation formula.
