@@ -37,6 +37,7 @@ const (
 	// has not yet supplied the run-gate handoff.
 	StateAwaitingRunGate
 	StateRegisteringAccount
+	StateChangingPassword
 )
 
 func (s State) String() string {
@@ -63,6 +64,8 @@ func (s State) String() string {
 		return "awaiting-run-gate"
 	case StateRegisteringAccount:
 		return "registering-account"
+	case StateChangingPassword:
+		return "changing-password"
 	default:
 		return "unknown"
 	}
@@ -73,6 +76,7 @@ func (s State) String() string {
 type Transport interface {
 	SendLogin(account, password string) error
 	SendCreateAccount(registration clientnet.AccountRegistration) error
+	SendChangePassword(account, currentPassword, newPassword string) error
 	SendSelectServer(serverName string) error
 	SendQueryCharacters(account string, certification int32) error
 	SendCreateCharacter(account, name, hair, job, sex string) error
@@ -180,6 +184,31 @@ func (c *Controller) SelectServer(name string) error {
 
 // RegisterAccount follows Delphi TLoginScene.CheckUserEntrys/NewAccountOk.
 // Registration is a separate path: it never gates the built-in 123456 test login.
+// ChangePassword follows Delphi TLoginScene.ChgpwOk and CM_CHANGEPASSWORD.
+func (c *Controller) ChangePassword(account, currentPassword, newPassword, confirmation string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateConnected {
+		return fmt.Errorf("clientflow: password change is not valid in state %s", c.state)
+	}
+	account = strings.ToLower(strings.TrimSpace(account))
+	if account == "" || currentPassword == "" || newPassword == "" {
+		return errors.New("clientflow: account and password fields are required")
+	}
+	if newPassword != confirmation {
+		return errors.New("clientflow: new password confirmation does not match")
+	}
+	if len(newPassword) < 3 {
+		return errors.New("clientflow: new password must contain at least 3 characters")
+	}
+	if err := c.transport.SendChangePassword(account, currentPassword, newPassword); err != nil {
+		return c.fail(err)
+	}
+	c.state = StateChangingPassword
+	c.lastError = nil
+	return nil
+}
+
 func (c *Controller) RegisterAccount(reg clientnet.AccountRegistration) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -350,6 +379,20 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.servers = servers
 		c.state = StateServerSelection
 		c.lastError = nil
+
+	case wire.SMChgPasswdSuccess:
+		if c.state != StateChangingPassword {
+			return c.setError(fmt.Errorf("clientflow: unexpected password-change success in state %s", c.state))
+		}
+		c.state = StateConnected
+		c.lastError = nil
+
+	case wire.SMChgPasswdFail:
+		if c.state != StateChangingPassword {
+			return c.setError(fmt.Errorf("clientflow: unexpected password-change failure in state %s", c.state))
+		}
+		c.state = StateConnected
+		return c.setError(fmt.Errorf("clientflow: password change rejected (code %d)", msg.Recog))
 
 	case wire.SMNewIDSuccess:
 		if c.state != StateRegisteringAccount {
