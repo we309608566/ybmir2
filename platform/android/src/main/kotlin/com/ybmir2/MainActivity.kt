@@ -35,8 +35,8 @@ import java.io.FileOutputStream
 
 /**
  * Android host preflight and in-process MarfaGo server bootstrap.
- * The Ebitengine bootstrap view is attached after startup; game content stays
- * on its explicit bootstrap screen until verified resources and protocol scenes are ported.
+ * The Ebitengine game view is attached after resource validation and local
+ * server startup. Scene transitions remain in the Go client state machine.
  */
 class MainActivity : Activity() {
     private val resourceRoot = File("/storage/emulated/0/mir2")
@@ -52,6 +52,15 @@ class MainActivity : Activity() {
                 val action = Mobile.consumeHostAction()
                 when {
                     action == "finish-activity" -> finish()
+                    action == "return-login" -> {
+                        Thread {
+                            Mobile.stopLocalClient()
+                            val error = Mobile.connectLocalClient()
+                            if (error.isNotEmpty()) {
+                                android.util.Log.e("YBMir2", "Return to login failed: $error")
+                            }
+                        }.start()
+                    }
                     action.startsWith("edit-field:") -> showSourceEditField(action)
                     action.startsWith("character-delete-error:") ->
                         Toast.makeText(this@MainActivity, action.removePrefix("character-delete-error:"), Toast.LENGTH_LONG).show()
