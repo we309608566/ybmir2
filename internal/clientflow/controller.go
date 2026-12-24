@@ -35,6 +35,7 @@ const (
 	// StateAwaitingRunGate means CM_SELCHR was sent and SM_STARTPLAY
 	// has not yet supplied the run-gate handoff.
 	StateAwaitingRunGate
+	StateRegisteringAccount
 )
 
 func (s State) String() string {
@@ -59,6 +60,8 @@ func (s State) String() string {
 		return "failed"
 	case StateAwaitingRunGate:
 		return "awaiting-run-gate"
+	case StateRegisteringAccount:
+		return "registering-account"
 	default:
 		return "unknown"
 	}
@@ -68,6 +71,7 @@ func (s State) String() string {
 // allows the state machine to be tested without real sockets.
 type Transport interface {
 	SendLogin(account, password string) error
+	SendCreateAccount(registration clientnet.AccountRegistration) error
 	SendSelectServer(serverName string) error
 	SendQueryCharacters(account string, certification int32) error
 	SendCreateCharacter(account, name, hair, job, sex string) error
@@ -171,6 +175,72 @@ func (c *Controller) SelectServer(name string) error {
 	c.state = StateCharacterLoading
 	c.lastError = nil
 	return nil
+}
+
+// RegisterAccount follows Delphi TLoginScene.CheckUserEntrys/NewAccountOk.
+// Registration is a separate path: it never gates the built-in 123456 test login.
+func (c *Controller) RegisterAccount(reg clientnet.AccountRegistration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != StateConnected {
+		return fmt.Errorf("clientflow: account registration is not valid in state %s", c.state)
+	}
+	if len(strings.TrimSpace(reg.Account)) < 3 {
+		return errors.New("clientflow: account name must contain at least 3 characters")
+	}
+	if len(reg.Password) < 3 {
+		return errors.New("clientflow: password must contain at least 3 characters")
+	}
+	if reg.Password != reg.ConfirmPassword {
+		return errors.New("clientflow: password confirmation does not match")
+	}
+	if strings.TrimSpace(reg.Quiz) == "" || strings.TrimSpace(reg.Answer) == "" ||
+		strings.TrimSpace(reg.Quiz2) == "" || strings.TrimSpace(reg.Answer2) == "" ||
+		strings.TrimSpace(reg.UserName) == "" || strings.TrimSpace(reg.SSNo) == "" {
+		return errors.New("clientflow: Delphi registration requires name, identity number and both security questions/answers")
+	}
+	if !validDelphiSSNo(reg.SSNo) {
+		return errors.New("clientflow: identity number must match Delphi's 6-7 digit format")
+	}
+	if !validDelphiBirthday(reg.BirthDay) {
+		return errors.New("clientflow: birthday must be year/month/day within Delphi's allowed range")
+	}
+	reg.Account = strings.ToLower(strings.TrimSpace(reg.Account))
+	reg.UserName = strings.TrimSpace(reg.UserName)
+	reg.Quiz = strings.TrimSpace(reg.Quiz)
+	reg.Answer = strings.TrimSpace(reg.Answer)
+	reg.Quiz2 = strings.TrimSpace(reg.Quiz2)
+	reg.Answer2 = strings.TrimSpace(reg.Answer2)
+	if err := c.transport.SendCreateAccount(reg); err != nil {
+		return c.fail(err)
+	}
+	c.state = StateRegisteringAccount
+	c.lastError = nil
+	return nil
+}
+
+func validDelphiSSNo(value string) bool {
+	parts := strings.Split(strings.TrimSpace(value), "-")
+	if len(parts) != 2 || len(parts[0]) != 6 || len(parts[1]) != 7 {
+		return false
+	}
+	month, errMonth := strconv.Atoi(parts[0][2:4])
+	day, errDay := strconv.Atoi(parts[0][4:6])
+	sex, errSex := strconv.Atoi(parts[1][:1])
+	return errMonth == nil && errDay == nil && errSex == nil &&
+		month >= 1 && month <= 12 && day >= 1 && day <= 31 && sex >= 1 && sex <= 2
+}
+
+func validDelphiBirthday(value string) bool {
+	parts := strings.Split(strings.TrimSpace(value), "/")
+	if len(parts) != 3 {
+		return false
+	}
+	year, errYear := strconv.Atoi(parts[0])
+	month, errMonth := strconv.Atoi(parts[1])
+	day, errDay := strconv.Atoi(parts[2])
+	return errYear == nil && errMonth == nil && errDay == nil &&
+		year > 1890 && year <= 2101 && month >= 1 && month <= 12 && day >= 1 && day <= 31
 }
 
 func (c *Controller) CreateCharacter(name, hair, job, sex string) error {
@@ -279,6 +349,20 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.servers = servers
 		c.state = StateServerSelection
 		c.lastError = nil
+
+	case wire.SMNewIDSuccess:
+		if c.state != StateRegisteringAccount {
+			return c.setError(fmt.Errorf("clientflow: unexpected account-registration success in state %s", c.state))
+		}
+		c.state = StateConnected
+		c.lastError = nil
+
+	case wire.SMNewIDFail:
+		if c.state != StateRegisteringAccount {
+			return c.setError(fmt.Errorf("clientflow: unexpected account-registration failure in state %s", c.state))
+		}
+		c.state = StateConnected
+		return c.setError(fmt.Errorf("clientflow: account registration rejected (code %d)", msg.Recog))
 
 	case wire.SMPasswdFail, wire.SMIDNotFound:
 		return c.fail(fmt.Errorf("clientflow: login rejected (message %d, code %d)", msg.Ident, msg.Recog))
