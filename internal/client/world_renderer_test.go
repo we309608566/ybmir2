@@ -49,3 +49,15 @@ func TestWorldMapViewForPlayerMatchesDelphiSWH800ClientRect(t *testing.T) {
 	}
 }
 
+
+func TestDelphiHumanActorScreenOrigin(t *testing.T) {
+	view := WorldMapViewForPlayer(100, 200, 0, 0)
+	x, y := DelphiHumanActorScreenOrigin(100, 200, view)
+	if x != 366 || y != 192 {
+		t.Fatalf("player screen origin = (%d,%d), want (366,192)", x, y)
+	}
+	x, y = DelphiHumanActorScreenOrigin(101, 202, view)
+	if x != 414 || y != 256 {
+		t.Fatalf("offset actor screen origin = (%d,%d), want (414,256)", x, y)
+	}
+}
