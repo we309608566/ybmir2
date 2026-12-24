@@ -143,13 +143,15 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 		r.actors[msg.Recog] = actor
 		return
 	case wire.SMNowDeath:
-		actor, ok := r.actors[msg.Recog]
-		if ok {
+		if actor, ok := r.actors[msg.Recog]; ok {
 			actor.Death = true
 			actor.ActionIdent = msg.Ident
 			r.actors[msg.Recog] = actor
+			return
 		}
-		return
+		// ClMain.pas creates a new actor with SM_DEATH when SM_NOWDEATH
+		// arrives before the actor has been observed in the scene.
+		msg.Ident = wire.SMDeath
 	}
 
 	createsOrUpdates := false
