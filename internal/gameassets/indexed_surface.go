@@ -22,6 +22,15 @@ func NewIndexedSurface(width, height int, palette [256]color.RGBA) (*IndexedSurf
 	}, true
 }
 
+// Reset clears the indexed scene and updates its palette without reallocating
+// the backing pixel buffer. It is intended for per-frame scene reconstruction.
+func (s *IndexedSurface) Reset(palette [256]color.RGBA) bool {
+	if s == nil || !s.valid() { return false }
+	s.Palette = palette
+	clear(s.Pixels)
+	return true
+}
+
 // DrawFrame performs the normal indexed WIL blit used to build the scene
 // mirror. WIL palette index zero is transparent, matching the source client.
 func (s *IndexedSurface) DrawFrame(frame *SceneFrame, x, y int) bool {
