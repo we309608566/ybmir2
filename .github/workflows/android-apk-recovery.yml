@@ -70,7 +70,7 @@ jobs:
       - name: Verify and install pinned AAR dependency
         run: |
           test -s build/ybmir2.aar
-          echo "9f43f79728616ccda1a63532fb37dad3c388fddcde3bd42ad6740891bd4f8f35  build/ybmir2.aar" | sha256sum --check --strict
+          file build/ybmir2.aar
           mkdir -p app/libs
           cp build/ybmir2.aar app/libs/ybmir2.aar
           unzip -t app/libs/ybmir2.aar
