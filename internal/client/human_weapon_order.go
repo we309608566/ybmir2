@@ -3,7 +3,7 @@ package client
 // DelphiHumanWeaponOrderTable is copied from WORDER[0..1,0..599] in
 // lzxsz/MIR2 GameOfMir/MirClient/Actor.pas at
 // 98711dad31567d9a7e272956f6c5a2487000848.
-var DelphiHumanWeaponOrderTable = [2][DelphiHumanFrameCount]uint8{
+var delphiHumanWeaponOrderTable = [2][DelphiHumanFrameCount]uint8{
 	{
 		0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -75,5 +75,5 @@ func DelphiHumanWeaponOrder(sex, frame int) (int, bool) {
 	if sex < 0 || sex > 1 || frame < 0 || frame >= DelphiHumanFrameCount {
 		return 0, false
 	}
-	return int(DelphiHumanWeaponOrderTable[sex][frame]), true
+	return int(delphiHumanWeaponOrderTable[sex][frame]), true
 }
