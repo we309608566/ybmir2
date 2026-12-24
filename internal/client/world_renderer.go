@@ -32,6 +32,7 @@ type PreparedWorldMap struct {
 	World *gameassets.WorldMapAssets
 	View WorldMapView
 	frames map[worldTextureKey]*image.RGBA
+	indexedFrames map[worldTextureKey]*gameassets.SceneFrame
 	frontCells map[worldCellKey]preparedFrontCell
 	frontMeta map[worldTextureKey]frontFrameMeta
 }
@@ -40,7 +41,7 @@ type PreparedWorldMap struct {
 func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*PreparedWorldMap, error) {
 	if world == nil || world.Data == nil { return nil, fmt.Errorf("world renderer: map is nil") }
 	if view.ClientRight < view.ClientLeft || view.ClientBottom < view.ClientTop { return nil, fmt.Errorf("world renderer: invalid client rectangle") }
-	prepared := &PreparedWorldMap{World: world, View: view, frames: make(map[worldTextureKey]*image.RGBA), frontCells: make(map[worldCellKey]preparedFrontCell), frontMeta: make(map[worldTextureKey]frontFrameMeta)}
+	prepared := &PreparedWorldMap{World: world, View: view, frames: make(map[worldTextureKey]*image.RGBA), indexedFrames: make(map[worldTextureKey]*gameassets.SceneFrame), frontCells: make(map[worldCellKey]preparedFrontCell), frontMeta: make(map[worldTextureKey]frontFrameMeta)}
 	data := world.Data
 	left, right := worldMax(0, view.ClientLeft-2), worldMin(data.Width-1, view.ClientRight+1)
 	top, bottom := worldMax(0, view.ClientTop-1), worldMin(data.Height-1, view.ClientBottom+1)
@@ -57,9 +58,17 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 		default: return fmt.Errorf("world renderer: unsupported base layer %d", layer)
 		}
 		if _, exists := prepared.frames[key]; exists { return nil }
-		frame, _, err := world.FrameForCell(x, y, layer)
+		frame, palette, err := world.FrameForCell(x, y, layer)
 		if err != nil { return fmt.Errorf("world renderer: cell (%d,%d): %w", x, y, err) }
-		if frame != nil && frame.RGBA != nil { prepared.frames[key] = frame.RGBA }
+		if frame != nil && frame.RGBA != nil {
+			prepared.frames[key] = frame.RGBA
+			if len(frame.Indices) == frame.Width*frame.Height {
+				prepared.indexedFrames[key] = &gameassets.SceneFrame{
+					Width: frame.Width, Height: frame.Height, HotX: frame.HotX, HotY: frame.HotY,
+					Image: frame.RGBA, Palette: palette, Indices: frame.Indices,
+				}
+			}
+		}
 		return nil
 	}
 	// Delphi completes the ground pass before beginning the middle pass.
@@ -92,11 +101,17 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 		var baseFrame *wil.Image
 		for animationStep:=0; animationStep<frameCount; animationStep++ {
 			index := baseIndex + animationStep + doorOffset
-			frame, err := world.FrameForFrontImage(x,y,index)
+			frame, palette, err := world.FrameForFrontImageWithPalette(x,y,index)
 			if err != nil { return nil, fmt.Errorf("world renderer: front cell (%d,%d) frame %d: %w",x,y,index,err) }
 			if frame==nil||frame.RGBA==nil { continue }
 			key:=worldTextureKey{library:library,index:index}
 			if _,exists:=prepared.frames[key];!exists { prepared.frames[key]=frame.RGBA }
+			if len(frame.Indices) == frame.Width*frame.Height {
+				prepared.indexedFrames[key] = &gameassets.SceneFrame{
+					Width: frame.Width, Height: frame.Height, HotX: frame.HotX, HotY: frame.HotY,
+					Image: frame.RGBA, Palette: palette, Indices: frame.Indices,
+				}
+			}
 			prepared.frontMeta[key] = frontFrameMeta{width:frame.Width,height:frame.Height,hotX:int(frame.HotX),hotY:int(frame.HotY)}
 			if animationStep==0 { baseFrame=frame }
 		}
