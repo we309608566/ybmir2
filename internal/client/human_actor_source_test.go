@@ -129,3 +129,24 @@ func TestDelphiHumanWeaponOrderTable(t *testing.T) {
 		t.Fatal("frame above source table range must be rejected")
 	}
 }
+
+func TestDelphiHumanStandFrame(t *testing.T) {
+	cases := []struct {
+		direction, currentFrame, want int
+	}{
+		{0, 0, 0},
+		{0, 3, 3},
+		{1, 0, 8},
+		{7, 2, 58},
+		{7, 4, 56},
+	}
+	for _, tc := range cases {
+		got, ok := DelphiHumanStandFrame(tc.direction, tc.currentFrame)
+		if !ok || got != tc.want {
+			t.Errorf("stand frame dir=%d current=%d = (%d,%v), want (%d,true)", tc.direction, tc.currentFrame, got, ok, tc.want)
+		}
+	}
+	if _, ok := DelphiHumanStandFrame(8, 0); ok {
+		t.Fatal("invalid direction must be rejected")
+	}
+}
