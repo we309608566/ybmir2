@@ -264,3 +264,29 @@ func TestSelectingCharacterStartsDelphiDarkFadeAt30(t *testing.T) {
 		t.Fatalf("Delphi DarkLevel after >25ms = %d, want 29", got)
 	}
 }
+
+func TestLoginFieldHitTargetsUseDelphiLeftTopAndExactDimensions(t *testing.T) {
+	targets := loginFieldHitTargets()
+	if len(targets) != len(loginui.LoginFields) {
+		t.Fatalf("login field targets = %d, want %d", len(targets), len(loginui.LoginFields))
+	}
+	for i, field := range loginui.LoginFields {
+		target := targets[i]
+		wantOrigin := image.Pt(loginui.ScreenWidth/2+field.CenterOffsetX, loginui.ScreenHeight/2+field.CenterOffsetY)
+		if target.Name != "field-"+field.Name {
+			t.Errorf("target %d name = %q, want field-%s", i, target.Name, field.Name)
+		}
+		if target.Origin != wantOrigin {
+			t.Errorf("%s origin = %v, want Delphi Left/Top %v", target.Name, target.Origin, wantOrigin)
+		}
+		if !target.Hit(wantOrigin.Add(image.Pt(field.Width-1, field.Height-1))) {
+			t.Errorf("%s did not include final source-defined pixel", target.Name)
+		}
+		if target.Hit(wantOrigin.Add(image.Pt(field.Width, field.Height-1))) {
+			t.Errorf("%s exceeded Delphi width %d", target.Name, field.Width)
+		}
+		if target.Hit(wantOrigin.Add(image.Pt(field.Width-1, field.Height))) {
+			t.Errorf("%s exceeded Delphi height %d", target.Name, field.Height)
+		}
+	}
+}
