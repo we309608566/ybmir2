@@ -43,23 +43,22 @@ func AntiBlendIndexedFrame(destination []byte, destinationWidth, destinationHeig
 		return false
 	}
 
-	left, top := maxInt(0, -x), maxInt(0, -y)
-	right, bottom := minInt(source.Width, destinationWidth-x), minInt(source.Height, destinationHeight-y)
-	if left >= right || top >= bottom {
+	sourceX, sourceY, destinationX, destinationY, width, height, visible := clipIndexedBlit(source.Width, source.Height, destinationWidth, destinationHeight, x, y)
+	if !visible {
 		return true
 	}
 
 	lookup := lookupAntiPalette(source.Palette)
-	for sy := top; sy < bottom; sy++ {
-		sourceOffset := sy * source.Width
-		destinationOffset := (y+sy)*destinationWidth + x
-		for sx := left; sx < right; sx++ {
-			sourceIndex := source.Indices[sourceOffset+sx]
+	for row := 0; row < height; row++ {
+		sourceOffset := (sourceY+row)*source.Width + sourceX
+		destinationOffset := (destinationY+row)*destinationWidth + destinationX
+		for column := 0; column < width; column++ {
+			sourceIndex := source.Indices[sourceOffset+column]
 			if sourceIndex == 0 {
 				continue
 			}
-			destinationIndex := destination[destinationOffset+sx]
-			destination[destinationOffset+sx] = lookup[sourceIndex][destinationIndex]
+			destinationIndex := destination[destinationOffset+column]
+			destination[destinationOffset+column] = lookup[sourceIndex][destinationIndex]
 		}
 	}
 	return true
@@ -102,12 +101,3 @@ func antiBlendChannel(source, destination uint8) int {
 	return clampPaletteChannel(int(math.RoundToEven(value)))
 }
 
-func maxInt(a, b int) int {
-	if a > b { return a }
-	return b
-}
-
-func minInt(a, b int) int {
-	if a < b { return a }
-	return b
-}
