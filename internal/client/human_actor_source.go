@@ -398,3 +398,17 @@ func DelphiDecodeActorAppearance(feature, featureEx uint32) DelphiActorAppearanc
 		Effect: uint8(featureEx >> 8),
 	}
 }
+
+
+// DelphiHitEffectFrame resolves the hit-effect WIL frame selected by
+// THumActor.DrawBody. HitEffectNumber is one-based; the pinned Delphi
+// magiceff.pas HitEffectBase table and Actor.pas draw offset are authoritative.
+// The hit effect uses Magic.wil for effect numbers 1..5, ten frames per
+// direction, and the current ActHit frame as its animation offset.
+func DelphiHitEffectFrame(effectNumber, direction, actionFrame int) (int, bool) {
+	bases := [...]int{800, 1410, 1700, 3480, 3390}
+	if effectNumber < 1 || effectNumber > len(bases) || direction < 0 || direction > 7 || actionFrame < 0 || actionFrame >= DelphiHumanActionHit.Frame {
+		return 0, false
+	}
+	return bases[effectNumber-1] + direction*10 + actionFrame, true
+}
