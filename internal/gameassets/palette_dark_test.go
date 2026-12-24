@@ -42,6 +42,17 @@ func TestDarkenFrameRejectsDimensionOverflow(t *testing.T) {
 	}
 }
 
+func TestDarkenFrameRejectsImageAndIndexDimensionMismatch(t *testing.T) {
+	frame := &SceneFrame{
+		Width: 2, Height: 1,
+		Image: image.NewRGBA(image.Rect(0, 0, 1, 1)),
+		Indices: []byte{1, 1},
+	}
+	if _, ok := DarkenFrame(frame, 1); ok {
+		t.Fatal("accepted image bounds that do not match indexed frame dimensions")
+	}
+}
+
 func TestDarkenFrameRejectsNonIndexedAndInvalidLevels(t *testing.T) {
 	frame := &SceneFrame{Width: 1, Height: 1, Image: image.NewRGBA(image.Rect(0, 0, 1, 1))}
 	if _, ok := DarkenFrame(frame, 1); ok { t.Fatal("accepted frame without original palette indices") }
