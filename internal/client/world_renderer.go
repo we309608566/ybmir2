@@ -164,12 +164,9 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 			texture=ebiten.NewImageFromImage(pixels)
 			r.textures[cell.texture]=texture
 		}
-		// Delphi front-object pass starts each row at defx-UNITX*2
-		// and defy-UNITY; this is 96px left and 32px above the middle layer.
-		px,baseY:=worldTileOrigin(x,y,gameassets.WorldLayerBack,view)
-		px -= 96
+		px,py:=worldFrontObjectOrigin(x,y,cell.width,cell.height,view)
 		var options ebiten.DrawImageOptions
-		options.GeoM.Translate(float64(px),float64(baseY+32-cell.height))
+		options.GeoM.Translate(float64(px),float64(py))
 		dst.DrawImage(texture,&options)
 		return nil
 	}
@@ -192,6 +189,13 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 // zero actor movement shift: defx=-UNITX*2+AAX+14=-66 and defy=-UNITY*2=-64.
 func DelphiHumanActorScreenOrigin(actorX, actorY int, view WorldMapView) (int, int) {
 	return (actorX-view.ClientLeft)*48 - 66, (actorY-view.ClientTop-1)*32 - 64
+}
+
+// worldFrontObjectOrigin mirrors PlayScn's second front pass:
+// n=defx-UNITX*2, m=defy-UNITY, then mmm=m+UNITY-imageHeight.
+func worldFrontObjectOrigin(cellX, cellY, imageWidth, imageHeight int, view WorldMapView) (int, int) {
+	x, y := worldTileOrigin(cellX, cellY, gameassets.WorldLayerBack, view)
+	return x - 96, y + 32 - imageHeight
 }
 
 func worldTileOrigin(cellX,cellY int,layer gameassets.WorldLayer,view WorldMapView)(int,int) {
