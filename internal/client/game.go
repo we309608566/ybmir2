@@ -73,6 +73,7 @@ type Game struct {
 	humanActorDesiredKey string
 	humanActorLoadedKey string
 	humanActorError string
+	humanActorInitAttemptedRoot string
 	humanStandFrame int
 	humanStandFrameAt time.Time
 
@@ -130,7 +131,14 @@ func (g *Game) AttachController(controller *clientflow.Controller) {
 func (g *Game) AttachWorldMapResourceRoot(root string) {
 	g.mu.Lock()
 	g.worldResourceRoot = root
-	g.humanActorResourceRoot = root
+	if g.humanActorResourceRoot != root {
+		g.humanActorResourceRoot = root
+		g.humanActorInitAttemptedRoot = ""
+		g.humanActorAssets = nil
+		g.preparedHumanActor = nil
+		g.humanActorLoadedKey = ""
+		g.humanActorError = ""
+	}
 	g.mu.Unlock()
 }
 
@@ -227,6 +235,10 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		return
 	}
 	if g.humanActorAssets == nil {
+		if g.humanActorInitAttemptedRoot == root && g.humanActorError != "" {
+			g.mu.Unlock()
+			return
+		}
 		if g.humanActorLoadingKey != "" {
 			g.mu.Unlock()
 			return
@@ -238,9 +250,13 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 			if err == nil {
 				err = assets.LoadCommonLibraries()
 			}
+			if err != nil && assets != nil {
+				assets.Close()
+			}
 			g.mu.Lock()
 			if g.humanActorResourceRoot == root && g.humanActorLoadingKey == "common:"+root {
 				g.humanActorLoadingKey = ""
+				g.humanActorInitAttemptedRoot = root
 				if err != nil {
 					g.humanActorError = err.Error()
 				} else {
