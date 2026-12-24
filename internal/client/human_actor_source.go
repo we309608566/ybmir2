@@ -353,9 +353,6 @@ func DelphiHumanDefaultStandFrame(direction, defaultFrame int) (int, bool) {
 // DelphiHumanActionIsIdle mirrors the action-frame portion of TActor.IsIdle.
 // A one-shot action is idle only on its final frame; the message-queue-empty
 // portion is tracked separately by the controller's GOOD/FAIL lifecycle.
-func DelphiHumanActionIsIdle for the action-frame portion
-// represented by this client. A one-shot action is idle only on its final
-// frame; SM_TURN is the repeating standing action and remains idle.
 func DelphiHumanActionIsIdle(ident uint16, rushToggle bool, currentFrame int) (idle, supported bool) {
 	if ident == 0 {
 		ident = 10 // SM_ALIVE / initial state resolves to SM_TURN
