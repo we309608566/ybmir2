@@ -1,0 +1,143 @@
+package client
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/guozi9999/marfago/wil"
+	"github.com/we309608566/ybmir2/internal/gameassets"
+)
+
+// HumanActorLibraries are the common Delphi appearance libraries. Their
+// ownership stays with the resource loader; HumanActorRenderer never closes them.
+type HumanActorLibraries struct {
+	Body   *wil.File
+	Hair   *wil.File
+	Weapon *wil.File
+}
+
+// HumanActorAppearance is the source-derived appearance and current action frame.
+type HumanActorAppearance struct {
+	Dress      int
+	Sex        int
+	Hair       int
+	Weapon     int
+	Frame      int
+	WeaponOrder int // WORDER[sex][frame], read from the verified source table.
+	HideWeapon bool
+}
+
+// PreparedHumanActor contains CPU-side decoded WIL frames. Prepare it away from
+// Update/Draw; only DrawHumanActor creates GPU textures.
+type PreparedHumanActor struct {
+	Body   *gameassets.HumanActorFrame
+	Hair   *gameassets.HumanActorFrame
+	Weapon *gameassets.HumanActorFrame
+	WeaponOrder int
+	HideWeapon bool
+}
+
+type HumanActorRenderer struct {
+	textures map[*image.RGBA]*ebiten.Image
+}
+
+func NewHumanActorRenderer() *HumanActorRenderer {
+	return &HumanActorRenderer{textures: make(map[*image.RGBA]*ebiten.Image)}
+}
+
+// PrepareHumanActor resolves and decodes one appearance frame. It performs WIL
+// IO/decode and therefore must run on a worker goroutine, never in the game tick.
+func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActorLibraries, appearance HumanActorAppearance) (*PreparedHumanActor, error) {
+	if assets == nil {
+		return nil, fmt.Errorf("human actor: dynamic asset manager is nil")
+	}
+	if appearance.Frame < 0 || appearance.Frame >= DelphiHumanFrameCount {
+		return nil, fmt.Errorf("human actor: frame %d outside 0..599", appearance.Frame)
+	}
+	if appearance.Sex < 0 || appearance.Sex > 1 {
+		return nil, fmt.Errorf("human actor: sex %d outside 0..1", appearance.Sex)
+	}
+	bodyRef := DelphiBodyAssetFrame(appearance.Dress, appearance.Sex, appearance.Frame)
+	body, bodyErr := assets.Frame(gameassets.HumanActorBodyLibrary, bodyRef.DynamicLibrary, bodyRef.LibraryIndex, bodyRef.FrameIndex, libraries.Body)
+	if bodyErr != nil && (appearance.Dress != 0 || bodyRef.DynamicLibrary) {
+		baseRef := DelphiBodyAssetFrame(0, appearance.Sex, appearance.Frame)
+		body, bodyErr = assets.Frame(gameassets.HumanActorBodyLibrary, false, 0, baseRef.FrameIndex, libraries.Body)
+	}
+	if bodyErr != nil {
+		return nil, fmt.Errorf("human actor body: %w", bodyErr)
+	}
+
+	var hair *gameassets.HumanActorFrame
+	if libraries.Hair != nil {
+		hairRef, hasHair := DelphiHairAssetFrame(appearance.Hair, appearance.Sex, appearance.Frame, libraries.Hair.Count)
+		if hasHair {
+			hair, _ = assets.Frame(gameassets.HumanActorHairLibrary, false, 0, hairRef.FrameIndex, libraries.Hair)
+		}
+	}
+
+	var weapon *gameassets.HumanActorFrame
+	if appearance.Weapon >= 2 {
+		weaponRef := DelphiWeaponAssetFrame(appearance.Weapon, appearance.Sex, appearance.Frame)
+		var weaponErr error
+		weapon, weaponErr = assets.Frame(gameassets.HumanActorWeaponLibrary, weaponRef.DynamicLibrary, weaponRef.LibraryIndex, weaponRef.FrameIndex, libraries.Weapon)
+		if weaponErr != nil {
+			baseRef := DelphiWeaponAssetFrame(0, appearance.Sex, appearance.Frame)
+			weapon, weaponErr = assets.Frame(gameassets.HumanActorWeaponLibrary, false, 0, baseRef.FrameIndex, libraries.Weapon)
+		}
+		if weaponErr != nil {
+			return nil, fmt.Errorf("human actor weapon: %w", weaponErr)
+		}
+	}
+	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: appearance.WeaponOrder, HideWeapon: appearance.HideWeapon}, nil
+}
+
+// DrawHumanActor composites the prepared parts using each WIL frame's own
+// hotspot. Call only from Ebitengine Draw; no disk IO or WIL decode occurs here.
+func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHumanActor, x, y, shiftX, shiftY int) error {
+	if r == nil || dst == nil || actor == nil {
+		return fmt.Errorf("human actor renderer: renderer, destination, or actor is nil")
+	}
+	if actor.WeaponOrder != 0 && actor.WeaponOrder != 1 {
+		return fmt.Errorf("human actor renderer: unsupported WORDER value %d", actor.WeaponOrder)
+	}
+	if r.textures == nil {
+		r.textures = make(map[*image.RGBA]*ebiten.Image)
+	}
+	draw := func(frame *gameassets.HumanActorFrame) error {
+		if frame == nil || frame.Image == nil || frame.Image.RGBA == nil {
+			return nil
+		}
+		pixels := frame.Image.RGBA
+		texture := r.textures[pixels]
+		if texture == nil {
+			texture = ebiten.NewImageFromImage(pixels)
+			r.textures[pixels] = texture
+		}
+		px, py := DelphiHumanPartOrigin(x, y, int(frame.HotX), int(frame.HotY), shiftX, shiftY)
+		var options ebiten.DrawImageOptions
+		options.GeoM.Translate(float64(px), float64(py))
+		dst.DrawImage(texture, &options)
+		return nil
+	}
+	hasWeapon := actor.Weapon != nil && !actor.HideWeapon
+	if hasWeapon && actor.WeaponOrder == 0 {
+		if err := draw(actor.Weapon); err != nil { return err }
+	}
+	if err := draw(actor.Body); err != nil { return err }
+	if err := draw(actor.Hair); err != nil { return err }
+	if hasWeapon && actor.WeaponOrder == 1 {
+		if err := draw(actor.Weapon); err != nil { return err }
+	}
+	return nil
+}
+
+// Close releases GPU textures. CPU WIL files remain owned by HumanActorAssets
+// and the common resource loader.
+func (r *HumanActorRenderer) Close() {
+	if r == nil { return }
+	for key, texture := range r.textures {
+		texture.Dispose()
+		delete(r.textures, key)
+	}
+}
