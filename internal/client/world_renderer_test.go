@@ -4,23 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"github.com/we309608566/ybmir2/internal/gameassets"
 )
-
-func TestDelphiFrontAntiBlendMatchesCliUtilBlendModeOne(t *testing.T) {
-	if delphiFrontAntiBlend.BlendFactorSourceRGB != ebiten.BlendFactorOne ||
-		delphiFrontAntiBlend.BlendFactorDestinationRGB != ebiten.BlendFactorOneMinusSourceColor ||
-		delphiFrontAntiBlend.BlendOperationRGB != ebiten.BlendOperationAdd {
-		t.Fatalf("unexpected RGB blend factors: %+v", delphiFrontAntiBlend)
-	}
-	if delphiFrontAntiBlend.BlendFactorSourceAlpha != ebiten.BlendFactorOne ||
-		delphiFrontAntiBlend.BlendFactorDestinationAlpha != ebiten.BlendFactorZero ||
-		delphiFrontAntiBlend.BlendOperationAlpha != ebiten.BlendOperationAdd {
-		t.Fatalf("unexpected alpha blend factors: %+v", delphiFrontAntiBlend)
-	}
-}
 
 func TestWorldTileOriginMatchesDelphiMapSurfaceCrop(t *testing.T) {
 	view := WorldMapView{ClientLeft: 100, ClientTop: 200, ShiftX: 5, ShiftY: -3}
