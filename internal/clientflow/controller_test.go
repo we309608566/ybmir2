@@ -39,6 +39,7 @@ func (f *fakeTransport) SendQueryCharacters(a string, cert int32) error { f.call
 func (f *fakeTransport) SendCreateCharacter(a, n, h, j, s string) error { f.calls = append(f.calls, "create:"+n); return nil }
 func (f *fakeTransport) SendDeleteCharacter(n string) error { f.calls = append(f.calls, "delete:"+n); return nil }
 func (f *fakeTransport) SendSelectCharacter(a, n string) error { f.calls = append(f.calls, "select:"+n); return nil }
+func (f *fakeTransport) SendLoginNoticeOK() error { f.calls = append(f.calls, "login-notice-ok"); return nil }
 func (f *fakeTransport) SendMove(ident uint16, x, y int, direction uint16) error {
 	f.moves = append(f.moves, movementCall{ident: ident, x: x, y: y, direction: direction})
 	return nil
@@ -1038,4 +1039,17 @@ func TestControllerMoveHonorsAnimationIdleGateAndDizzyDelay(t *testing.T) {
 		t.Fatalf("movement after animation and dizzy gates clear = %v", err)
 	}
 	if len(transport.moves) != 1 { t.Fatalf("movement count = %d, want 1", len(transport.moves)) }
+}
+
+func TestLoginNoticeRequiresExplicitAcknowledgement(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMSendNotice, 0, "first\x1bsecond")); err != nil { t.Fatal(err) }
+	got, pending := controller.LoginNotice()
+	if !pending || got != "first\nsecond" { t.Fatalf("notice=(%q,%v)", got, pending) }
+	if err := controller.AcknowledgeLoginNotice(); err != nil { t.Fatal(err) }
+	if _, pending := controller.LoginNotice(); pending { t.Fatal("notice remained pending after acknowledgement") }
+	if !reflect.DeepEqual(transport.calls, []string{"login-notice-ok"}) { t.Fatalf("calls=%#v", transport.calls) }
+	if err := controller.AcknowledgeLoginNotice(); err == nil { t.Fatal("second acknowledgement should be rejected") }
 }
