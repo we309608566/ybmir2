@@ -57,6 +57,22 @@ For local movement, `ReadyAction` validates `CM_WALK` using `PlayScene.CanWalk(x
 
 The Delphi constants in `Grobal2.pas` include `CM_TURN=3010`, `CM_WALK=3011`, and `CM_RUN=3013`.
 
+
+## Server action lock control frames
+
+`ClMain.pas:SendActMsg` sets `ActionLock := TRUE` and records `ActionLockTime` after sending a turn/walk/run command. `ServerAcceptNextAction` returns false while that lock is set; it has a 10-second watchdog fallback.
+
+`ClMain.pas:DecodeMessagePacket` handles short text frames beginning with `+` before standard `TDefaultMessage` decoding:
+- `+GOOD` clears `ActionLock` and increments the receive counter.
+- `+FAIL` calls `ActionFailed`, clears `ActionLock`, and increments the receive counter.
+- `ActionFailed` clears the current target and starts `ActionFailLock`; `IsUnLockAction` releases that lock after 1000ms.
+
+These are not `SM_WALK`/`SM_RUN` animation messages. The actor action message updates the authoritative tile/action state; the separate `+GOOD`/`+FAIL` control frame releases `ServerAcceptNextAction`.
+
+The Go transport now preserves `+` and `=` short control frames as `clientnet.Event.Control` rather than treating them as truncated standard messages. `clientflow.Controller` uses `+GOOD` to release its in-flight movement gate and `+FAIL` to release it while applying the source-defined one-second retry lock.
+
+The separate Delphi `CanNextAction` condition still matters: it requires the local actor to be idle and not in the dizzy state. The current Go movement gate covers server acceptance and failure cooldown; it does not yet claim full parity with actor-idle/stun readiness or map collision checks.
+
 ## Remaining integration work
 
 The Go client already has:
