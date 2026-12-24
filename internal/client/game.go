@@ -57,6 +57,9 @@ type remoteNpcActorVisual struct {
 	loadingKey string
 	failedKey string
 	actionRevision uint64
+	actionFrame int
+	actionElapsedSeconds float64
+	actionLastUpdate time.Time
 	defaultFrame int
 	elapsedSeconds float64
 	lastUpdate time.Time
@@ -874,21 +877,42 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 		state.entry = entry
 		if state.actionRevision != entry.ActionRevision {
 			state.actionRevision = entry.ActionRevision
+			state.actionFrame = 0
+			state.actionElapsedSeconds = 0
+			state.actionLastUpdate = now
 			state.defaultFrame = 0
 			state.elapsedSeconds = 0
-			state.lastUpdate = now
-		} else if state.lastUpdate.IsZero() {
-			state.lastUpdate = now
+			state.lastUpdate = time.Time{}
+		} else if state.actionLastUpdate.IsZero() {
+			state.actionLastUpdate = now
 		} else {
-			state.elapsedSeconds += now.Sub(state.lastUpdate).Seconds()
-			state.lastUpdate = now
-			steps := int(state.elapsedSeconds / 0.5)
+			state.actionElapsedSeconds += now.Sub(state.actionLastUpdate).Seconds()
+			state.actionLastUpdate = now
+			steps := int(state.actionElapsedSeconds / 0.2)
 			if steps > 0 {
-				state.defaultFrame = (state.defaultFrame + steps) % 4
-				state.elapsedSeconds -= float64(steps) * 0.5
+				state.actionFrame += steps
+				if state.actionFrame > 3 {
+					state.actionFrame = 3
+				}
+				state.actionElapsedSeconds -= float64(steps) * 0.2
 			}
 		}
-		frame, supported = DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), state.defaultFrame)
+		frameIndex := state.actionFrame
+		if state.actionFrame >= 3 {
+			if state.lastUpdate.IsZero() {
+				state.lastUpdate = now
+			} else {
+				state.elapsedSeconds += now.Sub(state.lastUpdate).Seconds()
+				state.lastUpdate = now
+				steps := int(state.elapsedSeconds / 0.5)
+				if steps > 0 {
+					state.defaultFrame = (state.defaultFrame + steps) % 4
+					state.elapsedSeconds -= float64(steps) * 0.5
+				}
+			}
+			frameIndex = state.defaultFrame
+		}
+		frame, supported = DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), frameIndex)
 		if !supported {
 			continue
 		}
