@@ -696,3 +696,39 @@ func TestControllerMoveRequiresInGameState(t *testing.T) {
 		t.Fatalf("unexpected movement messages: %+v", transport.moves)
 	}
 }
+
+
+func TestControllerMoveWaitsForAuthoritativeActionAcknowledgement(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil { t.Fatal(err) }
+	if err := controller.Login("hero", "secret"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMPassOKSelectServer, 1, "Main/1/")); err != nil { t.Fatal(err) }
+	if err := controller.SelectServer("Main"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMSelectServerOK, 0, "127.0.0.1/7000/1234/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, "Warrior/0/1/20/0/")); err != nil { t.Fatal(err) }
+	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMNewMap, 0, 321, 654, 0), Body: "M2"}); err != nil { t.Fatal(err) }
+
+	body := make([]byte, 16)
+	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMLogon, 77, 321, 654, 2), Body: string(body)}); err != nil { t.Fatal(err) }
+
+	if err := controller.Move(2, false); err != nil { t.Fatal(err) }
+	if err := controller.Move(2, false); !errors.Is(err, ErrMovementPending) {
+		t.Fatalf("second move error = %v, want ErrMovementPending", err)
+	}
+	if len(transport.moves) != 1 {
+		t.Fatalf("queued moves before server acknowledgement = %d, want 1", len(transport.moves))
+	}
+
+	ack := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMWalk, 77, 322, 654, 2), Body: ""}
+	if err := controller.HandleEvent(ack); err != nil { t.Fatal(err) }
+	if got := controller.PlayerEntry(); got.X != 322 || got.Y != 654 {
+		t.Fatalf("authoritative player position = (%d,%d), want (322,654)", got.X, got.Y)
+	}
+	if err := controller.Move(2, false); err != nil { t.Fatalf("move after server acknowledgement: %v", err) }
+	if len(transport.moves) != 2 {
+		t.Fatalf("queued moves after acknowledgement = %d, want 2", len(transport.moves))
+	}
+}
