@@ -126,6 +126,19 @@ func (a *HumanActorAssets) CommonLibrary(kind HumanActorLibraryKind) *wil.File {
 	return a.common[kind]
 }
 
+// CommonImageCount returns the image count of a manager-owned common WIL.
+func (a *HumanActorAssets) CommonImageCount(kind HumanActorLibraryKind) int {
+	if a == nil {
+		return 0
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if file := a.common[kind]; file != nil {
+		return file.Count
+	}
+	return 0
+}
+
 // Frame returns one decoded frame. dynamic=false uses the caller-owned common
 // WIL (or the manager-owned common WIL when common is nil); dynamic=true
 // opens and caches <libraryIndex>.wil from the source-specific
