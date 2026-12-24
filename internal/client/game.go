@@ -648,6 +648,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
+			animationCount := g.worldAnimationCount
 			g.mu.RUnlock()
 			actorTileX, actorTileY := actorPlayerX, actorPlayerY
 			shiftX, shiftY := 0, 0
@@ -678,7 +679,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 					actorDrawError = actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY)
 				}
 			}
-			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorPlayerY, g.worldAnimationCount, drawActor); err != nil {
+			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorPlayerY, animationCount, drawActor); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
 			}
