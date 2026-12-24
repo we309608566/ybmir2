@@ -57,6 +57,7 @@ type ActorEntry struct {
 	WaitForStatus uint32
 	ActionIdent uint16
 	ActionRevision uint64
+	RushRight bool
 	Sequence uint64
 	Visible bool
 	HoldPlace bool
@@ -147,6 +148,7 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 		if ok {
 			actor.Death = true
 			actor.ActionIdent = msg.Ident
+			actor.ActionRevision++
 			r.actors[msg.Recog] = actor
 		}
 		return
@@ -155,7 +157,7 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	createsOrUpdates := false
 	switch msg.Ident {
 	case wire.SMTurn, wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep,
-		wire.SMDeath, wire.SMSkeleton, wire.SMDigUp, wire.SMAlive:
+		wire.SMRush, wire.SMRushKung, wire.SMDeath, wire.SMSkeleton, wire.SMDigUp, wire.SMAlive:
 		createsOrUpdates = true
 	default:
 		return
@@ -180,6 +182,9 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	// dress parity. m_nFeatureEx remains zero until SM_FEATURECHANGED.
 	actor.FeatureEx = 0
 	applyDelphiActorAppearance(&actor)
+	if msg.Ident == wire.SMRush {
+		actor.RushRight = !actor.RushRight
+	}
 	actor.ActionIdent = msg.Ident
 	actor.ActionRevision++
 	actor.Visible = true
