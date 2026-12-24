@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/we309608566/ybmir2/internal/clientnet"
 	wire "github.com/guozi9999/marfago/clientprotocol"
@@ -150,6 +151,7 @@ type Controller struct {
 	lastError     error
 	pending       pendingAction
 	movementPending bool
+	movementFailUntil time.Time
 	eventsClosed  bool
 }
 
@@ -189,6 +191,9 @@ func (c *Controller) Move(direction uint16, running bool) error {
 	}
 	if c.movementPending {
 		return ErrMovementPending
+	}
+	if time.Now().Before(c.movementFailUntil) {
+		return ErrMovementFailLocked
 	}
 	steps := 1
 	ident := uint16(wire.CMWalk)
@@ -234,6 +239,7 @@ func (c *Controller) Login(account, password string) error {
 	c.worldEntry = WorldEntry{}
 	c.playerEntry = PlayerEntry{}
 	c.movementPending = false
+	c.movementFailUntil = time.Time{}
 	c.lastError = nil
 	c.state = StateAuthenticating
 	return nil
@@ -265,6 +271,7 @@ func (c *Controller) SelectServer(name string) error {
 	c.worldEntry = WorldEntry{}
 	c.playerEntry = PlayerEntry{}
 	c.movementPending = false
+	c.movementFailUntil = time.Time{}
 	if err := c.transport.SendSelectServer(name); err != nil {
 		return c.fail(err)
 	}
@@ -465,6 +472,22 @@ func (c *Controller) hasCharacter(name string) bool {
 func (c *Controller) HandleEvent(event clientnet.Event) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if event.Control != "" {
+		if strings.HasPrefix(event.Control, "+") {
+			code := strings.SplitN(strings.TrimPrefix(event.Control, "+"), "/", 2)[0]
+			switch code {
+			case "GOOD":
+				c.movementPending = false
+				c.movementFailUntil = time.Time{}
+			case "FAIL":
+				// Delphi ActionFailed clears the pending action and blocks
+				// another action for 1000ms (IsUnLockAction).
+				c.movementPending = false
+				c.movementFailUntil = time.Now().Add(time.Second)
+			}
+		}
+		return nil
+	}
 	msg := event.Message
 	switch msg.Ident {
 	case wire.SMPassOKSelectServer:
@@ -687,9 +710,6 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		if c.state != StateInGame || c.playerEntry.RecogID == 0 || msg.Recog != c.playerEntry.RecogID {
 			return nil
 		}
-		// Delphi's ServerAcceptNextAction gates the next client movement until
-		// the authoritative actor action arrives. A failed move is an ack too.
-		c.movementPending = false
 		c.playerEntry.X, c.playerEntry.Y = int(msg.Param), int(msg.Tag)
 		c.playerEntry.Direction = uint8(msg.Series & 0xff)
 		c.playerEntry.Light = uint8(msg.Series >> 8)
@@ -769,8 +789,11 @@ func (c *Controller) pollError(processed int) int {
 }
 
 // ErrMovementPending means the previous movement command has not yet been
-// acknowledged by the authoritative actor action stream.
+// acknowledged by Delphi's +GOOD/+FAIL control frame.
 var ErrMovementPending = errors.New("clientflow: movement awaits server action confirmation")
+
+// ErrMovementFailLocked mirrors Delphi ActionFailLock for one second after +FAIL.
+var ErrMovementFailLocked = errors.New("clientflow: movement temporarily locked after server rejection")
 
 // ErrTransportClosed marks an orderly transport shutdown without a socket error.
 var ErrTransportClosed = errors.New("clientflow: transport closed")
@@ -780,6 +803,7 @@ var ErrTransportClosed = errors.New("clientflow: transport closed")
 func (c *Controller) markDisconnected(cause error) {
 	c.pending = pendingNone
 	c.movementPending = false
+	c.movementFailUntil = time.Time{}
 	c.certification = 0
 	c.server = ""
 	c.character = ""
@@ -795,6 +819,7 @@ func (c *Controller) markDisconnected(cause error) {
 func (c *Controller) fail(err error) error {
 	c.pending = pendingNone
 	c.movementPending = false
+	c.movementFailUntil = time.Time{}
 	c.state = StateFailed
 	c.lastError = err
 	return err
