@@ -735,6 +735,9 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 	if got := controller.PlayerEntry(); got.X != 322 || got.Y != 654 {
 		t.Fatalf("authoritative player position = (%d,%d), want (322,654)", got.X, got.Y)
 	}
+	if got := controller.PlayerEntry().ActionRevision; got < 2 {
+		t.Fatalf("player action revision = %d after SM_WALK, want at least 2", got)
+	}
 
 	// +GOOD releases the action lock.
 	if err := controller.HandleEvent(clientnet.Event{Control: "+GOOD/"}); err != nil { t.Fatal(err) }
