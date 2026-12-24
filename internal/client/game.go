@@ -111,6 +111,10 @@ type Game struct {
 	preparedHumanPlayerY int
 	preparedHumanDirection uint8
 	remoteHumanActors map[int32]*remoteHumanActorVisual
+	remoteHumanPresent map[int32]struct{}
+	remoteHumanPrepareJobs []remoteHumanPrepareJob
+	remoteHumanActorSnapshot []remoteHumanActorVisual
+	worldActorDraws []WorldActorDraw
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -249,6 +253,10 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.humanActorFailedKey = ""
 		g.humanActorError = ""
 		g.remoteHumanActors = nil
+		g.remoteHumanPresent = nil
+		g.remoteHumanPrepareJobs = nil
+		g.remoteHumanActorSnapshot = nil
+		g.worldActorDraws = nil
 	}
 	g.mu.Unlock()
 	if oldWorld != nil {
@@ -604,9 +612,8 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 	entries := controller.ActorEntries()
 	playerID := controller.PlayerEntry().RecogID
 	now := time.Now()
-	jobs := make([]remoteHumanPrepareJob, 0, len(entries))
-
 	g.mu.Lock()
+	g.remoteHumanPrepareJobs = g.remoteHumanPrepareJobs[:0]
 	assets := g.humanActorAssets
 	if assets == nil {
 		g.mu.Unlock()
@@ -615,7 +622,11 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 	if g.remoteHumanActors == nil {
 		g.remoteHumanActors = make(map[int32]*remoteHumanActorVisual, len(entries))
 	}
-	present := make(map[int32]struct{}, len(entries))
+	if g.remoteHumanPresent == nil {
+		g.remoteHumanPresent = make(map[int32]struct{}, len(entries))
+	}
+	present := g.remoteHumanPresent
+	clear(present)
 	for _, entry := range entries {
 		// Human actors use the verified common body/hair/weapon libraries.
 		// NPCs and monsters have different Delphi classes and resource rules.
@@ -702,7 +713,7 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 			continue
 		}
 		state.loadingKey = key
-		jobs = append(jobs, remoteHumanPrepareJob{
+		g.remoteHumanPrepareJobs = append(g.remoteHumanPrepareJobs, remoteHumanPrepareJob{
 			recogID: entry.RecogID, state: state, key: key, assets: assets, appearance: appearance,
 		})
 	}
@@ -711,6 +722,7 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 			delete(g.remoteHumanActors, recogID)
 		}
 	}
+	jobs := g.remoteHumanPrepareJobs
 	g.mu.Unlock()
 
 	for _, job := range jobs {
@@ -948,12 +960,13 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
 			actorPlayerX, actorPlayerY, actorDirection := g.preparedHumanPlayerX, g.preparedHumanPlayerY, g.preparedHumanDirection
 			animationCount := g.worldAnimationCount
-			remoteActors := make([]remoteHumanActorVisual, 0, len(g.remoteHumanActors))
+			g.remoteHumanActorSnapshot = g.remoteHumanActorSnapshot[:0]
 			for _, remote := range g.remoteHumanActors {
 				if remote != nil && remote.prepared != nil && remote.loadedKey == remote.desiredKey {
-					remoteActors = append(remoteActors, *remote)
+					g.remoteHumanActorSnapshot = append(g.remoteHumanActorSnapshot, *remote)
 				}
 			}
+			remoteActors := g.remoteHumanActorSnapshot
 			g.mu.RUnlock()
 			actorTileX, actorTileY := actorPlayerX, actorPlayerY
 			shiftX, shiftY := 0, 0
@@ -987,7 +1000,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				return
 			}
 			var actorDrawError error
-			actorDraws := make([]WorldActorDraw, 0, len(remoteActors)+1)
+			actorDraws := g.worldActorDraws[:0]
 			actorOrigin := func() (int, int) {
 				return DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
 			}
@@ -1048,6 +1061,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				})
 			}
 			SortWorldActorDraws(actorDraws)
+			g.worldActorDraws = actorDraws
 			if err := g.worldMapRenderer.DrawFrontLayersWithActors(screen, prepared, view, actorDraws, animationCount); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
