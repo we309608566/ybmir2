@@ -802,8 +802,14 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 			Dress: int(entry.Dress), Sex: int(entry.Sex), Hair: int(entry.Hair),
 			Weapon: int(entry.Weapon), Frame: frame,
 		}
-		key := fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d", entry.RecogID, actionIdent, entry.ActionRevision,
-			appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame)
+		if actionIdent == wire.SMLongHit && entry.HitEffectEnabled && entry.HitEffectNumber > 0 {
+			if effectFrame, valid := DelphiHitEffectFrame(int(entry.HitEffectNumber), int(entry.Direction), state.frame); valid {
+				appearance.HitEffectNumber = int(entry.HitEffectNumber)
+				appearance.HitEffectFrame = effectFrame
+			}
+		}
+		key := fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d/%d", entry.RecogID, actionIdent, entry.ActionRevision,
+			appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame, appearance.HitEffectFrame)
 		state.desiredKey = key
 		if state.loadedKey == key || state.failedKey == key || state.loadingKey == key {
 			continue
