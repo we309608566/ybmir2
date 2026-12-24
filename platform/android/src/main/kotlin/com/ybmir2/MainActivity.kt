@@ -55,8 +55,8 @@ class MainActivity : Activity() {
                     action == "finish-activity" -> finish()
                     action.startsWith("edit-field:") -> showSourceEditField(action)
                     action == "character-slots-full" -> showCharacterSlotsFullDialog()
-                    action.startsWith("confirm-character-delete:") ->
-                        showDeleteCharacterDialog(action.removePrefix("confirm-character-delete:"))
+                    action.startsWith("character-delete-error:") ->
+                        Toast.makeText(this, action.removePrefix("character-delete-error:"), Toast.LENGTH_LONG).show()
                 }
                 if (!isFinishing) hostActionHandler.postDelayed(this, 100L)
             }

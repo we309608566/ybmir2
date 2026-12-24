@@ -252,3 +252,28 @@ var EnglishServerButtons = [...]Button{
 	{Name: "server-5", Frame: FrameRef{Library: MainImages, Index: 79}, Anchor: Anchor{Space: DialogLocal, X: 65, Y: 280}},
 	{Name: "server-6", Frame: FrameRef{Library: MainImages, Index: 79}, Anchor: Anchor{Space: DialogLocal, X: 65, Y: 325}},
 }
+
+
+// MessageDialog records the pinned Delphi TFrmDlg.DMessageDlg layout.
+// The background dimensions are read from WIL at runtime.
+var MessageDialog = struct {
+	DefaultBackground FrameRef
+	SmallBackground FrameRef
+	VerticalBackground FrameRef
+	TextAnchor Anchor
+	TextLineHeight int
+}{
+	DefaultBackground: FrameRef{Library: MainImages, Index: 360},
+	SmallBackground: FrameRef{Library: MainImages, Index: 381},
+	VerticalBackground: FrameRef{Library: MainImages, Index: 380},
+	TextAnchor: Anchor{Space: DialogLocal, X: 39, Y: 38},
+	TextLineHeight: 14,
+}
+
+// DMessageDlg places buttons in Cancel, No, Yes order for [mbYes, mbNo, mbCancel].
+// XBase is 324, each subsequent button moves left by 110 pixels.
+var DeleteCharacterDialogButtons = [...]Button{
+	{Name: "cancel", Frame: FrameRef{Library: MainImages, Index: 365}, Anchor: Anchor{Space: DialogLocal, X: 324, Y: 126}},
+	{Name: "no", Frame: FrameRef{Library: MainImages, Index: 367}, Anchor: Anchor{Space: DialogLocal, X: 214, Y: 126}},
+	{Name: "yes", Frame: FrameRef{Library: MainImages, Index: 363}, Anchor: Anchor{Space: DialogLocal, X: 104, Y: 126}},
+}

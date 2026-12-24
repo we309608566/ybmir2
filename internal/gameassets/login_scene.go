@@ -42,7 +42,7 @@ var loginSceneFrameRefs = []struct {
 	library string
 	indices []int
 }{
-	{library: "Prguse", indices: []int{50, 52, 53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 160, 256}},
+	{library: "Prguse", indices: []int{50, 52, 53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 160, 256, 360, 361, 363, 365, 367, 380, 381}},
 	{library: "Prguse2", indices: []int{2}},
 	{library: "ChrSel", indices: characterSelectionAnimationFrameRefs()},
 }

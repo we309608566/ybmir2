@@ -215,3 +215,25 @@ func TestAccountAndPasswordEditFieldsMatchDelphiRuntimeControls(t *testing.T) {
 		if ChangePasswordFields[i] != want { t.Errorf("password field[%d] = %+v, want %+v", i, ChangePasswordFields[i], want) }
 	}
 }
+
+
+func TestDeleteConfirmationDialogMatchesPinnedDelphiFramesAndAnchors(t *testing.T) {
+	if MessageDialog.DefaultBackground != (FrameRef{Library: MainImages, Index: 360}) ||
+		MessageDialog.SmallBackground != (FrameRef{Library: MainImages, Index: 381}) ||
+		MessageDialog.VerticalBackground != (FrameRef{Library: MainImages, Index: 380}) {
+		t.Fatalf("message dialog frames = %+v", MessageDialog)
+	}
+	if MessageDialog.TextAnchor != (Anchor{Space: DialogLocal, X: 39, Y: 38}) || MessageDialog.TextLineHeight != 14 {
+		t.Fatalf("message text layout = %+v", MessageDialog)
+	}
+	want := []struct{name string; frame, x, y int}{
+		{"cancel",365,324,126}, {"no",367,214,126}, {"yes",363,104,126},
+	}
+	for i, expected := range want {
+		got := DeleteCharacterDialogButtons[i]
+		if got.Name != expected.name || got.Frame != (FrameRef{Library: MainImages, Index: expected.frame}) ||
+			got.Anchor != (Anchor{Space: DialogLocal, X: expected.x, Y: expected.y}) {
+			t.Errorf("delete dialog button[%d] = %+v, want %+v", i, got, expected)
+		}
+	}
+}

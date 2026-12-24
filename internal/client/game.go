@@ -70,6 +70,7 @@ type Game struct {
 	characterCreationName string
 	characterCreationJob int
 	characterCreationSex int
+	pendingCharacterDeletion string
 	account            string
 	password           string
 	loginPanel         string
@@ -159,7 +160,9 @@ func (g *Game) Update() error {
 	case clientflow.StateServerSelection:
 		g.updateServerSelectionTouch(controller, assets)
 	case clientflow.StateCharacterSelection:
-		if g.characterCreationPending {
+		if g.pendingCharacterDeletion != "" {
+			g.updateCharacterDeleteTouch(controller, assets)
+		} else if g.characterCreationPending {
 			g.updateCharacterCreationTouch(controller, assets)
 		} else {
 			g.updateCharacterSelectionTouch(controller, assets)
@@ -274,6 +277,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		case clientflow.StateCharacterSelection:
 			if g.drawCharacterSelectionScene(screen, assets) {
 				if g.characterCreationPending { g.drawCharacterCreationDialog(screen, assets) }
+				if g.pendingCharacterDeletion != "" { g.drawCharacterDeleteDialog(screen, assets) }
 				return
 			}
 		case clientflow.StateConnected, clientflow.StateAuthenticating, clientflow.StateFailed, clientflow.StateRegisteringAccount, clientflow.StateChangingPassword:
@@ -875,8 +879,81 @@ func (g *Game) requestSelectedCharacterDeletion() {
 	for _, visual := range g.characterVisuals {
 		if visual.valid && visual.selected && visual.name == g.selectedCharacter &&
 			!visual.freezeState && !visual.unfreezing && !visual.freezing {
-			g.setHostAction("confirm-character-delete:" + visual.name)
+			g.pendingCharacterDeletion = visual.name
+			g.pointerCapture.Cancel()
+			g.hasActiveTouch = false
 			return
+		}
+	}
+}
+
+func (g *Game) drawCharacterDeleteDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) {
+	background, ok := assets.Frame(string(loginui.MessageDialog.DefaultBackground.Library), loginui.MessageDialog.DefaultBackground.Index)
+	if !ok || background.Image == nil { return }
+	x := (loginui.ScreenWidth - background.Width) / 2
+	y := (loginui.ScreenHeight - background.Height) / 2
+	if !g.drawSourceFrame(screen, assets, string(background.Library), background.Index, x, y) { return }
+	for _, button := range loginui.DeleteCharacterDialogButtons {
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index, x+button.Anchor.X, y+button.Anchor.Y) { return }
+	}
+	if g.sceneText == nil || g.sceneText.normalFace == nil { return }
+	lines := [...]string{
+		fmt.Sprintf("\\"%s\\" 删除角色是不可以恢复的.", g.pendingCharacterDeletion),
+		"一段时间内，你将不可以使用相同的角色名字.",
+		"你真的想删除角色吗?",
+	}
+	for i, line := range lines {
+		g.sceneText.drawOutlinedText(screen, line,
+			float64(x+loginui.MessageDialog.TextAnchor.X),
+			float64(y+loginui.MessageDialog.TextAnchor.Y+i*loginui.MessageDialog.TextLineHeight),
+			g.sceneText.normalFace, color.White, false)
+	}
+}
+
+func characterDeleteDialogHitTargets(assets *gameassets.LoginSceneAssets) []loginui.HitTarget {
+	background, ok := assets.Frame(string(loginui.MessageDialog.DefaultBackground.Library), loginui.MessageDialog.DefaultBackground.Index)
+	if !ok || background.Image == nil { return nil }
+	x := (loginui.ScreenWidth - background.Width) / 2
+	y := (loginui.ScreenHeight - background.Height) / 2
+	targets := make([]loginui.HitTarget, 0, len(loginui.DeleteCharacterDialogButtons))
+	for _, button := range loginui.DeleteCharacterDialogButtons {
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{Name: button.Name, Frame: frame.Image, Origin: image.Pt(x+button.Anchor.X, y+button.Anchor.Y)})
+	}
+	return targets
+}
+
+func (g *Game) updateCharacterDeleteTouch(controller *clientflow.Controller, assets *gameassets.LoginSceneAssets) {
+	if controller == nil || assets == nil || g.pendingCharacterDeletion == "" || controller.State() != clientflow.StateCharacterSelection {
+		g.pointerCapture.Cancel()
+		g.hasActiveTouch = false
+		g.pendingCharacterDeletion = ""
+		return
+	}
+	targets := characterDeleteDialogHitTargets(assets)
+	g.pressedTouches = inpututil.AppendJustPressedTouchIDs(g.pressedTouches[:0])
+	for _, id := range g.pressedTouches {
+		if g.hasActiveTouch { break }
+		x, y := ebiten.TouchPosition(id)
+		g.pointerCapture.Begin(targets, image.Pt(x, y))
+		g.activeTouch, g.hasActiveTouch = id, true
+	}
+	g.releasedTouches = inpututil.AppendJustReleasedTouchIDs(g.releasedTouches[:0])
+	for _, id := range g.releasedTouches {
+		if !g.hasActiveTouch || id != g.activeTouch { continue }
+		x, y := inpututil.TouchPositionInPreviousTick(id)
+		activated := g.pointerCapture.End(targets, image.Pt(x, y))
+		g.hasActiveTouch = false
+		name := g.pendingCharacterDeletion
+		switch activated {
+		case "yes":
+			g.pendingCharacterDeletion = ""
+			if err := controller.DeleteCharacter(name); err != nil {
+				g.setHostAction("character-delete-error:" + err.Error())
+			}
+		case "no", "cancel":
+			g.pendingCharacterDeletion = ""
 		}
 	}
 }
