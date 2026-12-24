@@ -72,6 +72,7 @@ type Game struct {
 	humanActorLoadingKey string
 	humanActorDesiredKey string
 	humanActorLoadedKey string
+	humanActorFailedKey string
 	humanActorError string
 	humanActorInitAttemptedRoot string
 	humanStandFrame int
@@ -142,6 +143,7 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.humanActorAssets = nil
 		g.preparedHumanActor = nil
 		g.humanActorLoadedKey = ""
+		g.humanActorFailedKey = ""
 		g.humanActorError = ""
 	}
 	g.mu.Unlock()
@@ -313,7 +315,7 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 	key := fmt.Sprintf("%d/%d/%d/%d/%d/%d", player.RecogID, appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame)
 	g.mu.Lock()
 	g.humanActorDesiredKey = key
-	if g.humanActorLoadedKey == key || g.humanActorLoadingKey != "" {
+	if g.humanActorLoadedKey == key || g.humanActorFailedKey == key || g.humanActorLoadingKey != "" {
 		g.mu.Unlock()
 		return
 	}
@@ -326,10 +328,12 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 			g.humanActorLoadingKey = ""
 			if g.humanActorDesiredKey == key {
 				if err != nil {
+					g.humanActorFailedKey = key
 					g.humanActorError = err.Error()
 				} else {
 					g.preparedHumanActor = prepared
 					g.humanActorLoadedKey = key
+					g.humanActorFailedKey = ""
 					g.humanActorError = ""
 				}
 			}
