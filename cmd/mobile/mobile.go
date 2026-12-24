@@ -326,10 +326,11 @@ func ClientSnapshot() string {
 		Characters [2]clientflow.CharacterSlot `json:"characters"`
 		RunGate    clientflow.GateHandoff      `json:"runGate"`
 		World      clientflow.WorldEntry        `json:"world"`
+		Player     clientflow.PlayerEntry       `json:"player"`
 		Error      string                      `json:"error,omitempty"`
 	}{
 		State: flow.State().String(), Servers: flow.Servers(),
-		Characters: flow.Characters(), RunGate: flow.RunGate(), World: flow.WorldEntry(),
+		Characters: flow.Characters(), RunGate: flow.RunGate(), World: flow.WorldEntry(), Player: flow.PlayerEntry(),
 	}
 	if err := flow.LastError(); err != nil {
 		snapshot.Error = err.Error()

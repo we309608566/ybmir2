@@ -5,6 +5,7 @@ package clientflow
 import (
 	"errors"
 	"fmt"
+	"encoding/binary"
 	"strconv"
 	"strings"
 	"sync"
@@ -108,6 +109,19 @@ type WorldEntry struct {
 	Darkness int
 }
 
+// PlayerEntry is the source-decoded SM_LOGON self actor descriptor.
+type PlayerEntry struct {
+	RecogID int32
+	X, Y int
+	Direction uint8
+	Light uint8
+	Feature int32
+	Status int32
+	Tag1 int32
+	Tag2 int32
+	AllowGroup bool
+}
+
 type Controller struct {
 	mu sync.Mutex
 	transport Transport
@@ -124,6 +138,7 @@ type Controller struct {
 	characters    [2]CharacterSlot
 	runGate       GateHandoff
 	worldEntry    WorldEntry
+	playerEntry   PlayerEntry
 	lastError     error
 	pending       pendingAction
 	eventsClosed  bool
@@ -149,6 +164,7 @@ func (c *Controller) SelectedServer() string { c.mu.Lock(); defer c.mu.Unlock();
 func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unlock(); return c.characters }
 func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
 func (c *Controller) WorldEntry() WorldEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.worldEntry }
+func (c *Controller) PlayerEntry() PlayerEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.playerEntry }
 func (c *Controller) LastError() error { c.mu.Lock(); defer c.mu.Unlock(); return c.lastError }
 
 // Login starts account authentication. Credentials are retained only for the
@@ -174,6 +190,7 @@ func (c *Controller) Login(account, password string) error {
 	c.characters = [2]CharacterSlot{}
 	c.runGate = GateHandoff{}
 	c.worldEntry = WorldEntry{}
+	c.playerEntry = PlayerEntry{}
 	c.lastError = nil
 	c.state = StateAuthenticating
 	return nil
@@ -571,6 +588,27 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.pending = pendingNone
 		c.state = StateServerSelection
 		return c.setError(fmt.Errorf("clientflow: server rejected game entry (code %d)", msg.Recog))
+
+	case wire.SMLogon:
+		if c.state != StateInGame {
+			return nil
+		}
+		if len(event.Body) < 16 {
+			return c.fail(fmt.Errorf("clientflow: SM_LOGON body has %d decoded bytes, need 16", len(event.Body)))
+		}
+		body := []byte(event.Body)
+		series := msg.Series
+		tag1 := int32(binary.LittleEndian.Uint32(body[8:12]))
+		c.playerEntry = PlayerEntry{
+			RecogID: msg.Recog,
+			X: int(msg.Param), Y: int(msg.Tag),
+			Direction: uint8(series & 0xff), Light: uint8(series >> 8),
+			Feature: int32(binary.LittleEndian.Uint32(body[0:4])),
+			Status: int32(binary.LittleEndian.Uint32(body[4:8])),
+			Tag1: tag1,
+			Tag2: int32(binary.LittleEndian.Uint32(body[12:16])),
+			AllowGroup: uint16(tag1) == 1,
+		}
 
 	case wire.SMNewMap:
 		if (c.state == StateEnteringGame && c.pending == pendingRunLogin) || c.state == StateInGame {

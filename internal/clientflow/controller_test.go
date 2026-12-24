@@ -1,6 +1,7 @@
 package clientflow
 
 import (
+	"encoding/binary"
 	"errors"
 	"reflect"
 	"strings"
@@ -78,6 +79,43 @@ func TestControllerLoginToGameEntry(t *testing.T) {
 
 	want := []string{"login:hero", "server:Main", "query:hero", "select:Warrior", "runlogin:Warrior"}
 	if !reflect.DeepEqual(transport.calls, want) { t.Fatalf("calls = %#v, want %#v", transport.calls, want) }
+}
+
+
+func TestControllerCapturesDelphiLogonPlayerDescriptor(t *testing.T) {
+	transport := newFakeTransport()
+	controller, _ := NewController(transport)
+	if err := controller.Login("hero", "secret"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMPassOKSelectServer, 1, "Main/1/")); err != nil { t.Fatal(err) }
+	if err := controller.SelectServer("Main"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMSelectServerOK, 0, "127.0.0.1/7000/1234/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, "Warrior/0/1/20/0/")); err != nil { t.Fatal(err) }
+	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(clientnet.Event{Message:wire.MakeDefaultMsg(wire.SMNewMap,0,321,654,2),Body:"M2"}); err != nil { t.Fatal(err) }
+	body := make([]byte,16)
+	binary.LittleEndian.PutUint32(body[0:4],0x12345678)
+	binary.LittleEndian.PutUint32(body[4:8],0x01020304)
+	binary.LittleEndian.PutUint32(body[8:12],1)
+	binary.LittleEndian.PutUint32(body[12:16],0x11223344)
+	msg := wire.MakeDefaultMsg(wire.SMLogon,77,321,654,uint16(5 | (9 << 8)))
+	if err := controller.HandleEvent(clientnet.Event{Message:msg,Body:string(body)}); err != nil { t.Fatal(err) }
+	want := PlayerEntry{RecogID:77,X:321,Y:654,Direction:5,Light:9,Feature:0x12345678,Status:0x01020304,Tag1:1,Tag2:0x11223344,AllowGroup:true}
+	if got:=controller.PlayerEntry(); got!=want { t.Fatalf("player entry = %+v, want %+v",got,want) }
+}
+
+func TestControllerRejectsShortLogonDescriptor(t *testing.T) {
+	transport:=newFakeTransport()
+	controller,_:=NewController(transport)
+	if err:=controller.Login("hero","secret"); err!=nil { t.Fatal(err) }
+	if err:=controller.HandleEvent(event(wire.SMPassOKSelectServer,1,"Main/1/")); err!=nil { t.Fatal(err) }
+	if err:=controller.SelectServer("Main"); err!=nil { t.Fatal(err) }
+	if err:=controller.HandleEvent(event(wire.SMSelectServerOK,0,"127.0.0.1/7000/1234/")); err!=nil { t.Fatal(err) }
+	if err:=controller.HandleEvent(event(wire.SMQueryChr,0,"Warrior/0/1/20/0/")); err!=nil { t.Fatal(err) }
+	if err:=controller.SelectCharacter("Warrior"); err!=nil { t.Fatal(err) }
+	if err:=controller.HandleEvent(event(wire.SMStartPlay,0,"127.0.0.1/7000/")); err!=nil { t.Fatal(err) }
+	if err:=controller.HandleEvent(clientnet.Event{Message:wire.MakeDefaultMsg(wire.SMNewMap,0,1,2,0),Body:"M2"}); err!=nil { t.Fatal(err) }
+	if err:=controller.HandleEvent(clientnet.Event{Message:wire.MakeDefaultMsg(wire.SMLogon,77,1,2,0),Body:"short"}); err==nil { t.Fatal("expected truncated SM_LOGON descriptor error") }
 }
 
 func TestControllerCharacterMutationRefreshesList(t *testing.T) {
