@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/guozi9999/marfago/clientmap"
 )
 
 func writeTestWorldMap(t *testing.T, path string, width, height uint16, cells []byte) {
@@ -63,10 +65,10 @@ func TestFrameForCellDoesNotLoadEmptyLayer(t *testing.T) {
 func TestFrontImageIndexAppliesOnlyOpenedDoorOffset(t *testing.T) {
 	cases := []struct {
 		name string
-		info CellInfo
+		info clientmap.CellInfo
 		want int
 	}{
-		{"ordinary object", CellInfo{FrontImage: 12, FrontDoorIndex: 0, FrontDoorOffset: 7}, 12},
+		{"ordinary object", clientmap.CellInfo{FrontImage: 12, FrontDoorIndex: 0, FrontDoorOffset: 7}, 12},
 		{"closed door", CellInfo{FrontImage: 12, FrontDoorIndex: 0x81, FrontDoorOffset: 7}, 12},
 		{"opened door", CellInfo{FrontImage: 12, FrontDoorIndex: 0x81, FrontDoorOffset: 0x85}, 17},
 		{"empty front", CellInfo{FrontImage: -1, FrontDoorIndex: 0x81, FrontDoorOffset: 0x85}, -1},
