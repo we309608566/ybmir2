@@ -473,8 +473,15 @@ func (g *Game) updateMovementAnimationGate(controller *clientflow.Controller) {
 	}
 	g.mu.Lock()
 	if g.humanActorAssets == nil {
+		// Delphi TActor.IsIdle is independent of whether the client can decode
+		// the actor's WIL files. Until the source-derived action frame is known
+		// to be complete, fail closed instead of treating missing assets as idle.
+		ident := player.ActionIdent
+		if ident == 0 { ident = 10 }
+		idle, supported := DelphiHumanActionIsIdle(ident, player.RushRight, g.humanActionFrame)
+		if !supported { idle = false }
 		g.mu.Unlock()
-		controller.SetMovementAnimationState(true, 0)
+		controller.SetMovementAnimationState(idle, 0)
 		return
 	}
 	ident := player.ActionIdent
