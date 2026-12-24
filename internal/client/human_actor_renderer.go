@@ -106,6 +106,24 @@ func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActor
 	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: weaponOrder, HideWeapon: appearance.HideWeapon}, nil
 }
 
+// PrepareHumanActorFromAssets opens the Delphi common libraries on demand
+// and prepares one actor frame. It performs file IO/WIL decode and must run
+// on a worker goroutine.
+func PrepareHumanActorFromAssets(assets *gameassets.HumanActorAssets, appearance HumanActorAppearance) (*PreparedHumanActor, error) {
+	if assets == nil {
+		return nil, fmt.Errorf("human actor: asset manager is nil")
+	}
+	if err := assets.LoadCommonLibraries(); err != nil {
+		return nil, err
+	}
+	libraries := HumanActorLibraries{
+		Body: assets.CommonLibrary(gameassets.HumanActorBodyLibrary),
+		Hair: assets.CommonLibrary(gameassets.HumanActorHairLibrary),
+		Weapon: assets.CommonLibrary(gameassets.HumanActorWeaponLibrary),
+	}
+	return PrepareHumanActor(assets, libraries, appearance)
+}
+
 // DrawHumanActor composites the prepared parts using each WIL frame's own
 // hotspot. Call only from Ebitengine Draw; no disk IO or WIL decode occurs here.
 func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHumanActor, x, y, shiftX, shiftY int) error {
