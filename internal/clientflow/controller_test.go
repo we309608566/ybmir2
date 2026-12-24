@@ -608,4 +608,11 @@ func TestControllerTracksSelfActorUpdates(t *testing.T) {
 	if got = controller.PlayerEntry(); got.ActionIdent != 0 {
 		t.Fatalf("SM_ALIVE should clear current action, got %d", got.ActionIdent)
 	}
+
+	moveEvent.Message.Ident = wire.SMMoveFail
+	moveEvent.Message.Param, moveEvent.Message.Tag, moveEvent.Message.Series = 32, 43, 0x0207
+	if err := controller.HandleEvent(moveEvent); err != nil { t.Fatal(err) }
+	if got = controller.PlayerEntry(); got.ActionIdent != wire.SMTurn || got.X != 32 || got.Y != 43 || got.Direction != 7 || got.Light != 2 {
+		t.Fatalf("SM_MOVEFAIL should resolve to source SM_TURN state: %+v", got)
+	}
 }
