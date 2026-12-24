@@ -113,12 +113,9 @@ func PrepareHumanActorFromAssets(assets *gameassets.HumanActorAssets, appearance
 	if err := assets.LoadCommonLibraries(); err != nil {
 		return nil, err
 	}
-	libraries := HumanActorLibraries{
-		Body: assets.CommonLibrary(gameassets.HumanActorBodyLibrary),
-		Hair: assets.CommonLibrary(gameassets.HumanActorHairLibrary),
-		Weapon: assets.CommonLibrary(gameassets.HumanActorWeaponLibrary),
-	}
-	return PrepareHumanActor(assets, libraries, appearance)
+	// Passing nil common-library handles makes HumanActorAssets resolve each
+	// common file while holding its own lifecycle lock.
+	return PrepareHumanActor(assets, HumanActorLibraries{}, appearance)
 }
 
 // DrawHumanActor composites the prepared parts using each WIL frame's own
