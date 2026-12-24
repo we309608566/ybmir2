@@ -325,7 +325,7 @@ func ClientSnapshot() string {
 		Error      string                      `json:"error,omitempty"`
 	}{
 		State: flow.State().String(), Servers: flow.Servers(),
-		Characters: flow.Characters(), RunGate: flow.RunGate(),
+		Characters: flow.Characters(), RunGate: flow.RunGate(), World: flow.WorldEntry(),
 	}
 	if err := flow.LastError(); err != nil {
 		snapshot.Error = err.Error()

@@ -102,6 +102,12 @@ const (
 	pendingRunLogin
 )
 
+type WorldEntry struct {
+	MapName string
+	X, Y int
+	Darkness int
+}
+
 type Controller struct {
 	mu sync.Mutex
 	transport Transport
@@ -117,6 +123,7 @@ type Controller struct {
 	servers       []ServerOption
 	characters    [2]CharacterSlot
 	runGate       GateHandoff
+	worldEntry    WorldEntry
 	lastError     error
 	pending       pendingAction
 	eventsClosed  bool
@@ -165,6 +172,7 @@ func (c *Controller) Login(account, password string) error {
 	c.servers = nil
 	c.characters = [2]CharacterSlot{}
 	c.runGate = GateHandoff{}
+	c.worldEntry = WorldEntry{}
 	c.lastError = nil
 	c.state = StateAuthenticating
 	return nil
@@ -193,6 +201,7 @@ func (c *Controller) SelectServer(name string) error {
 	c.character = ""
 	c.characters = [2]CharacterSlot{}
 	c.runGate = GateHandoff{}
+	c.worldEntry = WorldEntry{}
 	if err := c.transport.SendSelectServer(name); err != nil {
 		return c.fail(err)
 	}
@@ -563,10 +572,11 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		return c.setError(fmt.Errorf("clientflow: server rejected game entry (code %d)", msg.Recog))
 
 	case wire.SMNewMap:
-		if c.state == StateEnteringGame && c.pending == pendingRunLogin {
+		if (c.state == StateEnteringGame && c.pending == pendingRunLogin) || c.state == StateInGame {
+			// Delphi ClMain.pas passes SM_NEWMAP Param/Tag/Series as map X/Y/darkness
+			// and decodes its body as the map filename before PlayScene.SendMsg.
+			c.worldEntry = WorldEntry{MapName: strings.TrimSpace(event.Body), X: int(msg.Param), Y: int(msg.Tag), Darkness: int(msg.Series)}
 			c.pending = pendingNone
-			c.state = StateInGame
-		} else if c.state == StateInGame {
 			c.state = StateInGame
 			c.lastError = nil
 		}

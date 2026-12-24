@@ -62,13 +62,19 @@ func TestControllerLoginToGameEntry(t *testing.T) {
 	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
 	if controller.State() != StateAwaitingRunGate { t.Fatalf("state = %s, want awaiting-run-gate", controller.State()) }
 	// A map packet before SM_STARTPLAY must not falsely mark the client in-game.
-	if err := controller.HandleEvent(event(wire.SMNewMap, 0, "0")); err != nil { t.Fatal(err) }
+	premature := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMNewMap, 0, 11, 12, 3), Body: "premature"}
+	if err := controller.HandleEvent(premature); err != nil { t.Fatal(err) }
 	if controller.State() != StateAwaitingRunGate { t.Fatalf("premature map changed state to %s", controller.State()) }
+	if got := controller.WorldEntry(); got.MapName != "" { t.Fatalf("premature map packet was stored: %+v", got) }
 
 	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
 	if controller.State() != StateEnteringGame { t.Fatalf("state = %s", controller.State()) }
-	if err := controller.HandleEvent(event(wire.SMNewMap, 0, "0")); err != nil { t.Fatal(err) }
+	entered := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMNewMap, 0, 321, 654, 2), Body: "M2"}
+	if err := controller.HandleEvent(entered); err != nil { t.Fatal(err) }
 	if controller.State() != StateInGame { t.Fatalf("state = %s", controller.State()) }
+	if got := controller.WorldEntry(); got != (WorldEntry{MapName: "M2", X: 321, Y: 654, Darkness: 2}) {
+		t.Fatalf("world entry = %+v, want map M2 at (321,654), darkness 2", got)
+	}
 
 	want := []string{"login:hero", "server:Main", "query:hero", "select:Warrior", "runlogin:Warrior"}
 	if !reflect.DeepEqual(transport.calls, want) { t.Fatalf("calls = %#v, want %#v", transport.calls, want) }
