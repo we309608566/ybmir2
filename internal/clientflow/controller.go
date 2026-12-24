@@ -696,7 +696,8 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		return nil
 	}
 	msg := event.Message
-	if c.state == StateInGame && msg.Recog != 0 && msg.Recog != c.playerEntry.RecogID {
+	// SM_PLAYER_ACTION_SPEED overloads Recog with a percentage, not an actor ID.
+	if c.state == StateInGame && msg.Ident != wire.SMPlayerActionSpeed && msg.Recog != 0 && msg.Recog != c.playerEntry.RecogID {
 		c.actors.Apply(event)
 	}
 	switch msg.Ident {
