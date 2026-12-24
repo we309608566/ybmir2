@@ -1,6 +1,11 @@
 // 定义客户端与服务端共用的协议数据结构。
 package protocol
 
+import (
+	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/simplifiedchinese"
+)
+
 // ============================================================================
 // 常量
 // ============================================================================
@@ -426,16 +431,23 @@ const (
 	UserEntryAddEncodedSize = 191
 )
 
-func putShortString(dst []byte, s string) {
+// Delphi's pinned Windows client project is locale 2052 / code page 936
+// (MirGame.dproj VersionInfo). ShortString fields therefore carry GBK bytes,
+// while the Go client/server API uses UTF-8 strings.
+func putShortString(dst []byte, value string) {
+	encoded, err := encoding.ReplaceUnsupported(simplifiedchinese.GBK.NewEncoder()).Bytes([]byte(value))
+	if err != nil {
+		encoded = []byte{}
+	}
 	max := len(dst) - 1
-	if len(s) > max {
-		s = s[:max]
+	if len(encoded) > max {
+		encoded = encoded[:max]
 	}
 	for i := range dst {
 		dst[i] = 0
 	}
-	dst[0] = byte(len(s))
-	copy(dst[1:], s)
+	dst[0] = byte(len(encoded))
+	copy(dst[1:], encoded)
 }
 
 func getShortString(src []byte) string {
@@ -443,7 +455,11 @@ func getShortString(src []byte) string {
 		return ""
 	}
 	n := min(int(src[0]), len(src)-1)
-	return string(src[1 : 1+n])
+	decoded, err := simplifiedchinese.GBK.NewDecoder().Bytes(src[1 : 1+n])
+	if err != nil {
+		return string(src[1 : 1+n])
+	}
+	return string(decoded)
 }
 
 func (ue *UserEntry) SetAccount(s string)  { putShortString(ue.SAccount[:], s) }
