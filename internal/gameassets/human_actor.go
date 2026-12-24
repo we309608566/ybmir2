@@ -12,7 +12,7 @@ import (
 )
 
 // HumanActorLibraryKind selects one of the original Delphi dynamic appearance
-// directories. Common body/weapon/hair libraries are supplied by the caller.
+// directories and owns the common body/weapon/hair libraries it loads.
 type HumanActorLibraryKind uint8
 
 const (
@@ -29,8 +29,8 @@ type HumanActorFrame struct {
 	HotY  int16
 }
 
-// HumanActorAssets owns only dynamically selected appearance WILs.
-// Common base libraries remain owned by the caller and are never closed here.
+// HumanActorAssets owns dynamically selected appearance WILs and the common
+// base libraries loaded through LoadCommonLibraries.
 type HumanActorAssets struct {
 	mu sync.Mutex
 	dataDir string
@@ -42,7 +42,7 @@ type HumanActorAssets struct {
 // NewHumanActorAssets resolves the original root-relative Graphics/Human and
 // Graphics/Weapon directories. Delphi ClMain.pas defines these as .\\Graphics\\Human\\
 // and .\\Graphics\\Weapon\\, while common WIL files live under Data/.
-// It does not guess names for the common WHumImg/WWeapon/WHair libraries.
+// Common library filenames are taken from the pinned Delphi Share.pas constants.
 func NewHumanActorAssets(resourceRoot string) (*HumanActorAssets, error) {
 	dataDir, err := findWorldCategory(resourceRoot, "data")
 	if err != nil {
@@ -173,8 +173,7 @@ func (a *HumanActorAssets) Frame(kind HumanActorLibraryKind, dynamic bool, libra
 	return &HumanActorFrame{Image: img, HotX: img.HotX, HotY: img.HotY}, nil
 }
 
-// Close releases every dynamically opened WIL and its decoded pixel cache.
-// It deliberately leaves common libraries to their original owner.
+// Close releases every dynamically opened and common WIL plus decoded caches.
 func (a *HumanActorAssets) Close() {
 	if a == nil {
 		return
