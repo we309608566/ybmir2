@@ -30,7 +30,7 @@ type PreparedWorldMap struct {
 	frontCells map[worldCellKey]preparedFrontCell
 }
 
-// PrepareWorldMap pre-decodes only visible ground and middle frames. Call it from a worker goroutine.
+// PrepareWorldMap pre-decodes visible ground, middle, and front frames. Call it from a worker goroutine.
 func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*PreparedWorldMap, error) {
 	if world == nil || world.Data == nil { return nil, fmt.Errorf("world renderer: map is nil") }
 	if view.ClientRight < view.ClientLeft || view.ClientBottom < view.ClientTop { return nil, fmt.Errorf("world renderer: invalid client rectangle") }
@@ -38,7 +38,6 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 	data := world.Data
 	left, right := worldMax(0, view.ClientLeft-2), worldMin(data.Width-1, view.ClientRight+1)
 	top, bottom := worldMax(0, view.ClientTop-1), worldMin(data.Height-1, view.ClientBottom+1)
-	if left > right || top > bottom { return prepared, nil }
 	load := func(x, y int, layer gameassets.WorldLayer) error {
 		info := data.InfoAt(x, y)
 		var key worldTextureKey
@@ -58,13 +57,15 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 		return nil
 	}
 	// Delphi completes the ground pass before beginning the middle pass.
-	for y:=top; y<=bottom; y++ { for x:=left; x<=right; x++ {
-		if x&1 != 0 || y&1 != 0 { continue }
-		if err:=load(x,y,gameassets.WorldLayerBack); err!=nil { return nil,err }
-	} }
-	for y:=top; y<=bottom; y++ { for x:=left; x<=right; x++ {
-		if err:=load(x,y,gameassets.WorldLayerMiddle); err!=nil { return nil,err }
-	} }
+	if left <= right && top <= bottom {
+		for y:=top; y<=bottom; y++ { for x:=left; x<=right; x++ {
+			if x&1 != 0 || y&1 != 0 { continue }
+			if err:=load(x,y,gameassets.WorldLayerBack); err!=nil { return nil,err }
+		} }
+		for y:=top; y<=bottom; y++ { for x:=left; x<=right; x++ {
+			if err:=load(x,y,gameassets.WorldLayerMiddle); err!=nil { return nil,err }
+		} }
+	}
 
 	// Delphi DrawChrMap scans front objects from ClientTop-1 through
 	// ClientBottom+LONGHEIGHT_IMAGE (35 rows), and two cells beyond X.
@@ -95,7 +96,7 @@ type WorldMapRenderer struct {
 func NewWorldMapRenderer() *WorldMapRenderer { return &WorldMapRenderer{textures:make(map[worldTextureKey]*ebiten.Image)} }
 
 // DrawBaseLayers follows GameOfMir/MirClient/PlayScn.pas: DrawTileMap and the m_MapSurface crop.
-// It does not yet draw front objects, actors, effects, lighting, or UI.
+// Front objects are drawn separately by DrawFrontLayers; effects, lighting, and UI remain pending.
 func (r *WorldMapRenderer) DrawBaseLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
 	if prepared.View!=view { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
@@ -141,7 +142,7 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 
 // DrawFrontLayers follows the two Delphi front-object passes: 48x32 objects
 // first, then larger objects in map-row order with the actor callback inserted
-// on its row. The source's alpha-special GetObjsEx path is not yet ported.
+// on its row. Animated frame phase and the alpha-special GetObjsEx path are not yet ported; the base frame and opened-door offset are used.
 func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow int, drawActor func()) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
 	if prepared.View!=view { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
