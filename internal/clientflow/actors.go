@@ -97,13 +97,10 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 	r.ensure()
 
 	switch msg.Ident {
-	case 29: // SM_HIDE: Delphi defers removal during a pending change-face swap.
+	case 29, 30, 803: // SM_HIDE, SM_DISAPPEAR, SM_GHOST all become local SM_HIDE in ClMain.pas.
 		if actor, ok := r.actors[msg.Recog]; ok && actor.WaitForRecogID != 0 {
 			return
 		}
-		delete(r.actors, msg.Recog)
-		return
-	case 30, 803: // SM_DISAPPEAR, SM_GHOST
 		delete(r.actors, msg.Recog)
 		return
 	case wire.SMChangeFace:
