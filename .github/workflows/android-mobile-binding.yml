@@ -43,8 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      # Limit concurrent Go package and compiler work on hosted runners.
-      GOFLAGS: -p=1
+      # Allow two Go package builds concurrently; runner diagnostics show ample memory.
+      GOFLAGS: -p=2
       GOMAXPROCS: 2
     steps:
       - name: Check out ybmir2
