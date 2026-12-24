@@ -76,6 +76,7 @@ type remoteNpcActorVisual struct {
 	failedKey string
 	actionRevision uint64
 	actionFrame int
+	actionFrameShown bool
 	actionComplete bool
 	actionElapsedSeconds float64
 	actionLastUpdate time.Time
@@ -856,12 +857,16 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 	g.remoteHumanActorEntries = entries
 	hasSupportedNPC := false
 	for _, entry := range entries {
-		if entry.RecogID != 0 && entry.RecogID != playerID &&
-			(entry.ActionIdent == 0 || entry.ActionIdent == wire.SMTurn || entry.ActionIdent == wire.SMAlive) {
-			if _, ok := DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0); ok {
-				hasSupportedNPC = true
-				break
-			}
+		if entry.RecogID == 0 || entry.RecogID == playerID {
+			continue
+		}
+		actionIdent := entry.ActionIdent
+		if actionIdent == 0 {
+			actionIdent = wire.SMTurn
+		}
+		if _, _, _, ok := DelphiNpcActorActionFrame(entry.Race, entry.Appearance, actionIdent, int(entry.Direction), 0); ok {
+			hasSupportedNPC = true
+			break
 		}
 	}
 	if !hasSupportedNPC {
@@ -923,10 +928,11 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 		if entry.RecogID == 0 || entry.RecogID == playerID {
 			continue
 		}
-		if entry.ActionIdent != 0 && entry.ActionIdent != wire.SMTurn && entry.ActionIdent != wire.SMAlive {
-			continue
+		actionIdent := entry.ActionIdent
+		if actionIdent == 0 {
+			actionIdent = wire.SMTurn
 		}
-		frame, supported := DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), 0)
+		_, actionFrameCount, intervalMS, supported := DelphiNpcActorActionFrame(entry.Race, entry.Appearance, actionIdent, int(entry.Direction), 0)
 		if !supported {
 			continue
 		}
@@ -940,32 +946,35 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 		if state.actionRevision != entry.ActionRevision {
 			state.actionRevision = entry.ActionRevision
 			state.actionFrame = 0
+			state.actionFrameShown = intervalMS == 0
 			state.actionComplete = false
 			state.actionElapsedSeconds = 0
 			state.actionLastUpdate = now
 			state.defaultFrame = 0
 			state.elapsedSeconds = 0
 			state.lastUpdate = time.Time{}
-		} else if state.actionLastUpdate.IsZero() {
-			state.actionLastUpdate = now
-		} else {
+		} else if intervalMS == 0 {
+			if state.actionFrameShown {
+				state.actionComplete = true
+			} else {
+				state.actionFrameShown = true
+			}
+		} else if !state.actionComplete {
 			state.actionElapsedSeconds += now.Sub(state.actionLastUpdate).Seconds()
 			state.actionLastUpdate = now
-			steps := int(state.actionElapsedSeconds / 0.2)
+			steps := int(state.actionElapsedSeconds / (float64(intervalMS) / 1000))
 			if steps > 0 {
-				if !state.actionComplete {
-					nextFrame := state.actionFrame + steps
-					if nextFrame > 3 {
-						state.actionFrame = 3
-						state.actionComplete = true
-					} else {
-						state.actionFrame = nextFrame
-					}
+				nextFrame := state.actionFrame + steps
+				if nextFrame >= actionFrameCount {
+					state.actionFrame = actionFrameCount - 1
+					state.actionComplete = true
+				} else {
+					state.actionFrame = nextFrame
 				}
-				state.actionElapsedSeconds -= float64(steps) * 0.2
+				state.actionElapsedSeconds -= float64(steps) * float64(intervalMS) / 1000
 			}
 		}
-		frameIndex := state.actionFrame
+		var frame int
 		if state.actionComplete {
 			if state.lastUpdate.IsZero() {
 				state.lastUpdate = now
@@ -978,13 +987,14 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 					state.elapsedSeconds -= float64(steps) * 0.5
 				}
 			}
-			frameIndex = state.defaultFrame
+			frame, _, _, supported = DelphiNpcActorActionFrame(entry.Race, entry.Appearance, wire.SMTurn, int(entry.Direction), state.defaultFrame)
+		} else {
+			frame, _, _, supported = DelphiNpcActorActionFrame(entry.Race, entry.Appearance, actionIdent, int(entry.Direction), state.actionFrame)
 		}
-		frame, supported = DelphiNpcActorStandFrame(entry.Race, entry.Appearance, int(entry.Direction), frameIndex)
 		if !supported {
 			continue
 		}
-		key := fmt.Sprintf("%d/%d/%d/%d", entry.RecogID, entry.Appearance, entry.ActionRevision, frame)
+		key := fmt.Sprintf("%d/%d/%d/%d/%d", entry.RecogID, entry.Appearance, actionIdent, entry.ActionRevision, frame)
 		state.desiredKey = key
 		if state.loadedKey == key || state.failedKey == key || state.loadingKey == key {
 			continue
@@ -1025,15 +1035,6 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 			g.mu.Unlock()
 		}()
 	}
-}
-
-
-type remoteMonsterPrepareJob struct {
-	recogID int32
-	state *remoteMonsterActorVisual
-	key string
-	assets *gameassets.MonsterActorAssets
-	frame int
 }
 
 func (g *Game) updateRemoteMonsterActors(controller *clientflow.Controller) {
