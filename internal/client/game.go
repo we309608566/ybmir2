@@ -316,6 +316,18 @@ func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginScen
 			return false
 		}
 	}
+	g.mu.RLock()
+	account, password := g.account, g.password
+	g.mu.RUnlock()
+	for _, field := range loginui.LoginFields {
+		value := account
+		if field.Name == "password" {
+			value = strings.Repeat(string(field.PasswordMask), len([]rune(password)))
+		}
+		left := loginui.ScreenWidth/2 + field.CenterOffsetX
+		top := loginui.ScreenHeight/2 + field.CenterOffsetY
+		g.drawDelphiEditField(screen, value, left, top, field.Width, field.Height)
+	}
 	return true
 }
 
@@ -412,6 +424,15 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 	}
 }
 
+// drawDelphiEditField mirrors the native Delphi TEdit controls: black fill,
+// borderless rectangle, white 9pt text, and source-declared geometry.
+func (g *Game) drawDelphiEditField(screen *ebiten.Image, value string, x, y, width, height int) {
+	vector.DrawFilledRect(screen, float32(x), float32(y), float32(width), float32(height), color.Black, false)
+	if value != "" && g.sceneText != nil && g.sceneText.normalFace != nil {
+		g.sceneText.drawAt(screen, value, float64(x+2), float64(y+1), g.sceneText.normalFace, color.White)
+	}
+}
+
 // drawNewAccountDialog renders the original WMainImages[63] panel and
 // source-positioned TEdit controls. No replacement artwork is introduced.
 func (g *Game) drawNewAccountDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) bool {
@@ -430,10 +451,7 @@ func (g *Game) drawNewAccountDialog(screen *ebiten.Image, assets *gameassets.Log
 	for _, field := range loginui.NewAccountFields {
 		value := registrationFieldValue(reg, field.Name)
 		if field.PasswordMask != 0 && value != "" { value = strings.Repeat(string(field.PasswordMask), len([]rune(value))) }
-		if g.sceneText != nil && g.sceneText.normalFace != nil && value != "" {
-			g.sceneText.drawAt(screen, value, float64(originX+field.X+2), float64(originY+field.Y+1),
-				g.sceneText.normalFace, color.White)
-		}
+		g.drawDelphiEditField(screen, value, originX+field.X, originY+field.Y, field.Width, field.Height)
 	}
 	return true
 }
