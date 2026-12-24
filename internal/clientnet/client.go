@@ -26,6 +26,8 @@ type Event struct {
 	Message wire.DefaultMessage
 	Body    string
 	RawBody string
+	// Control preserves Delphi's short +GOOD/+FAIL and =DIG frames.
+	Control string
 }
 
 // Client owns the socket reader/writer goroutines. Game Update must only enqueue
@@ -311,6 +313,14 @@ func (c *Client) readLoop() {
 			return
 		}
 		for _, payload := range payloads {
+			if strings.HasPrefix(payload, "+") || strings.HasPrefix(payload, "=") {
+				select {
+				case c.events <- Event{Control: payload}:
+				case <-c.done:
+					return
+				}
+				continue
+			}
 			if len(payload) < wire.DefBlockSize {
 				c.reportError(fmt.Errorf("clientnet: short server message: %d bytes", len(payload)))
 				return
