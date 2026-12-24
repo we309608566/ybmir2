@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/guozi9999/marfago/wil"
 	"github.com/we309608566/ybmir2/internal/gameassets"
 )
 
@@ -98,11 +97,12 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 		library := fmt.Sprintf("Objects%d", int(info.FrontArea)+1)
 		frameCount := animationFrames
 		if frameCount < 1 { frameCount = 1 }
-		var baseFrame *wil.Image
+		baseFrameLoaded := false
 		for animationStep:=0; animationStep<frameCount; animationStep++ {
 			index := baseIndex + animationStep + doorOffset
 			key := worldTextureKey{library:library,index:index}
 			if _, exists := prepared.frames[key]; exists {
+				if animationStep == 0 { baseFrameLoaded = true }
 				continue
 			}
 			frame, palette, err := world.FrameForFrontImageWithPalette(x,y,index)
@@ -121,9 +121,9 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 				}
 			}
 			prepared.frontMeta[key] = frontFrameMeta{width:frame.Width,height:frame.Height,hotX:int(frame.HotX),hotY:int(frame.HotY)}
-			if animationStep==0 { baseFrame=frame }
+			if animationStep == 0 { baseFrameLoaded = true }
 		}
-		if baseFrame==nil { continue }
+		if !baseFrameLoaded { continue }
 		key:=worldTextureKey{library:library,index:baseIndex+doorOffset}
 		prepared.frontCells[worldCellKey{x:x,y:y}]=preparedFrontCell{texture:key,blend:info.FrontAniFrame&0x80!=0,animationFrames:animationFrames,animationTick:animationTick,doorOffset:doorOffset}
 	} }
