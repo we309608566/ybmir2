@@ -14,6 +14,12 @@ var antiPaletteCache sync.Map // map[[256]color.RGBA]*antiPaletteLookup
 
 // AntiBlendPaletteIndex reproduces Color256Anti lookup for one indexed pixel.
 // Source index zero is transparent in DrawBlendEx and leaves destination intact.
+// WarmAntiBlendPalette builds Delphi's 256x256 nearest-palette blend table.
+// Call it during asynchronous asset preparation, not from the render path.
+func WarmAntiBlendPalette(palette [256]color.RGBA) {
+	_ = lookupAntiPalette(palette)
+}
+
 func AntiBlendPaletteIndex(source, destination byte, palette [256]color.RGBA) byte {
 	if source == 0 {
 		return destination
