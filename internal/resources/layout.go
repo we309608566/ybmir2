@@ -15,12 +15,10 @@ const (
 	DataDir     = "data"
 	MapDir      = "map"
 	WavDir      = "wav"
-	// ServerDir is reserved for optional third-party extensions. It is not
-	// required for the native client or the embedded MarfaGo runtime.
 	ServerDir   = "server"
 )
 
-var requiredDirectories = []string{DataDir, MapDir, WavDir}
+var requiredDirectories = []string{DataDir, MapDir, WavDir, ServerDir}
 
 type DirectoryStatus struct {
 	Name   string
