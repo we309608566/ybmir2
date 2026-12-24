@@ -158,7 +158,8 @@ func (r *WorldMapRenderer) drawPreparedCell(dst *ebiten.Image, prepared *Prepare
 
 // DrawFrontLayers follows the two Delphi front-object passes: 48x32 objects
 // first, then larger objects in map-row order with the actor callback inserted
-// on its row. Animated frame phase and the alpha-special GetObjsEx path are not yet ported; the base frame and opened-door offset are used.
+// on its row. Animation follows PlayScn's 50ms m_nAniCount formula;
+// alpha-special GetObjsEx/DrawBlend handling remains pending.
 func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, actorRow, animationCount int, drawActor func()) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
 	if !sameWorldMapViewport(prepared.View,view) { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
