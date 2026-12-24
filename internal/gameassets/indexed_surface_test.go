@@ -41,3 +41,28 @@ func TestNewIndexedSurfaceRejectsInvalidDimensions(t *testing.T) {
 		t.Fatal("accepted negative width")
 	}
 }
+
+func TestIndexedSurfaceBlitsHandleExtremeCoordinates(t *testing.T) {
+	var palette [256]color.RGBA
+	surface, ok := NewIndexedSurface(2, 2, palette)
+	if !ok {
+		t.Fatal("failed to create indexed surface")
+	}
+	frame := &SceneFrame{Width: 1, Height: 1, Palette: palette, Indices: []byte{1}}
+	minimum := -int(^uint(0)>>1) - 1
+	maximum := int(^uint(0) >> 1)
+	for _, position := range []int{minimum, maximum} {
+		if !surface.DrawFrame(frame, position, 0) {
+			t.Fatalf("DrawFrame rejected fully clipped extreme x=%d", position)
+		}
+		if !surface.DrawAntiBlendFrame(frame, position, 0) {
+			t.Fatalf("DrawAntiBlendFrame rejected fully clipped extreme x=%d", position)
+		}
+	}
+	if !surface.DrawFrame(frame, -1, -1) {
+		t.Fatal("DrawFrame rejected a partially visible frame")
+	}
+	if surface.Pixels[0] != 1 {
+		t.Fatalf("partially visible pixel = %d, want 1", surface.Pixels[0])
+	}
+}
