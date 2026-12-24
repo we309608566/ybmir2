@@ -66,11 +66,12 @@ var (
 	DelphiHumanActionDie = DelphiActionFrames{Start: 536, Frame: 4, Skip: 4}
 )
 
-// DelphiHumanActionLoops identifies standing and locomotion actions whose
-// frame sequence repeats while the server keeps that action active. One-shot
-// actions hold their final frame until another message.
+// DelphiHumanActionLoops reports whether an action descriptor repeats
+// before the actor returns to CurrentAction=0. The pinned THumActor.Run
+// advances SM_TURN to its final frame and then clears the action; the idle
+// standing loop is driven by the default-frame path, not SM_TURN.
 func DelphiHumanActionLoops(ident uint16) bool {
-	return ident == 10 // only SM_TURN is a repeating human animation
+	return false
 }
 
 // DelphiHumanRushAction selects the alternating rush descriptor used by
@@ -346,9 +347,6 @@ func DelphiHumanActionIsIdle(ident uint16, rushToggle bool, currentFrame int) (i
 	action, _, ok := DelphiHumanActionForActorState(ident, rushToggle)
 	if !ok {
 		return false, false
-	}
-	if ident == 10 {
-		return true, true
 	}
 	return currentFrame >= action.Frame-1, true
 }

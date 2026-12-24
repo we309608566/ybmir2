@@ -216,10 +216,7 @@ func TestDelphiHumanActionFrameForState(t *testing.T) {
 			t.Errorf("state ident=%d dir=%d frame=%d = (%d,%v), want (%d,true)", tc.ident, tc.direction, tc.current, got, ok, tc.want)
 		}
 	}
-	if !DelphiHumanActionLoops(10) {
-		t.Fatal("standing action must loop")
-	}
-	for _, ident := range []uint16{11, 13, 5010, 7, 9, 14, 31, 32, 34} {
+	for _, ident := range []uint16{10, 11, 13, 5010, 7, 9, 14, 31, 32, 34} {
 		if DelphiHumanActionLoops(ident) {
 			t.Errorf("action %d must complete once and hold its final frame", ident)
 		}
@@ -339,8 +336,10 @@ func TestDelphiHumanActionIsIdleUsesActionFrameCompletion(t *testing.T) {
 		wantIdle bool
 		wantSupported bool
 	}{
-		{name:"standing loop", ident:10, frame:0, wantIdle:true, wantSupported:true},
-		{name:"initial alive resolves to standing", ident:0, frame:0, wantIdle:true, wantSupported:true},
+		{name:"turn action active", ident:10, frame:0, wantIdle:false, wantSupported:true},
+		{name:"turn action final frame", ident:10, frame:3, wantIdle:true, wantSupported:true},
+		{name:"initial alive resolves to turn action", ident:0, frame:0, wantIdle:false, wantSupported:true},
+		{name:"initial alive turn action final frame", ident:0, frame:3, wantIdle:true, wantSupported:true},
 		{name:"walk active", ident:11, frame:4, wantIdle:false, wantSupported:true},
 		{name:"walk final frame", ident:11, frame:5, wantIdle:true, wantSupported:true},
 		{name:"run active", ident:13, frame:4, wantIdle:false, wantSupported:true},
