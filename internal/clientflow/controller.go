@@ -151,6 +151,7 @@ type Controller struct {
 	lastError     error
 	pending       pendingAction
 	movementPending bool
+	movementPendingSince time.Time
 	movementFailUntil time.Time
 	eventsClosed  bool
 }
@@ -190,7 +191,14 @@ func (c *Controller) Move(direction uint16, running bool) error {
 		return errors.New("clientflow: player actor is not initialized")
 	}
 	if c.movementPending {
-		return ErrMovementPending
+		if time.Since(c.movementPendingSince) > 10*time.Second {
+			// Delphi ServerAcceptNextAction releases a missing server response
+			// after its ten-second ActionLock watchdog.
+			c.movementPending = false
+			c.movementPendingSince = time.Time{}
+		} else {
+			return ErrMovementPending
+		}
 	}
 	if time.Now().Before(c.movementFailUntil) {
 		return ErrMovementFailLocked
@@ -209,6 +217,7 @@ func (c *Controller) Move(direction uint16, running bool) error {
 		return err
 	}
 	c.movementPending = true
+	c.movementPendingSince = time.Now()
 	return nil
 }
 
@@ -239,6 +248,7 @@ func (c *Controller) Login(account, password string) error {
 	c.worldEntry = WorldEntry{}
 	c.playerEntry = PlayerEntry{}
 	c.movementPending = false
+	c.movementPendingSince = time.Time{}
 	c.movementFailUntil = time.Time{}
 	c.lastError = nil
 	c.state = StateAuthenticating
@@ -478,11 +488,13 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 			switch code {
 			case "GOOD":
 				c.movementPending = false
+				c.movementPendingSince = time.Time{}
 				c.movementFailUntil = time.Time{}
 			case "FAIL":
 				// Delphi ActionFailed clears the pending action and blocks
 				// another action for 1000ms (IsUnLockAction).
 				c.movementPending = false
+				c.movementPendingSince = time.Time{}
 				c.movementFailUntil = time.Now().Add(time.Second)
 			}
 		}
