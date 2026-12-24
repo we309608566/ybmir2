@@ -605,11 +605,24 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			}
 			g.mu.RLock()
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
+			actionIdent, actionFrame := g.humanActionIdent, g.humanActionFrame
 			g.mu.RUnlock()
 			if actor != nil && actorRenderer != nil && controller != nil {
 				player := controller.PlayerEntry()
-				actorX, actorY := DelphiHumanActorScreenOrigin(player.X, player.Y, view)
-				if err := actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, 0, 0); err != nil {
+				actorTileX, actorTileY := player.X, player.Y
+				shiftX, shiftY := 0, 0
+				if step, reverse, moving := DelphiHumanMovementStep(actionIdent); moving {
+					direction := int(player.Direction)
+					if reverse {
+						direction = (direction + 4) & 7
+					}
+					if offset, ok := DelphiHumanMovementShift(player.X, player.Y, direction, step, actionFrame, 6); ok {
+						actorTileX, actorTileY = offset.TileX, offset.TileY
+						shiftX, shiftY = offset.ShiftX, offset.ShiftY
+					}
+				}
+				actorX, actorY := DelphiHumanActorScreenOrigin(actorTileX, actorTileY, view)
+				if err := actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY); err != nil {
 					ebitenutil.DebugPrint(screen,"YBMir2 - "+err.Error())
 				}
 			} else if actorErr != "" {
