@@ -48,11 +48,12 @@ func LoadWorldMap(root, mapName string) (*WorldMapAssets, error) {
 	if err != nil { return nil, err }
 	dataDir, err := findWorldCategory(root, "data")
 	if err != nil { return nil, err }
-	mapPath, err := findWorldFile(mapDir, mapName, ".map")
-	if err != nil { return nil, err }
+	terrainName := clientmap.TerrainMapName(mapName)
+	mapPath, err := findWorldFile(mapDir, terrainName, ".map")
+	if err != nil { return nil, fmt.Errorf("world map: resolve %q to terrain %q: %w", mapName, terrainName, err) }
 	data, err := clientmap.Parse(mapPath)
 	if err != nil { return nil, fmt.Errorf("world map: parse %s: %w", filepath.Base(mapPath), err) }
-	return &WorldMapAssets{Name: strings.TrimSuffix(filepath.Base(mapPath), filepath.Ext(mapPath)), Data: data, dataDir: dataDir, libraries: make(map[string]*wil.File)}, nil
+	return &WorldMapAssets{Name: mapName, Data: data, dataDir: dataDir, libraries: make(map[string]*wil.File)}, nil
 }
 
 func frontImageIndex(info *clientmap.CellInfo) int {
