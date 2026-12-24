@@ -44,6 +44,18 @@ func TestAntiBlendIndexedFrameRejectsInvalidBuffers(t *testing.T) {
 	}
 }
 
+func TestAntiBlendIndexedFrameRejectsDimensionOverflow(t *testing.T) {
+	maxInt := int(^uint(0) >> 1)
+	source := &SceneFrame{Width: 1, Height: 1, Indices: []byte{1}}
+	if AntiBlendIndexedFrame(nil, maxInt, 2, source, 0, 0) {
+		t.Fatal("accepted overflowing destination dimensions")
+	}
+	source.Width, source.Height = maxInt, 2
+	if AntiBlendIndexedFrame(nil, 1, 1, source, 0, 0) {
+		t.Fatal("accepted overflowing source dimensions")
+	}
+}
+
 func equalBytes(a, b []byte) bool {
 	if len(a) != len(b) { return false }
 	for i := range a {
