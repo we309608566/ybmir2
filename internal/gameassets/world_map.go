@@ -36,6 +36,14 @@ func LoadWorldMap(root, mapName string) (*WorldMapAssets, error) {
 	if mapName == "" || filepath.Base(mapName) != mapName || strings.ContainsAny(mapName, "/\\") || mapName == "." || mapName == ".." {
 		return nil, fmt.Errorf("world map: invalid map name %q", mapName)
 	}
+	// SM_NEWMAP carries the server map filename. Accept both a filename stem
+	// and a .map filename, while keeping the value restricted to one path component.
+	if strings.EqualFold(filepath.Ext(mapName), ".map") {
+		mapName = strings.TrimSuffix(mapName, filepath.Ext(mapName))
+	}
+	if mapName == "" || mapName == "." || mapName == ".." {
+		return nil, fmt.Errorf("world map: invalid map name %q", mapName)
+	}
 	mapDir, err := findWorldCategory(root, "map")
 	if err != nil { return nil, err }
 	dataDir, err := findWorldCategory(root, "data")
