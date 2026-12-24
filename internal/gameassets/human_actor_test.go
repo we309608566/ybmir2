@@ -1,0 +1,71 @@
+package gameassets
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestNewHumanActorAssetsResolvesOriginalDynamicDirectories(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{
+		filepath.Join(root, "Data"),
+		filepath.Join(root, "Data", "Graphics"),
+		filepath.Join(root, "Data", "Graphics", "Human"),
+		filepath.Join(root, "Data", "Graphics", "Weapon"),
+	} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assets, err := NewHumanActorAssets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer assets.Close()
+
+	if _, err := assets.Frame(HumanActorBodyLibrary, true, 51, 0, nil); err == nil {
+		t.Fatal("missing dynamic body WIL must be reported")
+	}
+	if _, err := assets.Frame(HumanActorWeaponLibrary, true, 101, 0, nil); err == nil {
+		t.Fatal("missing dynamic weapon WIL must be reported")
+	}
+	if _, err := assets.Frame(HumanActorHairLibrary, true, 1, 0, nil); err == nil {
+		t.Fatal("hair must not open a dynamic library")
+	}
+}
+
+func TestNewHumanActorAssetsRequiresOriginalDirectoryTree(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewHumanActorAssets(root); err == nil {
+		t.Fatal("missing Graphics directory must be reported")
+	}
+}
+
+func TestHumanActorAssetsRejectsNegativeIndices(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{
+		filepath.Join(root, "data"),
+		filepath.Join(root, "data", "Graphics"),
+		filepath.Join(root, "data", "Graphics", "Human"),
+		filepath.Join(root, "data", "Graphics", "Weapon"),
+	} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assets, err := NewHumanActorAssets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer assets.Close()
+	if _, err := assets.Frame(HumanActorBodyLibrary, true, -1, 0, nil); err == nil {
+		t.Fatal("negative library index must be rejected")
+	}
+	if _, err := assets.Frame(HumanActorBodyLibrary, true, 51, -1, nil); err == nil {
+		t.Fatal("negative frame index must be rejected")
+	}
+}
