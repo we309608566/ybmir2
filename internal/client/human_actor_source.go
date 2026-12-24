@@ -12,6 +12,11 @@ const DelphiHumanFrameCount = 600
 // revision: start=0, frame=4, skip=4, ftime=200ms.
 var DelphiHumanStandAction = DelphiActionFrames{Start: 0, Frame: 4, Skip: 4}
 
+// DelphiHumanWeaponVisible mirrors the m_btWeapon >= 2 draw guard in Actor.pas.
+func DelphiHumanWeaponVisible(weaponFeature int, hideWeapon bool) bool {
+	return weaponFeature >= 2 && !hideWeapon
+}
+
 // DelphiHumanStandFrame resolves the source standing action for one direction.
 func DelphiHumanStandFrame(direction, currentFrame int) (int, bool) {
 	return DelphiHumanActionFrame(DelphiHumanStandAction, direction, currentFrame, false, false)
