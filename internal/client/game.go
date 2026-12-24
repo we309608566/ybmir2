@@ -1413,6 +1413,23 @@ func serverSelectionHitTargets(assets *gameassets.LoginSceneAssets, servers []cl
 	return targets
 }
 
+// formatInGameResourceLoadStatus keeps map and local-player asset failures
+// visible together. Map loading can fail before the actor renderer is ready;
+// hiding the actor error in that state made two independent failures look like
+// a single map-only problem on Android.
+func formatInGameResourceLoadStatus(mapName, mapErr, actorErr, actorLoadingKey string) string {
+	status := "YBMir2 - loading map " + mapName
+	if mapErr != "" {
+		status = "YBMir2 - map load failed\n" + mapErr
+	}
+	if actorErr != "" {
+		status += "\nhuman actor load failed\n" + actorErr
+	} else if actorLoadingKey != "" {
+		status += "\nhuman actor loading=" + actorLoadingKey
+	}
+	return status
+}
+
 func (g *Game) Draw(screen *ebiten.Image) {
 	screen.Fill(color.RGBA{R: 12, G: 10, B: 8, A: 255})
 	g.mu.RLock()
@@ -1650,7 +1667,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			return
 		}
 		g.worldMapRenderer.Close()
-		if loadErr!="" { ebitenutil.DebugPrint(screen,"YBMir2 - map load failed\n"+loadErr) } else { ebitenutil.DebugPrint(screen,"YBMir2 - loading map "+entry.MapName) }
+		g.mu.RLock()
+		actorErr := g.humanActorError
+		actorLoadingKey := g.humanActorLoadingKey
+		g.mu.RUnlock()
+		ebitenutil.DebugPrint(screen, formatInGameResourceLoadStatus(entry.MapName, loadErr, actorErr, actorLoadingKey))
 		g.drawMobileHUD(screen)
 		return
 	}
