@@ -111,6 +111,7 @@ type Game struct {
 	preparedHumanPlayerY int
 	preparedHumanDirection uint8
 	remoteHumanActors map[int32]*remoteHumanActorVisual
+	remoteHumanActorEntries []clientflow.ActorEntry
 	remoteHumanPresent map[int32]struct{}
 	remoteHumanPrepareJobs []remoteHumanPrepareJob
 	remoteHumanActorSnapshot []remoteHumanActorVisual
@@ -253,6 +254,7 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.humanActorFailedKey = ""
 		g.humanActorError = ""
 		g.remoteHumanActors = nil
+		g.remoteHumanActorEntries = nil
 		g.remoteHumanPresent = nil
 		g.remoteHumanPrepareJobs = nil
 		g.remoteHumanActorSnapshot = nil
@@ -608,10 +610,11 @@ func (g *Game) updateRemoteHumanActors(controller *clientflow.Controller) {
 	if controller == nil {
 		return
 	}
-	entries := controller.ActorEntries()
 	playerID := controller.PlayerEntry().RecogID
 	now := time.Now()
 	g.mu.Lock()
+	entries := controller.ActorEntriesInto(g.remoteHumanActorEntries[:0])
+	g.remoteHumanActorEntries = entries
 	g.remoteHumanPrepareJobs = g.remoteHumanPrepareJobs[:0]
 	assets := g.humanActorAssets
 	if assets == nil {
