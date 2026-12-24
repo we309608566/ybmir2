@@ -75,6 +75,17 @@ The Go transport now preserves `+` and `=` short control frames as `clientnet.Ev
 
 The separate Delphi `CanNextAction` condition still matters: it requires the local actor to be idle and not in the dizzy state. The current Go movement gate covers server acceptance and failure cooldown; it does not yet claim full parity with actor-idle/stun readiness or map collision checks.
 
+
+## Local actor-idle gate still required
+
+ClMain.pas:CanNextAction requires all three conditions: g_MySelf.IsIdle, the actor status bit $04000000 clear, and GetTickCount - g_dwDizzyDelayStart > g_dwDizzyDelayTime.
+
+Actor.pas:TActor.IsIdle is true only when m_nCurrentAction = 0 and m_MsgList.Count = 0. ActionFinished is weaker: it is true when the current action is zero or the current frame has reached the end frame. For the local player, TActor.Run only calls ActionEnded and resets m_nCurrentAction after the action frame ends and ServerAcceptNextAction has also become true. This means the client must wait for both the +GOOD/+FAIL response and local actor animation/message-queue completion before issuing the next action.
+
+ActionFailed calls g_MySelf.MoveFail, which resets m_nCurrentAction to zero, restores the old tile/direction, and clears queued actor messages; the separate ActionFailLock then blocks actions until the strict >1000ms check in IsUnLockAction.
+
+The current Go Controller now models server action acceptance, the 10-second watchdog, and the one-second fail lock. It does not yet model the Delphi actor message queue, the $04000000 status gate, or dizzy-delay timestamps. Do not connect continuous joystick dispatch until those local readiness conditions are represented from verified actor/action data. The renderer's frame index alone is not proof of Delphi IsIdle.
+
 ## Remaining integration work
 
 The Go client already has:
