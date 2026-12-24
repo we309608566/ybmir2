@@ -43,6 +43,8 @@ class MainActivity : Activity() {
                     action == "finish-activity" -> finish()
                     action == "edit-account" -> showCredentialDialog("account")
                     action == "edit-password" -> showCredentialDialog("password")
+                    action.startsWith("edit-registration:") ->
+                        showRegistrationFieldDialog(action.removePrefix("edit-registration:"))
                     action == "edit-character-name" -> showCharacterNameDialog()
                     action == "character-slots-full" -> showCharacterSlotsFullDialog()
                     action.startsWith("confirm-character-delete:") ->
@@ -219,6 +221,53 @@ class MainActivity : Activity() {
                 } else {
                     input.error = "不能为空"
                 }
+            }
+        }
+        dialog.window?.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        )
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun showRegistrationFieldDialog(field: String) {
+        if (isFinishing) return
+        val spec = when (field) {
+            "account" -> Triple("注册账号", 10, false)
+            "password" -> Triple("注册密码", 10, true)
+            "confirm-password" -> Triple("确认密码", 10, true)
+            "user-name" -> Triple("姓名", 20, false)
+            "ss-no" -> Triple("身份证号", 18, false)
+            "birthday" -> Triple("生日（年/月/日）", 10, false)
+            "quiz-1" -> Triple("密保问题一", 20, false)
+            "answer-1" -> Triple("密保答案一", 12, false)
+            "quiz-2" -> Triple("密保问题二", 20, false)
+            "answer-2" -> Triple("密保答案二", 12, false)
+            "phone" -> Triple("电话号码", 14, false)
+            "mobile-phone" -> Triple("移动电话号码", 13, false)
+            "email" -> Triple("电子邮箱", 40, false)
+            else -> return
+        }
+        val input = EditText(this).apply {
+            inputType = if (spec.third) {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            } else {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+            filters = arrayOf(InputFilter.LengthFilter(spec.second))
+            setSingleLine(true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(spec.first)
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text?.toString().orEmpty()
+                Mobile.setRegistrationField(field, value)
+                dialog.dismiss()
             }
         }
         dialog.window?.setSoftInputMode(
