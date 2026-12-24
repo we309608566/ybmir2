@@ -58,6 +58,7 @@ type Game struct {
 	darkTextures map[darkTextureKey]*ebiten.Image
 	indexedScene *gameassets.IndexedSurface
 	indexedSceneChecked bool
+	indexedOverlay indexedOverlayBuffer
 	worldMapRenderer *WorldMapRenderer
 	worldResourceRoot string
 	worldMap *PreparedWorldMap
@@ -1666,7 +1667,7 @@ func (g *Game) drawCharacterPreviewSprites(screen *ebiten.Image, assets *gameass
 		}
 		if visual.unfreezing && visual.effIndex < 14 {
 			effectFrame, effectOK := assets.Frame(string(loginui.ChrSelImages), 4+visual.effIndex)
-			if indexedScene != nil && effectOK && drawIndexedAntiBlendOverlay(screen, indexedScene, effectFrame, ex, ey) {
+			if indexedScene != nil && effectOK && g.indexedOverlay.Draw(screen, indexedScene, effectFrame, ex, ey) {
 				continue
 			}
 			_ = g.drawAntiBlendSourceFrame(screen, assets, string(loginui.ChrSelImages), 4+visual.effIndex, ex, ey)
