@@ -625,6 +625,16 @@ func TestControllerTracksSelfActorUpdates(t *testing.T) {
 		}
 	}
 
+	moveEvent.Message.Ident = wire.SMRush
+	if err := controller.HandleEvent(moveEvent); err != nil { t.Fatal(err) }
+	if got = controller.PlayerEntry(); got.ActionIdent != wire.SMRush || got.RushRight {
+		t.Fatalf("first SM_RUSH should select ActRushLeft: %+v", got)
+	}
+	if err := controller.HandleEvent(moveEvent); err != nil { t.Fatal(err) }
+	if got = controller.PlayerEntry(); got.ActionIdent != wire.SMRush || !got.RushRight {
+		t.Fatalf("second SM_RUSH should select ActRushRight: %+v", got)
+	}
+
 	before := got
 	moveEvent.Message.Recog = 88
 	moveEvent.Message.Param, moveEvent.Message.Tag, moveEvent.Message.Series = 99, 98, 0x0103
