@@ -294,18 +294,18 @@ func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginScen
 	if !g.drawSourceFrame(screen, assets, background.Library, background.Index, 0, 0) {
 		return false
 	}
-	dialog, ok := assets.Frame(string(loginui.MainImages), 60)
-	if !ok || dialog.Image == nil {
-		return false
-	}
-	dialogX := (loginui.ScreenWidth - dialog.Width) / 2
-	dialogY := (loginui.ScreenHeight - dialog.Height) / 2
 	g.mu.RLock()
 	panel := g.loginPanel
 	g.mu.RUnlock()
 	if panel == "register" {
 		return g.drawNewAccountDialog(screen, assets)
 	}
+	dialog, ok := assets.Frame(string(loginui.MainImages), 60)
+	if !ok || dialog.Image == nil {
+		return false
+	}
+	dialogX := (loginui.ScreenWidth - dialog.Width) / 2
+	dialogY := (loginui.ScreenHeight - dialog.Height) / 2
 	if !g.drawSourceFrame(screen, assets, string(loginui.MainImages), 60, dialogX, dialogY) {
 		return false
 	}
