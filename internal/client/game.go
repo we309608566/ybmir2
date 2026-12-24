@@ -325,6 +325,19 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.remoteNpcPrepareJobs = nil
 		g.remoteNpcActorSnapshot = nil
 	}
+	var oldMonsterAssets *gameassets.MonsterActorAssets
+	if g.monsterActorResourceRoot != root {
+		g.monsterActorResourceRoot = root
+		g.monsterActorLoadingKey = ""
+		g.monsterActorInitAttemptedRoot = ""
+		oldMonsterAssets = g.monsterActorAssets
+		g.monsterActorAssets = nil
+		g.monsterActorError = ""
+		g.remoteMonsterActors = nil
+		g.remoteMonsterPresent = nil
+		g.remoteMonsterPrepareJobs = nil
+		g.remoteMonsterActorSnapshot = nil
+	}
 	g.mu.Unlock()
 	if oldWorld != nil {
 		oldWorld.Close()
@@ -334,6 +347,9 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 	}
 	if oldNpcAssets != nil {
 		oldNpcAssets.Close()
+	}
+	if oldMonsterAssets != nil {
+		oldMonsterAssets.Close()
 	}
 }
 
@@ -419,6 +435,7 @@ func (g *Game) Update() error {
 		g.updateHumanActor(controller)
 		g.updateRemoteHumanActors(controller)
 		g.updateRemoteNpcActors(controller)
+		g.updateRemoteMonsterActors(controller)
 		g.updateMovementAnimationGate(controller)
 		g.updateGameJoystick(controller)
 	} else {
