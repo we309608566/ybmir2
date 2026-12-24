@@ -69,7 +69,7 @@ func (g *Game) RequestMovement(direction uint16, running bool) error {
 	controller := g.controller
 	prepared := g.worldMap
 	g.mu.RUnlock()
-	if prepared == nil || prepared.World == nil || prepared.World.Data == nil {
+	if controller == nil || prepared == nil || prepared.World == nil || prepared.World.Data == nil {
 		return ErrMovementWorldUnavailable
 	}
 	// A map transition is server-authoritative. Until the matching terrain has
