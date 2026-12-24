@@ -1754,7 +1754,7 @@ func drawLoginNotice(screen *ebiten.Image, notice string) {
 func wrapLoginNotice(value string, limit int) []string {
 	if limit < 1 { return []string{value} }
 	var lines []string
-	for _, paragraph := range strings.Split(value, "\\n") {
+	for _, paragraph := range strings.Split(value, "\n") {
 		runes := []rune(paragraph)
 		for len(runes) > limit {
 			cut := limit
