@@ -714,7 +714,12 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 	}
 	msg := event.Message
 	// SM_PLAYER_ACTION_SPEED overloads Recog with a percentage, not an actor ID.
-	if c.state == StateInGame && msg.Ident != wire.SMPlayerActionSpeed && msg.Recog != 0 && msg.Recog != c.playerEntry.RecogID {
+	// These server packets overload Recog with player statistics, not actor IDs.
+	if c.state == StateInGame &&
+		msg.Ident != wire.SMPlayerActionSpeed &&
+		msg.Ident != wire.SMAbility &&
+		msg.Ident != wire.SMWeightChanged &&
+		msg.Recog != 0 && msg.Recog != c.playerEntry.RecogID {
 		c.actors.Apply(event)
 	}
 	switch msg.Ident {
