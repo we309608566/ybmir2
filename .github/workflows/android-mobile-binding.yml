@@ -175,7 +175,7 @@ jobs:
 
       - name: Build installable Android APK
         timeout-minutes: 35
-        run: gradle --no-daemon --stacktrace --info --console=plain :app:assembleDebug
+        run: gradle --no-daemon --stacktrace --console=plain :app:assembleDebug
 
       - name: Verify Android APK
         run: |
