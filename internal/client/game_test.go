@@ -297,3 +297,21 @@ func TestNewGamePrefillsLoopbackDevelopmentCredentials(t *testing.T) {
 		t.Fatalf("development credentials = %q/%q, want 123456/123456", game.account, game.password)
 	}
 }
+
+func TestRegistrationFieldsUseSourceDeclaredNamesAndLimits(t *testing.T) {
+	game := NewGame()
+	game.SetRegistrationField("account", "12345678901234567890")
+	game.SetRegistrationField("password", "12345678901234567890")
+	game.SetRegistrationField("user-name", "A Name Longer Than Twenty Characters")
+	game.SetRegistrationField("unknown-field", "must-not-be-stored")
+	game.mu.RLock()
+	reg := game.registration
+	game.mu.RUnlock()
+	if len([]rune(reg.Account)) != 10 || len([]rune(reg.Password)) != 10 || len([]rune(reg.UserName)) != 20 {
+		t.Fatalf("registration field limits not applied: account=%d password=%d name=%d",
+			len([]rune(reg.Account)), len([]rune(reg.Password)), len([]rune(reg.UserName)))
+	}
+	if registrationFieldValue(reg, "unknown-field") != "" {
+		t.Fatal("unknown registration field unexpectedly resolved")
+	}
+}
