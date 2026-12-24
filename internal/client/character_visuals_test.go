@@ -7,7 +7,7 @@ import (
 	"github.com/we309608566/ybmir2/internal/clientflow"
 )
 
-func TestCharacterVisualsStayHiddenWithoutSelectedSlot(t *testing.T) {
+func TestCharacterVisualsDefaultSelectionMatchesDelphiClearChrs(t *testing.T) {
 	game := NewGame()
 	slots := [2]clientflow.CharacterSlot{
 		{Name: "Warrior", Valid: true},
@@ -16,16 +16,14 @@ func TestCharacterVisualsStayHiddenWithoutSelectedSlot(t *testing.T) {
 
 	game.updateCharacterVisuals(slots, time.Unix(1, 0))
 
-	if game.selectedCharacter != "" {
-		t.Fatalf("selected character = %q, want none", game.selectedCharacter)
+	if game.selectedCharacter != "Warrior" {
+		t.Fatalf("selected character = %q, want Delphi default Warrior", game.selectedCharacter)
 	}
-	for i, visual := range game.characterVisuals {
-		if visual.selected {
-			t.Errorf("slot %d became selected without a server selection", i)
-		}
-		if characterPreviewVisible(visual) {
-			t.Errorf("slot %d preview is visible without a selection", i)
-		}
+	if !characterPreviewVisible(game.characterVisuals[0]) {
+		t.Fatal("Delphi default-selected first slot should be visible")
+	}
+	if characterPreviewVisible(game.characterVisuals[1]) {
+		t.Fatal("unselected second slot preview must remain hidden")
 	}
 }
 
