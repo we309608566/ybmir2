@@ -49,6 +49,20 @@ type characterVisualState struct {
 	lastDark time.Time
 }
 
+type remoteHumanActorVisual struct {
+	entry clientflow.ActorEntry
+	prepared *PreparedHumanActor
+	desiredKey string
+	loadedKey string
+	loadingKey string
+	failedKey string
+	actionRevision uint64
+	actionIdent uint16
+	frame int
+	elapsedSeconds float64
+	lastUpdate time.Time
+}
+
 type Game struct {
 	mu          sync.RWMutex
 	controller  *clientflow.Controller
@@ -90,6 +104,7 @@ type Game struct {
 	preparedHumanPlayerX int
 	preparedHumanPlayerY int
 	preparedHumanDirection uint8
+	remoteHumanActors map[int32]*remoteHumanActorVisual
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -227,6 +242,7 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		g.humanActorLoadedKey = ""
 		g.humanActorFailedKey = ""
 		g.humanActorError = ""
+		g.remoteHumanActors = nil
 	}
 	g.mu.Unlock()
 	if oldWorld != nil {
