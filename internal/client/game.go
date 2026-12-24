@@ -628,11 +628,6 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		prepared,entry,loadErr:=g.worldMap,g.worldEntry,g.worldMapError
 		g.mu.RUnlock()
 		if prepared!=nil {
-			view:=WorldMapViewForPlayer(entry.X,entry.Y,0,0)
-			if err:=g.worldMapRenderer.DrawBaseLayers(screen,prepared,view); err!=nil {
-				ebitenutil.DebugPrint(screen,"YBMir2 - "+err.Error())
-				return
-			}
 			g.mu.RLock()
 			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
 			actionIdent, actionFrame := g.preparedHumanActionIdent, g.preparedHumanActionFrame
@@ -652,6 +647,13 @@ func (g *Game) Draw(screen *ebiten.Image) {
 					}
 				}
 			}
+			// Delphi scrolls the map surface by the local actor's movement
+			// shift while cancelling that shift in the actor's own draw origin.
+			view := WorldMapViewForPlayer(entry.X, entry.Y, shiftX, shiftY)
+			if err := g.worldMapRenderer.DrawBaseLayers(screen, prepared, view); err != nil {
+				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
+				return
+			}
 			var actorDrawError error
 			var drawActor func()
 			if actor != nil && actorRenderer != nil && controller != nil {
@@ -660,7 +662,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 					actorDrawError = actorRenderer.DrawHumanActor(screen, actor, actorX, actorY, shiftX, shiftY)
 				}
 			}
-			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorPlayerY, drawActor); err != nil {
+			if err := g.worldMapRenderer.DrawFrontLayers(screen, prepared, view, actorTileY, drawActor); err != nil {
 				ebitenutil.DebugPrint(screen, "YBMir2 - "+err.Error())
 				return
 			}
