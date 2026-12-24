@@ -12,7 +12,12 @@ import (
 // Color256Anti blit. Transparent source pixels stay transparent, so drawing
 // this overlay over the already-rendered scene reproduces the indexed result.
 func indexedAntiBlendOverlay(surface *gameassets.IndexedSurface, source *gameassets.SceneFrame, x, y int) *image.RGBA {
-	if surface == nil || source == nil || source.Width <= 0 || source.Height <= 0 {
+	if surface == nil || source == nil || surface.Width <= 0 || surface.Height <= 0 ||
+		surface.Width > int(^uint(0)>>1)/surface.Height ||
+		len(surface.Pixels) != surface.Width*surface.Height ||
+		source.Width <= 0 || source.Height <= 0 ||
+		source.Width > int(^uint(0)>>1)/source.Height ||
+		len(source.Indices) != source.Width*source.Height {
 		return nil
 	}
 	out := image.NewRGBA(image.Rect(0, 0, source.Width, source.Height))
@@ -35,7 +40,14 @@ func indexedAntiBlendOverlay(surface *gameassets.IndexedSurface, source *gameass
 }
 
 func drawIndexedAntiBlendOverlay(screen *ebiten.Image, surface *gameassets.IndexedSurface, source *gameassets.SceneFrame, x, y int) bool {
-	if surface == nil || source == nil || !surface.DrawAntiBlendFrame(source, x, y) {
+	if screen == nil || surface == nil || source == nil ||
+		surface.Width <= 0 || surface.Height <= 0 ||
+		surface.Width > int(^uint(0)>>1)/surface.Height ||
+		len(surface.Pixels) != surface.Width*surface.Height ||
+		source.Width <= 0 || source.Height <= 0 ||
+		source.Width > int(^uint(0)>>1)/source.Height ||
+		len(source.Indices) != source.Width*source.Height ||
+		!surface.DrawAntiBlendFrame(source, x, y) {
 		return false
 	}
 	overlay := indexedAntiBlendOverlay(surface, source, x, y)
