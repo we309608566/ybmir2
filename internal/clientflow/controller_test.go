@@ -784,3 +784,32 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 		t.Fatalf("queued moves after watchdog expiry = %d, want 5", len(transport.moves))
 	}
 }
+
+func TestControllerMoveHonorsDelphiPlayerStateMovementLock(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	controller.state = StateInGame
+	controller.playerEntry = PlayerEntry{
+		RecogID: 7,
+		X: 100,
+		Y: 200,
+		Status: int32(DelphiStateMovementLocked),
+	}
+	if err := controller.Move(0, false); !errors.Is(err, ErrMovementStateLocked) {
+		t.Fatalf("movement error = %v, want Delphi state lock", err)
+	}
+	if len(transport.moves) != 0 {
+		t.Fatalf("movement was sent while Delphi state lock was set: %+v", transport.moves)
+	}
+
+	controller.playerEntry.Status = 0
+	if err := controller.Move(0, false); err != nil {
+		t.Fatalf("movement after state lock cleared = %v", err)
+	}
+	if len(transport.moves) != 1 {
+		t.Fatalf("movement count after state lock cleared = %d, want 1", len(transport.moves))
+	}
+}

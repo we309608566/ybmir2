@@ -132,6 +132,11 @@ type PlayerEntry struct {
 	DigFragment bool
 }
 
+// Delphi state bit checked by TfrmMain.CanNextAction before player actions.
+const DelphiStateMovementLocked uint32 = 0x04000000
+
+var ErrMovementStateLocked = errors.New("clientflow: Delphi player state blocks movement")
+
 type Controller struct {
 	mu sync.Mutex
 	transport Transport
@@ -206,6 +211,11 @@ func (c *Controller) Move(direction uint16, running bool) error {
 	}
 	if c.playerEntry.RecogID == 0 {
 		return errors.New("clientflow: player actor is not initialized")
+	}
+	// TfrmMain.CanNextAction rejects actions while this bit is set, before
+	// ServerAcceptNextAction or the client movement command is considered.
+	if uint32(c.playerEntry.Status)&DelphiStateMovementLocked != 0 {
+		return ErrMovementStateLocked
 	}
 	if c.movementPending {
 		if time.Since(c.movementPendingSince) > 10*time.Second {
