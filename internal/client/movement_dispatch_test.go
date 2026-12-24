@@ -76,7 +76,7 @@ func TestDispatchMovementFailsClosedWithoutWorldOrPlayer(t *testing.T) {
 }
 
 func TestWorldMatchesMapEntryRejectsStaleTerrain(t *testing.T) {
-	if !worldMatchesMapEntry("D011", clientflow.WorldEntry{MapName:"d011"}) {
+	if !worldMatchesMapEntry("D011", clientflow.WorldEntry{MapName:"d011.map"}) {
 		t.Fatal("case-insensitive matching map should be accepted")
 	}
 	if worldMatchesMapEntry("D011", clientflow.WorldEntry{MapName:"D012"}) {
