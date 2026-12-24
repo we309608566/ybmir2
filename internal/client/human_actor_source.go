@@ -26,19 +26,11 @@ func DelphiHumanActionForMessage(ident uint16) (DelphiActionFrames, int, bool) {
 		return DelphiHumanActionStand, 200, true
 	case 11, 6, 7, 9: // SM_WALK/RUSH/RUSHKUNG/BACKSTEP -> ActWalk
 		return DelphiHumanActionWalk, 90, true
-	case 13, 5010: // SM_RUN/SM_HORSERUN -> ActRun
-		return DelphiHumanActionRun, 120, true
-	case 14: // SM_HIT -> ActHit
+	case 14: // SM_HIT -> human HA.ActHit (CalcActorFrame's ActAttack slot)
 		return DelphiHumanActionHit, 85, true
-	case 15: // SM_HEAVYHIT
-		return DelphiHumanActionHeavyHit, 90, true
-	case 16: // SM_BIGHIT
-		return DelphiHumanActionBigHit, 70, true
-	case 17: // SM_SPELL
-		return DelphiHumanActionSpell, 60, true
-	case 31: // SM_STRUCK
+	case 31: // SM_STRUCK -> ActStruck
 		return DelphiHumanActionStruck, 70, true
-	case 32, 34: // SM_DEATH/SM_NOWDEATH
+	case 32, 34: // SM_DEATH/SM_NOWDEATH -> ActDie
 		return DelphiHumanActionDie, 120, true
 	default:
 		return DelphiActionFrames{}, 0, false
@@ -48,11 +40,7 @@ func DelphiHumanActionForMessage(ident uint16) (DelphiActionFrames, int, bool) {
 var (
 	DelphiHumanActionStand = DelphiActionFrames{Start: 0, Frame: 4, Skip: 4}
 	DelphiHumanActionWalk = DelphiActionFrames{Start: 64, Frame: 6, Skip: 2}
-	DelphiHumanActionRun = DelphiActionFrames{Start: 128, Frame: 6, Skip: 2}
 	DelphiHumanActionHit = DelphiActionFrames{Start: 200, Frame: 6, Skip: 2}
-	DelphiHumanActionHeavyHit = DelphiActionFrames{Start: 264, Frame: 6, Skip: 2}
-	DelphiHumanActionBigHit = DelphiActionFrames{Start: 328, Frame: 8, Skip: 0}
-	DelphiHumanActionSpell = DelphiActionFrames{Start: 392, Frame: 6, Skip: 2}
 	DelphiHumanActionStruck = DelphiActionFrames{Start: 472, Frame: 3, Skip: 5}
 	DelphiHumanActionDie = DelphiActionFrames{Start: 536, Frame: 4, Skip: 4}
 )
