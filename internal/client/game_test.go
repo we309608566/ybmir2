@@ -1,6 +1,7 @@
 package client
 
 import (
+	"math"
 	"image"
 	"image/color"
 	"testing"
@@ -420,7 +421,7 @@ func TestConfigureJoystickRequiresMeasuredFiniteGeometry(t *testing.T) {
 	if game.ConfigureJoystick(0, 0, -1) {
 		t.Fatal("negative radius must be rejected")
 	}
-	if game.ConfigureJoystick(float64(1)/0, 0, 50) {
+	if game.ConfigureJoystick(math.Inf(1), 0, 50) {
 		t.Fatal("infinite center must be rejected")
 	}
 	if !game.ConfigureJoystick(124, 336, 72) {
