@@ -408,6 +408,23 @@ func (d *Database) UpdateAccountInfo(username, passwordHash string, info *Accoun
 	return err
 }
 
+// EnsureAccount creates a local development account only when it does not
+// already exist. Existing credentials are never overwritten.
+func (d *Database) EnsureAccount(username, passwordHash string) (bool, error) {
+	result, err := d.db.Exec(
+		"INSERT OR IGNORE INTO accounts (username, password_hash) VALUES (?, ?)",
+		username, passwordHash,
+	)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return rows == 1, nil
+}
+
 // GetAccountByUsername 按用户名返回一个账号。
 func (d *Database) GetAccountByUsername(username string) (id int64, passwordHash string, err error) {
 	err = d.db.QueryRow(
