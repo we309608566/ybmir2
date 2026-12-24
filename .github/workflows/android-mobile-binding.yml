@@ -153,6 +153,7 @@ jobs:
           grep -F 'startGame' build/mobile-api.txt
           grep -F 'loadLoginSceneResources' build/mobile-api.txt
           grep -F 'inspectGameResources' build/mobile-api.txt
+          grep -F 'inspectWorldActorResources' build/mobile-api.txt
           grep -F 'deleteCharacter' build/mobile-api.txt
           grep -F 'stopLocalServer' build/mobile-api.txt
           grep -F 'EbitenView(android.content.Context)' build/ebiten-view-api.txt
