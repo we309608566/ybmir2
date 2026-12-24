@@ -157,16 +157,16 @@ func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHu
 
 	hasWeapon := actor.Weapon != nil && actor.ShowWeapon && !actor.HideWeapon
 	if hasWeapon && actor.WeaponOrder == 0 {
-		if err := r.drawFrame(dst, actor.Weapon, x, y, shiftX, shiftY); err != nil { return err }
+		if err := r.drawFrame(dst, actor.Weapon, x, y, shiftX, shiftY, false); err != nil { return err }
 	}
-	if err := r.drawFrame(dst, actor.Body, x, y, shiftX, shiftY); err != nil { return err }
-	if err := r.drawFrame(dst, actor.Hair, x, y, shiftX, shiftY); err != nil { return err }
+	if err := r.drawFrame(dst, actor.Body, x, y, shiftX, shiftY, false); err != nil { return err }
+	if err := r.drawFrame(dst, actor.Hair, x, y, shiftX, shiftY, false); err != nil { return err }
 	if hasWeapon && actor.WeaponOrder == 1 {
 		if err := r.drawFrame(dst, actor.Weapon, x, y, shiftX, shiftY); err != nil { return err }
 	}
 	// Delphi THumActor.DrawBody composites the hit-effect layer after the
 	// body, hair, and weapon layers using the effect frame's own hotspot.
-	if err := r.drawFrame(dst, actor.HitEffect, x, y, shiftX, shiftY); err != nil { return err }
+	if err := r.drawFrame(dst, actor.HitEffect, x, y, shiftX, shiftY, true); err != nil { return err }
 	return nil
 }
 
@@ -175,7 +175,7 @@ func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHu
 // destination indices rather than an RGBA approximation.
 func (r *HumanActorRenderer) DrawHumanActorIndexed(surface *gameassets.IndexedSurface, actor *PreparedHumanActor, x, y, shiftX, shiftY int) bool {
 	if surface == nil || actor == nil { return false }
-	draw := func(frame *gameassets.HumanActorFrame) bool {
+	draw := func(frame *gameassets.HumanActorFrame, antiBlend bool) bool {
 		if frame == nil { return true }
 		if frame.Image == nil || len(frame.Image.Indices) != frame.Image.Width*frame.Image.Height { return false }
 		source := &gameassets.SceneFrame{
@@ -184,17 +184,20 @@ func (r *HumanActorRenderer) DrawHumanActorIndexed(surface *gameassets.IndexedSu
 			Palette: frame.Palette, Indices: frame.Image.Indices,
 		}
 		px, py := DelphiHumanPartOrigin(x, y, int(frame.HotX), int(frame.HotY), shiftX, shiftY)
+		if antiBlend {
+			return surface.DrawAntiBlendFrame(source, px, py)
+		}
 		return surface.DrawFrame(source, px, py)
 	}
 	hasWeapon := actor.Weapon != nil && actor.ShowWeapon && !actor.HideWeapon
-	if hasWeapon && actor.WeaponOrder == 0 && !draw(actor.Weapon) { return false }
-	if !draw(actor.Body) || !draw(actor.Hair) { return false }
+	if hasWeapon && actor.WeaponOrder == 0 && !draw(actor.Weapon, false) { return false }
+	if !draw(actor.Body, false) || !draw(actor.Hair, false) { return false }
 	if hasWeapon && actor.WeaponOrder == 1 && !draw(actor.Weapon) { return false }
-	if !draw(actor.HitEffect) { return false }
+	if !draw(actor.HitEffect, true) { return false }
 	return true
 }
 
-func (r *HumanActorRenderer) drawFrame(dst *ebiten.Image, frame *gameassets.HumanActorFrame, x, y, shiftX, shiftY int) error {
+func (r *HumanActorRenderer) drawFrame(dst *ebiten.Image, frame *gameassets.HumanActorFrame, x, y, shiftX, shiftY int, antiBlend bool) error {
 	if frame == nil || frame.Image == nil || frame.Image.RGBA == nil {
 		return nil
 	}
@@ -217,6 +220,9 @@ func (r *HumanActorRenderer) drawFrame(dst *ebiten.Image, frame *gameassets.Huma
 	}
 	px, py := DelphiHumanPartOrigin(x, y, int(frame.HotX), int(frame.HotY), shiftX, shiftY)
 	var options ebiten.DrawImageOptions
+	if antiBlend {
+		options.Blend = delphiAntiBlend
+	}
 	options.GeoM.Translate(float64(px), float64(py))
 	dst.DrawImage(texture, &options)
 	return nil
