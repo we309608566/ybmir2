@@ -126,6 +126,7 @@ type PlayerEntry struct {
 	Tag2 int32
 	AllowGroup bool
 	ActionIdent uint16
+	RushRight bool
 }
 
 type Controller struct {
@@ -653,6 +654,11 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.playerEntry.Direction = uint8(msg.Series & 0xff)
 		c.playerEntry.Light = uint8(msg.Series >> 8)
 		c.playerEntry.ActionIdent = msg.Ident
+		if msg.Ident == wire.SMRush {
+			// Actor.pas starts with m_nRushDir=0 (left), then toggles
+			// between ActRushLeft and ActRushRight on each SM_RUSH.
+			c.playerEntry.RushRight = !c.playerEntry.RushRight
+		}
 		if msg.Ident == wire.SMMoveFail {
 			// ClMain.pas converts SM_MOVEFAIL into an SM_TURN actor update.
 			c.playerEntry.ActionIdent = wire.SMTurn
