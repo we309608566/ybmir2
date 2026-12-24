@@ -74,6 +74,8 @@ type Game struct {
 	loginPanel         string
 	registration       clientnet.AccountRegistration
 	registrationPending bool
+	changePasswordForm struct { Account, CurrentPassword, NewPassword, ConfirmPassword string }
+	passwordChangePending bool
 	pendingHostAction  string
 	pressedTouches []ebiten.TouchID
 	releasedTouches []ebiten.TouchID
@@ -127,6 +129,12 @@ func (g *Game) Update() error {
 	g.mu.Lock()
 	if g.registrationPending && controller.State() == clientflow.StateConnected {
 		g.registrationPending = false
+		if controller.LastError() == nil {
+			g.loginPanel = "login"
+		}
+	}
+	if g.passwordChangePending && controller.State() == clientflow.StateConnected {
+		g.passwordChangePending = false
 		if controller.LastError() == nil {
 			g.loginPanel = "login"
 		}
@@ -263,7 +271,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				if g.characterCreationPending { g.drawCharacterCreationDialog(screen, assets) }
 				return
 			}
-		case clientflow.StateConnected, clientflow.StateAuthenticating, clientflow.StateFailed, clientflow.StateRegisteringAccount:
+		case clientflow.StateConnected, clientflow.StateAuthenticating, clientflow.StateFailed, clientflow.StateRegisteringAccount, clientflow.StateChangingPassword:
 			if g.drawLoginScene(screen, assets) {
 				return
 			}
@@ -299,6 +307,9 @@ func (g *Game) drawLoginScene(screen *ebiten.Image, assets *gameassets.LoginScen
 	g.mu.RUnlock()
 	if panel == "register" {
 		return g.drawNewAccountDialog(screen, assets)
+	}
+	if panel == "change-password" {
+		return g.drawChangePasswordDialog(screen, assets)
 	}
 	dialog, ok := assets.Frame(string(loginui.MainImages), 60)
 	if !ok || dialog.Image == nil {
@@ -344,6 +355,8 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 	var targets []loginui.HitTarget
 	if panel == "register" {
 		targets = newAccountHitTargets(assets)
+	} else if panel == "change-password" {
+		targets = changePasswordHitTargets(assets)
 	} else {
 		dialog, ok := assets.Frame(string(loginui.MainImages), 60)
 		if !ok || dialog.Image == nil {
@@ -375,6 +388,28 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 		x, y := inpututil.TouchPositionInPreviousTick(id)
 		activated := g.pointerCapture.End(targets, image.Pt(x, y))
 		g.hasActiveTouch = false
+		if panel == "change-password" {
+			switch activated {
+			case "confirm":
+				g.mu.RLock()
+				form := g.changePasswordForm
+				g.mu.RUnlock()
+				if err := controller.ChangePassword(form.Account, form.CurrentPassword, form.NewPassword, form.ConfirmPassword); err == nil {
+					g.mu.Lock()
+					g.passwordChangePending = true
+					g.mu.Unlock()
+				}
+			case "cancel":
+				g.mu.Lock()
+				g.loginPanel = "login"
+				g.mu.Unlock()
+			default:
+				if strings.HasPrefix(activated, "change-password-field-") {
+					g.setHostAction("edit-change-password:" + strings.TrimPrefix(activated, "change-password-field-"))
+				}
+			}
+			continue
+		}
 		if panel == "register" {
 			switch activated {
 			case "submit":
@@ -402,6 +437,11 @@ func (g *Game) updateLoginTouch(controller *clientflow.Controller, assets *gamea
 			g.mu.Lock()
 			g.registration = clientnet.AccountRegistration{}
 			g.loginPanel = "register"
+			g.mu.Unlock()
+		case "change-password":
+			g.mu.Lock()
+			g.changePasswordForm = struct { Account, CurrentPassword, NewPassword, ConfirmPassword string }{}
+			g.loginPanel = "change-password"
 			g.mu.Unlock()
 		case "field-account":
 			g.setHostAction("edit-account")
@@ -519,6 +559,75 @@ func (g *Game) SetRegistrationField(field, value string) {
 	case "phone": g.registration.Phone = value
 	case "mobile-phone": g.registration.MobilePhone = value
 	case "email": g.registration.Email = value
+	}
+}
+
+// drawChangePasswordDialog uses the original WMainImages[50] dialog and
+// source-created TEdit positions from IntroScn.TLoginScene.Create.
+func (g *Game) drawChangePasswordDialog(screen *ebiten.Image, assets *gameassets.LoginSceneAssets) bool {
+	background := loginui.ChangePasswordDialog.Background
+	frame, ok := assets.Frame(string(background.Library), background.Index)
+	if !ok || frame.Image == nil { return false }
+	originX, originY := loginui.ScreenWidth/2-210, loginui.ScreenHeight/2-150
+	if !g.drawSourceFrame(screen, assets, string(background.Library), background.Index, originX, originY) { return false }
+	for _, button := range loginui.ChangePasswordDialog.Buttons {
+		if !g.drawSourceFrame(screen, assets, string(button.Frame.Library), button.Frame.Index,
+			originX+button.Anchor.X, originY+button.Anchor.Y) { return false }
+	}
+	g.mu.RLock()
+	form := g.changePasswordForm
+	g.mu.RUnlock()
+	for _, field := range loginui.ChangePasswordFields {
+		value := changePasswordFieldValue(form, field.Name)
+		if field.PasswordMask != 0 && value != "" { value = strings.Repeat(string(field.PasswordMask), len([]rune(value))) }
+		g.drawDelphiEditField(screen, value, originX+field.X, originY+field.Y, field.Width, field.Height)
+	}
+	return true
+}
+
+func changePasswordHitTargets(assets *gameassets.LoginSceneAssets) []loginui.HitTarget {
+	originX, originY := loginui.ScreenWidth/2-210, loginui.ScreenHeight/2-150
+	targets := make([]loginui.HitTarget, 0, len(loginui.ChangePasswordDialog.Buttons)+len(loginui.ChangePasswordFields))
+	for _, button := range loginui.ChangePasswordDialog.Buttons {
+		frame, ok := assets.Frame(string(button.Frame.Library), button.Frame.Index)
+		if !ok || frame.Image == nil { continue }
+		targets = append(targets, loginui.HitTarget{Name:button.Name, Frame:frame.Image,
+			Origin:image.Pt(originX+button.Anchor.X, originY+button.Anchor.Y)})
+	}
+	for _, field := range loginui.ChangePasswordFields {
+		targets = append(targets, loginui.HitTarget{Name:"change-password-field-"+field.Name,
+			Frame:opaqueRect{rect:image.Rect(0,0,field.Width,field.Height)},
+			Origin:image.Pt(originX+field.X,originY+field.Y)})
+	}
+	return targets
+}
+
+func changePasswordFieldValue(form struct { Account, CurrentPassword, NewPassword, ConfirmPassword string }, field string) string {
+	switch field {
+	case "account": return form.Account
+	case "current-password": return form.CurrentPassword
+	case "new-password": return form.NewPassword
+	case "confirm-password": return form.ConfirmPassword
+	default: return ""
+	}
+}
+
+// SetChangePasswordField accepts only the four Delphi source-declared edits.
+func (g *Game) SetChangePasswordField(field, value string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	maxLength := 0
+	for _, item := range loginui.ChangePasswordFields {
+		if item.Name == field { maxLength = item.MaxLength; break }
+	}
+	if maxLength == 0 { return }
+	runes := []rune(value)
+	if len(runes) > maxLength { value = string(runes[:maxLength]) }
+	switch field {
+	case "account": g.changePasswordForm.Account = value
+	case "current-password": g.changePasswordForm.CurrentPassword = value
+	case "new-password": g.changePasswordForm.NewPassword = value
+	case "confirm-password": g.changePasswordForm.ConfirmPassword = value
 	}
 }
 
