@@ -125,21 +125,24 @@ func TestFrontAnimationOffsetMatchesDelphi50msFormula(t *testing.T) {
 	}
 }
 
-func TestAdvanceWorldAnimationClockPreservesElapsedTicks(t *testing.T) {
-	base:=time.Unix(100,0)
-	count,last:=advanceWorldAnimationClock(0,time.Time{},base)
-	if count!=0 || !last.Equal(base) { t.Fatalf("initial clock=(%d,%v)",count,last) }
-	count,last=advanceWorldAnimationClock(count,last,base.Add(120*time.Millisecond))
-	if count!=2 || !last.Equal(base.Add(100*time.Millisecond)) {
-		t.Fatalf("120ms clock=(%d,%v), want count 2 and last +100ms",count,last)
+func TestAdvanceWorldAnimationClockMatchesDelphiSingleStep(t *testing.T) {
+	base := time.Unix(100, 0)
+	count, last := advanceWorldAnimationClock(0, time.Time{}, base)
+	if count != 0 || !last.Equal(base) {
+		t.Fatalf("initial clock=(%d,%v)", count, last)
 	}
-	count,last=advanceWorldAnimationClock(count,last,base.Add(149*time.Millisecond))
-	if count!=2 || !last.Equal(base.Add(100*time.Millisecond)) {
-		t.Fatalf("149ms clock=(%d,%v), want unchanged",count,last)
+	// A delayed 120ms update still advances only once and resets the timer.
+	count, last = advanceWorldAnimationClock(count, last, base.Add(120*time.Millisecond))
+	if count != 1 || !last.Equal(base.Add(120*time.Millisecond)) {
+		t.Fatalf("120ms clock=(%d,%v), want count 1 and last +120ms", count, last)
 	}
-	count,last=advanceWorldAnimationClock(count,last,base.Add(150*time.Millisecond))
-	if count!=3 || !last.Equal(base.Add(150*time.Millisecond)) {
-		t.Fatalf("150ms clock=(%d,%v), want count 3 and last +150ms",count,last)
+	count, last = advanceWorldAnimationClock(count, last, base.Add(169*time.Millisecond))
+	if count != 1 || !last.Equal(base.Add(120*time.Millisecond)) {
+		t.Fatalf("169ms clock=(%d,%v), want unchanged", count, last)
+	}
+	count, last = advanceWorldAnimationClock(count, last, base.Add(170*time.Millisecond))
+	if count != 2 || !last.Equal(base.Add(170*time.Millisecond)) {
+		t.Fatalf("170ms clock=(%d,%v), want count 2 and last +170ms", count, last)
 	}
 }
 
