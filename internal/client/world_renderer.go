@@ -132,6 +132,7 @@ type WorldMapRenderer struct {
 	world *gameassets.WorldMapAssets
 	textures map[worldTextureKey]*ebiten.Image
 	indexedScene *gameassets.IndexedSurface
+	indexedSceneStorage *gameassets.IndexedSurface
 	blendOverlay indexedOverlayBuffer
 }
 
@@ -294,10 +295,19 @@ func worldTileOrigin(cellX,cellY int,layer gameassets.WorldLayer,view WorldMapVi
 func (r *WorldMapRenderer) resetIndexedScene(dst *ebiten.Image, mainPalette *gameassets.SceneFrame) {
 	r.indexedScene = nil
 	if dst == nil || mainPalette == nil { return }
+	width, height := dst.Bounds().Dx(), dst.Bounds().Dy()
+	if r.indexedSceneStorage == nil ||
+		r.indexedSceneStorage.Width != width || r.indexedSceneStorage.Height != height {
+		surface, ok := gameassets.NewIndexedSurface(width, height, mainPalette.Palette)
+		if !ok { r.indexedSceneStorage = nil; return }
+		r.indexedSceneStorage = surface
+	} else if !r.indexedSceneStorage.Reset(mainPalette.Palette) {
+		r.indexedSceneStorage = nil
+		return
+	}
 	// Delphi initializes Color256Anti from DxDraw.ColorTable, which is set
 	// from g_WMainImages.MainPalette (Prguse.wil), not from the map's WIL.
-	surface, ok := gameassets.NewIndexedSurface(dst.Bounds().Dx(), dst.Bounds().Dy(), mainPalette.Palette)
-	if ok { r.indexedScene = surface }
+	r.indexedScene = r.indexedSceneStorage
 }
 
 // IndexedSurface exposes the CPU mirror used for source-accurate indexed blends.
@@ -318,6 +328,7 @@ func (r *WorldMapRenderer) Close() {
 	if r.world!=nil { r.world.Close() }
 	r.world=nil
 	r.indexedScene=nil
+	r.indexedSceneStorage=nil
 	r.blendOverlay.Close()
 }
 
