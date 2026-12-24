@@ -101,7 +101,7 @@ func NewWorldMapRenderer() *WorldMapRenderer { return &WorldMapRenderer{textures
 // Front objects are drawn separately by DrawFrontLayers; effects, lighting, and UI remain pending.
 func (r *WorldMapRenderer) DrawBaseLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
-	if prepared.View!=view { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
+	if !sameWorldMapViewport(prepared.View,view) { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
 	if r.world!=prepared.World { r.Close(); r.world=prepared.World }
 	if r.textures==nil { r.textures=make(map[worldTextureKey]*ebiten.Image) }
 	data:=prepared.World.Data
@@ -188,7 +188,7 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 // DelphiHumanActorScreenOrigin mirrors PlayScn.DrawChr for SWH800 with
 // zero actor movement shift: defx=-UNITX*2+AAX+14=-66 and defy=-UNITY*2=-64.
 func DelphiHumanActorScreenOrigin(actorX, actorY int, view WorldMapView) (int, int) {
-	return (actorX-view.ClientLeft)*48 - 66, (actorY-view.ClientTop-1)*32 - 64
+	return (actorX-view.ClientLeft)*48 - 66 - view.ShiftX, (actorY-view.ClientTop-1)*32 - 64 - view.ShiftY
 }
 
 // worldFrontObjectOrigin mirrors PlayScn's second front pass:
@@ -217,6 +217,11 @@ func (r *WorldMapRenderer) Close() {
 func frontObjectScanBounds(view WorldMapView, mapWidth, mapHeight int) (left, right, top, bottom int) {
 	return worldMax(0,view.ClientLeft-2), worldMin(mapWidth-1,view.ClientRight+2),
 		worldMax(0,view.ClientTop-1), worldMin(mapHeight-1,view.ClientBottom+35)
+}
+
+func sameWorldMapViewport(a, b WorldMapView) bool {
+	return a.ClientLeft == b.ClientLeft && a.ClientTop == b.ClientTop &&
+		a.ClientRight == b.ClientRight && a.ClientBottom == b.ClientBottom
 }
 
 func worldMax(a,b int)int { if a>b{return a};return b }
