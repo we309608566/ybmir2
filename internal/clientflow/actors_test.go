@@ -2,6 +2,7 @@ package clientflow
 
 import (
 	"encoding/binary"
+	"strconv"
 	"testing"
 
 	"github.com/we309608566/ybmir2/internal/clientnet"
@@ -110,7 +111,7 @@ func TestActorRegistryNowDeathStartsNewActionRevision(t *testing.T) {
 
 func TestActorRegistryDefersAllDelphiHideVariantsDuringChangeFace(t *testing.T) {
 	for _, ident := range []uint16{29, 30, 803} {
-		t.Run(string(rune(ident)), func(t *testing.T) {
+		t.Run(strconv.Itoa(int(ident)), func(t *testing.T) {
 			var registry ActorRegistry
 			registry.Apply(actorEvent(wire.SMWalk, 101, 25, 31, 0))
 			body := make([]byte, 8)
