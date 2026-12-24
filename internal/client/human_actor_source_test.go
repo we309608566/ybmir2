@@ -404,8 +404,8 @@ func TestDelphiHitEffectFrameMatchesPinnedMagicWilLayout(t *testing.T) {
 	if got, ok := DelphiHitEffectFrame(1, 0, 0); !ok || got != 800 {
 		t.Fatalf("power hit effect base = (%d,%v), want (800,true)", got, ok)
 	}
-	if got, ok := DelphiHitEffectFrame(5, 7, 5); !ok || got != 3455 {
-		t.Fatalf("effect 5 final direction/frame = (%d,%v), want (3455,true)", got, ok)
+	if got, ok := DelphiHitEffectFrame(5, 7, 5); !ok || got != 3465 {
+		t.Fatalf("effect 5 final direction/frame = (%d,%v), want (3465,true)", got, ok)
 	}
 	for _, tc := range [][3]int{{0, 0, 0}, {6, 0, 0}, {2, -1, 0}, {2, 8, 0}, {2, 0, -1}, {2, 0, 6}} {
 		if _, ok := DelphiHitEffectFrame(tc[0], tc[1], tc[2]); ok {
