@@ -123,6 +123,20 @@ type ActionSpeed struct {
 }
 
 // PlayerEntry is the source-decoded SM_LOGON self actor descriptor.
+// PlayerAbility mirrors Delphi's packed TAbility (50 bytes) plus the
+// MarfaGo extension fields used for combat speed and recovery.
+type PlayerAbility struct {
+	Level uint16
+	AC, MAC, DC, MC, SC uint32
+	HP, MaxHP, MP, MaxMP uint16
+	Exp, MaxExp uint32
+	Weight, MaxWeight, WearWeight, MaxWearWeight, HandWeight, MaxHandWeight uint16
+	HitPoint, SpeedPoint, BonusPoint uint16
+	Gold uint32
+	HitSpeed int16
+	AntiMagic, AntiPoison, PoisonRecover, HealthRecover, SpellRecover uint16
+}
+
 type PlayerEntry struct {
 	RecogID int32
 	X, Y int
@@ -174,6 +188,7 @@ type Controller struct {
 	runGate       GateHandoff
 	worldEntry    WorldEntry
 	playerEntry   PlayerEntry
+	playerAbility PlayerAbility
 	actionSpeed   ActionSpeed
 	actors        ActorRegistry
 	lastError     error
@@ -208,6 +223,7 @@ func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unl
 func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
 func (c *Controller) WorldEntry() WorldEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.worldEntry }
 func (c *Controller) PlayerEntry() PlayerEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.playerEntry }
+func (c *Controller) PlayerAbility() PlayerAbility { c.mu.Lock(); defer c.mu.Unlock(); return c.playerAbility }
 func (c *Controller) ActionSpeed() ActionSpeed { c.mu.Lock(); defer c.mu.Unlock(); return c.actionSpeed }
 
 // SetMovementAnimationState mirrors the non-network portion of Delphi
@@ -416,6 +432,7 @@ func (c *Controller) Login(account, password string) error {
 	c.runGate = GateHandoff{}
 	c.worldEntry = WorldEntry{}
 	c.playerEntry = PlayerEntry{}
+	c.playerAbility = PlayerAbility{}
 	c.actionSpeed = ActionSpeed{}
 	c.actors.Reset()
 	c.movementPending = false
@@ -701,6 +718,57 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.actors.Apply(event)
 	}
 	switch msg.Ident {
+	case wire.SMAbility:
+		// Delphi TAbility is a packed 50-byte record. MarfaGo appends
+		// HitPoint/SpeedPoint/BonusPoint/Gold, signed HitSpeed, and five
+		// resistance/recovery values; retain only fields actually present.
+		body := []byte(event.Body)
+		if len(body) < 50 {
+			return fmt.Errorf("clientflow: SM_ABILITY body has %d decoded bytes, need at least 50", len(body))
+		}
+		a := PlayerAbility{
+			Level: binary.LittleEndian.Uint16(body[0:2]),
+			AC: binary.LittleEndian.Uint32(body[2:6]),
+			MAC: binary.LittleEndian.Uint32(body[6:10]),
+			DC: binary.LittleEndian.Uint32(body[10:14]),
+			MC: binary.LittleEndian.Uint32(body[14:18]),
+			SC: binary.LittleEndian.Uint32(body[18:22]),
+			HP: binary.LittleEndian.Uint16(body[22:24]),
+			MaxHP: binary.LittleEndian.Uint16(body[24:26]),
+			MP: binary.LittleEndian.Uint16(body[26:28]),
+			MaxMP: binary.LittleEndian.Uint16(body[28:30]),
+			Exp: binary.LittleEndian.Uint32(body[30:34]),
+			MaxExp: binary.LittleEndian.Uint32(body[34:38]),
+			Weight: binary.LittleEndian.Uint16(body[38:40]),
+			MaxWeight: binary.LittleEndian.Uint16(body[40:42]),
+			WearWeight: binary.LittleEndian.Uint16(body[42:44]),
+			MaxWearWeight: binary.LittleEndian.Uint16(body[44:46]),
+			HandWeight: binary.LittleEndian.Uint16(body[46:48]),
+			MaxHandWeight: binary.LittleEndian.Uint16(body[48:50]),
+		}
+		if len(body) >= 62 {
+			a.HitPoint = binary.LittleEndian.Uint16(body[50:52])
+			a.SpeedPoint = binary.LittleEndian.Uint16(body[52:54])
+			a.BonusPoint = binary.LittleEndian.Uint16(body[54:56])
+			a.Gold = binary.LittleEndian.Uint32(body[56:60])
+			a.HitSpeed = int16(binary.LittleEndian.Uint16(body[60:62]))
+		}
+		if len(body) >= 72 {
+			a.AntiMagic = binary.LittleEndian.Uint16(body[62:64])
+			a.AntiPoison = binary.LittleEndian.Uint16(body[64:66])
+			a.PoisonRecover = binary.LittleEndian.Uint16(body[66:68])
+			a.HealthRecover = binary.LittleEndian.Uint16(body[68:70])
+			a.SpellRecover = binary.LittleEndian.Uint16(body[70:72])
+		}
+		c.playerAbility = a
+
+	case wire.SMWeightChanged:
+		// Delphi ClMain.pas updates Weight/ WearWeight/ HandWeight from
+		// Recog/Param/Tag; maxima are supplied by the TAbility record.
+		c.playerAbility.Weight = uint16(msg.Recog)
+		c.playerAbility.WearWeight = msg.Param
+		c.playerAbility.HandWeight = msg.Tag
+
 	case wire.SMPlayerActionSpeed:
 		// MarfaGo sends percentages in Recog/Param and class-specific spell
 		// intervals in Tag/Series. Keep this server-owned; do not locally
