@@ -1,8 +1,6 @@
 package gameassets
 
-import (
-	"image/color"
-)
+import "image/color"
 
 // IndexedSurface is a CPU-side 8-bit scene mirror for Delphi-style indexed
 // compositing. All frames drawn onto it must use the same 256-color palette.
@@ -30,18 +28,17 @@ func (s *IndexedSurface) DrawFrame(frame *SceneFrame, x, y int) bool {
 	if s == nil || frame == nil || !s.valid() || !validIndexedFrame(frame) || frame.Palette != s.Palette {
 		return false
 	}
-	left, top := maxInt(0, -x), maxInt(0, -y)
-	right, bottom := minInt(frame.Width, s.Width-x), minInt(frame.Height, s.Height-y)
-	if left >= right || top >= bottom {
+	sourceX, sourceY, destinationX, destinationY, width, height, visible := clipIndexedBlit(frame.Width, frame.Height, s.Width, s.Height, x, y)
+	if !visible {
 		return true
 	}
-	for sy := top; sy < bottom; sy++ {
-		sourceOffset := sy * frame.Width
-		destinationOffset := (y+sy)*s.Width + x
-		for sx := left; sx < right; sx++ {
-			index := frame.Indices[sourceOffset+sx]
+	for row := 0; row < height; row++ {
+		sourceOffset := (sourceY+row)*frame.Width + sourceX
+		destinationOffset := (destinationY+row)*s.Width + destinationX
+		for column := 0; column < width; column++ {
+			index := frame.Indices[sourceOffset+column]
 			if index != 0 {
-				s.Pixels[destinationOffset+sx] = index
+				s.Pixels[destinationOffset+column] = index
 			}
 		}
 	}
@@ -67,4 +64,35 @@ func validIndexedFrame(frame *SceneFrame) bool {
 	return frame.Width > 0 && frame.Height > 0 &&
 		frame.Width <= int(^uint(0)>>1)/frame.Height &&
 		len(frame.Indices) == frame.Width*frame.Height
+}
+
+// clipIndexedBlit computes a source/destination intersection without negating
+// arbitrary coordinates or subtracting them from dimensions. This keeps MinInt
+// and MaxInt positions safe on both 32-bit and 64-bit Android targets.
+func clipIndexedBlit(sourceWidth, sourceHeight, destinationWidth, destinationHeight, x, y int) (sourceX, sourceY, destinationX, destinationY, width, height int, visible bool) {
+	if sourceWidth <= 0 || sourceHeight <= 0 || destinationWidth <= 0 || destinationHeight <= 0 ||
+		x >= destinationWidth || y >= destinationHeight ||
+		x <= -sourceWidth || y <= -sourceHeight {
+		return 0, 0, 0, 0, 0, 0, false
+	}
+	if x < 0 {
+		sourceX = -x
+	} else {
+		destinationX = x
+	}
+	if y < 0 {
+		sourceY = -y
+	} else {
+		destinationY = y
+	}
+	width = minInt(sourceWidth-sourceX, destinationWidth-destinationX)
+	height = minInt(sourceHeight-sourceY, destinationHeight-destinationY)
+	return sourceX, sourceY, destinationX, destinationY, width, height, width > 0 && height > 0
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
