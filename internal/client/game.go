@@ -254,6 +254,7 @@ func (g *Game) Update() error {
 	if controller == nil {
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
+		g.cancelGameJoystick()
 		return nil
 	}
 	controller.Poll()
@@ -283,6 +284,9 @@ func (g *Game) Update() error {
 	// These scenes share one pointer-capture object. Dispatch exactly one
 	// scene handler per tick: calling the inactive handler afterwards would
 	// cancel the capture just created by the active server/character scene.
+	if controller.State() != clientflow.StateInGame {
+		g.cancelGameJoystick()
+	}
 	switch controller.State() {
 	case clientflow.StateConnected, clientflow.StateFailed, clientflow.StateAuthenticating:
 		g.updateLoginTouch(controller, assets)
