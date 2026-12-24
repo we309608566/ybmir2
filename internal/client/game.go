@@ -313,6 +313,11 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		actionIdent = 10 // initial state / SM_ALIVE resolves to SM_TURN
 	}
 	action, intervalMS, supported := DelphiHumanActionForMessage(actionIdent)
+	if actionIdent == 6 {
+		action = DelphiHumanRushAction(player.RushRight)
+		intervalMS = 120
+		supported = true
+	}
 	if !supported {
 		actionIdent = 10
 		action, intervalMS = DelphiHumanActionStand, 200
