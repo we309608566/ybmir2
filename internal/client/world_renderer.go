@@ -174,7 +174,7 @@ func (r *WorldMapRenderer) DrawFrontLayers(dst *ebiten.Image, prepared *Prepared
 		index:=cell.texture.index
 		if cell.animationFrames>0 {
 			cycle:=cell.animationFrames*(1+cell.animationTick)
-			if cycle>0 { index+= (animationCount%cycle)/(1+cell.animationTick) }
+			if cycle>0 { index+= frontAnimationOffset(animationCount,cell.animationFrames,cell.animationTick) }
 		}
 		key:=worldTextureKey{library:cell.texture.library,index:index}
 		texture:=r.textures[key]
@@ -230,6 +230,14 @@ func (r *WorldMapRenderer) Close() {
 	for key,texture:=range r.textures { texture.Dispose(); delete(r.textures,key) }
 	if r.world!=nil { r.world.Close() }
 	r.world=nil
+}
+
+// frontAnimationOffset ports PlayScn.DrawChrMap's 50ms animation formula.
+func frontAnimationOffset(animationCount, frameCount, tick int) int {
+	if frameCount<=0 { return 0 }
+	cycle:=frameCount*(1+tick)
+	if cycle<=0 { return 0 }
+	return (animationCount%cycle)/(1+tick)
 }
 
 // frontObjectScanBounds ports the Delphi DrawChrMap scan window:
