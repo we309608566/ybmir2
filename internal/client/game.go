@@ -65,6 +65,16 @@ type Game struct {
 	worldLoadingKey string
 	worldLoadedKey string
 	worldMapError string
+	humanActorResourceRoot string
+	humanActorAssets *gameassets.HumanActorAssets
+	humanActorRenderer *HumanActorRenderer
+	preparedHumanActor *PreparedHumanActor
+	humanActorLoadingKey string
+	humanActorDesiredKey string
+	humanActorLoadedKey string
+	humanActorError string
+	humanStandFrame int
+	humanStandFrameAt time.Time
 
 	pointerCapture loginui.PointerCapture
 	activeTouch    ebiten.TouchID
@@ -97,6 +107,7 @@ func NewGame() *Game {
 		darkTextures: make(map[darkTextureKey]*ebiten.Image),
 		sceneText: newSceneTextRenderer(),
 		worldMapRenderer: NewWorldMapRenderer(),
+		humanActorRenderer: NewHumanActorRenderer(),
 		pressedTouches: make([]ebiten.TouchID, 0, 4),
 		releasedTouches: make([]ebiten.TouchID, 0, 4),
 		// Loopback MarfaGo always seeds this dedicated development account.
@@ -116,7 +127,12 @@ func (g *Game) AttachController(controller *clientflow.Controller) {
 }
 
 // AttachWorldMapResourceRoot sets the selected resource root for asynchronous map loading.
-func (g *Game) AttachWorldMapResourceRoot(root string) { g.mu.Lock(); g.worldResourceRoot=root; g.mu.Unlock() }
+func (g *Game) AttachWorldMapResourceRoot(root string) {
+	g.mu.Lock()
+	g.worldResourceRoot = root
+	g.humanActorResourceRoot = root
+	g.mu.Unlock()
+}
 
 // AttachLoginSceneAssets stores decoded Delphi UI frames for the scene renderer.
 func (g *Game) AttachLoginSceneAssets(assets *gameassets.LoginSceneAssets) {
@@ -186,8 +202,106 @@ func (g *Game) Update() error {
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
 	}
-	if controller.State() == clientflow.StateInGame { g.updateWorldMap(controller) }
+	if controller.State() == clientflow.StateInGame {
+		g.updateWorldMap(controller)
+		g.updateHumanActor(controller)
+	}
 	return nil
+}
+
+// updateHumanActor asynchronously loads the exact Delphi common WIL files
+// and prepares the current standing frame. No WIL IO or decode runs in Update.
+func (g *Game) updateHumanActor(controller *clientflow.Controller) {
+	if controller == nil {
+		return
+	}
+	player := controller.PlayerEntry()
+	if player.RecogID == 0 {
+		return
+	}
+	now := time.Now()
+	g.mu.Lock()
+	root := g.humanActorResourceRoot
+	if root == "" {
+		g.mu.Unlock()
+		return
+	}
+	if g.humanActorAssets == nil {
+		if g.humanActorLoadingKey != "" {
+			g.mu.Unlock()
+			return
+		}
+		g.humanActorLoadingKey = "common:" + root
+		g.mu.Unlock()
+		go func() {
+			assets, err := gameassets.NewHumanActorAssets(root)
+			if err == nil {
+				err = assets.LoadCommonLibraries()
+			}
+			g.mu.Lock()
+			if g.humanActorResourceRoot == root && g.humanActorLoadingKey == "common:"+root {
+				g.humanActorLoadingKey = ""
+				if err != nil {
+					g.humanActorError = err.Error()
+				} else {
+					g.humanActorAssets = assets
+					g.humanActorError = ""
+				}
+				g.mu.Unlock()
+				return
+			}
+			g.mu.Unlock()
+			if assets != nil {
+				assets.Close()
+			}
+		}()
+		return
+	}
+	if g.humanStandFrameAt.IsZero() {
+		g.humanStandFrameAt = now
+	} else if elapsed := now.Sub(g.humanStandFrameAt); elapsed >= 200*time.Millisecond {
+		steps := int(elapsed / (200 * time.Millisecond))
+		g.humanStandFrame = (g.humanStandFrame + steps) % DelphiHumanStandAction.Frame
+		g.humanStandFrameAt = g.humanStandFrameAt.Add(time.Duration(steps) * 200 * time.Millisecond)
+	}
+	currentFrame := g.humanStandFrame
+	assets := g.humanActorAssets
+	g.mu.Unlock()
+
+	frame, ok := DelphiHumanStandFrame(int(player.Direction), currentFrame)
+	if !ok {
+		return
+	}
+	appearance := HumanActorAppearance{
+		Dress: int(player.Dress), Sex: int(player.Sex), Hair: int(player.Hair),
+		Weapon: int(player.Weapon), Frame: frame,
+	}
+	key := fmt.Sprintf("%d/%d/%d/%d/%d/%d", player.RecogID, appearance.Dress, appearance.Sex, appearance.Hair, appearance.Weapon, frame)
+	g.mu.Lock()
+	g.humanActorDesiredKey = key
+	if g.humanActorLoadedKey == key || g.humanActorLoadingKey != "" {
+		g.mu.Unlock()
+		return
+	}
+	g.humanActorLoadingKey = key
+	g.mu.Unlock()
+	go func() {
+		prepared, err := PrepareHumanActorFromAssets(assets, appearance)
+		g.mu.Lock()
+		if g.humanActorLoadingKey == key {
+			g.humanActorLoadingKey = ""
+			if g.humanActorDesiredKey == key {
+				if err != nil {
+					g.humanActorError = err.Error()
+				} else {
+					g.preparedHumanActor = prepared
+					g.humanActorLoadedKey = key
+					g.humanActorError = ""
+				}
+			}
+		}
+		g.mu.Unlock()
+	}()
 }
 
 func (g *Game) updateWorldMap(controller *clientflow.Controller) {
@@ -343,7 +457,22 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		g.mu.RUnlock()
 		if prepared!=nil {
 			view:=WorldMapViewForPlayer(entry.X,entry.Y,0,0)
-			if err:=g.worldMapRenderer.DrawBaseLayers(screen,prepared,view); err!=nil { ebitenutil.DebugPrint(screen,"YBMir2 - "+err.Error()) }
+			if err:=g.worldMapRenderer.DrawBaseLayers(screen,prepared,view); err!=nil {
+				ebitenutil.DebugPrint(screen,"YBMir2 - "+err.Error())
+				return
+			}
+			g.mu.RLock()
+			actor, actorRenderer, actorErr := g.preparedHumanActor, g.humanActorRenderer, g.humanActorError
+			g.mu.RUnlock()
+			if actor != nil && actorRenderer != nil {
+				// PlayScn.DrawChr derives the player origin from AAX=16,
+				// UNITX=48, UNITY=32 and the SWH800 viewport: (366,192).
+				if err := actorRenderer.DrawHumanActor(screen, actor, 366, 192, 0, 0); err != nil {
+					ebitenutil.DebugPrint(screen,"YBMir2 - "+err.Error())
+				}
+			} else if actorErr != "" {
+				ebitenutil.DebugPrint(screen,"YBMir2 - human actor load failed: "+actorErr)
+			}
 			return
 		}
 		g.worldMapRenderer.Close()
