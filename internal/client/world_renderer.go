@@ -15,6 +15,16 @@ type WorldMapView struct {
 	ShiftX, ShiftY int
 }
 
+// WorldMapViewForPlayer reproduces the SWH800 PlayScene client rectangle:
+// Left=Rx-9, Top=Ry-9, Right=Rx+9, Bottom=Ry+8.
+func WorldMapViewForPlayer(rx, ry, shiftX, shiftY int) WorldMapView {
+	return WorldMapView{
+		ClientLeft: rx - 9, ClientTop: ry - 9,
+		ClientRight: rx + 9, ClientBottom: ry + 8,
+		ShiftX: shiftX, ShiftY: shiftY,
+	}
+}
+
 type worldTextureKey struct {
 	library string
 	index int
