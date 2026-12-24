@@ -8,6 +8,15 @@ package client
 // the Delphi source obtains the directories from runtime configuration.
 const DelphiHumanFrameCount = 600
 
+// DelphiHumanStandAction is HA.ActStand from Actor.pas at the pinned source
+// revision: start=0, frame=4, skip=4, ftime=200ms.
+var DelphiHumanStandAction = DelphiActionFrames{Start: 0, Frame: 4, Skip: 4}
+
+// DelphiHumanStandFrame resolves the source standing action for one direction.
+func DelphiHumanStandFrame(direction, currentFrame int) (int, bool) {
+	return DelphiHumanActionFrame(DelphiHumanStandAction, direction, currentFrame, false, false)
+}
+
 // DelphiActionFrames describes one direction-grouped action in the HA table.
 // Frame and Skip are the exact values from the source action descriptor.
 type DelphiActionFrames struct {
