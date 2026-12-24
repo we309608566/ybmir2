@@ -688,6 +688,18 @@ func (g *Game) requestChangePasswordEdit(fieldName string) {
 	}
 }
 
+// SetSourceEditField updates only a TEdit declared by the pinned Delphi scene.
+func (g *Game) SetSourceEditField(scope, field, value string) {
+	switch scope {
+	case "login":
+		g.SetLoginField(field, value)
+	case "registration":
+		g.SetRegistrationField(field, value)
+	case "change-password":
+		g.SetChangePasswordField(field, value)
+	}
+}
+
 // loginFieldHitTargets maps Delphi TEdit Left/Top directly from the
 // source offsets. These are rectangular text controls (not WIL sprites), so
 // their source-defined width and height form the hit area; offsets are not
