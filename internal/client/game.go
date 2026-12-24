@@ -79,6 +79,8 @@ type Game struct {
 	humanActorError string
 	humanActorInitAttemptedRoot string
 	humanActionIdent uint16
+	humanActionRevision uint64
+	humanActionGateRevision uint64
 	humanActionRushRight bool
 	humanActionFrame int
 	humanActionLastUpdate time.Time
@@ -303,7 +305,6 @@ func (g *Game) Update() error {
 	case clientflow.StateInGame:
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
-		g.updateGameJoystick(controller)
 	default:
 		g.pointerCapture.Cancel()
 		g.hasActiveTouch = false
@@ -316,6 +317,8 @@ func (g *Game) Update() error {
 		g.mu.Unlock()
 		g.updateWorldMap(controller)
 		g.updateHumanActor(controller)
+		g.updateMovementAnimationGate(controller)
+		g.updateGameJoystick(controller)
 	} else {
 		g.mu.Lock()
 		g.worldAnimationLast=time.Time{}
@@ -323,6 +326,49 @@ func (g *Game) Update() error {
 		g.mu.Unlock()
 	}
 	return nil
+}
+
+// updateMovementAnimationGate mirrors Delphi CanNextAction's IsIdle and
+// dizzy-delay requirements using the action frame currently advanced by the
+// renderer. If actor assets are unavailable no local animation is running;
+// server acknowledgement remains the active movement gate.
+func (g *Game) updateMovementAnimationGate(controller *clientflow.Controller) {
+	if g == nil || controller == nil {
+		return
+	}
+	player := controller.PlayerEntry()
+	if player.RecogID == 0 {
+		controller.SetMovementAnimationState(true, 0)
+		return
+	}
+	g.mu.Lock()
+	if g.humanActorAssets == nil {
+		g.mu.Unlock()
+		controller.SetMovementAnimationState(true, 0)
+		return
+	}
+	ident := player.ActionIdent
+	if ident == 0 {
+		ident = 10
+	}
+	idle, supported := DelphiHumanActionIsIdle(ident, player.RushRight, g.humanActionFrame)
+	if !supported {
+		g.mu.Unlock()
+		controller.SetMovementAnimationState(false, 0)
+		return
+	}
+	var dizzyDelay time.Duration
+	if idle && ident != 10 && g.humanActionGateRevision != player.ActionRevision {
+		switch ident {
+		case 6: // SM_RUSH sets the Delphi 300ms dizzy delay.
+			dizzyDelay = 300 * time.Millisecond
+		case 9: // SM_BACKSTEP applies a one-second recovery delay.
+			dizzyDelay = time.Second
+		}
+		g.humanActionGateRevision = player.ActionRevision
+	}
+	g.mu.Unlock()
+	controller.SetMovementAnimationState(idle, dizzyDelay)
 }
 
 // updateHumanActor asynchronously loads the exact Delphi common WIL files
@@ -344,6 +390,8 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		g.humanActorLoadedKey = ""
 		g.humanActorFailedKey = ""
 		g.humanActionIdent = 0
+		g.humanActionRevision = 0
+		g.humanActionGateRevision = 0
 		g.humanActionFrame = 0
 		g.humanActionElapsedSeconds = 0
 		g.humanActionLastUpdate = time.Time{}
@@ -407,7 +455,8 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 		actionIdent = 10
 		action, intervalMS = DelphiHumanActionStand, 200
 	}
-	if g.humanActionIdent != actionIdent || (actionIdent == 6 && g.humanActionRushRight != player.RushRight) {
+	if g.humanActionRevision != player.ActionRevision || g.humanActionIdent != actionIdent || (actionIdent == 6 && g.humanActionRushRight != player.RushRight) {
+		g.humanActionRevision = player.ActionRevision
 		g.humanActionIdent = actionIdent
 		g.humanActionRushRight = player.RushRight
 		g.humanActionFrame = 0
