@@ -107,7 +107,6 @@ type DelphiHumanMovementOffset struct {
 }
 
 // DelphiHumanMovementStep mirrors THumActor.CalcActorFrame movement steps.
-// SM_RUSH alternates ActRushLeft/ActRushRight and is not guessed here.
 func DelphiHumanMovementStep(ident uint16) (step int, reverse bool, ok bool) {
 	switch ident {
 	case 11, 7:
@@ -118,8 +117,23 @@ func DelphiHumanMovementStep(ident uint16) (step int, reverse bool, ok bool) {
 		return 2, false, true
 	case 5010:
 		return 3, false, true
+	case 6:
+		return 1, false, true
 	default:
 		return 0, false, false
+	}
+}
+
+// DelphiHumanMovementFrameCount returns the exact frame span passed to
+// TActor.Shift by THumActor.CalcActorFrame for the action.
+func DelphiHumanMovementFrameCount(ident uint16) (int, bool) {
+	switch ident {
+	case 11, 9, 13, 5010, 7:
+		return DelphiHumanActionRun.Frame, true
+	case 6:
+		return DelphiHumanActionRushLeft.Frame, true
+	default:
+		return 0, false
 	}
 }
 
