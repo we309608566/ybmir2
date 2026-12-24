@@ -205,6 +205,8 @@ func TestDelphiHumanActionFrameForState(t *testing.T) {
 		{0, 0, 2, 2},   // initial state resolves to standing
 		{10, 3, 1, 25}, // direction 3, stand frame 1
 		{11, 2, 4, 84}, // walk frame 4
+		{9, 2, 0, 85}, // backstep begins at the walk descriptor's final frame
+		{9, 2, 5, 80}, // backstep ends at the walk descriptor's first frame
 		{14, 1, 5, 213}, // hit frame 5
 		{31, 7, 2, 530}, // struck frame 2
 		{32, 4, 0, 571}, // death resolves to terminal frame
