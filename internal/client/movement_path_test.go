@@ -65,3 +65,11 @@ func TestEvaluateMovementPathDoesNotWrapNegativeCoordinates(t *testing.T) {
 		t.Fatalf("negative northward coordinates must be rejected: %+v", path)
 	}
 }
+
+func TestEvaluateMovementPathKeepsWalkWhenRunCoordinateOverflows(t *testing.T) {
+	alwaysPass := func(int, int) bool { return true }
+	path := EvaluateMovementPath(65534, 5, 2, alwaysPass, alwaysPass)
+	if !path.WalkOK || path.WalkX != 65535 || path.RunOK {
+		t.Fatalf("valid last-tile walk should remain available when run overflows: %+v", path)
+	}
+}
