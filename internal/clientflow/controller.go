@@ -113,6 +113,15 @@ type WorldEntry struct {
 	Darkness int
 }
 
+// ActionSpeed contains server-authoritative action-rate settings delivered by
+// SM_PLAYER_ACTION_SPEED. Percentages are 100 at the configured baseline.
+type ActionSpeed struct {
+	MovePercent int
+	AttackPercent int
+	WizardSpellIntervalMS int
+	TaoistSpellIntervalMS int
+}
+
 // PlayerEntry is the source-decoded SM_LOGON self actor descriptor.
 type PlayerEntry struct {
 	RecogID int32
@@ -165,6 +174,7 @@ type Controller struct {
 	runGate       GateHandoff
 	worldEntry    WorldEntry
 	playerEntry   PlayerEntry
+	actionSpeed   ActionSpeed
 	actors        ActorRegistry
 	lastError     error
 	pending       pendingAction
@@ -198,6 +208,7 @@ func (c *Controller) Characters() [2]CharacterSlot { c.mu.Lock(); defer c.mu.Unl
 func (c *Controller) RunGate() GateHandoff { c.mu.Lock(); defer c.mu.Unlock(); return c.runGate }
 func (c *Controller) WorldEntry() WorldEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.worldEntry }
 func (c *Controller) PlayerEntry() PlayerEntry { c.mu.Lock(); defer c.mu.Unlock(); return c.playerEntry }
+func (c *Controller) ActionSpeed() ActionSpeed { c.mu.Lock(); defer c.mu.Unlock(); return c.actionSpeed }
 
 // SetMovementAnimationState mirrors the non-network portion of Delphi
 // CanNextAction. The renderer reports whether the current one-shot actor
@@ -405,6 +416,7 @@ func (c *Controller) Login(account, password string) error {
 	c.runGate = GateHandoff{}
 	c.worldEntry = WorldEntry{}
 	c.playerEntry = PlayerEntry{}
+	c.actionSpeed = ActionSpeed{}
 	c.actors.Reset()
 	c.movementPending = false
 	c.movementPendingSince = time.Time{}
@@ -688,6 +700,20 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 		c.actors.Apply(event)
 	}
 	switch msg.Ident {
+	case wire.SMPlayerActionSpeed:
+		// MarfaGo sends percentages in Recog/Param and class-specific spell
+		// intervals in Tag/Series. Keep this server-owned; do not locally
+		// alter action dispatch timing based on display settings.
+		movePercent, attackPercent := int(msg.Recog), int(msg.Param)
+		wizardSpell, taoistSpell := int(msg.Tag), int(msg.Series)
+		if movePercent >= 10 && movePercent <= 300 && attackPercent >= 10 && attackPercent <= 300 &&
+			wizardSpell > 0 && taoistSpell > 0 {
+			c.actionSpeed = ActionSpeed{
+				MovePercent: movePercent, AttackPercent: attackPercent,
+				WizardSpellIntervalMS: wizardSpell, TaoistSpellIntervalMS: taoistSpell,
+			}
+		}
+
 	case wire.SMPassOKSelectServer:
 		if c.state != StateAuthenticating {
 			return nil // Ignore a delayed login response from an earlier attempt.
