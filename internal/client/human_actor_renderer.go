@@ -162,7 +162,7 @@ func (r *HumanActorRenderer) DrawHumanActor(dst *ebiten.Image, actor *PreparedHu
 	if err := r.drawFrame(dst, actor.Body, x, y, shiftX, shiftY, false); err != nil { return err }
 	if err := r.drawFrame(dst, actor.Hair, x, y, shiftX, shiftY, false); err != nil { return err }
 	if hasWeapon && actor.WeaponOrder == 1 {
-		if err := r.drawFrame(dst, actor.Weapon, x, y, shiftX, shiftY); err != nil { return err }
+		if err := r.drawFrame(dst, actor.Weapon, x, y, shiftX, shiftY, false); err != nil { return err }
 	}
 	// Delphi THumActor.DrawBody composites the hit-effect layer after the
 	// body, hair, and weapon layers using the effect frame's own hotspot.
