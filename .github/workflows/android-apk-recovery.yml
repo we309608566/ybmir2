@@ -54,17 +54,18 @@ jobs:
           test -s ../../app/src/main/assets/serverconfig/server.jsonc
           test -d ../../app/src/main/assets/serverconfig/maps
 
-      - name: Download previously verified Android AAR
+      - name: Download verified Android AAR from source commit 252658d
         uses: actions/download-artifact@v4
         with:
           name: ybmir2-android-aar
-          run-id: 51500521069
+          run-id: 51584413546
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: build
 
-      - name: Verify and install AAR dependency
+      - name: Verify and install pinned AAR dependency
         run: |
           test -s build/ybmir2.aar
+          echo "9f43f79728616ccda1a63532fb37dad3c388fddcde3bd42ad6740891bd4f8f35  build/ybmir2.aar" | sha256sum --check --strict
           mkdir -p app/libs
           cp build/ybmir2.aar app/libs/ybmir2.aar
           unzip -t app/libs/ybmir2.aar
@@ -95,7 +96,7 @@ jobs:
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.ybmir2'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.ybmir2' versionCode='3' versionName='0.0.3'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           sha256sum "$APK"
           ls -lh "$APK"
@@ -116,7 +117,7 @@ jobs:
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           TAG="ybmir2-native-android-recovery-${GITHUB_SHA:0:7}"
-          NOTES="$(printf '%s\\n' "Source commit: $GITHUB_SHA" "Recovered from the previously verified AAR artifact." "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "Package: com.ybmir2" "Debug-signed installable Android device-test APK.")"
+          NOTES="$(printf '%s\\n' "Source commit: $GITHUB_SHA" "Uses AAR artifact from source commit 252658d (SHA-256 verified)." "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "Package: com.ybmir2" "Debug-signed installable Android device-test APK.")"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
