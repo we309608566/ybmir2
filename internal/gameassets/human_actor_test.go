@@ -36,13 +36,18 @@ func TestNewHumanActorAssetsResolvesOriginalDynamicDirectories(t *testing.T) {
 	}
 }
 
-func TestNewHumanActorAssetsRequiresOriginalDirectoryTree(t *testing.T) {
+func TestNewHumanActorAssetsAllowsMissingOptionalDynamicDirectories(t *testing.T) {
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "data"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewHumanActorAssets(root); err == nil {
-		t.Fatal("missing Graphics directory must be reported")
+	assets, err := NewHumanActorAssets(root)
+	if err != nil {
+		t.Fatalf("common-only resource tree should be accepted: %v", err)
+	}
+	defer assets.Close()
+	if _, err := assets.Frame(HumanActorBodyLibrary, true, 51, 0, nil); err == nil {
+		t.Fatal("requesting a missing dynamic library must report an error")
 	}
 }
 
