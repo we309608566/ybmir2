@@ -57,8 +57,12 @@ func TestDelphiHairAssetFrame(t *testing.T) {
 	if !ok || got.DynamicLibrary || got.FrameIndex != 3019 {
 		t.Fatalf("hair frame = (%+v,%v)", got, ok)
 	}
-	if _, ok := DelphiHairAssetFrame(1, 0, 0, 3600); ok {
-		t.Fatal("hair feature 1 must resolve to no hair")
+	if _, ok := DelphiHairAssetFrame(0, 0, 0, 3600); ok {
+		t.Fatal("hair feature 0 must resolve to no hair")
+	}
+	featureOne, ok := DelphiHairAssetFrame(1, 0, 0, 3600)
+	if !ok || featureOne.FrameIndex != 1200 {
+		t.Fatalf("hair feature 1 frame = (%+v,%v)", featureOne, ok)
 	}
 	// Out-of-range hair features clamp to the final available set.
 	clamped, ok := DelphiHairAssetFrame(99, 0, 7, 3600)
