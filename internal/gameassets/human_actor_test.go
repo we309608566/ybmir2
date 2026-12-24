@@ -104,3 +104,27 @@ func TestLoadCommonHumanLibrariesUsesDelphiFilenames(t *testing.T) {
 		t.Fatal("failed common-library load must not publish a partial library set")
 	}
 }
+
+
+func TestHitEffectFrameLoadsOnlyFromDataMagicWil(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{
+		filepath.Join(root, "data"),
+		filepath.Join(root, "Graphics"),
+		filepath.Join(root, "Graphics", "Human"),
+		filepath.Join(root, "Graphics", "Weapon"),
+		filepath.Join(root, "map"),
+	} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assets, err := NewHumanActorAssets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer assets.Close()
+	if _, err := assets.HitEffectFrame(1410); err == nil || !strings.Contains(err.Error(), "Magic.wil") {
+		t.Fatalf("missing Data/Magic.wil error = %v, want Magic.wil diagnostic", err)
+	}
+}
