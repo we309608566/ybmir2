@@ -228,29 +228,19 @@ func Parse(path string) (*MapData, error) {
 	height := int(hdr.Height)
 	totalCells := width * height
 
-	// 检测格子大小
-	remaining := len(data) - headerSize
+	// Delphi TMapInfo is a packed 12-byte record (MapUnit.pas).
+	// LoadMapArr computes each column offset with SizeOf(TMapInfo)*Header.wHeight
+	// and each row offset with SizeOf(TMapInfo), so the cell stride is fixed.
+	// Some map files append auxiliary bytes after the cell array; Delphi ignores
+	// that tail rather than treating it as a wider per-cell record.
 	if totalCells == 0 {
 		return nil, fmt.Errorf("zero cells (%dx%d)", width, height)
 	}
-
-	detectedCellSize := 0
-	switch {
-	case remaining == totalCells*12:
-		detectedCellSize = 12
-	case remaining == totalCells*14:
-		detectedCellSize = 14
-	case remaining == totalCells*20:
-		detectedCellSize = 20
-	case remaining%totalCells == 0 && remaining/totalCells >= 12:
-		detectedCellSize = remaining / totalCells
-	case remaining == 20640 && width == 30 && (height == 30 || height == 35) &&
-		hdr.TitleLen == 13 && string(hdr.Title[:13]) == "Legend of mir":
-		// EM 和 T118/T218/T318 模板尾部有额外数据。旧客户端按头部尺寸读取 12 字节格子。
-		detectedCellSize = cellSize
-	default:
-		return nil, fmt.Errorf("unknown format: %d bytes for %d cells", remaining, totalCells)
+	requiredCellBytes := totalCells * cellSize
+	if remaining < requiredCellBytes {
+		return nil, fmt.Errorf("truncated Delphi map cells: have %d bytes, need %d for %d cells", remaining, requiredCellBytes, totalCells)
 	}
+	detectedCellSize := cellSize
 
 	// 读取格子：文件按列优先存储，转换为行优先
 	cells := make([]Cell, totalCells)
