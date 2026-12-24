@@ -233,3 +233,31 @@ func TestActorRegistryDefersHideUntilChangeFaceCompletes(t *testing.T) {
 		t.Fatal("second CompleteChangeFace() must be a no-op")
 	}
 }
+
+func TestActorRegistryPreservesDelphiActorCreationOrder(t *testing.T) {
+	var registry ActorRegistry
+	registry.Apply(actorEvent(wire.SMWalk, 20, 10, 10, 0))
+	registry.Apply(actorEvent(wire.SMWalk, 10, 11, 10, 0))
+	entries := registry.Entries()
+	if len(entries) != 2 {
+		t.Fatalf("actor count = %d, want 2", len(entries))
+	}
+	if entries[0].RecogID != 20 || entries[1].RecogID != 10 {
+		t.Fatalf("actor order = [%d,%d], want insertion order [20,10]", entries[0].RecogID, entries[1].RecogID)
+	}
+	if entries[0].Sequence == 0 || entries[1].Sequence <= entries[0].Sequence {
+		t.Fatalf("actor sequence values = [%d,%d], want increasing nonzero order", entries[0].Sequence, entries[1].Sequence)
+	}
+	if entries[0].ActionRevision != 1 || entries[1].ActionRevision != 1 {
+		t.Fatalf("initial action revisions = [%d,%d], want [1,1]", entries[0].ActionRevision, entries[1].ActionRevision)
+	}
+
+	registry.Apply(actorEvent(wire.SMTurn, 20, 10, 10, 0))
+	entries = registry.Entries()
+	if entries[0].RecogID != 20 || entries[0].ActionRevision != 2 {
+		t.Fatalf("updated first actor = %+v; action revision must advance without changing creation order", entries[0])
+	}
+	if entries[1].RecogID != 10 || entries[1].ActionRevision != 1 {
+		t.Fatalf("second actor unexpectedly changed: %+v", entries[1])
+	}
+}
