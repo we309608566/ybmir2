@@ -11,11 +11,18 @@ import (
 	wire "github.com/guozi9999/marfago/clientprotocol"
 )
 
+type movementCall struct {
+	ident uint16
+	x, y int
+	direction uint16
+}
+
 type fakeTransport struct {
 	events chan clientnet.Event
 	errors chan error
 	done   chan struct{}
 	calls  []string
+	moves  []movementCall
 }
 
 func newFakeTransport() *fakeTransport {
@@ -29,6 +36,10 @@ func (f *fakeTransport) SendQueryCharacters(a string, cert int32) error { f.call
 func (f *fakeTransport) SendCreateCharacter(a, n, h, j, s string) error { f.calls = append(f.calls, "create:"+n); return nil }
 func (f *fakeTransport) SendDeleteCharacter(n string) error { f.calls = append(f.calls, "delete:"+n); return nil }
 func (f *fakeTransport) SendSelectCharacter(a, n string) error { f.calls = append(f.calls, "select:"+n); return nil }
+func (f *fakeTransport) SendMove(ident uint16, x, y int, direction uint16) error {
+	f.moves = append(f.moves, movementCall{ident: ident, x: x, y: y, direction: direction})
+	return nil
+}
 func (f *fakeTransport) SendRunLogin(a, n string, cert int32, version, code int) error {
 	f.calls = append(f.calls, "runlogin:"+n)
 	if version != DelphiClientVersion || code != DelphiRunLoginCode { return errors.New("wrong Delphi runlogin constants") }
@@ -641,5 +652,47 @@ func TestControllerTracksSelfActorUpdates(t *testing.T) {
 	if err := controller.HandleEvent(moveEvent); err != nil { t.Fatal(err) }
 	if got = controller.PlayerEntry(); got != before {
 		t.Fatalf("updates for another actor must not mutate the local player: got %+v, want %+v", got, before)
+	}
+}
+
+
+func TestControllerMoveUsesDelphiWalkAndRunOffsets(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	controller.state = StateInGame
+	controller.playerEntry = PlayerEntry{X: 100, Y: 200}
+
+	if err := controller.Move(1, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := controller.Move(4, true); err != nil {
+		t.Fatal(err)
+	}
+	want := []movementCall{
+		{ident: wire.CMWalk, x: 101, y: 199, direction: 1},
+		{ident: wire.CMRun, x: 100, y: 202, direction: 4},
+	}
+	if !reflect.DeepEqual(transport.moves, want) {
+		t.Fatalf("moves=%+v, want %+v", transport.moves, want)
+	}
+	if got := controller.PlayerEntry(); got.X != 100 || got.Y != 200 {
+		t.Fatalf("movement changed authoritative player tile optimistically: %+v", got)
+	}
+}
+
+func TestControllerMoveRequiresInGameState(t *testing.T) {
+	transport := newFakeTransport()
+	controller, err := NewController(transport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := controller.Move(0, false); err == nil {
+		t.Fatal("expected movement state error")
+	}
+	if len(transport.moves) != 0 {
+		t.Fatalf("unexpected movement messages: %+v", transport.moves)
 	}
 }
