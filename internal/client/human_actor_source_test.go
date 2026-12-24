@@ -108,3 +108,24 @@ func equalHumanParts(a, b []DelphiHumanDrawPart) bool {
 	}
 	return true
 }
+
+
+func TestDelphiHumanWeaponOrderTable(t *testing.T) {
+	for sex := 0; sex <= 1; sex++ {
+		if got, ok := DelphiHumanWeaponOrder(sex, 0); !ok || got != 0 {
+			t.Fatalf("sex %d frame 0 WORDER = (%d,%v), want (0,true)", sex, got, ok)
+		}
+		if got, ok := DelphiHumanWeaponOrder(sex, 8); !ok || got != 1 {
+			t.Fatalf("sex %d frame 8 WORDER = (%d,%v), want (1,true)", sex, got, ok)
+		}
+	}
+	if _, ok := DelphiHumanWeaponOrder(-1, 0); ok {
+		t.Fatal("negative sex must be rejected")
+	}
+	if _, ok := DelphiHumanWeaponOrder(2, 0); ok {
+		t.Fatal("sex above source table range must be rejected")
+	}
+	if _, ok := DelphiHumanWeaponOrder(0, DelphiHumanFrameCount); ok {
+		t.Fatal("frame above source table range must be rejected")
+	}
+}
