@@ -227,7 +227,7 @@ class MainActivity : Activity() {
                 try {
                     Mobile.inspectWorldActorResources(resourceRoot.absolutePath)
                 } catch (e: Exception) {
-                    "{\\"error\\":\\"${e.message ?: "world/actor diagnostics failed"}\\"}"
+                    "{\"error\":\"${e.message ?: "world/actor diagnostics failed"}\"}"
                 }
             } else {
                 ""
