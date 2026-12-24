@@ -144,13 +144,13 @@ func NewWorldMapRenderer() *WorldMapRenderer { return &WorldMapRenderer{textures
 
 // DrawBaseLayers follows GameOfMir/MirClient/PlayScn.pas: DrawTileMap and the m_MapSurface crop.
 // Front objects are drawn separately by DrawFrontLayers; effects, lighting, and UI remain pending.
-func (r *WorldMapRenderer) DrawBaseLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView) error {
+func (r *WorldMapRenderer) DrawBaseLayers(dst *ebiten.Image, prepared *PreparedWorldMap, view WorldMapView, mainPalette *gameassets.SceneFrame) error {
 	if dst==nil || prepared==nil || prepared.World==nil || prepared.World.Data==nil { return fmt.Errorf("world renderer: destination or prepared map is nil") }
 	if !sameWorldMapViewport(prepared.View,view) { return fmt.Errorf("world renderer: viewport changed; prepare visible frames again") }
 	if r.world!=prepared.World { r.Close(); r.world=prepared.World }
 	if r.textures==nil { r.textures=make(map[worldTextureKey]*ebiten.Image) }
 	data:=prepared.World.Data
-	r.resetIndexedScene(dst, prepared)
+	r.resetIndexedScene(dst, mainPalette)
 	left,right:=worldMax(0,view.ClientLeft-2),worldMin(data.Width-1,view.ClientRight+1)
 	top,bottom:=worldMax(0,view.ClientTop-1),worldMin(data.Height-1,view.ClientBottom+1)
 	if left>right || top>bottom { return nil }
@@ -296,21 +296,12 @@ func worldTileOrigin(cellX,cellY int,layer gameassets.WorldLayer,view WorldMapVi
 	return x,(cellY-view.ClientTop)*32+yBase-view.ShiftY
 }
 
-func (r *WorldMapRenderer) resetIndexedScene(dst *ebiten.Image, prepared *PreparedWorldMap) {
+func (r *WorldMapRenderer) resetIndexedScene(dst *ebiten.Image, mainPalette *gameassets.SceneFrame) {
 	r.indexedScene = nil
-	if dst == nil || prepared == nil { return }
-	var paletteFrame *gameassets.SceneFrame
-	for _, library := range []string{"Tiles", "SmTiles"} {
-		for key, frame := range prepared.indexedFrames {
-			if key.library == library && frame != nil {
-				paletteFrame = frame
-				break
-			}
-		}
-		if paletteFrame != nil { break }
-	}
-	if paletteFrame == nil { return }
-	surface, ok := gameassets.NewIndexedSurface(dst.Bounds().Dx(), dst.Bounds().Dy(), paletteFrame.Palette)
+	if dst == nil || mainPalette == nil { return }
+	// Delphi initializes Color256Anti from DxDraw.ColorTable, which is set
+	// from g_WMainImages.MainPalette (Prguse.wil), not from the map's WIL.
+	surface, ok := gameassets.NewIndexedSurface(dst.Bounds().Dx(), dst.Bounds().Dy(), mainPalette.Palette)
 	if ok { r.indexedScene = surface }
 }
 
