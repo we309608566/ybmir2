@@ -97,6 +97,26 @@ func TestCharacterPreviewOriginsMatchDelphiPlayScene(t *testing.T) {
 	}
 }
 
+func TestCharacterPreviewVisibleOnlyForSelectedValidSlot(t *testing.T) {
+	cases := []struct {
+		name string
+		visual characterVisualState
+		want bool
+	}{
+		{name: "selected character", visual: characterVisualState{valid: true, selected: true}, want: true},
+		{name: "unselected frozen character", visual: characterVisualState{valid: true, selected: false, freezeState: true}, want: false},
+		{name: "unselected transitioning character", visual: characterVisualState{valid: true, selected: false, freezing: true}, want: false},
+		{name: "empty slot", visual: characterVisualState{}, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := characterPreviewVisible(tc.visual); got != tc.want {
+				t.Fatalf("characterPreviewVisible() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestCharacterVisualSelectionRunsUnfreezeAndFreezeTransitions(t *testing.T) {
 	game := NewGame()
 	now := time.Unix(100, 0)
