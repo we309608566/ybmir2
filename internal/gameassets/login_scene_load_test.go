@@ -24,7 +24,7 @@ func TestLoadLoginSceneDoesNotSearchMapOrOtherCategories(t *testing.T) {
 	}
 }
 
-func TestLoadLoginSceneRejectsUnverifiedWILVariant(t *testing.T) {
+func TestLoadLoginSceneRejectsMalformedWILICandidateByStructure(t *testing.T) {
 	root := t.TempDir()
 	data := filepath.Join(root, "Data")
 	if err := os.Mkdir(data, 0o755); err != nil {
@@ -36,7 +36,7 @@ func TestLoadLoginSceneRejectsUnverifiedWILVariant(t *testing.T) {
 		}
 	}
 	_, err := LoadLoginScene(root)
-	if err == nil || !strings.Contains(err.Error(), "unsupported WIL variant") {
-		t.Fatalf("LoadLoginScene error = %v, want explicit WILI rejection", err)
+	if err == nil || strings.Contains(err.Error(), "unsupported WIL variant") {
+		t.Fatalf("LoadLoginScene error = %v, want structural rejection of malformed WILI candidate", err)
 	}
 }
