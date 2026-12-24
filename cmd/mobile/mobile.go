@@ -282,6 +282,13 @@ func InspectGameResources(resourceRoot string) string {
 	return gameassets.InspectJSON(resourceRoot)
 }
 
+// InspectWorldActorResources reports map and player WIL/WIX availability and
+// decoder acceptance without treating those checks as proof that all frames
+// or dynamic appearance libraries are valid.
+func InspectWorldActorResources(resourceRoot string) string {
+	return gameassets.InspectWorldActorJSON(resourceRoot)
+}
+
 // LoadLoginSceneResources decodes the exact Delphi-referenced login, server,
 // and character-selection frames from the selected Data/ directory. It returns
 // JSON suitable for the Android diagnostics panel and keeps decoded pixels attached
