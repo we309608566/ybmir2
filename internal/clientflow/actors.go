@@ -180,7 +180,7 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 		actor.HasMovementOrigin = false
 	}
 	switch msg.Ident {
-	case wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep:
+	case wire.SMWalk, wire.SMRun, wire.SMHorseRun, wire.SMBackStep, wire.SMRush, wire.SMRushKung:
 		// Preserve the last server-confirmed tile as the animation origin.
 	default:
 		actor.PreviousX, actor.PreviousY = targetX, targetY
