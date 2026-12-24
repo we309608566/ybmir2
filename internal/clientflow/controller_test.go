@@ -89,7 +89,7 @@ func TestControllerCapturesDelphiLogonPlayerDescriptor(t *testing.T) {
 	if err := controller.HandleEvent(event(wire.SMPassOKSelectServer, 1, "Main/1/")); err != nil { t.Fatal(err) }
 	if err := controller.SelectServer("Main"); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(event(wire.SMSelectServerOK, 0, "127.0.0.1/7000/1234/")); err != nil { t.Fatal(err) }
-	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, "Warrior/0/1/20/0/")); err != nil { t.Fatal(err) }
+	if err := controller.HandleEvent(event(wire.SMQueryChr, 0, "Warrior/0/1/20/1/")); err != nil { t.Fatal(err) }
 	if err := controller.SelectCharacter("Warrior"); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(event(wire.SMStartPlay, 0, "127.0.0.1/7000/")); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(clientnet.Event{Message:wire.MakeDefaultMsg(wire.SMNewMap,0,321,654,2),Body:"M2"}); err != nil { t.Fatal(err) }
@@ -100,7 +100,7 @@ func TestControllerCapturesDelphiLogonPlayerDescriptor(t *testing.T) {
 	binary.LittleEndian.PutUint32(body[12:16],0x11223344)
 	msg := wire.MakeDefaultMsg(wire.SMLogon,77,321,654,uint16(5))
 	if err := controller.HandleEvent(clientnet.Event{Message:msg,Body:string(body)}); err != nil { t.Fatal(err) }
-	want := PlayerEntry{RecogID:77,X:321,Y:654,Direction:5,Feature:0x12345678,Race:0x78,Weapon:0x56,Hair:0x34,Dress:0x12,Status:0x01020304,Tag1:1,Tag2:0x11223344,AllowGroup:true}
+	want := PlayerEntry{RecogID:77,X:321,Y:654,Direction:5,Sex:1,Feature:0x12345678,Race:0x78,Weapon:0x56,Hair:0x34,Dress:0x12,Status:0x01020304,Tag1:1,Tag2:0x11223344,AllowGroup:true}
 	if got:=controller.PlayerEntry(); got!=want { t.Fatalf("player entry = %+v, want %+v",got,want) }
 }
 
