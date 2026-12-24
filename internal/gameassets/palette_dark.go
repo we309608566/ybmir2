@@ -18,7 +18,7 @@ func DarkenFrame(frame *SceneFrame, level int) (*image.RGBA, bool) {
 	maxInt := int(^uint(0) >> 1)
 	if frame == nil || frame.Image == nil || level < 1 || level > 30 ||
 		frame.Width <= 0 || frame.Height <= 0 ||
-		frame.Width > maxInt/frame.Height ||
+		frame.Width > maxInt/4/frame.Height ||
 		frame.Image.Rect.Dx() != frame.Width || frame.Image.Rect.Dy() != frame.Height ||
 		len(frame.Indices) != frame.Width*frame.Height {
 		return nil, false
