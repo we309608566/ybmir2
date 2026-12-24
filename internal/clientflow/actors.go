@@ -225,7 +225,12 @@ func (r *ActorRegistry) Entries() []ActorEntry {
 	for _, actor := range r.actors {
 		entries = append(entries, actor)
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].RecogID < entries[j].RecogID })
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].Sequence == entries[j].Sequence {
+			return entries[i].RecogID < entries[j].RecogID
+		}
+		return entries[i].Sequence < entries[j].Sequence
+	})
 	return entries
 }
 
