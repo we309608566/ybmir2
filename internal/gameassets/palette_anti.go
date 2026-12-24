@@ -8,6 +8,8 @@ import (
 
 // antiPaletteLookup is Delphi cliUtil.BuildAnti's Color256Anti table:
 // [source palette index][destination palette index] -> nearest palette index.
+const delphiSWH800BlendWidthLimit = 900 // SCREENWIDTH(800) + 100 in cliUtil.DrawBlendEx
+
 type antiPaletteLookup [256][256]byte
 
 var antiPaletteCache sync.Map // map[[256]color.RGBA]*antiPaletteLookup
@@ -46,7 +48,7 @@ func AntiBlendIndexedFrame(destination []byte, destinationWidth, destinationHeig
 	// cliUtil.DrawBlendEx uses the SWH800 destination surface dimensions
 	// and copies complete 4-byte words with rep movsd.
 	if x >= destinationWidth || y >= destinationHeight ||
-		x <= -source.Width || y <= -source.Height || source.Width > 900 {
+		x <= -source.Width || y <= -source.Height {
 		return true
 	}
 	sourceLeft, sourceTop := 0, 0
@@ -77,7 +79,8 @@ func AntiBlendIndexedFrame(destination []byte, destinationWidth, destinationHeig
 	if (destX+sourceWidth)*(destY+sourceBottom-sourceTop) > destinationWidth*destinationHeight {
 		sourceBottom = sourceTop+(sourceBottom-sourceTop)/2
 	}
-	if sourceWidth <= 0 || sourceBottom <= 0 || sourceLeft >= source.Width || sourceTop >= source.Height || sourceTop >= sourceBottom {
+	if sourceWidth <= 0 || sourceWidth > delphiSWH800BlendWidthLimit ||
+		sourceBottom <= 0 || sourceLeft >= source.Width || sourceTop >= source.Height || sourceTop >= sourceBottom {
 		return true
 	}
 	copyWidth := sourceWidth/4*4
