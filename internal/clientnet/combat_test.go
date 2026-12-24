@@ -67,3 +67,24 @@ func TestSendHitRejectsUnsupportedInput(t *testing.T) {
 		})
 	}
 }
+
+
+func TestSendSkillSpellMatchesDelphiSendSpellMsg(t *testing.T) {
+	for direction := uint16(0); direction < 8; direction++ {
+		serverConn, clientConn := net.Pipe(); client := New(clientConn)
+		if err := client.SendSkillSpell(12, direction); err != nil { t.Fatal(err) }
+		_ = serverConn.SetReadDeadline(time.Now().Add(time.Second)); buf := make([]byte, 128)
+		n, err := serverConn.Read(buf); if err != nil { t.Fatal(err) }
+		var scanner wire.FrameScanner; payloads, overflow := scanner.Feed(buf[:n], true, nil)
+		if overflow || len(payloads) != 1 { t.Fatalf("frame parse: payloads=%d overflow=%v", len(payloads), overflow) }
+		msg := wire.DecodeMessage(payloads[0])
+		if msg.Ident != wire.CMSpell || msg.Recog != int32(direction) || msg.Param != 0 || msg.Tag != 12 || msg.Series != 0 { t.Fatalf("direction=%d message=%+v", direction, msg) }
+		client.Close(); serverConn.Close()
+	}
+}
+
+func TestSendSkillSpellRejectsInvalidInput(t *testing.T) {
+	serverConn, clientConn := net.Pipe(); defer serverConn.Close(); client := New(clientConn); defer client.Close()
+	if err := client.SendSkillSpell(0, 0); err == nil { t.Fatal("expected zero skill id to fail") }
+	if err := client.SendSkillSpell(12, 8); err == nil { t.Fatal("expected invalid direction to fail") }
+}
