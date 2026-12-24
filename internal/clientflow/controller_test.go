@@ -722,6 +722,13 @@ func TestControllerMoveWaitsForAuthoritativeActionAcknowledgement(t *testing.T) 
 		t.Fatalf("queued moves before server acknowledgement = %d, want 1", len(transport.moves))
 	}
 
+	// An action for another actor must not release this player's movement gate.
+	unrelated := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMWalk, 88, 500, 500, 2), Body: ""}
+	if err := controller.HandleEvent(unrelated); err != nil { t.Fatal(err) }
+	if err := controller.Move(2, false); !errors.Is(err, ErrMovementPending) {
+		t.Fatalf("move after unrelated actor event = %v, want ErrMovementPending", err)
+	}
+
 	ack := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMWalk, 77, 322, 654, 2), Body: ""}
 	if err := controller.HandleEvent(ack); err != nil { t.Fatal(err) }
 	if got := controller.PlayerEntry(); got.X != 322 || got.Y != 654 {
@@ -730,5 +737,14 @@ func TestControllerMoveWaitsForAuthoritativeActionAcknowledgement(t *testing.T) 
 	if err := controller.Move(2, false); err != nil { t.Fatalf("move after server acknowledgement: %v", err) }
 	if len(transport.moves) != 2 {
 		t.Fatalf("queued moves after acknowledgement = %d, want 2", len(transport.moves))
+	}
+
+	// SM_MOVEFAIL is converted to a turn update by Delphi and also releases
+	// the action gate, without optimistically advancing the tile.
+	failed := clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMMoveFail, 77, 322, 654, 2), Body: ""}
+	if err := controller.HandleEvent(failed); err != nil { t.Fatal(err) }
+	if err := controller.Move(2, false); err != nil { t.Fatalf("move after SM_MOVEFAIL: %v", err) }
+	if len(transport.moves) != 3 {
+		t.Fatalf("queued moves after failed-action acknowledgement = %d, want 3", len(transport.moves))
 	}
 }
