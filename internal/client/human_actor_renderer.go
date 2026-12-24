@@ -24,8 +24,7 @@ type HumanActorAppearance struct {
 	Hair       int
 	Weapon     int
 	Frame      int
-	WeaponOrder int // WORDER[sex][frame], read from the verified source table.
-	HideWeapon bool
+		HideWeapon bool
 }
 
 // PreparedHumanActor contains CPU-side decoded WIL frames. Prepare it away from
@@ -58,6 +57,10 @@ func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActor
 	if appearance.Sex < 0 || appearance.Sex > 1 {
 		return nil, fmt.Errorf("human actor: sex %d outside 0..1", appearance.Sex)
 	}
+	weaponOrder, ok := DelphiHumanWeaponOrder(appearance.Sex, appearance.Frame)
+	if !ok {
+		return nil, fmt.Errorf("human actor: WORDER unavailable for sex %d frame %d", appearance.Sex, appearance.Frame)
+	}
 	bodyRef := DelphiBodyAssetFrame(appearance.Dress, appearance.Sex, appearance.Frame)
 	body, bodyErr := assets.Frame(gameassets.HumanActorBodyLibrary, bodyRef.DynamicLibrary, bodyRef.LibraryIndex, bodyRef.FrameIndex, libraries.Body)
 	if bodyErr != nil && (appearance.Dress != 0 || bodyRef.DynamicLibrary) {
@@ -89,7 +92,7 @@ func PrepareHumanActor(assets *gameassets.HumanActorAssets, libraries HumanActor
 			return nil, fmt.Errorf("human actor weapon: %w", weaponErr)
 		}
 	}
-	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: appearance.WeaponOrder, HideWeapon: appearance.HideWeapon}, nil
+	return &PreparedHumanActor{Body: body, Hair: hair, Weapon: weapon, WeaponOrder: weaponOrder, HideWeapon: appearance.HideWeapon}, nil
 }
 
 // DrawHumanActor composites the prepared parts using each WIL frame's own
