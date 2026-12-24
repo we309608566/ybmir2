@@ -333,3 +333,35 @@ func TestChangePasswordFieldsUseDelphiLimits(t *testing.T) {
 		if len([]rune(value)) != 10 { t.Errorf("%s length = %d, want 10", name, len([]rune(value))) }
 	}
 }
+
+func TestSourceEditActionCarriesOriginalDelphiFieldGeometryAndValue(t *testing.T) {
+	game := NewGame()
+	game.mu.Lock()
+	game.account = "123456"
+	game.password = "secret"
+	game.mu.Unlock()
+	game.requestLoginEdit("account")
+	got := game.ConsumeHostAction()
+	want := sourceEditAction("login", "account", 350, 258, 112, 16, 14, false, "123456")
+	if got != want { t.Fatalf("account IME action = %q, want %q", got, want) }
+	game.requestLoginEdit("password")
+	got = game.ConsumeHostAction()
+	want = sourceEditAction("login", "password", 350, 290, 112, 16, 10, true, "secret")
+	if got != want { t.Fatalf("password IME action = %q, want %q", got, want) }
+}
+
+func TestRegistrationAndPasswordEditActionsUseDialogLocalSourceCoordinates(t *testing.T) {
+	game := NewGame()
+	game.SetRegistrationField("account", "newhero")
+	game.requestRegistrationEdit("account")
+	want := sourceEditAction("registration", "account", 241, 180, 116, 16, 10, false, "newhero")
+	if got := game.ConsumeHostAction(); got != want {
+		t.Fatalf("registration IME action = %q, want %q", got, want)
+	}
+	game.SetChangePasswordField("new-password", "secret")
+	game.requestChangePasswordEdit("new-password")
+	want = sourceEditAction("change-password", "new-password", 429, 327, 137, 16, 10, true, "secret")
+	if got := game.ConsumeHostAction(); got != want {
+		t.Fatalf("password-change IME action = %q, want %q", got, want)
+	}
+}
