@@ -760,6 +760,10 @@ func TestControllerMoveWaitsForDelphiGoodFailControl(t *testing.T) {
 	if len(transport.hits) != 1 || transport.hits[0].ident != uint16(wire.CMLongHit) {
 		t.Fatalf("ordinary attack with active thrusting targets = %+v, want CM_LONGHIT", transport.hits)
 	}
+	if err := controller.HandleEvent(clientnet.Event{Message: wire.MakeDefaultMsg(wire.SMLongHit, 77, 321, 654, 2), Body: string(make([]byte, 8))}); err != nil { t.Fatal(err) }
+	if got := controller.PlayerEntry(); !got.HitEffectEnabled || got.HitEffectNumber != 2 || got.MagLight != 2 {
+		t.Fatalf("local SM_LONGHIT effect state = %+v, want enabled effect 2 / MagLight 2", got)
+	}
 	if err := controller.HandleEvent(clientnet.Event{Control: "+GOOD/"}); err != nil { t.Fatal(err) }
 	if err := controller.HandleEvent(clientnet.Event{Control: "+ULNG"}); err != nil { t.Fatal(err) }
 	if controller.PlayerEntry().ThrustingEnabled {
