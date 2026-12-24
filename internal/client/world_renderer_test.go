@@ -61,3 +61,15 @@ func TestDelphiHumanActorScreenOrigin(t *testing.T) {
 		t.Fatalf("offset actor screen origin = (%d,%d), want (414,256)", x, y)
 	}
 }
+
+func TestFrontObjectScanBoundsMatchDelphiDrawChrMap(t *testing.T) {
+	view := WorldMapView{ClientLeft: 100, ClientTop: 200, ClientRight: 118, ClientBottom: 217}
+	left, right, top, bottom := frontObjectScanBounds(view, 500, 600)
+	if left != 98 || right != 120 || top != 199 || bottom != 252 {
+		t.Fatalf("front scan bounds = (%d,%d)-(%d,%d), want (98,199)-(120,252)", left, right, top, bottom)
+	}
+	left, right, top, bottom = frontObjectScanBounds(view, 110, 220)
+	if left != 98 || right != 109 || top != 199 || bottom != 219 {
+		t.Fatalf("clamped front scan bounds = (%d,%d)-(%d,%d), want (98,199)-(109,219)", left, right, top, bottom)
+	}
+}
