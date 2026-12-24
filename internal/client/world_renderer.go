@@ -10,17 +10,6 @@ import (
 	"github.com/we309608566/ybmir2/internal/gameassets"
 )
 
-// delphiFrontAntiBlend reproduces cliUtil.DrawBlendEx blendmode=1:
-// source + destination * (1 - source), with transparent source pixels skipped.
-var delphiFrontAntiBlend = ebiten.Blend{
-	BlendFactorSourceRGB:        ebiten.BlendFactorOne,
-	BlendFactorDestinationRGB:   ebiten.BlendFactorOneMinusSourceColor,
-	BlendOperationRGB:           ebiten.BlendOperationAdd,
-	BlendFactorSourceAlpha:      ebiten.BlendFactorOne,
-	BlendFactorDestinationAlpha: ebiten.BlendFactorZero,
-	BlendOperationAlpha:         ebiten.BlendOperationAdd,
-}
-
 type WorldMapView struct {
 	ClientLeft, ClientTop, ClientRight, ClientBottom int
 	ShiftX, ShiftY int
