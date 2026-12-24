@@ -132,3 +132,63 @@ func TestSendSelectServerAndRawRunLoginFrames(t *testing.T) {
 		t.Fatalf("runlogin payload=%q", raw)
 	}
 }
+
+func TestSendCreateAccountUsesTwoDelphiShortStringRecords(t *testing.T) {
+	serverConn, clientConn := net.Pipe()
+	defer serverConn.Close()
+	client := New(clientConn)
+	defer client.Close()
+	_ = serverConn.SetReadDeadline(time.Now().Add(time.Second))
+
+	reg := AccountRegistration{
+		Account: "NewHero", Password: "secret", UserName: "Hero Name",
+		SSNo: "666666-8888888", Phone: "123456789", Quiz: "Question",
+		Answer: "Answer", Email: "hero@example.test", Quiz2: "Second",
+		Answer2: "SecondAnswer", BirthDay: "20000101", MobilePhone: "987654321",
+	}
+	if err := client.SendCreateAccount(reg); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 1024)
+	n, err := serverConn.Read(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scanner wire.FrameScanner
+	payloads, overflow := scanner.Feed(buf[:n], true, nil)
+	if overflow || len(payloads) != 1 {
+		t.Fatalf("registration frame parse failed: %d, %v", len(payloads), overflow)
+	}
+	payload := payloads[0]
+	if len(payload) != wire.DefBlockSize+198+191 {
+		t.Fatalf("registration payload length = %d, want %d", len(payload), wire.DefBlockSize+198+191)
+	}
+	msg := wire.DecodeMessage(payload[:wire.DefBlockSize])
+	if msg.Ident != wire.CMAddNewUser {
+		t.Fatalf("message ident = %d, want CM_ADDNEWUSER", msg.Ident)
+	}
+
+	var wantUE wire.UserEntry
+	wantUE.SetAccount("newhero")
+	wantUE.SetPassword(reg.Password)
+	wantUE.SetUserName(reg.UserName)
+	wantUE.SetSSNo(reg.SSNo)
+	wantUE.SetPhone(reg.Phone)
+	wantUE.SetQuiz(reg.Quiz)
+	wantUE.SetAnswer(reg.Answer)
+	wantUE.SetEMail(reg.Email)
+	var wantUA wire.UserEntryAdd
+	wantUA.SetQuiz2(reg.Quiz2)
+	wantUA.SetAnswer2(reg.Answer2)
+	wantUA.SetBirthDay(reg.BirthDay)
+	wantUA.SetMobilePhone(reg.MobilePhone)
+
+	first := wire.DecodeString(payload[wire.DefBlockSize : wire.DefBlockSize+198])
+	second := wire.DecodeString(payload[wire.DefBlockSize+198:])
+	if !bytes.Equal([]byte(first), wantUE.Bytes()) {
+		t.Fatal("TUserEntry bytes do not match Delphi short-string layout")
+	}
+	if !bytes.Equal([]byte(second), wantUA.Bytes()) {
+		t.Fatal("TUserEntryAdd bytes do not match Delphi short-string layout")
+	}
+}
