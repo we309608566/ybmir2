@@ -102,7 +102,17 @@ func PrepareWorldMap(world *gameassets.WorldMapAssets, view WorldMapView) (*Prep
 			index := baseIndex + animationStep + doorOffset
 			key := worldTextureKey{library:library,index:index}
 			if _, exists := prepared.frames[key]; exists {
-				if animationStep == 0 { baseFrameLoaded = true }
+				if animationStep == 0 {
+					baseFrameLoaded = true
+					if info.FrontAniFrame&0x80 != 0 {
+						meta := prepared.frontMeta[key]
+						if (meta.width != 48 || meta.height != 32) {
+							if indexedFrame := prepared.indexedFrames[key]; indexedFrame != nil {
+								gameassets.WarmAntiBlendPalette(indexedFrame.Palette)
+							}
+						}
+					}
+				}
 				continue
 			}
 			frame, palette, err := world.FrameForFrontImageWithPalette(x,y,index)
