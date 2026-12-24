@@ -66,6 +66,10 @@ func (m *WorldMapAssets) FrameForCell(x, y int, layer WorldLayer) (*wil.Image, [
 	case WorldLayerFront:
 		if info.FrontImage < 0 { return nil, empty, nil }
 		library, index = fmt.Sprintf("Objects%d", int(info.FrontArea)+1), info.FrontImage
+		// PlayScn.pas applies the opened-door frame offset before drawing.
+		if info.FrontDoorIndex&0x7F > 0 && info.FrontDoorOffset&0x80 != 0 {
+			index += int(info.FrontDoorOffset & 0x7F)
+		}
 	default:
 		return nil, empty, fmt.Errorf("world map: unknown layer %d", layer)
 	}
