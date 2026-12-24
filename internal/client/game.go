@@ -976,6 +976,10 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 		}
 		var frame int
 		if state.actionComplete {
+			_, standFrameCount, _, standSupported := DelphiNpcActorActionFrame(entry.Race, entry.Appearance, wire.SMTurn, int(entry.Direction), 0)
+			if !standSupported || standFrameCount <= 0 {
+				continue
+			}
 			if state.lastUpdate.IsZero() {
 				state.lastUpdate = now
 			} else {
@@ -983,7 +987,7 @@ func (g *Game) updateRemoteNpcActors(controller *clientflow.Controller) {
 				state.lastUpdate = now
 				steps := int(state.elapsedSeconds / 0.5)
 				if steps > 0 {
-					state.defaultFrame = (state.defaultFrame + steps) % 4
+					state.defaultFrame = (state.defaultFrame + steps) % standFrameCount
 					state.elapsedSeconds -= float64(steps) * 0.5
 				}
 			}
