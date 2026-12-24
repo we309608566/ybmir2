@@ -23,6 +23,11 @@ const (
 	CMChangePassword = upstream.CMChangePassword
 	CMUpdateUser   = upstream.CMUpdateUser
 
+	// Movement identifiers verified against the pinned Delphi Grobal2.pas.
+	CMTurn = upstream.CMTurn
+	CMWalk = upstream.CMWalk
+	CMRun  = upstream.CMRun
+
 	SMCertificationSuccess = upstream.SMCertificationSuccess
 	SMCertificationFail    = upstream.SMCertificationFail
 	SMIDNotFound           = upstream.SMIDNotFound
