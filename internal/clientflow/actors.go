@@ -19,6 +19,7 @@ type ActorEntry struct {
 	Light uint8
 	Feature uint32
 	Status uint32
+	HitSpeed int8
 	Race uint8
 	ActionIdent uint16
 	Visible bool
@@ -70,6 +71,17 @@ func (r *ActorRegistry) Apply(event clientnet.Event) {
 		actor.Feature = uint32(msg.Param) | uint32(msg.Tag)<<16
 		actor.Race = uint8(actor.Feature)
 		actor.Status = uint32(msg.Series)
+		r.actors[msg.Recog] = actor
+		return
+	case wire.SMCharStatusChanged:
+		actor, ok := r.actors[msg.Recog]
+		if !ok {
+			return
+		}
+		// ClMain.pas passes MakeLong(Param, Tag) as m_nState and
+		// Series as the signed ShortInt m_nHitSpeed.
+		actor.Status = uint32(msg.Param) | uint32(msg.Tag)<<16
+		actor.HitSpeed = int8(msg.Series & 0xff)
 		r.actors[msg.Recog] = actor
 		return
 	case wire.SMNowDeath:

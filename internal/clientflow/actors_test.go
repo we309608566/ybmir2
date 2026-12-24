@@ -118,3 +118,29 @@ func TestControllerCollectsOnlyOtherActorsDuringGame(t *testing.T) {
 		t.Fatal("server-observed other actor should block the occupied tile")
 	}
 }
+
+func TestActorRegistryAppliesCharacterStatusChanged(t *testing.T) {
+	var registry ActorRegistry
+	body := string([]byte{0, 0, 0, 0, 0, 0, 0, 0})
+	registry.Apply(clientnet.Event{
+		Message: wire.MakeDefaultMsg(wire.SMWalk, 99, 10, 20, 2),
+		Body: body,
+	})
+	registry.Apply(clientnet.Event{
+		Message: wire.MakeDefaultMsg(wire.SMCharStatusChanged, 99, 0x1234, 0x5678, 0x00fe),
+	})
+	entries := registry.Entries()
+	if len(entries) != 1 {
+		t.Fatalf("actor count = %d, want 1", len(entries))
+	}
+	got := entries[0]
+	if got.Status != 0x56781234 {
+		t.Fatalf("actor status = %#08x, want %#08x", got.Status, uint32(0x56781234))
+	}
+	if got.HitSpeed != -2 {
+		t.Fatalf("actor hit speed = %d, want -2", got.HitSpeed)
+	}
+	if got.Race != 0 {
+		t.Fatalf("character status update changed race = %d, want unchanged 0", got.Race)
+	}
+}
