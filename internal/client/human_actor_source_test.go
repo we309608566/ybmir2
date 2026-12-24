@@ -176,7 +176,7 @@ func TestDelphiHumanActionForMessage(t *testing.T) {
 		start, frames, skip, interval int
 	}{
 		{10, 0, 4, 4, 200}, {11, 64, 6, 2, 90}, {9, 64, 6, 2, 90},
-		{13, 128, 6, 2, 120}, {5010, 128, 6, 2, 120}, {7, 128, 6, 2, 120},
+		{13, 128, 6, 2, 120}, {5010, 128, 6, 2, 120}, {7, 128, 6, 2, 120}, {6, 128, 3, 5, 120},
 		{5, 200, 6, 2, 85}, {8, 200, 6, 2, 85}, {14, 200, 6, 2, 85},
 		{18, 200, 6, 2, 85}, {19, 200, 6, 2, 85}, {24, 200, 6, 2, 85},
 		{25, 200, 6, 2, 85}, {26, 200, 6, 2, 85},
@@ -190,7 +190,7 @@ func TestDelphiHumanActionForMessage(t *testing.T) {
 			t.Errorf("action ident=%d = (%+v,%d,%v), want start=%d frames=%d skip=%d interval=%d", tc.ident, action, interval, ok, tc.start, tc.frames, tc.skip, tc.interval)
 		}
 	}
-	for _, ident := range []uint16{6, 20, 27, 33, 5011, 999} {
+	for _, ident := range []uint16{20, 21, 22, 27, 33, 5011, 999} {
 		if _, _, ok := DelphiHumanActionForMessage(ident); ok {
 			t.Errorf("unsupported action %d must not be guessed", ident)
 		}
