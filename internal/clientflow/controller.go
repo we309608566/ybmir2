@@ -116,6 +116,10 @@ type PlayerEntry struct {
 	Direction uint8
 	Light uint8
 	Feature int32
+	Race uint8
+	Weapon uint8
+	Hair uint8
+	Dress uint8
 	Status int32
 	Tag1 int32
 	Tag2 int32
@@ -604,10 +608,11 @@ func (c *Controller) HandleEvent(event clientnet.Event) error {
 			X: int(msg.Param), Y: int(msg.Tag),
 			Direction: uint8(series & 0xff), Light: uint8(series >> 8),
 			Feature: int32(binary.LittleEndian.Uint32(body[0:4])),
+			Race: uint8(body[0]), Weapon: uint8(body[1]), Hair: uint8(body[2]), Dress: uint8(body[3]),
 			Status: int32(binary.LittleEndian.Uint32(body[4:8])),
 			Tag1: tag1,
 			Tag2: int32(binary.LittleEndian.Uint32(body[12:16])),
-			AllowGroup: uint16(tag1) == 1,
+			AllowGroup: uint8(tag1) == 1,
 		}
 
 	case wire.SMNewMap:

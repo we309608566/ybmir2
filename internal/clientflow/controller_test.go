@@ -100,7 +100,7 @@ func TestControllerCapturesDelphiLogonPlayerDescriptor(t *testing.T) {
 	binary.LittleEndian.PutUint32(body[12:16],0x11223344)
 	msg := wire.MakeDefaultMsg(wire.SMLogon,77,321,654,uint16(5 | (9 << 8)))
 	if err := controller.HandleEvent(clientnet.Event{Message:msg,Body:string(body)}); err != nil { t.Fatal(err) }
-	want := PlayerEntry{RecogID:77,X:321,Y:654,Direction:5,Light:9,Feature:0x12345678,Status:0x01020304,Tag1:1,Tag2:0x11223344,AllowGroup:true}
+	want := PlayerEntry{RecogID:77,X:321,Y:654,Direction:5,Light:9,Feature:0x12345678,Race:0x78,Weapon:0x56,Hair:0x34,Dress:0x12,Status:0x01020304,Tag1:1,Tag2:0x11223344,AllowGroup:true}
 	if got:=controller.PlayerEntry(); got!=want { t.Fatalf("player entry = %+v, want %+v",got,want) }
 }
 
