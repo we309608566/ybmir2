@@ -2,6 +2,7 @@ package client
 
 import (
 	"testing"
+	"time"
 
 	"github.com/we309608566/ybmir2/internal/gameassets"
 )
@@ -121,5 +122,31 @@ func TestFrontAnimationOffsetMatchesDelphi50msFormula(t *testing.T) {
 		if got:=frontAnimationOffset(tc.count,tc.frames,tc.tick);got!=tc.want{
 			t.Fatalf("frontAnimationOffset(%d,%d,%d)=%d, want %d",tc.count,tc.frames,tc.tick,got,tc.want)
 		}
+	}
+}
+
+func TestAdvanceWorldAnimationClockPreservesElapsedTicks(t *testing.T) {
+	base:=time.Unix(100,0)
+	count,last:=advanceWorldAnimationClock(0,time.Time{},base)
+	if count!=0 || !last.Equal(base) { t.Fatalf("initial clock=(%d,%v)",count,last) }
+	count,last=advanceWorldAnimationClock(count,last,base.Add(120*time.Millisecond))
+	if count!=2 || !last.Equal(base.Add(100*time.Millisecond)) {
+		t.Fatalf("120ms clock=(%d,%v), want count 2 and last +100ms",count,last)
+	}
+	count,last=advanceWorldAnimationClock(count,last,base.Add(149*time.Millisecond))
+	if count!=2 || !last.Equal(base.Add(100*time.Millisecond)) {
+		t.Fatalf("149ms clock=(%d,%v), want unchanged",count,last)
+	}
+	count,last=advanceWorldAnimationClock(count,last,base.Add(150*time.Millisecond))
+	if count!=3 || !last.Equal(base.Add(150*time.Millisecond)) {
+		t.Fatalf("150ms clock=(%d,%v), want count 3 and last +150ms",count,last)
+	}
+}
+
+func TestAdvanceWorldAnimationClockWrapsAtDelphiLimit(t *testing.T) {
+	base:=time.Unix(200,0)
+	count,last:=advanceWorldAnimationClock(100000,base,base.Add(50*time.Millisecond))
+	if count!=0 || !last.Equal(base.Add(50*time.Millisecond)) {
+		t.Fatalf("wrapped clock=(%d,%v), want 0 and +50ms",count,last)
 	}
 }
