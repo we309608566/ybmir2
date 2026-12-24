@@ -160,6 +160,11 @@ func (g *Game) AttachWorldMapResourceRoot(root string) {
 		oldHumanAssets = g.humanActorAssets
 		g.humanActorAssets = nil
 		g.preparedHumanActor = nil
+		g.preparedHumanActionIdent = 0
+		g.preparedHumanActionFrame = 0
+		g.preparedHumanPlayerX = 0
+		g.preparedHumanPlayerY = 0
+		g.preparedHumanDirection = 0
 		g.humanActorLoadedKey = ""
 		g.humanActorFailedKey = ""
 		g.humanActorError = ""
@@ -258,6 +263,11 @@ func (g *Game) updateHumanActor(controller *clientflow.Controller) {
 	if player.RecogID == 0 {
 		g.mu.Lock()
 		g.preparedHumanActor = nil
+		g.preparedHumanActionIdent = 0
+		g.preparedHumanActionFrame = 0
+		g.preparedHumanPlayerX = 0
+		g.preparedHumanPlayerY = 0
+		g.preparedHumanDirection = 0
 		g.humanActorDesiredKey = ""
 		g.humanActorLoadedKey = ""
 		g.humanActorFailedKey = ""
