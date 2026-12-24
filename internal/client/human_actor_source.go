@@ -71,8 +71,7 @@ var (
 // advances SM_TURN to its final frame and then clears the action; the idle
 // standing loop is driven by the default-frame path, not SM_TURN.
 func DelphiHumanActionLoops(ident uint16) bool {
-	_, _, supported := DelphiHumanActionForMessage(ident)
-	return supported && false
+	return false
 }
 
 // DelphiHumanRushAction selects the alternating rush descriptor used by
