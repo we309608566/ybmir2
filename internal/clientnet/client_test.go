@@ -201,23 +201,25 @@ func TestReceiveDelphiShortControlFrames(t *testing.T) {
 	client := New(clientConn)
 	defer client.Close()
 
-	writeDone := make(chan error, 1)
-	go func() {
-		_, err := serverConn.Write([]byte(wire.FormatServerFrame("+GOOD/")))
-		writeDone <- err
-	}()
-	select {
-	case event := <-client.Events():
-		if event.Control != "+GOOD/" {
-			t.Fatalf("control frame = %q, want %q", event.Control, "+GOOD/")
+	for _, want := range []string{"+GOOD/", "+FAIL/", "=DIG"} {
+		writeDone := make(chan error, 1)
+		go func(payload string) {
+			_, err := serverConn.Write([]byte(wire.FormatServerFrame(payload)))
+			writeDone <- err
+		}(want)
+		select {
+		case event := <-client.Events():
+			if event.Control != want {
+				t.Fatalf("control frame = %q, want %q", event.Control, want)
+			}
+			if event.Message.Ident != 0 || event.Body != "" {
+				t.Fatalf("short control frame was decoded as a standard message: %+v", event)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("timed out waiting for Delphi short control frame %q", want)
 		}
-		if event.Message.Ident != 0 || event.Body != "" {
-			t.Fatalf("short control frame was decoded as a standard message: %+v", event)
+		if err := <-writeDone; err != nil {
+			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out waiting for Delphi short control frame")
-	}
-	if err := <-writeDone; err != nil {
-		t.Fatal(err)
 	}
 }
