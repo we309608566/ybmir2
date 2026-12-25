@@ -8,6 +8,7 @@ import 'core/engine/ybmir2_engine.dart';
 import 'core/net/gate_client.dart';
 import 'core/render/renderer.dart';
 import 'core/resource/resource_manager.dart';
+import 'core/resource/resource_directory_validator.dart';
 
 class Bootstrap {
   static const root = '/storage/emulated/0/mir2/';
@@ -21,12 +22,15 @@ class Bootstrap {
           throw StateError('尚未授予所有文件访问权限');
         }
       }
-      for (final name in ['data', 'map', 'wav', 'server']) {
-        await Directory(p.join(root, name)).create(recursive: true);
+      final missing = await ResourceDirectoryValidator.missingDirectories(
+        Directory(root),
+      );
+      if (missing.isNotEmpty) {
+        throw StateError('素材目录缺失（只读检查，不会自动创建）：${missing.join(', ')}');
       }
-      result.add(('资源目录与存储权限', true, root));
+      result.add(('资源目录只读检查', true, root));
     } catch (error) {
-      result.add(('资源目录与存储权限', false, error.toString()));
+      result.add(('资源目录只读检查', false, error.toString()));
     }
     try {
       await DbRepo.open();
