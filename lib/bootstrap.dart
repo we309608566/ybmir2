@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:path/path.dart' as p;
 import 'package:permission_handler/permission_handler.dart';
 import 'core/config/ini_parser.dart';
 import 'core/db/db_repo.dart';
